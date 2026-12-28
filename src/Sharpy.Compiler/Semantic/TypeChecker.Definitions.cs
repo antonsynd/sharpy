@@ -289,9 +289,6 @@ internal partial class TypeChecker
         // Validate override requirements and abstract method constraints
         ValidateOverrideRequirements(functionDef);
 
-        // Validate self parameter for instance methods
-        ValidateSelfParameter(functionDef);
-
         // Validate parameter ordering and register parameters in scope
         RegisterFunctionParameters(functionDef, functionSymbol);
 
@@ -661,17 +658,8 @@ internal partial class TypeChecker
             }
         }
 
-        // Determine if method is abstract:
-        // 1. Has @abstract decorator explicitly, OR
-        // 2. Is in an @abstract class AND has ellipsis body (implicit abstract)
-        bool hasAbstractDecorator = Shared.MemberClassification.HasAbstractDecorator(functionDef.Decorators);
-        bool isInAbstractClass = _currentClass?.IsAbstract == true;
-        bool hasEllipsisBody = AstHelper.IsEllipsisStubBody(functionDef.Body);
-
-        bool isAbstractMethod = hasAbstractDecorator || (isInAbstractClass && hasEllipsisBody);
-
-        // Validation
-        if (hasAbstractDecorator && !hasEllipsisBody)
+        if (Shared.MemberClassification.HasAbstractDecorator(functionDef.Decorators)
+            && !AstHelper.IsEllipsisStubBody(functionDef.Body))
         {
             AddError($"Abstract method '{functionDef.Name}' must have '...' as its body",
                 functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.MissingMethodBody,
@@ -689,36 +677,6 @@ internal partial class TypeChecker
 
         // Note: Ellipsis body in concrete class is valid (generates NotImplementedException)
         // So we don't error on that case - it generates a stub that throws at runtime
-    }
-
-    /// <summary>
-    /// Validate self parameter for instance methods.
-    /// In Sharpy, methods without 'self' as the first parameter are treated as static methods.
-    /// </summary>
-    private void ValidateSelfParameter(FunctionDef functionDef)
-    {
-        if (_currentClass == null)
-            return;
-
-        // Check if this is a static method (explicitly decorated OR no self parameter)
-        bool hasStaticDecorator = functionDef.Decorators.Any(d =>
-            d.Name == DecoratorNames.Static);
-
-        bool hasSelfParameter = functionDef.Parameters.Length > 0 &&
-            functionDef.Parameters[0].Name == PythonNames.Self;
-
-        // Method is static if it has decorator OR doesn't have self parameter
-        // No error needed - code generator will make it static
-        if (!hasStaticDecorator && !hasSelfParameter)
-        {
-            // This is implicitly a static method - valid, no error
-        }
-        else if (hasSelfParameter && hasStaticDecorator)
-        {
-            // Warning: static decorator with self parameter - self will be ignored
-            // This is allowed but could be confusing
-        }
-        // Instance methods with self are valid - no action needed
     }
 
     /// <summary>
@@ -1120,10 +1078,6 @@ internal partial class TypeChecker
         if (lruDecorator == null)
             return (false, null);
 
-        // No-argument @lru_cache → default to Python's documented maxsize=128.
-        if (lruDecorator.Arguments.Length == 0 && lruDecorator.KeywordArguments.Length == 0)
-            return (true, 128);
-
         Expression? argExpr =
             lruDecorator.KeywordArguments.Length == 1
                 && lruDecorator.KeywordArguments[0].Name == "maxsize"
@@ -1132,6 +1086,7 @@ internal partial class TypeChecker
                 ? lruDecorator.Arguments[0]
             : null;
 
+        // No maxsize given (`@lru_cache`, `@lru_cache()`), or none to read: Python's documented default, 128.
         if (argExpr == null)
             return (true, 128);
 
