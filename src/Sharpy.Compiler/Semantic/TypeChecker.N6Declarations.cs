@@ -525,23 +525,18 @@ internal partial class TypeChecker
         return first;
     }
 
+    /// <summary>The scope that hosts a position: the nearest function-like scope, type body or module, itself included.</summary>
+    private static Scope? HostScope(Scope? scope)
+    {
+        while (scope is { Kind: not (SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.TypeBody
+                   or SymbolTable.ScopeKind.Module) })
+            scope = scope.Parent;
+        return scope;
+    }
+
     /// <summary>The function-like scope a scope belongs to: itself, or the nearest one enclosing a block.</summary>
     private static Scope? OwningFunctionScope(Scope scope)
-    {
-        for (var current = scope; current != null; current = current.Parent)
-        {
-            switch (current.Kind)
-            {
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return current;
-                case SymbolTable.ScopeKind.TypeBody:
-                case SymbolTable.ScopeKind.Module:
-                    return null;
-            }
-        }
-
-        return null;
-    }
+        => HostScope(scope) is { Kind: SymbolTable.ScopeKind.FunctionLike } function ? function : null;
 
     /// <summary>
     /// The statements of a function body that are the function's own, in every block — never a nested
