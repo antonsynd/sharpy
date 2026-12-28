@@ -205,28 +205,11 @@ internal partial class TypeChecker
 
     /// <summary>The field of <paramref name="symbol"/> that <paramref name="field"/> declares, or null.</summary>
     private static VariableSymbol? FieldDeclaredAt(TypeSymbol symbol, VariableDeclaration field)
-    {
-        for (var i = 0; i < symbol.Fields.Count; i++)
-        {
-            var candidate = symbol.Fields[i];
-            if (candidate.Name == field.Name && candidate.IsDeclaredAt(field))
-                return candidate;
-        }
-
-        return null;
-    }
+        => symbol.Fields.Find(candidate => candidate.Name == field.Name && candidate.IsDeclaredAt(field));
 
     /// <summary>The nested type of <paramref name="symbol"/> that <paramref name="definition"/> declares, or null.</summary>
     private TypeSymbol? NestedTypeDeclaredBy(TypeSymbol symbol, Statement definition)
-    {
-        for (var i = 0; i < symbol.NestedTypes.Count; i++)
-        {
-            if (IsDeclaredBy(symbol.NestedTypes[i], definition))
-                return symbol.NestedTypes[i];
-        }
-
-        return null;
-    }
+        => symbol.NestedTypes.Find(nested => IsDeclaredBy(nested, definition));
 
     private void AddValueSite(VariableSymbol symbol, VariableDeclaration declaration, TypeSite? host)
     {
@@ -323,7 +306,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// A type checker's entry to its declared members (CheckClass, CheckStruct, CheckInterface, CheckUnion): already
+    /// A type checker's entry to its declared members (CheckClassOrStructBody, CheckInterface, CheckUnion): already
     /// resolved by the module's pre-pass for a type it holds a site for, else resolved here, once, in
     /// the body context the checker stands in. <paramref name="enclosing"/> is the type around a union,
     /// whose case fields resolve in that context.
@@ -398,7 +381,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The one entry into a type body, for its checker (<c>CheckClass</c>, <c>CheckStruct</c>,
+    /// The one entry into a type body, for its checker (<c>CheckClassOrStructBody</c>,
     /// <c>CheckInterface</c>, <c>CheckUnion</c>) and for D2's pre-pass (<see cref="EnterDeclarationContext"/>):
     /// its scope, its type parameters, the class context, then its aliases and nested types.
     /// <para>The context is set before an alias is registered: the alias's target judgement
@@ -439,20 +422,7 @@ internal partial class TypeChecker
         // The type parameters, so a field, method or alias annotation resolves them. The symbol's
         // list is the definition's (NameResolver copies it).
         foreach (var typeParam in symbol.TypeParameters)
-        {
-            _symbolTable.Define(new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = symbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            });
-        }
+            DefineTypeParameter(typeParam, symbol);
 
         // The class context before EVERY annotation resolution and alias registration in the body:
         // `Self` resolves against it, and an annotation's result is cached the first time it is

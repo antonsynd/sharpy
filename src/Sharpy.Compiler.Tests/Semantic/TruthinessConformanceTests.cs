@@ -594,7 +594,8 @@ class Pt:
     /// of the 14 original <c>AddError</c> call sites independently exercised, or a mutation at, say, the
     /// <c>or</c> RIGHT operand specifically would slip past a matrix that only tests the left. The
     /// three guard positions (arm guard under each match form, per-alternative guard pattern under
-    /// each form) share one call, <c>CheckGuardCondition</c>, since #2237.
+    /// each form) share one call, <c>CheckGuardCondition</c>, since #2237; <c>and</c> and <c>or</c>
+    /// share <c>CheckBooleanOp</c>, where each operand asks for its refusal and the text is written once.
     /// </summary>
     private sealed record Position(string Id, string Code, Func<string, string> Body);
 
@@ -838,12 +839,13 @@ class Pt:
             + "literal found elsewhere is a hand-written message the helper missed. Found: "
             + string.Join("; ", violations.Select(v => $"{v.File}:{v.Line} in {v.Method}(): {v.Text}")));
 
-        // Positive control: the scan must find the 13 real sites (not zero, which would make the
+        // Positive control: the scan must find the 10 real sites (not zero, which would make the
         // BeEmpty assertion above pass vacuously) — anchored to the 14 literals Decision 6 measured,
         // less the two arm-guard sites that #2237 folded into CheckGuardCondition with the
-        // per-alternative guard (14 - 2 + 1).
-        truthinessSites.Should().HaveCount(13,
-            "13 truthiness-refusal sites, each now passing its message through ReportNotTruthTestable; got: "
+        // per-alternative guard, and the four of `and` and `or` that are one in CheckBooleanOp
+        // (14 - 2 + 1 - 3).
+        truthinessSites.Should().HaveCount(10,
+            "10 truthiness-refusal sites, each now passing its message through ReportNotTruthTestable; got: "
             + string.Join("; ", truthinessSites.Select(v => $"{v.File}:{v.Line} in {v.Method}(): {v.Text}")));
     }
 }
