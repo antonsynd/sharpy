@@ -434,12 +434,15 @@ internal partial class TypeChecker
     /// in a function body, or inside a block (<c>if</c>/<c>for</c>/<c>while</c>/<c>try</c>/<c>with</c>/
     /// <c>match</c>) — has no symbol: C# has no local types, so it is refused by
     /// <c>DeclarationPositionValidator</c> (SPY0708) and declined here
-    /// (<see cref="SkipUndeclaredTypeDefinition"/>), never emitted. A bare name lookup there answered
+    /// (every checker returns before it writes anything), never emitted. A bare name lookup there answered
     /// with whatever the name already meant — the master BuiltinRegistry's <c>str</c>, shared by every
     /// analysis on a CompilerApi, or an enclosing user type of the same name — and the checker then
     /// wrote that symbol: a later document on the same CompilerApi lost its <c>SPY0203</c> on
     /// <c>s._size</c>, and a function-local <c>class Foo</c> gave the module's <c>Foo</c> a
-    /// <c>_size</c> field.
+    /// <c>_size</c> field. Nothing is reported here, as the verdict has one owner per cause: SPY0708 above, or
+    /// NameResolver's SPY0204 for a duplicate at a declaring position. Should a position ever slip past the
+    /// validator, the definition reaches the emitter's SPY0510 arm — loud, never silent — and
+    /// <c>TypeDefinitionOwnSymbolMatrixTests</c> is the guard against that hole (R-CS, #2063, #2250).
     /// </para>
     /// <para>
     /// The same rule as <see cref="LookupFunctionSymbol"/>: the declaration span identifies the
@@ -451,21 +454,6 @@ internal partial class TypeChecker
         => _symbolTable.Lookup(name) is TypeSymbol candidate && IsDeclaredBy(candidate, typeDefinition)
             ? candidate
             : null;
-
-    /// <summary>
-    /// The checker's answer for a type definition with no symbol of its own
-    /// (<see cref="LookupTypeDefinitionSymbol"/>): DECLINE, silently. Every caller returns before writing
-    /// anything, so nothing is checked against a scope that is not the definition's (#2250), and no
-    /// diagnostic is reported here — the verdict has one owner per cause. A type definition outside the
-    /// module body or a type body is refused by <c>DeclarationPositionValidator</c> with SPY0708 (R-CS,
-    /// #2063; it replaced the "symbol for 'A' not found" SPY0202 this method used to report), and a
-    /// duplicate definition at a declaring position carries NameResolver's SPY0204. Should a position ever
-    /// slip past the validator, the definition reaches the emitter's SPY0510 arm — loud, never silent —
-    /// and <c>TypeDefinitionOwnSymbolMatrixTests</c> is the guard against that hole.
-    /// </summary>
-    private static void SkipUndeclaredTypeDefinition()
-    {
-    }
 
     /// <summary>
     /// Whether a method is static: marked <c>@static</c>, or its first parameter is not <c>self</c>.
@@ -1116,10 +1104,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var classSymbol = LookupTypeDefinitionSymbol(classDef, classDef.Name);
         if (classSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         CheckClassOrStructBody(classDef, classSymbol, classDef.Body);
 
@@ -1344,10 +1329,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var structSymbol = LookupTypeDefinitionSymbol(structDef, structDef.Name);
         if (structSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         CheckClassOrStructBody(structDef, structSymbol, structDef.Body);
     }
@@ -1359,10 +1341,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var interfaceSymbol = LookupTypeDefinitionSymbol(interfaceDef, interfaceDef.Name);
         if (interfaceSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody): its
         // aliases are registered, so a nested alias used bare inside the interface — `type Id = int`
@@ -1484,10 +1463,7 @@ internal partial class TypeChecker
         // duplicate (SPY0204, NameResolver) owns none, and its member values are not checked against a
         // scope that is not the enum's.
         if (LookupTypeDefinitionSymbol(enumDef, enumDef.Name) == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         // Type-check enum member values so their types are stored in SemanticInfo
         // for downstream validation by EnumRulesValidator
@@ -1507,10 +1483,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var unionSymbol = LookupTypeDefinitionSymbol(unionDef, unionDef.Name);
         if (unionSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody), so
         // 'self' and Self resolve to the union type. Its type parameter defaults are not validated
@@ -1593,10 +1566,7 @@ internal partial class TypeChecker
         // The symbol declared FOR this definition — never a builtin's or an enclosing type's (#2250).
         var delegateSymbol = LookupTypeDefinitionSymbol(delegateDef, delegateDef.Name);
         if (delegateSymbol == null)
-        {
-            SkipUndeclaredTypeDefinition();
             return;
-        }
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
