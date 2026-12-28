@@ -306,7 +306,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// A type checker's entry to its declared members (CheckClass, CheckStruct, CheckInterface, CheckUnion): already
+    /// A type checker's entry to its declared members (CheckClassOrStructBody, CheckInterface, CheckUnion): already
     /// resolved by the module's pre-pass for a type it holds a site for, else resolved here, once, in
     /// the body context the checker stands in. <paramref name="enclosing"/> is the type around a union,
     /// whose case fields resolve in that context.
@@ -381,7 +381,7 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The one entry into a type body, for its checker (<c>CheckClass</c>, <c>CheckStruct</c>,
+    /// The one entry into a type body, for its checker (<c>CheckClassOrStructBody</c>,
     /// <c>CheckInterface</c>, <c>CheckUnion</c>) and for D2's pre-pass (<see cref="EnterDeclarationContext"/>):
     /// its scope, its type parameters, the class context, then its aliases and nested types.
     /// <para>The context is set before an alias is registered: the alias's target judgement
