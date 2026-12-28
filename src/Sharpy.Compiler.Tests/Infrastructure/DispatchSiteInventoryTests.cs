@@ -425,7 +425,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.Expressions.Access.cs::TypeChecker.TryRefuseQualifiedBuiltinCase"] = "walker-default-contract",
         ["Semantic/TypeChecker.Expressions.Literals.cs::TypeChecker.CheckComprehensionClauses"] = "guarded-by:ComprehensionClauseDispatchTotalityTests",
         ["Semantic/TypeChecker.Statements.cs::ReassignmentFinder.TargetBindsName"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Semantic/TypeChecker.Statements.Patterns.cs::TypeChecker.CollectPatternBindingNames"] = "walker-default-contract",
         ["Semantic/TypeChecker.Utilities.cs::TypeChecker.GetAssignmentTargetDescription"] = "documented-by-design:Semantic/TypeChecker.Utilities.cs:GetAssignmentTargetDescription",
         ["Semantic/TypeChecker.Utilities.cs::TypeChecker.FirstInvalidAssignmentTarget"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
         // The SPY0225 message switch — a bare starred group takes python's wording, every other
