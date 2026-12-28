@@ -715,10 +715,10 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Validates the RHS of a classified collection-mutation augmented assignment against the
-    /// mutator's Python contract (#1682). Returns <c>true</c> when the RHS is accepted;
-    /// reports SPY0222 and returns <c>false</c> when it is not.
+    /// mutator's Python contract (#1682), reports SPY0222 when it does not fit, and records the
+    /// iterable projection of a source that needs one.
     /// </summary>
-    private bool ValidateCollectionMutationRhs(
+    private void ValidateCollectionMutationRhs(
         AugmentedCollectionAssignment.AugmentedMutation classified,
         Assignment assignment,
         SemanticType targetType,
@@ -726,151 +726,94 @@ internal partial class TypeChecker
     {
         var gt = (GenericType)targetType;
         if (gt.TypeArguments.Count == 0)
-            return true;
+            return;
 
+        void RefuseShape(string steer) => ReportUnsupportedBinaryOperator(assignment,
+            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType, messageSuffix: steer);
+
+        void RecordProjection(SemanticType? slot)
+        {
+            if (ClassifyIterableSource(assignment.Value, valueType, slot, StorePosition.Augmented, "iterable operand")
+                is { } projection)
+                _semanticInfo.SetIterableProjection(assignment.Value, projection);
+        }
+
+        var element = gt.TypeArguments[0];
         switch (classified.RhsShape)
         {
             case AugmentedCollectionAssignment.RhsShapeKind.IterableOfElement:
-                {
-                    var targetElement = gt.TypeArguments[0];
-                    var rhsElement = _typeInference.InferIterableElementType(valueType);
-                    if (rhsElement == null)
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: $" — '{classified.PythonName}' requires an iterable");
-                        return false;
-                    }
-                    // Variance-convertible, not merely assignable. `Extend` takes a covariant
-                    // `IEnumerable<T>`, so a Dog element reaches an Animal list (a reference
-                    // conversion, and it still runs) while an int8 element does NOT reach an int list —
-                    // .NET declares no variance over value types, and accepting it on assignability is
-                    // what sent `xs: list[int]; xs += list[int8]` to Roslyn as CS1503 behind SPY0908.
-                    // This is #1682's `dict |=` rule at the sibling arm, through the one predicate.
-                    if (!IsVarianceConvertible(rhsElement, targetElement))
-                    {
-                        AddError(
-                            $"Element type '{rhsElement.GetDisplayName()}' of the iterable is not assignable to "
-                            + $"'{targetElement.GetDisplayName()}'"
-                            + " — the mutator binds a covariant IEnumerable, so the element types must"
-                            + " match or be related by inheritance; build a new list instead",
-                            assignment.LineStart, assignment.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                            span: assignment.Span);
-                        return false;
-                    }
-                    if (ClassifyIterableSource(
-                            assignment.Value, valueType, targetElement,
-                            StorePosition.Augmented, "iterable operand")
-                        is { } projection)
-                        _semanticInfo.SetIterableProjection(assignment.Value, projection);
-                    return true;
-                }
+                var rhsElement = _typeInference.InferIterableElementType(valueType);
+                if (rhsElement == null)
+                    RefuseShape($" — '{classified.PythonName}' requires an iterable");
+                // Variance-convertible, not merely assignable. `Extend` takes a covariant
+                // `IEnumerable<T>`, so a Dog element reaches an Animal list (a reference
+                // conversion, and it still runs) while an int8 element does NOT reach an int list —
+                // .NET declares no variance over value types, and accepting it on assignability is
+                // what sent `xs: list[int]; xs += list[int8]` to Roslyn as CS1503 behind SPY0908.
+                // This is #1682's `dict |=` rule at the sibling arm, through the one predicate.
+                else if (!IsVarianceConvertible(rhsElement, element))
+                    AddError(
+                        $"Element type '{rhsElement.GetDisplayName()}' of the iterable is not assignable to "
+                        + $"'{element.GetDisplayName()}'"
+                        + " — the mutator binds a covariant IEnumerable, so the element types must"
+                        + " match or be related by inheritance; build a new list instead",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                else
+                    RecordProjection(element);
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.ExactInt:
-                {
-                    // `xs *= n` lowers to InPlaceRepeat(int), so the count is anything a C# `int`
-                    // parameter admits — an int8 count is an implicit widening, not a different shape.
-                    // Requiring the type to BE `int` refused `n: int8; xs *= n`, which ran before the
-                    // shape rule existed (#1682).
-                    if (!IsAssignable(valueType, SemanticType.Int))
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: " — list repetition requires an int count");
-                        return false;
-                    }
-                    return true;
-                }
+                // `xs *= n` lowers to InPlaceRepeat(int), so the count is anything a C# `int`
+                // parameter admits — an int8 count is an implicit widening, not a different shape.
+                // Requiring the type to BE `int` refused `n: int8; xs *= n`, which ran before the
+                // shape rule existed (#1682).
+                if (!IsAssignable(valueType, SemanticType.Int))
+                    RefuseShape(" — list repetition requires an int count");
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.SetLike:
-                {
-                    if (valueType is not GenericType { Name: "set" or "frozenset" })
-                    {
-                        ReportUnsupportedBinaryOperator(assignment,
-                            GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                            messageSuffix: $" — use s.{classified.PythonName}(xs) to update from any iterable");
-                        return false;
-                    }
-                    var targetElement = gt.TypeArguments[0];
-                    var rhsGt = (GenericType)valueType;
-                    // Same predicate as the list arm: the set mutators bind covariant sequence
-                    // interfaces, which .NET does not extend over value types (#1682's rule).
-                    if (rhsGt.TypeArguments.Count > 0
-                        && !IsVarianceConvertible(rhsGt.TypeArguments[0], targetElement))
-                    {
-                        AddError(
-                            $"Element type '{rhsGt.TypeArguments[0].GetDisplayName()}' is not assignable to "
-                            + $"set element type '{targetElement.GetDisplayName()}'",
-                            assignment.LineStart, assignment.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                            span: assignment.Span);
-                        return false;
-                    }
-                    return true;
-                }
+                // Same predicate as the list arm: the set mutators bind covariant sequence
+                // interfaces, which .NET does not extend over value types (#1682's rule).
+                if (valueType is not GenericType { Name: "set" or "frozenset" } setRhs)
+                    RefuseShape($" — use s.{classified.PythonName}(xs) to update from any iterable");
+                else if (setRhs.TypeArguments.Count > 0 && !IsVarianceConvertible(setRhs.TypeArguments[0], element))
+                    AddError(
+                        $"Element type '{setRhs.TypeArguments[0].GetDisplayName()}' is not assignable to "
+                        + $"set element type '{element.GetDisplayName()}'",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                break;
 
             case AugmentedCollectionAssignment.RhsShapeKind.MappingOrPairs:
+                var targetV = gt.TypeArguments.Count > 1 ? gt.TypeArguments[1] : SemanticType.Unknown;
+
+                if (valueType is GenericType { Name: "dict" } dictRhs && dictRhs.TypeArguments.Count >= 2)
                 {
-                    var targetK = gt.TypeArguments[0];
-                    var targetV = gt.TypeArguments.Count > 1 ? gt.TypeArguments[1] : SemanticType.Unknown;
-
-                    if (valueType is GenericType { Name: "dict" } dictRhs && dictRhs.TypeArguments.Count >= 2)
-                    {
-                        // EXACT type arguments, not assignable ones. `d |= e` lowers to
-                        // `Dict.Update(IReadOnlyDictionary<K, V>)`, and that interface is INVARIANT in
-                        // both parameters, so a `dict[str, Derived]` cannot bind to a
-                        // `dict[str, Base]`'s mutator however assignable the elements are. Accepting it
-                        // on element assignability is what produced CS1503 behind SPY0908 (#1682); the
-                        // refusal names invariance instead. `d.update(e)` is NOT the steer — it takes
-                        // the same invariant interface and is SPY0354 (measured), so the advice is a
-                        // per-item loop or an explicit copy.
-                        if (!dictRhs.TypeArguments[0].Equals(targetK)
-                            || !dictRhs.TypeArguments[1].Equals(targetV))
-                        {
-                            AddError(
-                                $"dict[{dictRhs.TypeArguments[0].GetDisplayName()}, {dictRhs.TypeArguments[1].GetDisplayName()}] "
-                                + $"is not assignable to dict[{targetK.GetDisplayName()}, {targetV.GetDisplayName()}]"
-                                + " — the merge binds an invariant IReadOnlyDictionary, so the key and"
-                                + " value types must match exactly; copy the entries in a loop instead",
-                                assignment.LineStart, assignment.ColumnStart,
-                                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                                span: assignment.Span);
-                            return false;
-                        }
-                        return true;
-                    }
-
-                    var elemType = _typeInference.InferIterableElementType(valueType);
-                    if (elemType is TupleType { ElementTypes.Count: 2 } pair)
-                    {
-                        if (!IsAssignable(pair.ElementTypes[0], targetK)
-                            || !IsAssignable(pair.ElementTypes[1], targetV))
-                        {
-                            AddError(
-                                $"Pair type ({pair.ElementTypes[0].GetDisplayName()}, {pair.ElementTypes[1].GetDisplayName()}) "
-                                + $"is not assignable to ({targetK.GetDisplayName()}, {targetV.GetDisplayName()})",
-                                assignment.LineStart, assignment.ColumnStart,
-                                code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                                span: assignment.Span);
-                            return false;
-                        }
-                        if (ClassifyIterableSource(
-                                assignment.Value, valueType, null,
-                                StorePosition.Augmented, "iterable operand")
-                            is { } projection)
-                            _semanticInfo.SetIterableProjection(assignment.Value, projection);
-                        return true;
-                    }
-
-                    ReportUnsupportedBinaryOperator(assignment,
-                        GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
-                        messageSuffix: " — dict |= requires a dict or an iterable of (key, value) pairs");
-                    return false;
+                    // EXACT type arguments, not assignable ones. `d |= e` lowers to
+                    // `Dict.Update(IReadOnlyDictionary<K, V>)`, and that interface is INVARIANT in
+                    // both parameters, so a `dict[str, Derived]` cannot bind to a
+                    // `dict[str, Base]`'s mutator however assignable the elements are. Accepting it
+                    // on element assignability is what produced CS1503 behind SPY0908 (#1682); the
+                    // refusal names invariance instead. `d.update(e)` is NOT the steer — it takes
+                    // the same invariant interface and is SPY0354 (measured), so the advice is a
+                    // per-item loop or an explicit copy.
+                    if (!dictRhs.TypeArguments[0].Equals(element) || !dictRhs.TypeArguments[1].Equals(targetV))
+                        AddError(
+                            $"dict[{dictRhs.TypeArguments[0].GetDisplayName()}, {dictRhs.TypeArguments[1].GetDisplayName()}] "
+                            + $"is not assignable to dict[{element.GetDisplayName()}, {targetV.GetDisplayName()}]"
+                            + " — the merge binds an invariant IReadOnlyDictionary, so the key and"
+                            + " value types must match exactly; copy the entries in a loop instead",
+                            assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
                 }
-
-            default:
-                return false;
+                else if (_typeInference.InferIterableElementType(valueType) is not TupleType { ElementTypes.Count: 2 } pair)
+                    RefuseShape(" — dict |= requires a dict or an iterable of (key, value) pairs");
+                else if (!IsAssignable(pair.ElementTypes[0], element) || !IsAssignable(pair.ElementTypes[1], targetV))
+                    AddError(
+                        $"Pair type ({pair.ElementTypes[0].GetDisplayName()}, {pair.ElementTypes[1].GetDisplayName()}) "
+                        + $"is not assignable to ({element.GetDisplayName()}, {targetV.GetDisplayName()})",
+                        assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                else
+                    RecordProjection(null);
+                break;
         }
     }
 
