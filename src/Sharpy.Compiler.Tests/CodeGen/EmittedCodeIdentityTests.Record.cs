@@ -4,6 +4,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Sharpy.Compiler.CodeGen;
 using Sharpy.Compiler.Project;
 using Sharpy.TestInfrastructure.Integration;
@@ -19,6 +20,7 @@ public partial class EmittedCodeIdentityTests
     private const string InputsDirectory = "inputs";
     private const string CompareFile = "compare.txt";
     private const string SummaryFile = "summary.txt";
+    private const string TimesFile = "times.txt";
     private const string FactsDirectory = "facts";
     private const string ClrSymbolsFile = "clr-symbols.txt";
     private const string CodeGenPrefix = "CodeGen/";
@@ -30,9 +32,12 @@ public partial class EmittedCodeIdentityTests
 
     /// <summary>
     /// One input of a record; its text is the file <c>inputs/&lt;id&gt;.txt</c>, and <paramref name="Facts"/> the digest
-    /// that names its facts, a file they share with every input that left the same.
+    /// that names its facts, a file they share with every input that left the same. <paramref name="Unanswered"/>: it had
+    /// no outcome within its limit; <paramref name="NeverFinishes"/>: which was stated beforehand.
     /// </summary>
-    private sealed record Recorded(string Group, string? Probe, int Units, string Hash, IReadOnlyList<string> Failures, string? Facts = null, int Errors = 0);
+    private sealed record Recorded(string Group, string? Probe, int Units, string Hash, IReadOnlyList<string> Failures, string? Facts = null, int Errors = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Unanswered = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool NeverFinishes = false);
 
     /// <summary>
     /// A record: a directory with this manifest and one text file per input, so that <c>diff -r</c> reads two of them.
@@ -41,10 +46,10 @@ public partial class EmittedCodeIdentityTests
         string Scope, string Assembly, SortedDictionary<string, string> Sources, IReadOnlyList<string> Surface, IReadOnlyList<string> Seen,
         SortedDictionary<string, Recorded> Inputs)
     {
-        [System.Text.Json.Serialization.JsonIgnore]
+        [JsonIgnore]
         public string Directory { get; init; } = "";
 
-        [System.Text.Json.Serialization.JsonIgnore]
+        [JsonIgnore]
         public int ProbeCount => Inputs.Values.Select(i => i.Probe).OfType<string>().Distinct(StringComparer.Ordinal).Count();
 
         /// <summary>Which record this is: where it lies, and digests of its compiler and of that one's covered sources.</summary>
@@ -128,6 +133,13 @@ public partial class EmittedCodeIdentityTests
                 problems.Add($"{side}: the record is {Scope}, and only a full one can be compared");
             return problems;
         }
+
+        /// <summary>
+        /// What disqualifies this record as a base: an input without an answer must be stated to have none, lest a slow
+        /// machine take it out of the contract, and the statement must be true.
+        /// </summary>
+        public IEnumerable<string> AnswerProblems(string side) => Inputs.Where(i => i.Value.Unanswered != i.Value.NeverFinishes)
+            .Select(i => $"{side}: {i.Key}: " + (i.Value.Unanswered ? "no answer within the limit" : "it answered, and it is stated never to finish"));
 
         /// <summary>One source of each covered directory: a list without it was not read from the compiler.</summary>
         public static readonly string[] SourceControls =

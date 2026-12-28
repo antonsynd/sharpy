@@ -6,7 +6,8 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 public partial class EmittedCodeIdentityTests
 {
     private sealed record Comparison(
-        EmitRecord Base, EmitRecord New, IReadOnlyList<string> Problems, IReadOnlyList<string> Missing, IReadOnlyList<string> Differing)
+        EmitRecord Base, EmitRecord New, IReadOnlyList<string> Problems, IReadOnlyList<string> Missing, IReadOnlyList<string> Differing,
+        IReadOnlyList<string> Unanswered)
     {
         public bool IsIdentical => Problems.Count + Missing.Count + Differing.Count == 0;
 
@@ -22,7 +23,7 @@ public partial class EmittedCodeIdentityTests
         public string FullReport() => string.Join('\n',
             [
                 Summary, .. Sides, .. ChannelCounts(),
-                .. Problems.Select(p => $"problem {p}"), .. Missing.Select(m => $"missing {m}"),
+                .. Problems.Select(p => $"problem {p}"), .. Missing.Select(m => $"missing {m}"), .. Unanswered.Select(u => $"unanswered {u}"),
                 .. Differing.Zip(_channels.Value, (id, channels) => $"differs {id} [{string.Join("; ", channels)}]"), "",
                 .. Differing.Take(40).Select(Difference),
             ]);
@@ -54,15 +55,24 @@ public partial class EmittedCodeIdentityTests
     {
         var problems = baseline.Problems("base", requireFull: !partial).Concat(current.Problems("new", requireFull: !partial))
             .Concat(baseline.Scope == current.Scope || !partial ? [] : [$"the base is {baseline.Scope} and the new record {current.Scope}"])
+            .Concat(baseline.AnswerProblems("base"))
             .Concat(CompilerProblems(baseline, current, sameCompiler))
             .Concat(baseline.Surface.Except(current.Surface, StringComparer.Ordinal).Select(m => $"public surface: lost {m}"))
             .Concat(current.Surface.Except(baseline.Surface, StringComparer.Ordinal).Select(m => $"public surface: gained {m}")).ToList();
         var missing = baseline.Inputs.Keys.Except(current.Inputs.Keys, StringComparer.Ordinal).Select(i => $"in new: {i}")
             .Concat(current.Inputs.Keys.Except(baseline.Inputs.Keys, StringComparer.Ordinal).Select(i => $"in base: {i}")).ToList();
-        var differing = baseline.Inputs.Where(i => current.Inputs.TryGetValue(i.Key, out var other) && other.Hash != i.Value.Hash)
+        var both = baseline.Inputs.Where(i => current.Inputs.ContainsKey(i.Key)).ToList();
+        var differing = both.Where(i => !i.Value.Unanswered && current.Inputs[i.Key] is var other && (other.Unanswered || other.Hash != i.Value.Hash))
             .Select(i => i.Key).ToList();
-        return new Comparison(baseline, current, problems, missing, differing);
+        problems.AddRange(differing.Where(id => current.Inputs[id].Unanswered).Select(id => $"new: {id}: no answer within the limit, and the base answered"));
+        // Outside the contract: what the new compiler makes of a program on which the base never finishes is listed only.
+        var unanswered = both.Where(i => i.Value.Unanswered)
+            .Select(i => i.Key + (current.Inputs[i.Key].Unanswered ? "" : ", and the new compiler answers " + FirstReport(current.TextOf(i.Key)))).ToList();
+        return new Comparison(baseline, current, problems, missing, differing, unanswered);
     }
+
+    private static string FirstReport(string text) =>
+        text.Split('\n').FirstOrDefault(l => l.StartsWith("  ", StringComparison.Ordinal))?.Trim() ?? "without a report";
 
     private static IEnumerable<string> CompilerProblems(EmitRecord baseline, EmitRecord current, bool sameCompiler)
     {

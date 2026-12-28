@@ -83,6 +83,12 @@ public partial class EmittedCodeIdentityTests
 
         /// <summary>Units may come from the cache of an earlier build, so the emitter may see fewer than come out.</summary>
         public bool MayReuse { get; init; }
+
+        /// <summary>
+        /// The base compiler never finishes on this program, which puts it outside the contract: it is listed and not
+        /// compared. An answer of the base makes the statement a problem.
+        /// </summary>
+        public bool NeverFinishes { get; init; }
     }
 
     private static List<Input> SelectInputs(Settings settings)
