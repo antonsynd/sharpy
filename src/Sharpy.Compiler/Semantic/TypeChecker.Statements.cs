@@ -1702,8 +1702,7 @@ internal partial class TypeChecker
 
     /// <summary>
     /// AST walker that sets <see cref="Found"/> when it encounters any rebinding of a target name.
-    /// Relies on <see cref="AstVisitor"/> for full recursive descent; only the binding forms are
-    /// overridden.
+    /// Relies on <see cref="AstVisitor"/> for full recursive descent and asks every node on the way.
     /// </summary>
     private sealed class ReassignmentFinder : AstVisitor
     {
@@ -1712,6 +1711,23 @@ internal partial class TypeChecker
         public ReassignmentFinder(string name) => _name = name;
 
         public bool Found { get; private set; }
+
+        public override void Visit(Node node)
+        {
+            Found |= Rebinds(node);
+            base.Visit(node);
+        }
+
+        private bool Rebinds(Node node)
+            => (node is Assignment assignment && TargetBindsName(assignment.Target, _name))
+                || (node is VariableDeclaration declaration && declaration.Name == _name)
+                || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
+                || (node is WithStatement block && WithBindsName(block))
+                || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == _name))
+                || (node is WalrusExpression walrus && walrus.Target == _name);
+
+        private bool WithBindsName(WithStatement block)
+            => block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
 
         private static bool TargetBindsName(Expression target, string name)
         {
@@ -1727,48 +1743,6 @@ internal partial class TypeChecker
                 default:
                     return false;
             }
-        }
-
-        public override void VisitAssignment(Assignment node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitAssignment(node);
-        }
-
-        public override void VisitVariableDeclaration(VariableDeclaration node)
-        {
-            if (node.Name == _name)
-                Found = true;
-            base.VisitVariableDeclaration(node);
-        }
-
-        public override void VisitForStatement(ForStatement node)
-        {
-            if (TargetBindsName(node.Target, _name))
-                Found = true;
-            base.VisitForStatement(node);
-        }
-
-        public override void VisitWithStatement(WithStatement node)
-        {
-            if (node.Items.Any(item => item.Target is Identifier id && id.Name == _name))
-                Found = true;
-            base.VisitWithStatement(node);
-        }
-
-        public override void VisitTryStatement(TryStatement node)
-        {
-            if (node.Handlers.Any(handler => handler.Name == _name))
-                Found = true;
-            base.VisitTryStatement(node);
-        }
-
-        public override void VisitWalrusExpression(WalrusExpression node)
-        {
-            if (node.Target == _name)
-                Found = true;
-            base.VisitWalrusExpression(node);
         }
     }
 
