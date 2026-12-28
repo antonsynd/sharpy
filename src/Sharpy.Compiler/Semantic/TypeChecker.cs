@@ -1043,22 +1043,15 @@ internal partial class TypeChecker
                         // source spelling, not the desugaring.
                         var isPlaceholderPartial = lambdaStmt.Parameters.Length > 0
                             && lambdaStmt.Parameters[0].Name.StartsWith("__placeholder_", StringComparison.Ordinal);
-                        AddError(
+                        RefuseExpressionStatement(exprStmt,
                             isPlaceholderPartial
                                 ? "a '_' placeholder partial application cannot be an expression statement; its result is a function: call it or bind it to a name"
-                                : "a lambda cannot be an expression statement; call it or bind it to a name",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                                : "a lambda cannot be an expression statement; call it or bind it to a name");
                         break;
                     }
                     if (exprType is ModuleType)
                     {
-                        AddError(
-                            "a module reference cannot be an expression statement",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                        RefuseExpressionStatement(exprStmt, "a module reference cannot be an expression statement");
                         break;
                     }
                     // `...` types as Void but never reaches the discard: the emitter lowers an
@@ -1067,37 +1060,19 @@ internal partial class TypeChecker
                     if (exprType is VoidType
                         && unwrapped is not (FunctionCall or Parser.Ast.AwaitExpression or NoneLiteral or EllipsisLiteral))
                     {
-                        AddError(
-                            "expression statement of type 'None' must be a call; write the branch as an if statement",
-                            exprStmt.LineStart, exprStmt.ColumnStart,
-                            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
-                            span: exprStmt.Expression.Span);
+                        RefuseExpressionStatement(exprStmt,
+                            "expression statement of type 'None' must be a call; write the branch as an if statement");
                         break;
                     }
 
-                    if (unwrapped is NoneLiteral)
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.ElideNoneLiteral));
-                    }
-                    else if (exprType is FunctionType
+                    var isMethodGroup = exprType is FunctionType
                         && (unwrapped is MemberAccess
-                            || (unwrapped is Identifier id
-                                && _semanticInfo.GetIdentifierSymbol(id) is FunctionSymbol)))
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.ElideMethodGroupStatement));
-                    }
-                    else if (unwrapped is FunctionCall or Parser.Ast.AwaitExpression)
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.PlainStatement));
-                    }
-                    else
-                    {
-                        _semanticInfo.SetStatementLowering(exprStmt,
-                            new StatementLowering(StatementLoweringKind.Discard));
-                    }
+                            || (unwrapped is Identifier id && _semanticInfo.GetIdentifierSymbol(id) is FunctionSymbol));
+                    _semanticInfo.SetStatementLowering(exprStmt, new StatementLowering(
+                        unwrapped is NoneLiteral ? StatementLoweringKind.ElideNoneLiteral
+                        : isMethodGroup ? StatementLoweringKind.ElideMethodGroupStatement
+                        : unwrapped is FunctionCall or Parser.Ast.AwaitExpression ? StatementLoweringKind.PlainStatement
+                        : StatementLoweringKind.Discard));
                     break;
                 }
 
@@ -1194,4 +1169,10 @@ internal partial class TypeChecker
                 break;
         }
     }
+
+    /// <summary>Reports an expression statement C# cannot discard (SPY0603) at the statement, over its expression.</summary>
+    private void RefuseExpressionStatement(ExpressionStatement statement, string message)
+        => AddError(message, statement.LineStart, statement.ColumnStart,
+            code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
+            span: statement.Expression.Span);
 }
