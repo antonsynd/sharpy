@@ -250,14 +250,6 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateModuleMembers"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateParametrizeMemberDataProperties"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateStatement"] = "refusal-net:FileBasedIntegrationTests",
-        // The operand pair of a reported node (#1699, 94e87ff99; moved out of OperandSpellings in
-        // 414009c45 so the #1819 augmented-store arm reads the same switch): a switch over the
-        // reported node's shape (binary operation / augmented assignment) that names the two
-        // operands. OperandSpellings (the cast steer) and OperandValueNode (the `or`/`and` steer)
-        // both read it; the NarrowWidthArithmeticMatrixTests refused cells assert the cast-steer
-        // text for both shapes (mutation B-M9, steer returns null, reddens them) and the
-        // LogicalResultSteerMatrixTests augmented cells assert the value-node route.
-        ["Semantic/TypeChecker.Expressions.Operators.cs::TypeChecker.OperandNodes"] = "refusal-net:NarrowWidthArithmeticMatrixTests",
         // plan-775c50 D7 (SPY0389): a ref/out/in operand is refused by the symbol it resolves to, on a
         // bare name or a qualified one; every other operand (a local, a parameter, an element) is no
         // refused kind, and the message names it as "the operand". The generated Operand cells refuse
