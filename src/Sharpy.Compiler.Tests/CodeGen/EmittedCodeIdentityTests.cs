@@ -60,7 +60,11 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// (a regular expression over input names): a partial record, for coverage or a new probe. <c>_BASE</c>: compare the new
 /// record with that one. <c>_COMPARE</c> (<c>base|new</c>): compare two existing records. <c>_AA</c>: the two records
 /// come from one compiler on purpose. <c>_PARTIAL</c>: two partial records of one scope may be compared, which proves
-/// nothing. <c>_JOBS</c>: parallelism.</para>
+/// nothing. <c>_JOBS</c>: parallelism. <c>_SECONDS</c>: the time limit of an input (300; three times that for the
+/// <c>.spyproj</c> corpora). An input without an answer by then is red, unless it is stated never to finish at the base
+/// (<see cref="Input.NeverFinishes"/>): that one is listed as <c>unanswered</c> and not compared. Where the base answers
+/// and the new compiler does not, the input differs and is a problem besides. <c>times.txt</c> beside the summary holds
+/// what each input took.</para>
 /// </summary>
 public partial class EmittedCodeIdentityTests
 {
@@ -77,6 +81,8 @@ public partial class EmittedCodeIdentityTests
 
         var record = RecordTo(directory, settings);
         var problems = record.Problems("record", requireFull: false);
+        if (settings.Base is null)
+            problems.AddRange(record.AnswerProblems("record")); // with a base, the comparison says what an answer means
         if (settings.Base is { } baseline)
             Report(Compare(EmitRecord.Load(baseline), record, settings.SameCompiler, settings.AllowsPartial), directory);
         else
@@ -117,16 +123,22 @@ public partial class EmittedCodeIdentityTests
         var clock = Stopwatch.StartNew();
         var writer = new RecordWriter(directory);
         using var workspace = new Workspace(directory);
-        var inputs = SelectInputs(settings);
+        var (sideBySide, alone) = InRunOrder(SelectInputs(settings));
+        var times = new ConcurrentBag<(string, TimeSpan)>();
+        void RunOne(Input input)
+        {
+            var started = Stopwatch.GetTimestamp();
+            writer.Add(input.Id, RunInput(input, workspace, settings.Limit));
+            times.Add((input.Id, Stopwatch.GetElapsedTime(started)));
+        }
 
-        // One slow project must not be the last to start, so the projects lead and nothing is chunked.
         Parallel.ForEach(
-            Partitioner.Create(
-                inputs.OrderByDescending(i => i.IsLarge), EnumerablePartitionerOptions.NoBuffering),
-            new ParallelOptions { MaxDegreeOfParallelism = settings.Jobs },
-            input => writer.Add(input.Id, RunInput(input, workspace)));
+            Partitioner.Create(sideBySide, EnumerablePartitionerOptions.NoBuffering), // nothing is chunked
+            new ParallelOptions { MaxDegreeOfParallelism = settings.Jobs }, RunOne);
+        alone.ForEach(RunOne);
 
         var record = writer.Complete(settings.Scope);
+        WriteTimes(directory, times);
         Console.WriteLine($"recorded {record.Inputs.Count} inputs in {clock.Elapsed.TotalSeconds:F1} s with {settings.Jobs} jobs");
         return record;
     }
@@ -153,13 +165,14 @@ public partial class EmittedCodeIdentityTests
 
     private static string Summary(EmitRecord record, string differing, string missing, string problems) =>
         $"EMIT-IDENTITY inputs={record.Inputs.Count} units={record.Inputs.Values.Sum(i => i.Units)} "
-        + $"probes={record.ProbeCount} differing={differing} missing={missing} problems={problems}";
+        + $"probes={record.ProbeCount} differing={differing} missing={missing} problems={problems} "
+        + $"unanswered={record.Inputs.Values.Count(i => i.Unanswered)}";
 
     /// <summary>What the environment asks for. A variable that would be ignored is an error, not a silent no-op.</summary>
     private sealed record Settings
     {
         private const string Prefix = "SHARPY_EMIT_IDENTITY_";
-        private static readonly string[] Names = ["OUT", "LEGS", "PROBES", "FILTER", "BASE", "COMPARE", "AA", "PARTIAL", "JOBS"];
+        private static readonly string[] Names = ["OUT", "LEGS", "PROBES", "FILTER", "BASE", "COMPARE", "AA", "PARTIAL", "JOBS", "SECONDS"];
 
         public string? Out { get; private init; }
         public string? Base { get; private init; }
@@ -174,6 +187,9 @@ public partial class EmittedCodeIdentityTests
         public IReadOnlyList<string>? Legs { get; private init; }
         public IReadOnlyList<string>? Probes { get; private init; }
         public int Jobs { get; private init; }
+
+        /// <summary>What an input may take instead of <see cref="DefaultLimit"/>.</summary>
+        public TimeSpan? Limit { get; private init; }
 
         public string Scope => IsPartial(Legs, Probes, Filter)
             ? $"partial legs={string.Join(',', Legs ?? [])} probes={string.Join(',', Probes ?? [])}{(Filter is null ? "" : $" filter={Filter}")}"
@@ -212,8 +228,8 @@ public partial class EmittedCodeIdentityTests
 
             var (output, baseline, compare) = (Value("OUT"), Value("BASE"), Value("COMPARE"));
             var (legs, probes) = (List(Value("LEGS")), List(Value("PROBES")));
-            Refuse(output is null && (baseline ?? Value("LEGS") ?? Value("PROBES") ?? Value("FILTER") ?? Value("JOBS")) is not null,
-                "BASE, _LEGS, _PROBES, _FILTER and _JOBS need _OUT: without it nothing is recorded");
+            Refuse(output is null && (baseline ?? Value("LEGS") ?? Value("PROBES") ?? Value("FILTER") ?? Value("JOBS") ?? Value("SECONDS")) is not null,
+                "BASE, _LEGS, _PROBES, _FILTER, _JOBS and _SECONDS need _OUT: without it nothing is recorded");
             Refuse(Value("PARTIAL") is not (null or "0" or "1"), "PARTIAL is 1 or unset");
             var partial = Value("PARTIAL") == "1";
             Refuse(partial && baseline is null && compare is null, "PARTIAL has nothing to compare: set _BASE or _COMPARE");
@@ -233,6 +249,8 @@ public partial class EmittedCodeIdentityTests
                 "COMPARE names one record twice: only _AA=1 can mean that");
             var jobs = System.Environment.ProcessorCount;
             Refuse(Value("JOBS") is { } j && !(int.TryParse(j, out jobs) && jobs > 0), "JOBS is a positive number");
+            var seconds = 0;
+            Refuse(Value("SECONDS") is { } s && !(int.TryParse(s, out seconds) && seconds > 0), "SECONDS is a positive number");
 
             return new Settings
             {
@@ -245,6 +263,7 @@ public partial class EmittedCodeIdentityTests
                 Legs = legs,
                 Probes = probes,
                 Jobs = jobs,
+                Limit = seconds > 0 ? TimeSpan.FromSeconds(seconds) : null,
             };
         }
 
