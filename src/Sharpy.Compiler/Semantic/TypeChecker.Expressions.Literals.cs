@@ -592,21 +592,10 @@ internal partial class TypeChecker
         if (forClause.Target is Identifier id)
         {
             // Simple variable: for x in iterable
-            var loopVarSymbol = new VariableSymbol
-            {
-                Name = id.Name,
-                Kind = SymbolKind.Variable,
-                Type = elemType,
-                AccessLevel = AccessLevel.Public,
-                // The escape travels to the symbol, as it does for a statement for-target: a
-                // comprehension binding spelled `` `int` `` must not answer a bare `int` in the
-                // element expression, which silently ran the loop variable instead (#1326).
-                IsNameBacktickEscaped = id.IsNameBacktickEscaped,
-                DeclarationLine = id.LineStart,
-                DeclarationColumn = id.ColumnStart,
-                NameDeclarationLine = id.LineStart,
-                NameDeclarationColumn = id.ColumnStart
-            };
+            // The escape travels to the symbol, as it does for a statement for-target: a
+            // comprehension binding spelled `` `int` `` must not answer a bare `int` in the
+            // element expression, which silently ran the loop variable instead (#1326).
+            var loopVarSymbol = NewCapture(id, elemType, id.IsNameBacktickEscaped);
             _symbolTable.Define(loopVarSymbol);
             _semanticInfo.SetIdentifierSymbol(id, loopVarSymbol);
             _semanticInfo.SetTargetBinding(id, new TargetBinding(TargetBindingKind.Declares));
