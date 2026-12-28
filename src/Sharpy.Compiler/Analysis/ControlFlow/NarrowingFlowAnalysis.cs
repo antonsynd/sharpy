@@ -94,14 +94,14 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
 
 /// <summary>
 /// Pure structural recogniser that maps a branch condition to the set of narrowing facts that
-/// hold on one of its branches. Shared by the dataflow engine here and (later) by the TypeChecker,
+/// hold on one of its branches. Shared by the dataflow engine here and by the TypeChecker,
 /// so both agree on which condition shapes narrow which keys.
 /// </summary>
 /// <remarks>
-/// This mirrors the recursive structure of the TypeChecker's existing <c>ExtractNarrowedTypes</c>
-/// (parentheses, <c>not</c>, <c>and</c>/<c>or</c> De Morgan, <c>is</c>/<c>is not None</c>,
-/// <c>isinstance</c>) but yields <em>symbolic</em> facts instead of resolved types. It carries no
-/// semantic state, so it can run before type checking.
+/// Handles parentheses, <c>not</c>, <c>and</c>/<c>or</c> (De Morgan), <c>is</c>/<c>is not None</c> and
+/// <c>isinstance</c>, and yields <em>symbolic</em> facts, which the TypeChecker's
+/// <c>ExtractNarrowedTypes</c> resolves to types. It carries no semantic state, so it can run before
+/// type checking.
 /// </remarks>
 internal static class NarrowingConditionInterpreter
 {
@@ -148,9 +148,9 @@ internal static class NarrowingConditionInterpreter
 
     /// <summary>
     /// Recognises the narrowing facts from a single <em>leaf</em> condition (no boolean/parenthesis
-    /// composition): <c>x is not None</c> / <c>x is None</c> / <c>isinstance(x, T)</c>. Shared with the
-    /// TypeChecker's condition interpreter (which handles the composition and resolves the recognised
-    /// facts to concrete types + the emitter decision) so both agree on the leaf grammar (#1042).
+    /// composition): <c>x is not None</c> / <c>x is None</c> / <c>isinstance(x, T)</c>. The
+    /// leaf arm of <see cref="Recognize"/>, which both the dataflow engine and the TypeChecker read
+    /// (#1042).
     /// </summary>
     public static IEnumerable<NarrowingFact> RecognizeLeaf(
         Expression condition, bool onTrueBranch, Func<Expression, bool> denotesBuiltinsModule)
@@ -455,7 +455,7 @@ internal static class NarrowingFlowAnalysis
                 branchConditionFacts[subject] = Freeze(outSet);
 
             // Match EXPRESSION subjects evaluated within the block get the same treatment, so
-            // CheckMatchExpression can read the narrowing at the subject's evaluation point (#1502).
+            // CheckMatchSubject can read the narrowing at the subject's evaluation point (#1502).
             foreach (var exprSubject in block.MatchExpressionSubjects)
                 branchConditionFacts[exprSubject] = Freeze(outSet);
         }
