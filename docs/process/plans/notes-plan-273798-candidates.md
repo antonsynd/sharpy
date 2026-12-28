@@ -54,7 +54,7 @@ Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the f
 
 ## Census edits
 
-Every edit of a test or census file by the 92 commits, read from the diffs; ten files. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 93e125e19. Nothing else outside `src/Sharpy.Compiler/` changes, and no merge of the lanes adds a line there. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words, on record for slice 2 (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8097697701): "My 2026-12-23 rulings on census edits, D3 (a) to (f), apply to this slice too. Anything beyond them is a question for me." This slice was planned under the same rule; a comment that records it for this slice is still to be linked.
+Every edit of a test or census file by the 92 commits, read from the diffs; ten files. Paths are below `src/Sharpy.Compiler.Tests/`, lines @ 93e125e19. Nothing else outside `src/Sharpy.Compiler/` changes, and no merge of the lanes adds a line there. Read against the text of D3 in `docs/process/plans/plan-fc5ee1.md` and the owner's words, on record for slice 2 (https://github.com/antonsynd/sharpy/pull/2977#issuecomment-8097697701): "My 2026-12-23 rulings on census edits, D3 (a) to (f), apply to this slice too. Anything beyond them is a question for me." The same words, and the ruling on stale comments, are on record for this slice: https://github.com/antonsynd/sharpy/pull/2996#issuecomment-8152596401.
 
 **No edit goes beyond (a) to (f), so there is no question here.** (e) is not used. No count rises, and no assertion but for its count, no theory case, scan root, scan pattern, `.expected*` or fixture file changes. The weakest reading is marked in the table (P2.5, the block comment).
 
