@@ -19,14 +19,12 @@ internal partial class TypeChecker
     private SemanticType? TryInferEmptyCollectionType(
         string collectionName, int expectedArgCount, Expression node, string errorHint)
     {
-        if (_expectedType is GenericType expected
-            && expected.Name == collectionName
-            && expected.TypeArguments.Count == expectedArgCount)
+        if (ExpectedElementTypes(collectionName, expectedArgCount) is { } expected)
         {
             return new GenericType
             {
                 Name = collectionName,
-                TypeArguments = expected.TypeArguments.ToList()
+                TypeArguments = expected.ToList()
             };
         }
 
@@ -64,9 +62,7 @@ internal partial class TypeChecker
                 name, 1, literal, list != null ? "x: list[int] = []" : "s: set[int] = set()") ?? SemanticType.Unknown;
         }
 
-        SemanticType? elementExpectation = null;
-        if (_expectedType is GenericType { TypeArguments.Count: 1 } expected && expected.Name == name)
-            elementExpectation = expected.TypeArguments[0];
+        var elementExpectation = ExpectedElementTypes(name, 1)?[0];
 
         var operands = new List<(Expression? Node, SemanticType Type)>();
         foreach (var elem in elements)
@@ -109,13 +105,7 @@ internal partial class TypeChecker
                 BuiltinNames.Dict, 2, dict, "d: dict[str, int] = {}") ?? SemanticType.Unknown;
         }
 
-        SemanticType? keyExpectation = null;
-        SemanticType? valueExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.Dict, TypeArguments.Count: 2 } expectedDict)
-        {
-            keyExpectation = expectedDict.TypeArguments[0];
-            valueExpectation = expectedDict.TypeArguments[1];
-        }
+        var expectations = ExpectedElementTypes(BuiltinNames.Dict, 2);
 
         var keys = new List<(Expression? Node, SemanticType Type)>();
         var values = new List<(Expression? Node, SemanticType Type)>();
@@ -133,21 +123,21 @@ internal partial class TypeChecker
             }
             else
             {
-                using (EnterStore(StorePosition.CollectionElement, keyExpectation ?? SemanticType.Unknown, entry.Key))
+                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, entry.Key))
                     keys.Add((entry.Key, CheckExpression(entry.Key)));
-                using (EnterStore(StorePosition.CollectionElement, valueExpectation ?? SemanticType.Unknown, entry.Value))
+                using (EnterStore(StorePosition.CollectionElement, expectations?[1] ?? SemanticType.Unknown, entry.Value))
                     values.Add((entry.Value, CheckExpression(entry.Value)));
             }
         }
 
         var commonKeyType = JoinCollectionOperands(
-            keys, keyExpectation, dict, "dict key",
+            keys, expectations?[0], dict, "dict key",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'d: dict[object, V] = ...'",
                 NoneAnnotateSteer: "'d: dict[K | None, V] = ...' for a .NET-nullable key"));
 
         var commonValueType = JoinCollectionOperands(
-            values, valueExpectation, dict, "dict value",
+            values, expectations?[1], dict, "dict value",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'d: dict[K, object] = ...'",
                 NoneAnnotateSteer: "'d: dict[K, V | None] = ...' for .NET-nullable values, "
@@ -272,8 +262,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The element expectation a comprehension of kind <paramref name="collectionName"/> takes from
-    /// the enclosing context, or <c>null</c> when the context expects something else (or nothing).
+    /// The element types a collection of kind <paramref name="collectionName"/> takes from the
+    /// enclosing context, or <c>null</c> when the context expects something else (or nothing).
     ///
     /// <para>A comprehension is a collection literal whose elements are written once, so it obeys
     /// the SAME contextual-typing rule as <c>[…]</c>, <c>{…}</c> and <c>{k: v}</c> (#1671): when the
@@ -285,8 +275,7 @@ internal partial class TypeChecker
     /// scope's own expressions are checked and is captured here so the clause walk (whose iterables
     /// are not the comprehension's elements) cannot be typed by it.</para>
     /// </summary>
-    private IReadOnlyList<SemanticType>? ComprehensionElementExpectations(
-        string collectionName, int expectedArgCount)
+    private IReadOnlyList<SemanticType>? ExpectedElementTypes(string collectionName, int expectedArgCount)
     {
         return _expectedType is GenericType expected
             && expected.Name == collectionName
@@ -430,7 +419,7 @@ internal partial class TypeChecker
         var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
         var clauses = list != null ? list.Clauses : ((SetComprehension)comprehension).Clauses;
         var element = list != null ? list.Element : ((SetComprehension)comprehension).Element;
-        var expectation = ComprehensionElementExpectations(name, 1)?[0];
+        var expectation = ExpectedElementTypes(name, 1)?[0];
 
         if (list != null)
             _symbolTable.EnterScope("list-comprehension");
@@ -479,7 +468,7 @@ internal partial class TypeChecker
 
     private SemanticType CheckDictComprehension(DictComprehension dictComp)
     {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.Dict, 2);
+        var expectations = ExpectedElementTypes(BuiltinNames.Dict, 2);
 
         _symbolTable.EnterScope("dict-comprehension");
 
