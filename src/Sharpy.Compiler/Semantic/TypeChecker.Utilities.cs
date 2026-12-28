@@ -2231,15 +2231,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Checks if an expression is a valid assignment target — the universe authority for the
-    /// assignment-target dispatch family (<c>AssignmentTargetDispatchTotalityTests</c>).
-    /// Valid targets: Identifier, MemberAccess (attribute), IndexAccess, TupleLiteral (for unpacking),
-    /// StarExpression (inside a tuple). Invalid targets: FunctionCall, Literal, BinaryExpression, etc.
-    /// Targets arrive canonical from the parser (<see cref="AstHelper.CanonicalizeStoreTarget"/>),
-    /// so the only <c>Parenthesized</c> that can reach the default arm is the refused
-    /// <c>(*a)</c> shape (a Python SyntaxError) — do not add an unwrap here.
-    /// </summary>
-    /// <summary>
     /// The syntactic position an unpacking happens in. SPY0239 names it as a SUFFIX so every
     /// position reports one wording (plan-0667c5 Design Decision 5): before this there were two
     /// wordings per position — the `with` position had lost its suffix entirely, and the `for`
@@ -2285,14 +2276,14 @@ internal partial class TypeChecker
             + UnpackingPositionSuffix(position);
     }
 
-    private bool IsValidAssignmentTarget(Expression target)
-        => FirstInvalidAssignmentTarget(target) == null;
-
     /// <summary>
     /// The innermost sub-expression of <paramref name="target"/> that cannot be assigned to, or
-    /// <c>null</c> when the whole target is valid. One switch, so a shape cannot be valid to
-    /// <see cref="IsValidAssignmentTarget"/> and invalid here; SPY0225 names what this returns —
-    /// the offending element, not the group it sits in (#1841).
+    /// <c>null</c> when the whole target is valid — the universe authority for the assignment-target
+    /// dispatch family (<c>AssignmentTargetDispatchTotalityTests</c>). SPY0225 names what this
+    /// returns: the offending element, not the group it sits in (#1841).
+    /// Targets arrive canonical from the parser (<see cref="AstHelper.CanonicalizeStoreTarget"/>),
+    /// so the only <c>Parenthesized</c> that can reach the default arm is the refused
+    /// <c>(*a)</c> shape (a Python SyntaxError) — do not add an unwrap here.
     /// </summary>
     private Expression? FirstInvalidAssignmentTarget(Expression target)
     {
@@ -2333,7 +2324,7 @@ internal partial class TypeChecker
     /// Gets a human-readable description of an invalid assignment target for error messages.
     /// Message rendering only (documented-by-design): the default is a generic placeholder and
     /// no semantic decision keys on this switch — validity is decided by
-    /// <see cref="IsValidAssignmentTarget"/>, never here.
+    /// <see cref="FirstInvalidAssignmentTarget"/>, never here.
     /// </summary>
     private string GetAssignmentTargetDescription(Expression target)
     {
@@ -2352,24 +2343,9 @@ internal partial class TypeChecker
             UnaryOp => "expression result",
             ConditionalExpression => "conditional expression result",
             ComparisonChain => "comparison result",
-            // A store target's display kind survives canonicalization as IsListDisplay: the parser
-            // turns `[a, b]` into a TupleLiteral, so the ListLiteral arm above is unreachable from
-            // a target position and this is where a list display gets named (#1841, #1733).
-            TupleLiteral { IsListDisplay: true } => "list literal",
-            TupleLiteral => "tuple literal",
-            // The sole starred element of a group: `(*a) = xs` / `(*a), b = xs` are Python
-            // SyntaxErrors and the legal `(*a,) = xs` / `[*a] = xs` parse identically (#1845).
-            SpreadElement => "starred expression",
             _ => "expression"
         };
     }
-
-    /// <summary>
-    /// Extract element type from an iterable type.
-    /// Delegates to <see cref="TypeInferenceService.InferIterableElementType"/>.
-    /// </summary>
-    private SemanticType ExtractElementType(SemanticType iterType)
-        => _typeInference.InferIterableElementType(iterType) ?? SemanticType.Unknown;
 
     /// <summary>
     /// Check if a method name is a dunder method (starts and ends with __ and has content in between)
@@ -2779,15 +2755,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// <summary>
-    /// Gets the inheritance chain for a type, from most specific to least specific.
-    /// For UserDefinedType: [Type, BaseType, BaseType.BaseType, ..., object]
-    /// For primitives: [PrimitiveType, object]
-    /// </summary>
-    private List<SemanticType> GetTypeAncestorChain(SemanticType type)
-        => TypeHierarchyService.GetAncestorChain(type, SemanticBinding).ToList();
-
-    /// <summary>
     /// Marks an expression as error recovery in SemanticInfo, on the stated
     /// <paramref name="reason"/>, and increments the recovery counter. The counter enables
     /// transitive propagation: when a sub-expression is marked as error recovery, parent
@@ -2821,18 +2788,6 @@ internal partial class TypeChecker
                 $"Permissive recovery at {expr.LineStart}:{expr.ColumnStart} " +
                 $"({expr.GetType().Name}): {reason.Explanation}");
         }
-    }
-
-    /// <summary>
-    /// Sets an expression's type to UnknownType and marks it as error recovery in SemanticInfo, on
-    /// the stated <paramref name="reason"/>. Use this when the Unknown type is expected because a
-    /// user-facing diagnostic was emitted. This allows the invariant checker to distinguish
-    /// intentional error recovery from silent type inference failures (compiler bugs).
-    /// </summary>
-    private void SetErrorRecoveryType(Expression expr, ErrorRecoveryReason reason)
-    {
-        _semanticInfo.SetExpressionType(expr, SemanticType.Unknown);
-        MarkExpressionAsErrorRecovery(expr, reason);
     }
 
     /// <summary>
