@@ -164,7 +164,7 @@ internal static class AstHelper
     /// <para>The parser applies this ONCE, at every site that constructs a target
     /// (<c>ParseStoreTarget</c> and the assignment / annotated-declaration constructors in
     /// <c>ParseSimpleStatement</c>), so no downstream consumer — the checker's target authority
-    /// <c>IsValidAssignmentTarget</c>, definite assignment, narrowing-key collection, the naming and
+    /// <c>FirstInvalidAssignmentTarget</c>, definite assignment, narrowing-key collection, the naming and
     /// collision validators, the emitter's stores, the LSP binding walkers — can ever see a
     /// <see cref="Parenthesized"/> in a target position. A <c>Parenthesized</c> arm in any of those
     /// switches is dead code; <c>AssignmentTargetDispatchTotalityTests</c> pins their arm sets
@@ -175,7 +175,7 @@ internal static class AstHelper
     /// <em>expression</em> parser (an assignment's left side, a list display anywhere) and as a
     /// <see cref="StarExpression"/> when it was parsed by the store-target element parser (an
     /// unparenthesized <c>for</c>/assignment target list). Everything downstream — the target
-    /// authority <c>IsValidAssignmentTarget</c>, the one unpacking arity rule, the emitter's store
+    /// authority <c>FirstInvalidAssignmentTarget</c>, the one unpacking arity rule, the emitter's store
     /// path — keys on <c>StarExpression</c>, so the expression-parsed spellings silently carried an
     /// element no store path recognized: <c>(a, *rest) = t</c>, <c>[a, *rest] = t</c>,
     /// <c>[a, [b, *c]] = t</c> and <c>(a, *rest), b = t</c> were all SPY0225 while <c>a, *rest = t</c>
