@@ -431,23 +431,15 @@ internal partial class TypeChecker
     /// </summary>
     public SemanticContext CreateSemanticContext()
     {
-        SemanticContext context;
-
         // Prefer using CompilerServices if available
-        if (_services != null)
-        {
-            context = new SemanticContext(_services);
-        }
-        else
-        {
-            context = new SemanticContext(_symbolTable, _semanticInfo, _typeResolver, _logger);
-        }
+        var context = _services != null
+            ? new SemanticContext(_services)
+            : new SemanticContext(_symbolTable, _semanticInfo, _typeResolver, _logger);
 
         // Set entry point flag for module-level validation
         context.IsEntryPoint = _isEntryPoint;
         // Set file path for diagnostic location (if not already set by CompilerServices)
-        if (context.CurrentFilePath == null && _currentFilePath != null)
-            context.CurrentFilePath = _currentFilePath;
+        context.CurrentFilePath ??= _currentFilePath;
         // Thread SemanticBinding so validators can read from it
         context.SemanticBinding = SemanticBinding;
         // Share the inference service so validators resolve operators with identical rules
@@ -734,17 +726,13 @@ internal partial class TypeChecker
             foreach (var statement in module.Body)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                if (statement is Parser.Ast.VariableDeclaration { IsConst: true } constDecl
-                    && constDecl.InitialValue != null)
+                if (statement is Parser.Ast.VariableDeclaration { IsConst: true, InitialValue: { } initialValue } constDecl
+                    && _symbolTable.Lookup(constDecl.Name) is VariableSymbol
+                    { IsConstant: true, ConstantValue: null, FloatConstantValue: null } sym)
                 {
-                    var sym = _symbolTable.Lookup(constDecl.Name) as VariableSymbol;
-                    if (sym is { IsConstant: true, ConstantValue: null, FloatConstantValue: null })
-                    {
-                        var declaredType = _typeResolver.ResolveTypeAnnotation(constDecl.Type, AnnotationPosition.Value);
-                        TryFoldConstantValue(sym, declaredType, constDecl.InitialValue);
-                        if (sym.ConstantValue != null || sym.FloatConstantValue != null)
-                            foldedAny = true;
-                    }
+                    var declaredType = _typeResolver.ResolveTypeAnnotation(constDecl.Type, AnnotationPosition.Value);
+                    TryFoldConstantValue(sym, declaredType, initialValue);
+                    foldedAny |= sym.ConstantValue != null || sym.FloatConstantValue != null;
                 }
             }
         } while (foldedAny);
@@ -803,7 +791,6 @@ internal partial class TypeChecker
         // (see OperatorValidator.HasErrorAtPosition). This prevents duplicate reporting
         // where TypeChecker (SPY0222) and OperatorValidator (SPY0402) both flag the
         // same operator issue.
-        var diagnosticCountBeforeMerge = _diagnostics.GetAll().Count;
         var existingExact = new HashSet<(int?, int?, string)>(
             _diagnostics.GetAll().Select(e => (e.Line, e.Column, e.Message)));
         foreach (var diag in context.Diagnostics.GetAll())
