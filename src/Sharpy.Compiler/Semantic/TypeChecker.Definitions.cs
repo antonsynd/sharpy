@@ -176,26 +176,13 @@ internal partial class TypeChecker
             var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
             if (existingSymbol == null)
             {
-                var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-                {
-                    Name = p.Name,
-                    IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-                    Type = SemanticType.Unknown,
-                    HasDefault = p.DefaultValue != null,
-                    DefaultValue = p.DefaultValue,
-                    IsVariadic = p.IsVariadic,
-                    IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-                    IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-                    Modifier = p.Modifier
-                }).ToList();
-
                 var nestedFuncSymbol = new FunctionSymbol
                 {
                     Name = functionDef.Name,
                     Kind = SymbolKind.Function,
                     IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
                     AccessLevel = AccessLevel.Private,
-                    Parameters = parameters,
+                    Parameters = functionDef.Parameters.Select(p => DeclaredParameter(p, SemanticType.Unknown)).ToList(),
                     TypeParameters = functionDef.TypeParameters.ToList(),
                     DeclarationSpan = functionDef.Span,
                     DeclarationLine = functionDef.LineStart,
@@ -1438,38 +1425,8 @@ internal partial class TypeChecker
                     // By its annotation alone: an interface has no `__init__` rule (ResolveReturnType).
                     var returnType = ResolveReturnAnnotation(method.ReturnType);
 
-                    // Resolve parameter types
-                    var updatedParameters = new List<ParameterSymbol>();
-                    for (int i = 0; i < method.Parameters.Length; i++)
-                    {
-                        var param = method.Parameters[i];
-                        var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
-
-                        // Special handling for 'self' parameter
-                        if (i == 0 && param.Name == PythonNames.Self)
-                        {
-                            paramType = new UserDefinedType { Name = interfaceSymbol.Name, Symbol = interfaceSymbol };
-                        }
-                        else if (param.Type == null && param.Name != PythonNames.Self)
-                        {
-                            AddError($"Interface method parameter '{param.Name}' requires a type annotation",
-                                param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
-                                span: param.Span);
-                        }
-
-                        updatedParameters.Add(new ParameterSymbol
-                        {
-                            Name = param.Name,
-                            IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                            Type = paramType,
-                            HasDefault = param.DefaultValue != null,
-                            DefaultValue = param.DefaultValue,
-                            IsVariadic = param.IsVariadic,
-                            IsPositionalOnly = param.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                            IsKeywordOnly = param.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                            Modifier = param.Modifier
-                        });
-                    }
+                    var updatedParameters = ResolveSignatureParameters(
+                        method.Parameters, "Interface method", interfaceSymbol);
 
                     _typeResolver.SetIsStaticContext(false);
 
@@ -1672,34 +1629,8 @@ internal partial class TypeChecker
             if (invokeSymbol == null)
                 return;
 
-            // Resolve parameter types
-            var updatedParameters = new List<ParameterSymbol>();
-            for (int i = 0; i < delegateDef.Parameters.Length; i++)
-            {
-                var param = delegateDef.Parameters[i];
-                var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
-
-                if (param.Type == null)
-                {
-                    AddError($"Delegate parameter '{param.Name}' requires a type annotation",
-                        param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
-                        span: param.Span);
-                }
-
-                updatedParameters.Add(new ParameterSymbol
-                {
-                    Name = param.Name,
-                    IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-                    Type = paramType,
-                    HasDefault = param.DefaultValue != null,
-                    DefaultValue = param.DefaultValue,
-                    IsVariadic = param.IsVariadic,
-                    IsPositionalOnly = param.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                    IsKeywordOnly = param.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                    Modifier = param.Modifier
-                });
-            }
-
+            // The parameters before the return type, as an interface method's are not.
+            var updatedParameters = ResolveSignatureParameters(delegateDef.Parameters, "Delegate", receiver: null);
             var returnType = ResolveReturnAnnotation(delegateDef.ReturnType);
 
             // Update the Invoke method symbol with resolved types
@@ -1715,6 +1646,52 @@ internal partial class TypeChecker
             _symbolTable.ExitScope();
         }
     }
+
+    /// <summary>
+    /// The parameters of a signature that no body check types — an interface's method, a delegate — each annotation
+    /// resolved and a missing one refused. <paramref name="receiver"/> is the interface, whose method's <c>self</c>
+    /// needs no annotation; a delegate has no receiver.
+    /// </summary>
+    private List<ParameterSymbol> ResolveSignatureParameters(
+        ImmutableArray<Parameter> parameters, string owner, TypeSymbol? receiver)
+    {
+        var resolved = new List<ParameterSymbol>();
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            var param = parameters[i];
+            var paramType = _typeResolver.ResolveTypeAnnotation(param.Type, AnnotationPosition.Value);
+            var isSelf = receiver != null && param.Name == PythonNames.Self;
+
+            if (isSelf && i == 0)
+            {
+                paramType = new UserDefinedType { Name = receiver!.Name, Symbol = receiver };
+            }
+            else if (param.Type == null && !isSelf)
+            {
+                AddError($"{owner} parameter '{param.Name}' requires a type annotation",
+                    param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
+                    span: param.Span);
+            }
+
+            resolved.Add(DeclaredParameter(param, paramType));
+        }
+
+        return resolved;
+    }
+
+    /// <summary>The symbol of a declared parameter, with its type.</summary>
+    private static ParameterSymbol DeclaredParameter(Parameter param, SemanticType type) => new()
+    {
+        Name = param.Name,
+        IsNameBacktickEscaped = param.IsNameBacktickEscaped,
+        Type = type,
+        HasDefault = param.DefaultValue != null,
+        DefaultValue = param.DefaultValue,
+        IsVariadic = param.IsVariadic,
+        IsPositionalOnly = param.Kind == ParameterKind.PositionalOnly,
+        IsKeywordOnly = param.Kind == ParameterKind.KeywordOnly,
+        Modifier = param.Modifier
+    };
 
     /// <summary>
     /// Resolves event types from their type annotations in the AST.
