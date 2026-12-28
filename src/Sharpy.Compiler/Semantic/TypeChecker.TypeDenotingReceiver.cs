@@ -201,7 +201,7 @@ internal partial class TypeChecker
                 && definition.TypeParameters.Count == constructed.TypeArguments.Count)
             {
                 memberType = SubstituteTypeParameters(
-                    memberType, definition.TypeParameters, constructed.TypeArguments.ToList(),
+                    memberType, definition.TypeParameters, constructed.TypeArguments,
                     substituteNamedUserTypes: true);
             }
 
