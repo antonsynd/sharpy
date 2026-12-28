@@ -370,12 +370,11 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Utilities.cs:ClassifyTypeTestAnnotation"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:DenotesBuiltinsModule"] = (1, LookupOut.Module),
         ["TypeChecker.Utilities.cs:LookupBySpelling"] = (1, N6Consumer.Read),
-        ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (3, LookupOut.Decl),
+        ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (2, LookupOut.Decl),
         ["TypeChecker.Utilities.cs:ResolveEventOwner"] = (1, LookupOut.Event),
         ["TypeChecker.Utilities.cs:ResolveNarrowedOperandType"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Utilities.cs:TryGetClrType"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:TryReportNonVariableRedefinition"] = (2, N6Consumer.Store),
-        ["TypeChecker.Utilities.cs:TryResolveEventAccess"] = (1, LookupOut.Event),
         ["TypeChecker.cs"] = (2, LookupOut.Const),
         ["TypeInferenceService.cs"] = (3, LookupOut.Type),
         ["TypeNarrowingContext.cs"] = (1, LookupOut.Impl),
@@ -441,7 +440,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(296, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(294, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -455,8 +454,10 @@ public partial class NameResolutionDifferentialTests
             + "EXPR-24: 304 - 1 (TryExtractModulePath's base lookup, now ResolveModuleFromExpression's) = 303; "
             + "plan-607bbb B5.2: 303 - 1 (the operator validator's enum lookup, now TypeInferenceService.IsEnumType's) = 302; "
             + "plan-961087: 302 - 1 (the second lookup of a qualifier's type in CheckMemberAccessCore) = 301; "
-            + "plan-961087: 301 - 5 (Some/Ok/Err: the three constructors' lookups of a user's own name, now one) = 296");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(296);
+            + "plan-961087: 301 - 5 (Some/Ok/Err: the three constructors' lookups of a user's own name, now one) = 296; "
+            + "simplify-checker: 296 - 1 (TryResolveEventAccess's lookup of the receiver, now ResolveEventOwner's) = 295; "
+            + "295 - 1 (RegisterScopedTypeAlias's second lookup of the alias's own name) = 294");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(294);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
