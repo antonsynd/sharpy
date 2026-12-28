@@ -406,14 +406,9 @@ internal partial class TypeChecker
                 return null;
             if (member.IsStatic || member.IsConstant)
             {
-                AddError(DescribeInheritedMemberRefusal(reader, member, id),
-                    id.LineStart, id.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedVariable,
-                    span: id.Span);
-                MarkExpressionAsErrorRecovery(id,
-                    ErrorRecoveryReason.AlreadyReported(
-                        "an inherited member read by bare name outside a method (SPY0200, owner ruling R1 (b))"));
-                return SemanticType.Unknown;
+                return RefuseExpression(id, DescribeInheritedMemberRefusal(reader, member, id),
+                    "an inherited member read by bare name outside a method (SPY0200, owner ruling R1 (b))",
+                    code: DiagnosticCodes.Semantic.UndefinedVariable);
             }
         }
 
@@ -543,20 +538,18 @@ internal partial class TypeChecker
     {
         if (OrderAgainstReader(member, reader) is >= 0 and var order && IsBoundOutsideTheTypeBody(id.Name))
         {
-            AddError(DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
-                span: id.Span);
-            MarkExpressionAsErrorRecovery(id,
-                ErrorRecoveryReason.AlreadyReported(
-                    "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)"));
+            RefuseExpression(id, DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
+                "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)",
+                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
             return false;
         }
 
         if (ClassBodyReadReaches(member))
             return true;
 
-        ReportClassBodySiblingKindRefusal(id, reader, member);
+        RefuseExpression(id, DescribeClassBodySiblingRefusal(reader, member, id),
+            "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)",
+            code: DiagnosticCodes.Semantic.UndefinedVariable);
         return false;
     }
 
@@ -568,17 +561,6 @@ internal partial class TypeChecker
     /// </summary>
     private static bool ClassBodyReadReaches(TypeBodyMember member)
         => member.IsConstant || (member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
-
-    private void ReportClassBodySiblingKindRefusal(Identifier id, ClassBodyReader reader, TypeBodyMember member)
-    {
-        AddError(DescribeClassBodySiblingRefusal(reader, member, id),
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedVariable,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)"));
-    }
 
     /// <summary>A member kind as a class-body refusal names it: property, event, method, else attribute.</summary>
     private static string MemberKindNoun(TypeBodyMemberKind kind) => kind switch
@@ -692,15 +674,9 @@ internal partial class TypeChecker
         if (bound != null || DescribeHiddenMemberRead(id.Name, reader) is not { } tail)
             return null;
 
-        AddError(
-            $"Undefined identifier '{id.Name}'" + tail,
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedVariable,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a class-body name read by bare name from a body that does not see it (SPY0200, R-Y, plan-777361 D4)"));
-        return SemanticType.Unknown;
+        return RefuseExpression(id, $"Undefined identifier '{id.Name}'" + tail,
+            "a class-body name read by bare name from a body that does not see it (SPY0200, R-Y, plan-777361 D4)",
+            code: DiagnosticCodes.Semantic.UndefinedVariable);
     }
 
     /// <summary>
