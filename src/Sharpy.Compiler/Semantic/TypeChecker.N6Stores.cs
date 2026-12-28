@@ -128,21 +128,7 @@ internal partial class TypeChecker
     /// initializer) hosts its own store.
     /// </summary>
     private bool IsTypeBodyHostedStore()
-    {
-        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
-        {
-            switch (scope.Kind)
-            {
-                case SymbolTable.ScopeKind.TypeBody:
-                    return true;
-                case SymbolTable.ScopeKind.Module:
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return false;
-            }
-        }
-
-        return false;
-    }
+        => HostScope(_symbolTable.CurrentScope)?.Kind == SymbolTable.ScopeKind.TypeBody;
 
     /// <summary>
     /// Whether a crossing store's binding is the module's: held by the module scope, or a chain member
@@ -209,12 +195,9 @@ internal partial class TypeChecker
 
             case StoreReach.CrossesToModule:
             case StoreReach.CrossesToEnclosingFunction:
-                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
-                    reach == StoreReach.CrossesToModule, form, argumentKeyword, line, column, span);
-
             case StoreReach.TypeBodyToModule:
-                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
-                    toModule: true, form, argumentKeyword, line, column, span, fromTypeBody: true);
+                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!, reach, form,
+                    argumentKeyword, line, column, span);
         }
 
         // Same function, no function, or a name N6 does not own: the class-scope rule (#1786, R-Y) is
@@ -227,32 +210,31 @@ internal partial class TypeChecker
     /// writes the binding as its steer, and <c>let</c> for a new local. A const is left to the caller
     /// (SPY0225; an argument's SPY0389), as is a property passed as an argument (SPY0389); a
     /// <c>let</c> binding of another function is SPY0225, as declaring it is. A type body's initializer store
-    /// (<paramref name="fromTypeBody"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
+    /// (<see cref="StoreReach.TypeBodyToModule"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
     /// declare the binding.
     /// </summary>
     private bool TryRefuseCrossingStore(
-        string name, Node bindingNode, VariableSymbol bound, bool toModule, BareStoreForm? form, string? argumentKeyword,
-        int line, int column, TextSpan? span, bool fromTypeBody = false)
+        string name, Node bindingNode, VariableSymbol bound, StoreReach reach, BareStoreForm? form, string? argumentKeyword,
+        int line, int column, TextSpan? span)
     {
-        if (bound.IsConstant)
-            return false;
-        if (argumentKeyword != null && bound.IsModuleProperty)
+        if (bound.IsConstant || (argumentKeyword != null && bound.IsModuleProperty))
             return false;
 
         _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
 
-        var owner = toModule ? "the module's" : "the enclosing function's";
+        var toModule = reach != StoreReach.CrossesToEnclosingFunction;
+        var owner = toModule ? "the module" : "the enclosing function";
         if (IsLetBinding(bound))
         {
             AddError(
-                $"Cannot write '{name}' from this function: it is a 'let' binding of {(toModule ? "the module" : "the enclosing function")}, "
+                $"Cannot write '{name}' from this function: it is a 'let' binding of {owner}, "
                 + $"which no store from another function may write. Bind a new local of another name",
                 line, column, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: span);
             return true;
         }
 
         var store = argumentKeyword != null
-            ? $"'{argumentKeyword} {name}'"
+            ? $"The '{argumentKeyword} {name}' argument"
             : form switch
             {
                 BareStoreForm.Augmented => $"The augmented store to '{name}'",
@@ -261,36 +243,19 @@ internal partial class TypeChecker
                 BareStoreForm.CoalesceAssign => $"The '??=' store to '{name}'",
                 _ => $"The store to '{name}'",
             };
-        if (argumentKeyword != null)
-            store = $"The {store} argument";
 
         var keyword = toModule ? "global" : "nonlocal";
         var what = bound.IsModuleProperty ? "property"
             : bound.IsParameter ? "parameter"
             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"
             : "variable";
-        if (fromTypeBody)
-        {
-            AddError(
-                $"{store} would write {owner} {what} '{name}' from a type body (an initializer or a default), where no "
-                + $"function hosts the store to declare 'global {name}' (N6, R-SY): write it from a method or function that "
-                + $"declares 'global {name}', or bind another name",
-                line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
-            return true;
-        }
-
-        string steer;
-        if (InnermostFunctionScope() is { Name: LambdaScopeName })
-        {
-            steer = $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name";
-        }
-        else
-        {
-            steer = $"declare '{keyword} {name}' in this function to write it, or bind a new local with 'let {name} = ...'";
-        }
-
-        AddError(
-            $"{store} would write {owner} {what} '{name}', and a bare store stays in its own function (N6): {steer}",
+        var rest = reach == StoreReach.TypeBodyToModule
+            ? $" from a type body (an initializer or a default), where no function hosts the store to declare 'global {name}' "
+                + $"(N6, R-SY): write it from a method or function that declares 'global {name}', or bind another name"
+            : ", and a bare store stays in its own function (N6): " + (InnermostFunctionScope() is { Name: LambdaScopeName }
+                ? $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name"
+                : $"declare '{keyword} {name}' in this function to write it, or bind a new local with 'let {name} = ...'");
+        AddError($"{store} would write {owner}'s {what} '{name}'{rest}",
             line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
         return true;
     }
