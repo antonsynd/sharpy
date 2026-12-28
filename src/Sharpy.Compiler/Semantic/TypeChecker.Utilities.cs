@@ -1639,19 +1639,12 @@ internal partial class TypeChecker
         // annotation/argument/operator positions with an inward-conversion steer instead of
         // silently copying. Only bridge-collapsed spellings (interfaces, Sharpy wrappers) remain
         // materialization candidates below.
-        if (type is not GenericType { ClrOriginTypeName: { Length: > 0 } origin } mapped)
-            return false;
-
-        var sharpyWrapper = mapped.Name switch
+        if (type is not GenericType { Name: BuiltinNames.List or BuiltinNames.Dict or BuiltinNames.Set } mapped
+            || mapped.ClrOriginTypeName is not { Length: > 0 } origin
+            || origin == Discovery.ClrTypeBridge.SpecialCases.SharpyCollectionFullName(mapped.Name))
         {
-            BuiltinNames.List => Discovery.ClrTypeBridge.SpecialCases.SharpyListFullName,
-            BuiltinNames.Dict => Discovery.ClrTypeBridge.SpecialCases.SharpyDictFullName,
-            BuiltinNames.Set => Discovery.ClrTypeBridge.SpecialCases.SharpySetFullName,
-            _ => null
-        };
-
-        if (sharpyWrapper == null || origin == sharpyWrapper)
             return false;
+        }
 
         // A collection whose element the bridge could not represent (`object`) is left alone. The
         // element type is a degradation, not a fact, and materializing would MAKE IT BINDING: today
@@ -1683,15 +1676,9 @@ internal partial class TypeChecker
         if (element is not GenericType { ClrOriginTypeName: { Length: > 0 } origin } nested)
             return true;
 
-        var sharpyWrapper = nested.Name switch
-        {
-            BuiltinNames.List => Discovery.ClrTypeBridge.SpecialCases.SharpyListFullName,
-            BuiltinNames.Dict => Discovery.ClrTypeBridge.SpecialCases.SharpyDictFullName,
-            BuiltinNames.Set => Discovery.ClrTypeBridge.SpecialCases.SharpySetFullName,
-            _ => null
-        };
-
-        return origin == sharpyWrapper;
+        // Only these three: a `frozenset`/`frozendict` element is not materializable.
+        return nested.Name is BuiltinNames.List or BuiltinNames.Dict or BuiltinNames.Set
+            && origin == Discovery.ClrTypeBridge.SpecialCases.SharpyCollectionFullName(nested.Name);
     }
 
     /// <summary>
