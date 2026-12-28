@@ -61,21 +61,7 @@ internal partial class TypeChecker
         _symbolTable.EnterScope($"pre-pass:{functionDef.Name}");
 
         foreach (var typeParam in functionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = null,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+            DefineTypeParameter(typeParam, declaringType: null);
 
         // Set static context for Self type validation before resolving types, mirroring
         // CheckFunction. A method is static if it has @static or no self parameter.
@@ -165,6 +151,25 @@ internal partial class TypeChecker
         _symbolTable.ExitScope();
     }
 
+    /// <summary>
+    /// Defines a type parameter in the current scope, so an annotation there resolves it.
+    /// <paramref name="declaringType"/> is the type or delegate that declares it, and null for a function's or a
+    /// method's own: the method declares that one, not the type around it.
+    /// </summary>
+    private void DefineTypeParameter(TypeParameterDef typeParam, TypeSymbol? declaringType)
+        => _symbolTable.Define(new TypeParameterSymbol
+        {
+            Name = typeParam.Name,
+            Kind = SymbolKind.TypeParameter,
+            DeclaringType = declaringType,
+            Constraints = typeParam.Constraints,
+            Variance = typeParam.Variance,
+            DeclarationLine = typeParam.LineStart,
+            DeclarationColumn = typeParam.ColumnStart,
+            NameDeclarationLine = typeParam.LineStart,
+            NameDeclarationColumn = typeParam.ColumnStart
+        });
+
     private void CheckFunction(FunctionDef functionDef)
     {
         _logger.LogDebug($"Type checking function: {functionDef.Name}");
@@ -231,21 +236,7 @@ internal partial class TypeChecker
 
         // Register type parameters for generic functions so they can be resolved in parameter/return types
         foreach (var typeParam in functionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = null,  // No declaring type for standalone generic functions
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+            DefineTypeParameter(typeParam, declaringType: null);
 
         // Detect bracket attributes that are source generators (module-level functions only)
         if (_currentClass == null && _currentFunctionReturnType == null)
@@ -1578,24 +1569,7 @@ internal partial class TypeChecker
                     {
                         _symbolTable.EnterScope($"interface-method:{interfaceDef.Name}.{method.Name}");
                         foreach (var typeParam in method.TypeParameters)
-                        {
-                            var typeParamSymbol = new TypeParameterSymbol
-                            {
-                                Name = typeParam.Name,
-                                Kind = SymbolKind.TypeParameter,
-                                // Method-level type parameters are declared by the method, not
-                                // the enclosing interface; mirror ResolveFunctionSignatureInto /
-                                // CheckFunction, which both use null here.
-                                DeclaringType = null,
-                                Constraints = typeParam.Constraints,
-                                Variance = typeParam.Variance,
-                                DeclarationLine = typeParam.LineStart,
-                                DeclarationColumn = typeParam.ColumnStart,
-                                NameDeclarationLine = typeParam.LineStart,
-                                NameDeclarationColumn = typeParam.ColumnStart
-                            };
-                            _symbolTable.Define(typeParamSymbol);
-                        }
+                            DefineTypeParameter(typeParam, declaringType: null);
                     }
 
                     // Mirror ResolveFunctionSignatureInto's static-context computation so a
@@ -1841,21 +1815,7 @@ internal partial class TypeChecker
         {
             // Register type parameters in the scope so they can be resolved
             foreach (var typeParam in delegateDef.TypeParameters)
-            {
-                var typeParamSymbol = new TypeParameterSymbol
-                {
-                    Name = typeParam.Name,
-                    Kind = SymbolKind.TypeParameter,
-                    DeclaringType = delegateSymbol,
-                    Constraints = typeParam.Constraints,
-                    Variance = typeParam.Variance,
-                    DeclarationLine = typeParam.LineStart,
-                    DeclarationColumn = typeParam.ColumnStart,
-                    NameDeclarationLine = typeParam.LineStart,
-                    NameDeclarationColumn = typeParam.ColumnStart
-                };
-                _symbolTable.Define(typeParamSymbol);
-            }
+                DefineTypeParameter(typeParam, delegateSymbol);
 
             // Find the synthetic Invoke method
             var invokeSymbol = delegateSymbol.Methods.FirstOrDefault(m => m.Name == "Invoke");

@@ -422,20 +422,7 @@ internal partial class TypeChecker
         // The type parameters, so a field, method or alias annotation resolves them. The symbol's
         // list is the definition's (NameResolver copies it).
         foreach (var typeParam in symbol.TypeParameters)
-        {
-            _symbolTable.Define(new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = symbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            });
-        }
+            DefineTypeParameter(typeParam, symbol);
 
         // The class context before EVERY annotation resolution and alias registration in the body:
         // `Self` resolves against it, and an annotation's result is cached the first time it is
