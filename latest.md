@@ -1,4 +1,4 @@
-# Cross-Language Benchmark Results (2026-12-21)
+# Cross-Language Benchmark Results (2026-12-28)
 
 **Runner:** `ubuntu-latest` | **Python:** 3.15.3 | **.NET:** 10.0 | **Runs:** 10 (median) + warmup | **Stats:** mean, median, stdev, p90, p99
 
@@ -6,49 +6,49 @@
 
 | Benchmark | Python | Sharpy | C# | Boo | Spy/Py | Spy/C# | Spy/Boo |
 |-----------|--------|--------|-----|-----|--------|--------|---------|
-| fibonacci | 206ms | 47ms | 60ms | 40ms | 0.23x | 0.79x | 1.18x |
-| list_comprehensions | 61ms | 60ms | 101ms | 120ms | 1.00x | 0.60x | 0.50x |
-| matrix_multiply | 792ms | 178ms | 52ms | 92ms | 0.22x | 3.39x | 1.93x |
-| matrix_multiply_numpy | FAIL | FAIL | 1.48s | — | — | — | — |
-| sorting | 147ms | 151ms | 234ms | 257ms | 1.03x | 0.65x | 0.59x |
-| string_ops | 178ms | 182ms | 174ms | 178ms | 1.02x | 1.04x | 1.02x |
+| fibonacci | 109ms | 27ms | 49ms | 22ms | 0.25x | 0.55x | 1.21x |
+| list_comprehensions | 31ms | 37ms | 93ms | 70ms | 1.17x | 0.39x | 0.52x |
+| matrix_multiply | 342ms | 97ms | 49ms | 50ms | 0.29x | 1.99x | 1.97x |
+| matrix_multiply_numpy | FAIL | FAIL | 1.49s | — | — | — | — |
+| sorting | 84ms | 90ms | 248ms | 182ms | 1.07x | 0.36x | 0.49x |
+| string_ops | 96ms | 101ms | 217ms | 101ms | 1.05x | 0.47x | 1.00x |
 
 ## Compilation Time
 
 | Benchmark | Python (.pyc) | Sharpy (cold) | Sharpy (warm) | Sharpy (server) | C# (dotnet build) | Boo (booc) | Spy/C# |
 |-----------|---------------|---------------|---------------|-----------------|-------------------|------------|--------|
-| fibonacci | 571us | 2.43s | 223ms | 247ms | 912ms | 862ms | 2.67x |
-| list_comprehensions | 484us | 2.62s | 228ms | 244ms | 911ms | 945ms | 2.88x |
-| matrix_multiply | 741us | 2.65s | 220ms | 281ms | 788ms | 1.13s | 3.36x |
-| matrix_multiply_numpy | 533us | — | — | — | 815ms | — | — |
-| sorting | 775us | 2.82s | 233ms | 263ms | 812ms | 1.01s | 3.47x |
-| string_ops | 422us | 2.55s | 231ms | 239ms | 779ms | 847ms | 3.27x |
+| fibonacci | 486us | 1.26s | 121ms | 137ms | 874ms | 452ms | 1.44x |
+| list_comprehensions | 391us | 1.36s | 127ms | 138ms | 1.43s | 492ms | 0.95x |
+| matrix_multiply | 590us | 1.39s | 121ms | 152ms | 717ms | 578ms | 1.94x |
+| matrix_multiply_numpy | 434us | — | — | — | 757ms | — | — |
+| sorting | 497us | 1.48s | 127ms | 158ms | 791ms | 516ms | 1.87x |
+| string_ops | 380us | 1.34s | 127ms | 136ms | 733ms | 444ms | 1.83x |
 
 ## Execution Time Distribution
 
 | Benchmark | Lang | Mean | Median | Stdev | P90 | P99 | Min | Max | N |
 |-----------|------|------|--------|-------|-----|-----|-----|-----|---|
-| fibonacci | Python | 207ms | 206ms | 4ms | 215ms | 216ms | 203ms | 216ms | 10 |
-| fibonacci | Sharpy | 47ms | 47ms | 549us | 48ms | 48ms | 46ms | 48ms | 10 |
-| fibonacci | C# | 60ms | 60ms | 1ms | 61ms | 63ms | 59ms | 63ms | 10 |
-| fibonacci | Boo | 40ms | 40ms | 460us | 41ms | 41ms | 40ms | 41ms | 10 |
-| list_comprehensions | Python | 61ms | 61ms | 2ms | 63ms | 66ms | 59ms | 66ms | 10 |
-| list_comprehensions | Sharpy | 60ms | 60ms | 793us | 61ms | 62ms | 59ms | 62ms | 10 |
-| list_comprehensions | C# | 106ms | 101ms | 12ms | 120ms | 138ms | 99ms | 140ms | 10 |
-| list_comprehensions | Boo | 121ms | 120ms | 3ms | 122ms | 128ms | 119ms | 128ms | 10 |
-| matrix_multiply | Python | 798ms | 792ms | 18ms | 817ms | 837ms | 777ms | 840ms | 10 |
-| matrix_multiply | Sharpy | 178ms | 178ms | 2ms | 179ms | 184ms | 176ms | 184ms | 10 |
-| matrix_multiply | C# | 54ms | 52ms | 3ms | 56ms | 60ms | 51ms | 61ms | 10 |
-| matrix_multiply | Boo | 93ms | 92ms | 2ms | 93ms | 97ms | 91ms | 98ms | 10 |
-| matrix_multiply_numpy | C# | 1.44s | 1.48s | 108ms | 1.56s | 1.57s | 1.25s | 1.57s | 10 |
-| sorting | Python | 148ms | 147ms | 6ms | 151ms | 164ms | 144ms | 165ms | 10 |
-| sorting | Sharpy | 152ms | 151ms | 2ms | 154ms | 157ms | 150ms | 157ms | 10 |
-| sorting | C# | 241ms | 234ms | 21ms | 246ms | 298ms | 228ms | 304ms | 10 |
-| sorting | Boo | 257ms | 257ms | 1ms | 259ms | 260ms | 256ms | 260ms | 10 |
-| string_ops | Python | 178ms | 178ms | 2ms | 180ms | 181ms | 175ms | 181ms | 10 |
-| string_ops | Sharpy | 183ms | 182ms | 4ms | 188ms | 189ms | 179ms | 189ms | 10 |
-| string_ops | C# | 175ms | 174ms | 2ms | 178ms | 178ms | 172ms | 178ms | 10 |
-| string_ops | Boo | 177ms | 178ms | 4ms | 181ms | 184ms | 172ms | 184ms | 10 |
+| fibonacci | Python | 108ms | 109ms | 2ms | 109ms | 111ms | 105ms | 111ms | 10 |
+| fibonacci | Sharpy | 27ms | 27ms | 849us | 28ms | 29ms | 26ms | 29ms | 10 |
+| fibonacci | C# | 50ms | 49ms | 3ms | 54ms | 56ms | 47ms | 56ms | 10 |
+| fibonacci | Boo | 22ms | 22ms | 554us | 23ms | 24ms | 22ms | 24ms | 10 |
+| list_comprehensions | Python | 31ms | 31ms | 487us | 32ms | 32ms | 31ms | 33ms | 10 |
+| list_comprehensions | Sharpy | 37ms | 37ms | 710us | 37ms | 37ms | 35ms | 37ms | 10 |
+| list_comprehensions | C# | 94ms | 93ms | 2ms | 96ms | 101ms | 92ms | 101ms | 10 |
+| list_comprehensions | Boo | 71ms | 70ms | 1ms | 72ms | 73ms | 69ms | 73ms | 10 |
+| matrix_multiply | Python | 345ms | 342ms | 9ms | 357ms | 367ms | 338ms | 368ms | 10 |
+| matrix_multiply | Sharpy | 99ms | 97ms | 2ms | 102ms | 104ms | 97ms | 104ms | 10 |
+| matrix_multiply | C# | 54ms | 49ms | 9ms | 68ms | 68ms | 47ms | 68ms | 10 |
+| matrix_multiply | Boo | 51ms | 50ms | 5ms | 52ms | 64ms | 48ms | 65ms | 10 |
+| matrix_multiply_numpy | C# | 1.49s | 1.49s | 66ms | 1.56s | 1.62s | 1.40s | 1.63s | 10 |
+| sorting | Python | 83ms | 84ms | 400us | 84ms | 84ms | 83ms | 84ms | 10 |
+| sorting | Sharpy | 89ms | 90ms | 780us | 90ms | 90ms | 88ms | 90ms | 10 |
+| sorting | C# | 252ms | 248ms | 10ms | 261ms | 277ms | 247ms | 279ms | 10 |
+| sorting | Boo | 185ms | 182ms | 5ms | 192ms | 193ms | 180ms | 193ms | 10 |
+| string_ops | Python | 97ms | 96ms | 2ms | 101ms | 102ms | 95ms | 102ms | 10 |
+| string_ops | Sharpy | 101ms | 101ms | 1ms | 102ms | 103ms | 99ms | 103ms | 10 |
+| string_ops | C# | 218ms | 217ms | 4ms | 220ms | 227ms | 214ms | 228ms | 10 |
+| string_ops | Boo | 102ms | 101ms | 1ms | 103ms | 104ms | 100ms | 105ms | 10 |
 
 ## Performance Trend
 
@@ -59,4 +59,4 @@
 > **Sharpy (cold)** = single-file compile with no cache; **Sharpy (warm)** = `--incremental` one-file `.spyproj` compile with the symbol cache present; **Sharpy (server)** = end-to-end `sharpyc build --server` compile through a persistent keep-alive process ([#1049](https://github.com/antonsynd/sharpy/issues/1049), D2), which reuses the process-lifetime `MetadataReference`/overload-index caches across compiles.
 
 ---
-*Generated by CI on 2026-12-21*
+*Generated by CI on 2026-12-28*
