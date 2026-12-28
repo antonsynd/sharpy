@@ -2395,21 +2395,14 @@ internal partial class TypeChecker
             return SemanticType.Unknown;
         }
 
-        // Check 3: Cannot access fields via super()
-        // Check the entire inheritance chain for fields
-        var currentType = classBaseType;
-        while (currentType != null)
+        // Check 3: Cannot access fields via super(), wherever in the inheritance chain they are
+        if (FindFieldInHierarchy(classBaseType, memberName).Field != null)
         {
-            var field = currentType.Fields.FirstOrDefault(f => f.Name == memberName);
-            if (field != null)
-            {
-                AddError("Cannot access parent fields via super(); only methods are allowed",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
-                return SemanticType.Unknown;
-            }
-            currentType = GetBaseType(currentType);
+            AddError("Cannot access parent fields via super(); only methods are allowed",
+                memberAccess.LineStart, memberAccess.ColumnStart,
+                code: DiagnosticCodes.Semantic.InvalidSuperUsage,
+                span: memberAccess.Span);
+            return SemanticType.Unknown;
         }
 
         // Check 4: Validate based on method context
@@ -2421,26 +2414,18 @@ internal partial class TypeChecker
         if (parentMethod == null && memberName == DunderNames.Init)
         {
             // __init__ might be in Constructors list - check full hierarchy
-            currentType = classBaseType;
+            var currentType = classBaseType;
             while (currentType != null)
             {
-                // For .NET types, we can't do proper overload resolution here
-                // (we don't have access to the call arguments). Mark the type to skip validation
-                // and let C# do the overload resolution at compile time.
-                if (currentType.ClrType != null)
-                {
+                // For .NET types, we can't do proper overload resolution here (we don't have access
+                // to the call arguments): the type is marked to skip validation and C# does the
+                // overload resolution at compile time. When the parent has multiple constructor
+                // overloads, the call names a SET: CheckChainingInitializerCall resolves it, as
+                // construction does.
+                if (currentType.ClrType != null || currentType.Constructors.Count > 1)
                     return DeferredInitializerSetSignature();
-                }
 
-                // When the parent has multiple constructor overloads, the call names a SET:
-                // CheckChainingInitializerCall resolves it, as construction does.
-                if (currentType.Constructors.Count > 1)
-                {
-                    return DeferredInitializerSetSignature();
-                }
-
-                var parentCtor = currentType.Constructors.FirstOrDefault();
-                if (parentCtor != null)
+                if (currentType.Constructors.FirstOrDefault() is { } parentCtor)
                 {
                     return CloseOverBaseReference(
                         FunctionType.FromParameters(parentCtor.Parameters, SemanticType.Void, skipLeading: 1),
@@ -2671,15 +2656,13 @@ internal partial class TypeChecker
         {
             // In @override methods, can call same method name
             // OR if it's a dunder override, can call other dunders (cross-dunder)
-            if (calledMethodName != _currentMethodName)
+            if (calledMethodName != _currentMethodName
+                && !(_currentMethodIsDunder && IsDunderMethod(calledMethodName)))
             {
-                if (!(_currentMethodIsDunder && IsDunderMethod(calledMethodName)))
-                {
-                    AddError($"super() in @override method must call super().{_currentMethodName}(...)",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                        span: memberAccess.Span);
-                }
+                AddError($"super() in @override method must call super().{_currentMethodName}(...)",
+                    memberAccess.LineStart, memberAccess.ColumnStart,
+                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
+                    span: memberAccess.Span);
             }
             return;
         }
