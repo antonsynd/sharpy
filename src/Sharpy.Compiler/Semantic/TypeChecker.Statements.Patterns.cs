@@ -384,44 +384,32 @@ internal partial class TypeChecker
                         }
 
                         BindAsPatternCapture(firstAs, scrutineeType, capturedTypeOverride: joinedType);
-                        if (divergent != null)
-                        {
-                            foreach (var asAlt in asAlts)
-                                if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
-                                    BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
-                        }
+                        foreach (var asAlt in asAlts)
+                            if (!string.Equals(asAlt.Name.Name, firstAs.Name.Name, StringComparison.Ordinal))
+                                BindAsPatternCapture(asAlt, scrutineeType, capturedTypeOverride: joinedType);
                         break;
                     }
 
                     foreach (var alt in orPattern.Alternatives)
                     {
                         var effectiveAlt = alt is GuardPattern gp ? gp.Inner : alt;
-                        if (effectiveAlt is BindingPattern bindingInOr)
+                        if (effectiveAlt is BindingPattern bareName
+                            && scrutineeType is not OptionalType and not ResultType
+                            && TryResolveUnionCaseFromPattern(bareName.Name.Name, scrutineeType) != null)
                         {
-                            bool isUnionVariant = scrutineeType is not OptionalType and not ResultType
-                                && TryResolveUnionCaseFromPattern(bindingInOr.Name.Name, scrutineeType) != null;
-                            if (!isUnionVariant)
-                            {
-                                AddError(
-                                    "Binding patterns are not allowed inside or-patterns",
-                                    effectiveAlt.LineStart, effectiveAlt.ColumnStart,
-                                    code: DiagnosticCodes.Semantic.BindingInOrPattern,
-                                    span: effectiveAlt.Span);
-                                BindRefusedCapture(bindingInOr, scrutineeType);
-                            }
-                            else
-                            {
-                                CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
-                            }
+                            CheckAlternativeRefusingCaptures(alt, scrutineeType, ref captureRefused);
                         }
-                        else if (effectiveAlt is AsPattern asInOr)
+                        else if (effectiveAlt is BindingPattern or AsPattern)
                         {
                             AddError(
                                 "Binding patterns are not allowed inside or-patterns",
-                                asInOr.LineStart, asInOr.ColumnStart,
+                                effectiveAlt.LineStart, effectiveAlt.ColumnStart,
                                 code: DiagnosticCodes.Semantic.BindingInOrPattern,
-                                span: asInOr.Span);
-                            BindAsPatternCapture(asInOr, scrutineeType);
+                                span: effectiveAlt.Span);
+                            if (effectiveAlt is BindingPattern refused)
+                                BindRefusedCapture(refused, scrutineeType);
+                            else
+                                BindAsPatternCapture((AsPattern)effectiveAlt, scrutineeType);
                         }
                         else if (hasMemberAccess && effectiveAlt is not MemberAccessPattern && effectiveAlt is not LiteralPattern && effectiveAlt is not WildcardPattern)
                         {
