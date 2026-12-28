@@ -128,21 +128,7 @@ internal partial class TypeChecker
     /// initializer) hosts its own store.
     /// </summary>
     private bool IsTypeBodyHostedStore()
-    {
-        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
-        {
-            switch (scope.Kind)
-            {
-                case SymbolTable.ScopeKind.TypeBody:
-                    return true;
-                case SymbolTable.ScopeKind.Module:
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return false;
-            }
-        }
-
-        return false;
-    }
+        => HostScope(_symbolTable.CurrentScope)?.Kind == SymbolTable.ScopeKind.TypeBody;
 
     /// <summary>
     /// Whether a crossing store's binding is the module's: held by the module scope, or a chain member
