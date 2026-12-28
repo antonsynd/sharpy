@@ -1437,6 +1437,19 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>
+    /// Checks the statements of a block one control-flow level down, then leaves the scope its caller entered for it.
+    /// The else body of a loop is not such a block: it is checked at the loop's own level.
+    /// </summary>
+    private void CheckBlockAndExitScope(ImmutableArray<Statement> body)
+    {
+        _controlFlowDepth++;
+        foreach (var stmt in body)
+            CheckStatement(stmt);
+        _controlFlowDepth--;
+        _symbolTable.ExitScope();
+    }
+
     private void CheckIf(IfStatement ifStmt)
     {
         // Resolve reads in the condition against the facts in effect at the branch point (#1042),
@@ -1452,11 +1465,7 @@ internal partial class TypeChecker
         // Check then branch. Narrowing inside the body is driven by the CFG facts each statement
         // resolves (#1042); only symbol scoping and control-flow depth are managed here.
         _symbolTable.EnterScope("if-then");
-        _controlFlowDepth++;
-        foreach (var stmt in ifStmt.ThenBody)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(ifStmt.ThenBody);
 
         // Check elif clauses
         foreach (var elif in ifStmt.ElifClauses)
@@ -1470,22 +1479,14 @@ internal partial class TypeChecker
             }
 
             _symbolTable.EnterScope("elif");
-            _controlFlowDepth++;
-            foreach (var stmt in elif.Body)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(elif.Body);
         }
 
         // Check else branch (only if there are statements)
         if (ifStmt.ElseBody.Length > 0)
         {
             _symbolTable.EnterScope("if-else");
-            _controlFlowDepth++;
-            foreach (var stmt in ifStmt.ElseBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(ifStmt.ElseBody);
         }
 
         // #817 (early-exit narrowing of statements following the if) is handled natively by the CFG
@@ -1505,11 +1506,7 @@ internal partial class TypeChecker
 
         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
         _symbolTable.EnterScope("while-body");
-        _controlFlowDepth++;
-        foreach (var stmt in whileStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(whileStmt.Body);
 
         // The else body runs once the condition is false without a break. It was never
         // type-checked (#1659): errors in it leaked to the C# compiler and its
@@ -1622,17 +1619,10 @@ internal partial class TypeChecker
             _semanticInfo.SetExpressionType(forStmt.Target, elementType);
         }
 
-        // Check loop body statements
-        _controlFlowDepth++;
-        foreach (var stmt in forStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
+        CheckBlockAndExitScope(forStmt.Body);
 
         if (inductionVarToUnmark != null)
             _nonNegativeInductionVars.Remove(inductionVarToUnmark);
-
-        // Exit for-body scope
-        _symbolTable.ExitScope();
 
         // The else body runs once the iterator is exhausted without a break. It was never
         // type-checked (#1659): errors in it leaked to the C# compiler and its
@@ -1851,11 +1841,7 @@ internal partial class TypeChecker
     {
         // Try block has its own scope
         _symbolTable.EnterScope("try");
-        _controlFlowDepth++;
-        foreach (var stmt in tryStmt.Body)
-            CheckStatement(stmt);
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(tryStmt.Body);
 
         // Each exception handler has its own scope
         foreach (var handler in tryStmt.Handlers)
@@ -1972,11 +1958,7 @@ internal partial class TypeChecker
         if (tryStmt.ElseBody.Length > 0)
         {
             _symbolTable.EnterScope("try-else");
-            _controlFlowDepth++;
-            foreach (var stmt in tryStmt.ElseBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(tryStmt.ElseBody);
         }
 
         // Finally block has its own scope
@@ -1990,11 +1972,7 @@ internal partial class TypeChecker
             var previousInFinally = _inFinally;
             _inFinally = true;
             _symbolTable.EnterScope("finally");
-            _controlFlowDepth++;
-            foreach (var stmt in tryStmt.FinallyBody)
-                CheckStatement(stmt);
-            _controlFlowDepth--;
-            _symbolTable.ExitScope();
+            CheckBlockAndExitScope(tryStmt.FinallyBody);
             _inFinally = previousInFinally;
         }
     }
@@ -2318,13 +2296,7 @@ internal partial class TypeChecker
                 "defer", DiagnosticCodes.Semantic.DeferControlFlowEscape, reportYield: true);
 
         _symbolTable.EnterScope("defer");
-        _controlFlowDepth++;
-
-        foreach (var stmt in deferStmt.Body)
-            CheckStatement(stmt);
-
-        _controlFlowDepth--;
-        _symbolTable.ExitScope();
+        CheckBlockAndExitScope(deferStmt.Body);
     }
 
     /// <summary>
