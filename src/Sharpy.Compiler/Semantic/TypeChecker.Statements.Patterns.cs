@@ -1607,25 +1607,8 @@ internal partial class TypeChecker
                     : (SemanticType?)null;
 
                 // Check the element from its source node when available — the caller may have
-                // skipped the whole-tuple check for a tuple-literal RHS (#1785, #1707). When a
-                // declared slot exists, push it via EnterStore so Some(5)/None() self-type and
-                // value-shape arms (constant narrowing, float32) classify against it.
-                SemanticType elementType;
-                if (valueElemNode != null && declaredSlot is not null and not UnknownType)
-                {
-                    using (EnterStore(StorePosition.TupleElement, declaredSlot, valueElemNode))
-                        elementType = CheckExpression(valueElemNode);
-                }
-                else if (valueElemNode != null && valueElemType is UnknownType)
-                {
-                    // New variable (no declared slot) and the caller provided placeholder types:
-                    // check the source node without a slot push.
-                    elementType = CheckExpression(valueElemNode);
-                }
-                else
-                {
-                    elementType = valueElemType;
-                }
+                // skipped the whole-tuple check for a tuple-literal RHS (#1785, #1707).
+                var elementType = CheckUnpackedValue(valueElemNode, valueElemType, declaredSlot);
 
                 if (storePredecessor != null && declaredSlot is not null and not UnknownType
                     && elementType is not UnknownType
@@ -1674,15 +1657,6 @@ internal partial class TypeChecker
                             _ => declaredSlot,
                         };
                     }
-                }
-
-                // When None stores into a nullable slot, the TUPLE's recorded type must carry the
-                // slot type (not Void) so the emitter's temp uses an explicit type instead of var —
-                // `var __t = (null, 1)` is CS0815 (#1707).
-                if (valueElemNode != null && elementType is VoidType
-                    && declaredSlot is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueElemNode, declaredSlot);
                 }
 
                 // A fresh element with no declared slot and a void value goes through
@@ -1762,20 +1736,7 @@ internal partial class TypeChecker
 
                 // Push the target's type and re-check so value-shape arms classify correctly
                 // (#1785). Same slot push the identifier arm does for its declared type.
-                SemanticType sourceElemType;
-                if (valueElemNode != null && targetElemType is not UnknownType)
-                {
-                    using (EnterStore(StorePosition.TupleElement, targetElemType, valueElemNode))
-                        sourceElemType = CheckExpression(valueElemNode);
-                }
-                else if (valueElemNode != null && valueElemType is UnknownType)
-                {
-                    sourceElemType = CheckExpression(valueElemNode);
-                }
-                else
-                {
-                    sourceElemType = valueElemType;
-                }
+                var sourceElemType = CheckUnpackedValue(valueElemNode, valueElemType, targetElemType);
 
                 // Seam-coded refusal: CheckStore produces the correct diagnostic (SPY0604,
                 // SPY0229, etc.) instead of a generic SPY0220 (#1785).
@@ -1791,16 +1752,33 @@ internal partial class TypeChecker
                     CheckStoreQuietly(
                         StorePosition.TupleElement, valueElemNode, sourceElemType, targetElemType);
                 }
-
-                // When None stores into a nullable slot, update for the tuple's recorded type
-                // (#1707, same as identifier arm).
-                if (valueElemNode != null && sourceElemType is VoidType
-                    && targetElemType is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueElemNode, targetElemType);
-                }
             }
         }
+    }
+
+    /// <summary>
+    /// The type of one element of an unpacked value, checked from its source node when there is one:
+    /// under the slot of the target it lands on, so Some(5)/None() self-type and the value-shape arms
+    /// (constant narrowing, float32) classify against it; without a slot only when the caller has a
+    /// placeholder type.
+    /// </summary>
+    private SemanticType CheckUnpackedValue(Expression? valueNode, SemanticType valueType, SemanticType? slot)
+    {
+        if (valueNode == null)
+            return valueType;
+        if (slot is null or UnknownType)
+            return valueType is UnknownType ? CheckExpression(valueNode) : valueType;
+
+        SemanticType checkedType;
+        using (EnterStore(StorePosition.TupleElement, slot, valueNode))
+            checkedType = CheckExpression(valueNode);
+
+        // When None stores into a nullable slot, the node must carry the slot type (not Void) so the
+        // emitter's temp uses an explicit type instead of var — `var __t = (null, 1)` is CS0815 (#1707).
+        if (checkedType is VoidType && slot is NullableType)
+            _semanticInfo.SetExpressionType(valueNode, slot);
+
+        return checkedType;
     }
 
     /// <summary>
@@ -1833,25 +1811,14 @@ internal partial class TypeChecker
                 ? DeclaredBindingType(predecessor)
                 : null;
 
-            SemanticType elementType;
+            var elementType = CheckUnpackedValue(valueNodes[i], SemanticType.Unknown, slot);
             if (slot is not null and not UnknownType)
             {
-                using (EnterStore(StorePosition.TupleElement, slot, valueNodes[i]))
-                    elementType = CheckExpression(valueNodes[i]);
-
-                // A bare None into a nullable slot carries the SLOT as its recorded type, so the
-                // emitter's temp is typed rather than `var __t = (null, …)` — the same arm the flat
-                // path applies (#1707).
                 if (elementType is VoidType && slot is NullableType)
-                {
-                    _semanticInfo.SetExpressionType(valueNodes[i], slot);
                     elementType = slot;
-                }
             }
             else
             {
-                elementType = CheckExpression(valueNodes[i]);
-
                 // No declared slot: this value decides a FRESH name, so it goes through the same
                 // single-operand seam the flat unpacking path uses. An untyped operand (bare
                 // `None`, a void call) is refused by name here instead of being recorded as
