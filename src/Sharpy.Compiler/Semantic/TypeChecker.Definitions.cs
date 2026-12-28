@@ -100,41 +100,45 @@ internal partial class TypeChecker
         // any body (plan-777361, #2249) — reads what a use below it reads. The visit re-derives each
         // after UpdateFunctionSymbol clobbers the return type back to the annotation's, so this is
         // idempotent-by-clobber — no skip guard.
-        // Generator: every def whose body yields. A non-dunder's return type is wrapped so callers see
-        // IEnumerable<T>/IAsyncEnumerable<T>; a dunder (`__iter__`, `__reversed__`) keeps its element
-        // type, which SynthesisAnalyzer and the iteration arms read beside IsGenerator.
+        // Generator: every def whose body yields. Async: every async def but `__init__` (refused at the
+        // visit), a dunder included.
         var isGenerator = ContainsYield(functionDef.Body);
         if (isGenerator)
-        {
-            functionSymbol.IsGenerator = true;
-            if (!DunderDetector.IsDunderMethod(functionDef.Name) && returnType is not (VoidType or UnknownType))
-            {
-                var enumerableName = functionDef.IsAsync
-                    ? CSharpTypeNames.IAsyncEnumerable
-                    : CSharpTypeNames.IEnumerable;
-                functionSymbol.ReturnType = new GenericType
-                {
-                    Name = enumerableName,
-                    TypeArguments = new List<SemanticType> { returnType }
-                };
-            }
-        }
-
-        // Async: every async def but `__init__` (refused at the visit), a dunder included; a
-        // non-generator's return type is a Task, `-> None` a result-less one.
+            ApplyGeneratorSignature(functionSymbol, functionDef);
         if (functionDef.IsAsync && functionDef.Name != DunderNames.Init)
-        {
-            functionSymbol.IsAsync = true;
-            if (!isGenerator)
-            {
-                functionSymbol.ReturnType = new TaskType
-                {
-                    ResultType = returnType is VoidType or UnknownType ? null : returnType
-                };
-            }
-        }
+            ApplyAsyncSignature(functionSymbol, isGenerator);
 
         _symbolTable.ExitScope();
+    }
+
+    /// <summary>
+    /// What a generator makes of its signature: the mark, and the annotated return type wrapped, so callers see
+    /// IEnumerable&lt;T&gt;/IAsyncEnumerable&lt;T&gt; instead of T. A dunder (<c>__iter__</c>, <c>__reversed__</c>)
+    /// keeps its element type, which SynthesisAnalyzer (interface type arguments) and the iteration arms read beside
+    /// IsGenerator; codegen wraps it independently via AST annotations.
+    /// </summary>
+    private static void ApplyGeneratorSignature(FunctionSymbol symbol, FunctionDef functionDef)
+    {
+        symbol.IsGenerator = true;
+        if (DunderDetector.IsDunderMethod(functionDef.Name) || symbol.ReturnType is VoidType or UnknownType)
+            return;
+
+        symbol.ReturnType = new GenericType
+        {
+            Name = functionDef.IsAsync ? CSharpTypeNames.IAsyncEnumerable : CSharpTypeNames.IEnumerable,
+            TypeArguments = new List<SemanticType> { symbol.ReturnType }
+        };
+    }
+
+    /// <summary>
+    /// What an async def makes of its signature: the mark, and the return type a Task, <c>-> None</c> a result-less
+    /// one. An async generator is not wrapped: <see cref="ApplyGeneratorSignature"/> has set its type.
+    /// </summary>
+    private static void ApplyAsyncSignature(FunctionSymbol symbol, bool isGenerator)
+    {
+        symbol.IsAsync = true;
+        if (!isGenerator)
+            symbol.ReturnType = new TaskType { ResultType = symbol.ReturnType is VoidType or UnknownType ? null : symbol.ReturnType };
     }
 
     /// <summary>
@@ -890,27 +894,7 @@ internal partial class TypeChecker
             ?? LookupMetadataTarget(functionDef);
         Debug.Assert(currentSymbol != null, $"Generator function '{functionDef.Name}' not found in Methods list or SymbolTable");
         if (currentSymbol != null)
-        {
-            currentSymbol.IsGenerator = true;
-
-            // For non-dunder generators (standalone functions and regular class methods),
-            // wrap the return type so callers see IEnumerable<T>/IAsyncEnumerable<T> instead of T.
-            // Dunder methods (__iter__, __reversed__) keep their element type as ReturnType
-            // because SynthesisAnalyzer reads it to determine interface type arguments,
-            // and codegen handles the wrapping independently via AST annotations.
-            var isDunder = DunderDetector.IsDunderMethod(functionDef.Name);
-            if (!isDunder && currentSymbol.ReturnType is not (VoidType or UnknownType))
-            {
-                var enumerableName = functionDef.IsAsync
-                    ? Shared.CSharpTypeNames.IAsyncEnumerable
-                    : Shared.CSharpTypeNames.IEnumerable;
-                currentSymbol.ReturnType = new GenericType
-                {
-                    Name = enumerableName,
-                    TypeArguments = new List<SemanticType> { currentSymbol.ReturnType }
-                };
-            }
-        }
+            ApplyGeneratorSignature(currentSymbol, functionDef);
     }
 
     /// <summary>
@@ -921,29 +905,13 @@ internal partial class TypeChecker
     {
         // Skip if not async or if async was used in an invalid context (async __init__)
         // to avoid emitting broken C# (e.g., async constructor).
-        var asyncHasError = functionDef.IsAsync && functionDef.Name == DunderNames.Init;
-        if (!functionDef.IsAsync || asyncHasError)
+        if (!functionDef.IsAsync || functionDef.Name == DunderNames.Init)
             return;
 
         var asyncSymbol = _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart)
             ?? LookupMetadataTarget(functionDef);
-        if (asyncSymbol == null)
-            return;
-
-        asyncSymbol.IsAsync = true;
-
-        // Async generators already have IAsyncEnumerable<T> return type — skip Task wrapping
-        if (!isGenerator)
-        {
-            if (asyncSymbol.ReturnType is VoidType or UnknownType)
-            {
-                asyncSymbol.ReturnType = new TaskType { ResultType = null };
-            }
-            else
-            {
-                asyncSymbol.ReturnType = new TaskType { ResultType = asyncSymbol.ReturnType };
-            }
-        }
+        if (asyncSymbol != null)
+            ApplyAsyncSignature(asyncSymbol, isGenerator);
     }
 
     /// <summary>
