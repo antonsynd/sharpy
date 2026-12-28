@@ -142,56 +142,36 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Walks the type symbol's own methods and its base chain to find a dunder (#1808). Forwards to
-    /// <see cref="ProtocolMembership.HasDunderInChain"/>, the single authority — this was a second
-    /// copy of that walk.
+    /// The lowering tag codegen must apply to the type in a truthiness context, or null when the type
+    /// is not truth-testable (#1558): one with no falsy case (objects, functions, delegates) is refused.
     /// </summary>
-    internal static bool HasDunderInChain(TypeSymbol symbol, string dunderName)
-        => ProtocolMembership.HasDunderInChain(symbol, dunderName);
-
-    /// <summary>
-    /// Whether a CLR type is or implements a Sharpy protocol interface (#1808). Forwards to
-    /// <see cref="ProtocolMembership.HasClrProtocolInterface"/>, the single authority.
-    /// </summary>
-    internal static bool HasClrProtocolInterface(System.Type clrType, string interfaceFullName)
-        => ProtocolMembership.HasClrProtocolInterface(clrType, interfaceFullName);
-
-
-    /// <summary>
-    /// Returns whether the type can be used in a truthiness context and, when true, the lowering
-    /// tag codegen must apply (#1558). A type is truth-testable when it has a falsy case — types
-    /// with no falsy case (objects, functions, delegates) are refused.
-    /// </summary>
-    private (bool isTruthTestable, TruthinessLowering lowering) ClassifyTruthiness(SemanticType type)
+    private TruthinessLowering? ClassifyTruthiness(SemanticType type)
     {
         type = OperandView(type);
 
-        if (type == SemanticType.Bool)
-            return (true, TruthinessLowering.NativeBool);
-
-        if (type is UnknownType)
-            return (true, TruthinessLowering.NativeBool);
+        if (type == SemanticType.Bool || type is UnknownType)
+            return TruthinessLowering.NativeBool;
 
         if (type == SemanticType.Str)
-            return (true, TruthinessLowering.StringNotEmpty);
+            return TruthinessLowering.StringNotEmpty;
 
         if (type == SemanticType.Int)
-            return (true, TruthinessLowering.IntNotZero);
+            return TruthinessLowering.IntNotZero;
 
         if (type == SemanticType.Float || type == SemanticType.Double)
-            return (true, TruthinessLowering.FloatNotZero);
+            return TruthinessLowering.FloatNotZero;
 
         if (type == SemanticType.Long)
-            return (true, TruthinessLowering.LongNotZero);
+            return TruthinessLowering.LongNotZero;
 
         if (type is VoidType)
-            return (true, TruthinessLowering.AlwaysFalse);
+            return TruthinessLowering.AlwaysFalse;
 
         if (type is OptionalType)
-            return (true, TruthinessLowering.OptionalIsSome);
+            return TruthinessLowering.OptionalIsSome;
 
         if (type is NullableType)
-            return (true, TruthinessLowering.NullableNotNull);
+            return TruthinessLowering.NullableNotNull;
 
         if (type is UserDefinedType udt)
         {
@@ -199,7 +179,7 @@ internal partial class TypeChecker
             if (symbol != null)
             {
                 if (udt.Name == BuiltinNames.Bytes)
-                    return (true, TruthinessLowering.BytesNotEmpty);
+                    return TruthinessLowering.BytesNotEmpty;
 
                 return ClassifyDeclaredTruthiness(symbol);
             }
@@ -208,7 +188,7 @@ internal partial class TypeChecker
         if (type is GenericType gt)
         {
             if (gt.Name == BuiltinNames.Bytes)
-                return (true, TruthinessLowering.BytesNotEmpty);
+                return TruthinessLowering.BytesNotEmpty;
 
             // A GENERIC HOST (`class Box[T]` declaring __len__/__bool__) is truth-testable
             // exactly as the non-generic class is — the host axis of #1808. `bool(b)` already
@@ -230,10 +210,10 @@ internal partial class TypeChecker
             // identity lookup, not a protocol assertion.
             var clrType = _typeInference.GetClrType(gt)
                 ?? _symbolTable?.BuiltinRegistry.GetType(gt.Name)?.ClrType;
-            return clrType != null ? ClassifyClrTruthiness(clrType) : (false, default);
+            return clrType != null ? ClassifyClrTruthiness(clrType) : null;
         }
 
-        return (false, default);
+        return null;
     }
 
     /// <summary>
@@ -244,14 +224,14 @@ internal partial class TypeChecker
     /// <c>__len__</c> in Python. Open generic definitions answer too: both protocol interfaces are
     /// non-generic, so they appear on the definition's interface list as-is.
     /// </summary>
-    private static (bool isTruthTestable, TruthinessLowering lowering) ClassifyClrTruthiness(System.Type clrType)
+    private static TruthinessLowering? ClassifyClrTruthiness(System.Type clrType)
     {
-        if (HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible))
-            return (true, TruthinessLowering.BoolConvertible);
-        if (HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized))
-            return (true, TruthinessLowering.SizedNotEmpty);
+        if (ProtocolMembership.HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible))
+            return TruthinessLowering.BoolConvertible;
+        if (ProtocolMembership.HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized))
+            return TruthinessLowering.SizedNotEmpty;
 
-        return (false, default);
+        return null;
     }
 
     /// <summary>
@@ -259,22 +239,16 @@ internal partial class TypeChecker
     /// dunders, an inherited one, or a Sharpy protocol interface it carries. One helper for the
     /// plain-class and generic-host arms, which were two copies of this question (#1808).
     /// </summary>
-    private static (bool isTruthTestable, TruthinessLowering lowering) ClassifyDeclaredTruthiness(
-        TypeSymbol symbol)
+    private static TruthinessLowering? ClassifyDeclaredTruthiness(TypeSymbol symbol)
     {
-        if (HasDunderInChain(symbol, DunderNames.Bool))
-            return (true, TruthinessLowering.BoolConvertible);
+        if (ProtocolMembership.HasDunderInChain(symbol, DunderNames.Bool))
+            return TruthinessLowering.BoolConvertible;
 
-        if (HasDunderInChain(symbol, DunderNames.Len))
-            return (true, TruthinessLowering.SizedNotEmpty);
+        if (ProtocolMembership.HasDunderInChain(symbol, DunderNames.Len))
+            return TruthinessLowering.SizedNotEmpty;
 
-        if (symbol.ClrType != null)
-            return ClassifyClrTruthiness(symbol.ClrType);
-
-        return (false, default);
+        return symbol.ClrType != null ? ClassifyClrTruthiness(symbol.ClrType) : null;
     }
-
-    private bool IsTruthTestable(SemanticType type) => ClassifyTruthiness(type).isTruthTestable;
 
     /// <summary>
     /// The ONE fact sentence appended to every truthiness refusal (#1861, R-AU, Design Decision 6):
@@ -359,12 +333,11 @@ internal partial class TypeChecker
             return (true, testType);
         }
 
-        var (isTruthTestable, lowering) = ClassifyTruthiness(testType);
-        if (isTruthTestable)
-        {
-            _semanticInfo.SetTruthinessLowering(test, lowering);
-        }
-        return (isTruthTestable, testType);
+        if (ClassifyTruthiness(testType) is not { } lowering)
+            return (false, testType);
+
+        _semanticInfo.SetTruthinessLowering(test, lowering);
+        return (true, testType);
     }
 
     /// <summary>
