@@ -832,7 +832,6 @@ internal partial class TypeChecker
         ClrCallArguments args, ClrCallDecision decision, string memberDisplay)
     {
         var first = decision.Refusals[0].Argument;
-
         var node = first.Node;
 
         // Every formal spellable and all agreeing: the store seam's own refusal — code, message and
@@ -847,11 +846,9 @@ internal partial class TypeChecker
             return;
         }
 
-        var displays = decision.Refusals
-            .Select(r => r.ExpectedDisplay)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        var expectedList = string.Join(" or ", displays.Select(d => $"'{d}'"));
+        var expectedList = string.Join(" or ", decision.Refusals
+            .Select(r => $"'{r.ExpectedDisplay}'")
+            .Distinct(StringComparer.Ordinal));
 
         AddError(
             $"{DescribeClrSlot(first)} of '{memberDisplay}' expects {expectedList} but got "
@@ -911,10 +908,7 @@ internal partial class TypeChecker
     {
         var keywords = new List<(string, SemanticType, Expression)>();
         foreach (var kwarg in call.KeywordArguments)
-        {
-            var type = kwargTypes[kwarg.Name];
-            keywords.Add((kwarg.Name, type, kwarg.Value));
-        }
+            keywords.Add((kwarg.Name, kwargTypes[kwarg.Name], kwarg.Value));
 
         return new ClrCallArguments(call, argTypes, keywords);
     }

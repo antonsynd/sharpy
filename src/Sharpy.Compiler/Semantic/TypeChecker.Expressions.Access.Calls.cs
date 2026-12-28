@@ -1108,7 +1108,7 @@ internal partial class TypeChecker
             {
                 // Validate constructor arguments against __init__ parameters (skip 'self').
                 // Only validate when there's a single __init__ (no overloads).
-                var initMethods = genericTypeSymbol.Methods.Where(m => m.Name == DunderNames.Init).ToList();
+                var initMethods = InitializerOverloadsOf(genericTypeSymbol);
                 if (initMethods.Count == 1)
                 {
                     var initParams = initMethods[0].Parameters.Skip(1).ToList();
@@ -2636,14 +2636,13 @@ internal partial class TypeChecker
         foreach (var tp in overload.TypeParameters)
             inferredTypes.Add(inferredTypeArguments![tp.Name]);
 
-        return FinalizeCallReturnType(
-            CloseGenericCall(call, overload, inferredTypes, argTypes, kwargTypes, totalArgCount));
+        return CloseGenericCall(call, overload, inferredTypes, argTypes, kwargTypes, totalArgCount);
     }
 
     /// <summary>
     /// Closes a call of the generic <paramref name="callee"/> over the type arguments inference bound, on
     /// both routes that run it (a single candidate and a selected overload), and returns the closed
-    /// return type. Three steps, in this order:
+    /// return type, finalized for the call. Three steps, in this order:
     ///
     /// <para>The type arguments are recorded for codegen.</para>
     ///
@@ -2668,7 +2667,8 @@ internal partial class TypeChecker
         ValidateCallArguments(call, callee.Parameters, argTypes, kwargTypes, totalArgCount,
             binding, clrParameterNames: callee.ClrMethodName != null);
 
-        return SubstituteTypeParameters(callee.ReturnType, callee.TypeParameters, inferredTypes);
+        return FinalizeCallReturnType(
+            SubstituteTypeParameters(callee.ReturnType, callee.TypeParameters, inferredTypes));
     }
 
     /// <summary>
@@ -2765,10 +2765,10 @@ internal partial class TypeChecker
                 // The slot mapping kwargs use for inference (BuildInferenceArgumentTypes) matches names
                 // through the same FindKeywordParameter arms as the validation, so what steered inference
                 // is what validates here (#1591).
-                var substitutedReturnType = CloseGenericCall(
+                var returnType = CloseGenericCall(
                     call, funcSymbol, inferenceResult.InferredTypes, argTypes, kwargTypes, totalArgCount);
 
-                return WrapNullConditionalCall(call, FinalizeCallReturnType(substitutedReturnType), nullConditionalOnOptional);
+                return WrapNullConditionalCall(call, returnType, nullConditionalOnOptional);
             }
             else
             {
@@ -5878,7 +5878,7 @@ internal partial class TypeChecker
     private List<SemanticType>? TryInferConstructorTypeArgs(
         TypeSymbol typeSymbol, FunctionCall call, List<SemanticType> argTypes)
     {
-        var initMethods = typeSymbol.Methods.Where(m => m.Name == DunderNames.Init).ToList();
+        var initMethods = InitializerOverloadsOf(typeSymbol);
         if (initMethods.Count != 1)
             return null;
 
