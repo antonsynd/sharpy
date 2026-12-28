@@ -1883,7 +1883,7 @@ internal partial class TypeChecker
                     continue;
                 }
 
-                RequireExceptionDerivation(element, resolvedElement, exceptionSymbol);
+                RequireExceptionDerivation(element, resolvedElement, exceptionSymbol, "an 'except' clause");
                 alternatives.Add(resolvedElement);
             }
 
@@ -1914,7 +1914,7 @@ internal partial class TypeChecker
             site: TypeTestSite.Except, out var refused)
             ?? ResolveUnnamedExceptType(annotation, refused);
         if (resolved != null)
-            RequireExceptionDerivation(annotation, resolved, exceptionSymbol);
+            RequireExceptionDerivation(annotation, resolved, exceptionSymbol, "an 'except' clause");
         return resolved;
     }
 
@@ -1941,21 +1941,20 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Requires an <c>except</c> clause's type to derive from <c>Exception</c>.
-    /// Fails open when <c>Exception</c> cannot be resolved, matching <c>try[E]</c>.
+    /// Requires the type an <c>except</c> clause or a <c>try[E]</c> names to derive from <c>Exception</c>.
+    /// Fails open when <c>Exception</c> cannot be resolved.
     /// Withdrawn in <c>6bd193925</c> because #1309 made inherited types invisible under warm
     /// caches — restored now that the incremental cache serializes real symbols (SPY0399).
     /// </summary>
-    private void RequireExceptionDerivation(TypeAnnotation at, SemanticType resolved, TypeSymbol? exceptionSymbol)
+    private void RequireExceptionDerivation(
+        TypeAnnotation at, SemanticType resolvedType, TypeSymbol? exceptionSymbol, string where)
     {
-        if (exceptionSymbol == null || resolved is UnknownType || IsExceptionSubtype(resolved, exceptionSymbol))
+        if (exceptionSymbol == null || resolvedType is UnknownType || IsExceptionSubtype(resolvedType, exceptionSymbol))
             return;
 
         AddError(
-            $"Type '{at.Name}' in an 'except' clause must be a subclass of 'Exception'",
-            at.LineStart, at.ColumnStart,
-            code: DiagnosticCodes.Semantic.TryExceptionTypeNotException,
-            span: at.Span);
+            $"Type '{at.Name}' in {where} must be a subclass of 'Exception'",
+            at, code: DiagnosticCodes.Semantic.TryExceptionTypeNotException);
     }
 
     /// <summary>
