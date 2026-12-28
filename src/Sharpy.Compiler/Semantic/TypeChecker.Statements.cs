@@ -1964,10 +1964,8 @@ internal partial class TypeChecker
         // Finally block has its own scope
         if (tryStmt.FinallyBody != null && tryStmt.FinallyBody.Length > 0)
         {
-            foreach (var stmt in tryStmt.FinallyBody)
-                ReportEscapingControlTransfer(stmt, insideLoop: false,
-                    "finally", DiagnosticCodes.ValidationOverflow.FinallyControlTransfer,
-                    reportYield: false);
+            ReportEscapingControlTransfer(tryStmt.FinallyBody, insideLoop: false,
+                "finally", DiagnosticCodes.ValidationOverflow.FinallyControlTransfer, reportYield: false);
 
             var previousInFinally = _inFinally;
             _inFinally = true;
@@ -2291,116 +2289,97 @@ internal partial class TypeChecker
         // The deferred body lowers to a `finally` block, and C# forbids control-flow that
         // leaves a finally (CS0157). Reject return/yield/break/continue that would escape,
         // matching issue #1023's rule that "deferred blocks must not return a value".
-        foreach (var stmt in deferStmt.Body)
-            ReportEscapingControlTransfer(stmt, insideLoop: false,
-                "defer", DiagnosticCodes.Semantic.DeferControlFlowEscape, reportYield: true);
+        ReportEscapingControlTransfer(deferStmt.Body, insideLoop: false,
+            "defer", DiagnosticCodes.Semantic.DeferControlFlowEscape, reportYield: true);
 
         _symbolTable.EnterScope("defer");
         CheckBlockAndExitScope(deferStmt.Body);
     }
 
     /// <summary>
-    /// Reports control-flow statements that would escape a restricted block (<c>defer</c> or
+    /// Reports control-flow statements in <paramref name="body"/> that would escape a restricted block (<c>defer</c> or
     /// <c>finally</c>). <c>return</c> always escapes; <c>break</c> and <c>continue</c> escape
     /// only when not enclosed by a loop declared inside the body. For <c>defer</c>, <c>yield</c>
     /// also escapes. Nested function/lambda bodies are not traversed.
     /// </summary>
-    private void ReportEscapingControlTransfer(Statement stmt, bool insideLoop,
+    private void ReportEscapingControlTransfer(ImmutableArray<Statement> body, bool insideLoop,
         string hostName, string code, bool reportYield)
     {
-        switch (stmt)
+        foreach (var stmt in body)
         {
-            case ReturnStatement ret:
-                AddError(
-                    $"'{hostName}' block must not contain 'return' — control cannot leave a {hostName} block",
-                    ret.LineStart, ret.ColumnStart,
-                    code: code, span: ret.Span);
-                return;
+            switch (stmt)
+            {
+                case ReturnStatement ret:
+                    AddError($"'{hostName}' block must not contain 'return' — control cannot leave a {hostName} block",
+                        ret, code: code);
+                    break;
 
-            case YieldStatement y when reportYield:
-                AddError(
-                    $"'{hostName}' block must not contain 'yield' — control cannot leave a {hostName} block",
-                    y.LineStart, y.ColumnStart,
-                    code: code, span: y.Span);
-                return;
+                case YieldStatement y when reportYield:
+                    AddError($"'{hostName}' block must not contain 'yield' — control cannot leave a {hostName} block",
+                        y, code: code);
+                    break;
 
-            case BreakStatement brk when !insideLoop:
-                AddError(
-                    $"'{hostName}' block must not contain 'break' that exits the enclosing loop",
-                    brk.LineStart, brk.ColumnStart,
-                    code: code, span: brk.Span);
-                return;
+                case BreakStatement brk when !insideLoop:
+                    AddError($"'{hostName}' block must not contain 'break' that exits the enclosing loop", brk, code: code);
+                    break;
 
-            case ContinueStatement cont when !insideLoop:
-                AddError(
-                    $"'{hostName}' block must not contain 'continue' that exits the enclosing loop",
-                    cont.LineStart, cont.ColumnStart,
-                    code: code, span: cont.Span);
-                return;
+                case ContinueStatement cont when !insideLoop:
+                    AddError($"'{hostName}' block must not contain 'continue' that exits the enclosing loop", cont, code: code);
+                    break;
 
-            // Loops introduce a new break/continue target, so break/continue inside them
-            // stay within the deferred body. return/yield still escape, so keep descending.
-            case WhileStatement w:
-                foreach (var s in w.Body)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                foreach (var s in w.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                return;
+                // Loops introduce a new break/continue target, so break/continue inside them
+                // stay within the deferred body. return/yield still escape, so keep descending.
+                case WhileStatement w:
+                    Descend(w.Body, inLoop: true);
+                    Descend(w.ElseBody, inLoop: true);
+                    break;
 
-            case ForStatement f:
-                foreach (var s in f.Body)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                foreach (var s in f.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop: true, hostName, code, reportYield);
-                return;
+                case ForStatement f:
+                    Descend(f.Body, inLoop: true);
+                    Descend(f.ElseBody, inLoop: true);
+                    break;
 
-            case IfStatement ifs:
-                foreach (var s in ifs.ThenBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var elif in ifs.ElifClauses)
-                    foreach (var s in elif.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in ifs.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case IfStatement ifs:
+                    Descend(ifs.ThenBody, insideLoop);
+                    foreach (var elif in ifs.ElifClauses)
+                        Descend(elif.Body, insideLoop);
+                    Descend(ifs.ElseBody, insideLoop);
+                    break;
 
-            case WithStatement with:
-                foreach (var s in with.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case WithStatement with:
+                    Descend(with.Body, insideLoop);
+                    break;
 
-            case TryStatement t:
-                foreach (var s in t.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var h in t.Handlers)
-                    foreach (var s in h.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in t.ElseBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                foreach (var s in t.FinallyBody)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case TryStatement t:
+                    Descend(t.Body, insideLoop);
+                    foreach (var h in t.Handlers)
+                        Descend(h.Body, insideLoop);
+                    Descend(t.ElseBody, insideLoop);
+                    Descend(t.FinallyBody, insideLoop);
+                    break;
 
-            case DeferStatement nested:
-                foreach (var s in nested.Body)
-                    ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case DeferStatement nested:
+                    Descend(nested.Body, insideLoop);
+                    break;
 
-            case MatchStatement matchStmt:
-                foreach (var matchCase in matchStmt.Cases)
-                    foreach (var s in matchCase.Body)
-                        ReportEscapingControlTransfer(s, insideLoop, hostName, code, reportYield);
-                return;
+                case MatchStatement matchStmt:
+                    foreach (var matchCase in matchStmt.Cases)
+                        Descend(matchCase.Body, insideLoop);
+                    break;
 
-            case DecoratedStatement decorated:
-                ReportEscapingControlTransfer(decorated.Statement, insideLoop, hostName, code, reportYield);
-                return;
+                case DecoratedStatement decorated:
+                    Descend(ImmutableArray.Create(decorated.Statement), insideLoop);
+                    break;
 
-            // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
-            // belongs to that scope, not the deferred block, so we stop here.
-            default:
-                return;
+                // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
+                // belongs to that scope, not the deferred block, so we stop here.
+                default:
+                    break;
+            }
         }
+
+        void Descend(ImmutableArray<Statement> nestedBody, bool inLoop)
+            => ReportEscapingControlTransfer(nestedBody, inLoop, hostName, code, reportYield);
     }
 
     private static bool IsAssertRaisesExpression(Expression expr)
