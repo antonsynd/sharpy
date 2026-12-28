@@ -137,7 +137,7 @@ def main():
         binResult.Success.Should().BeFalse($"binary `{lType} ?? {rType}` should refuse");
 
         // Both spellings refuse, but through DIFFERENT seams, each a CODE claim: `x ?? y` is the
-        // binary operator (InferNullCoalesceType → ReportUnsupportedBinaryOperator, SPY0222), while
+        // binary operator (InferNullCoalesceType → ReportUnsupportedOperator, SPY0222), while
         // `x ??= y` is a STORE into the left slot decided by the store seam at
         // StorePosition.CoalesceAssign (plan-757fbb Decision 6, #1767) — SPY0220 with the seam's
         // phrasing, exactly once, and never SPY0908.
