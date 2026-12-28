@@ -3,7 +3,6 @@ using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Logging;
-using Sharpy.Compiler.Semantic.Collections;
 using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Utilities;
@@ -2695,21 +2694,6 @@ internal partial class TypeChecker
             + "argument needs a value computed ahead of the call, compute it inside the argument expression "
             + "(or in a @static helper)",
             call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
-    }
-
-    /// <summary>
-    /// Collect all interfaces a type implements, including:
-    /// - Directly implemented interfaces
-    /// - Base interfaces (interface inheritance)
-    /// - Interfaces implemented by base classes
-    /// </summary>
-    private TypeSymbolSet CollectAllInterfaces(TypeSymbol type)
-    {
-        var all = TypeHierarchyService.GetAllInterfaces(type, SemanticBinding);
-        var result = new TypeSymbolSet();
-        foreach (var iface in all)
-            result.Add(iface);
-        return result;
     }
 
     /// <summary>
