@@ -333,9 +333,9 @@ public partial class NameResolutionDifferentialTests
     private const string BinderAtEveryPosition = "a binder of the declared spelling: refused at every position (the prior check refuses any binder above the "
         + "declaration, the binder refusal after it), so position never moves its verdict; axis 12's binder × declaration cells hold it";
 
-    /// <summary>A use of the declared spelling no <c>Use</c> section reaches (the review's Codex 3): <c>ForStatement</c>'s section passes its target's
-    /// identifiers to <c>Use</c> as a binder, and <c>TargetIdentifiers</c> never yields the receiver of <c>for x[0] in …</c>, so the walker does not see it
-    /// (T9 adds it). A key of <see cref="N6UseFormSources"/> beside the walker's sections.</summary>
+    /// <summary>A use of the declared spelling that <c>ForStatement</c>'s own section does not pass to <c>Use</c> (the review's Codex 3): the section
+    /// passes its target's identifiers as a binder, and <c>VisitTargetReceivers</c> hands the receiver of <c>for x[0] in …</c> to the walk, whose
+    /// <c>Identifier</c> section calls <c>Use</c>. A key of <see cref="N6UseFormSources"/> beside the walker's sections.</summary>
     internal const string UncoveredForSubscriptReceiver = "ForStatement's subscript target receiver (no Use call: T9)";
 
     /// <summary>The use-form axis's sources (verify pass 2's F-D): every section of <c>CheckN6DeclaredNameUses</c>' walker that calls <c>Use</c>, keyed by its
