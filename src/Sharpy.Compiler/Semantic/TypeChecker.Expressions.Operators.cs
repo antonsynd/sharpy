@@ -19,14 +19,9 @@ internal partial class TypeChecker
             return CheckPipeForward(binOp);
         }
 
-        if (binOp.Operator == BinaryOperator.And)
+        if (binOp.Operator is BinaryOperator.And or BinaryOperator.Or)
         {
-            return CheckBooleanAndOp(binOp);
-        }
-
-        if (binOp.Operator == BinaryOperator.Or)
-        {
-            return CheckBooleanOrOp(binOp);
+            return CheckBooleanOp(binOp);
         }
 
         // #1750 (R-U), #1777: for in/not in the container (right) is checked FIRST so its
@@ -735,77 +730,44 @@ internal partial class TypeChecker
     // lowering pass can re-derive the folded value into an IrConstant without duplicating parsing
     // logic (E2 #1056).
 
-    private SemanticType CheckBooleanAndOp(BinaryOp andOp)
+    /// <summary>
+    /// <c>and</c> / <c>or</c>. The right operand is evaluated only when the left one did not decide the
+    /// result (truthy under <c>and</c>, falsy under <c>or</c>), so the left's narrowings for that outcome
+    /// hold inside it (#1080: in <c>x is None or use(x + 1)</c> the right side sees x non-None). They do
+    /// not leak past the operand.
+    /// </summary>
+    private SemanticType CheckBooleanOp(BinaryOp binOp)
     {
-        var (leftTruthTestable, leftType) = CheckTruthinessTest(andOp.Left);
+        void Refuse(Expression operand, SemanticType type)
+            => ReportNotTruthTestable(operand, type,
+                $"Operand of '{GetOperatorSymbol(binOp.Operator)}' must be truth-testable");
+
+        var (leftTruthTestable, leftType) = CheckTruthinessTest(binOp.Left);
 
         if (leftType is UnknownType)
         {
-            CheckExpression(andOp.Right);
+            CheckExpression(binOp.Right);
             return SemanticType.Unknown;
         }
 
         if (!leftTruthTestable)
-        {
-            ReportNotTruthTestable(andOp.Left, leftType, "Operand of 'and' must be truth-testable");
-        }
+            Refuse(binOp.Left, leftType);
 
-        var leftNarrowed = ExtractNarrowedTypes(andOp.Left, true);
+        var leftNarrowed = ExtractNarrowedTypes(binOp.Left, isPositiveBranch: binOp.Operator == BinaryOperator.And);
 
         bool rightTruthTestable;
         SemanticType rightType;
         using (_narrowingContext.EnterScope())
         {
             _narrowingContext.ApplyNarrowings(leftNarrowed);
-            (rightTruthTestable, rightType) = CheckTruthinessTest(andOp.Right);
+            (rightTruthTestable, rightType) = CheckTruthinessTest(binOp.Right);
         }
 
         if (rightType is UnknownType)
             return SemanticType.Unknown;
 
         if (!rightTruthTestable)
-        {
-            ReportNotTruthTestable(andOp.Right, rightType, "Operand of 'and' must be truth-testable");
-        }
-
-        return SemanticType.Bool;
-    }
-
-    private SemanticType CheckBooleanOrOp(BinaryOp orOp)
-    {
-        var (leftTruthTestable, leftType) = CheckTruthinessTest(orOp.Left);
-
-        if (leftType is UnknownType)
-        {
-            CheckExpression(orOp.Right);
-            return SemanticType.Unknown;
-        }
-
-        if (!leftTruthTestable)
-        {
-            ReportNotTruthTestable(orOp.Left, leftType, "Operand of 'or' must be truth-testable");
-        }
-
-        // Expression-level narrowing (#1080): the right operand is evaluated only when the left is
-        // falsy, so the left's NEGATIVE narrowings hold inside it (e.g. `x is None or use(x + 1)` —
-        // the RHS sees x non-None). The narrowings do not leak past the operand.
-        var leftNegativeNarrowed = ExtractNarrowedTypes(orOp.Left, false);
-
-        bool rightTruthTestable;
-        SemanticType rightType;
-        using (_narrowingContext.EnterScope())
-        {
-            _narrowingContext.ApplyNarrowings(leftNegativeNarrowed);
-            (rightTruthTestable, rightType) = CheckTruthinessTest(orOp.Right);
-        }
-
-        if (rightType is UnknownType)
-            return SemanticType.Unknown;
-
-        if (!rightTruthTestable)
-        {
-            ReportNotTruthTestable(orOp.Right, rightType, "Operand of 'or' must be truth-testable");
-        }
+            Refuse(binOp.Right, rightType);
 
         return SemanticType.Bool;
     }
