@@ -1532,15 +1532,8 @@ internal partial class TypeChecker
                 // BestCommonType: `a, b = None, 1` refuses at `a` (R-AB, #1812).
                 if (storePredecessor == null && declaredSlot is null or UnknownType
                     && elementType is VoidType)
-                {
-                    elementType = BestCommonType(
-                        new[] { (valueElemNode, elementType) },
-                        null, StorePosition.TupleElement, tupleTargetId,
-                        $"'{tupleTargetId.Name}'",
-                        new BestCommonTypeOptions(
-                            AnnotateSteer: $"'{tupleTargetId.Name}: T = ...'",
-                            NoneAnnotateSteer: BindingNoneSteer(tupleTargetId.Name)));
-                }
+                    elementType = FreshBindingType(
+                        valueElemNode, elementType, StorePosition.TupleElement, tupleTargetId, tupleTargetId.Name);
 
                 // In Sharpy, tuple unpacking creates new variable versions
                 // Create/redefine with inferred type from tuple element
@@ -1682,16 +1675,9 @@ internal partial class TypeChecker
                 // `None`, a void call) is refused by name here instead of being recorded as
                 // `void` and reaching the emitter — `a, *rest = None, 1, 2` was SPY0599
                 // "Keyword 'void' cannot be used in this context" (#1812, #1796).
-                var boundName = target is Identifier targetId ? targetId.Name : "rest";
-                var siteNoun = target is Identifier named
-                    ? $"'{named.Name}'"
-                    : $"starred element {i + 1}";
-                elementType = BestCommonType(
-                    new[] { ((Expression?)valueNodes[i], elementType) },
-                    null, StorePosition.TupleElement, valueNodes[i], siteNoun,
-                    new BestCommonTypeOptions(
-                        AnnotateSteer: $"'{boundName}: T = ...'",
-                        NoneAnnotateSteer: BindingNoneSteer(boundName)));
+                var boundName = (target as Identifier)?.Name;
+                elementType = FreshBindingType(valueNodes[i], elementType, StorePosition.TupleElement, valueNodes[i],
+                    boundName ?? "rest", siteNoun: boundName == null ? $"starred element {i + 1}" : null);
             }
 
             types.Add(elementType);
