@@ -232,9 +232,7 @@ internal partial class TypeChecker
                         + "; bind it first ('x: T? = None()')";
                 AddError(
                     $"Type '{receiver.GetDisplayName()}' does not support operator '{symbol}' with operand 'None()' — {steer}",
-                    reportAt.LineStart, reportAt.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                    span: reportAt.Span);
+                    reportAt, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
                 return (SemanticType.Unknown, null);
             }
             return CheckOperandInSlot(receiver, right, SlotOf(optional[0]), dunder, symbol, reportAt);
@@ -630,10 +628,7 @@ internal partial class TypeChecker
             $"Shift count {count} is negative. Python raises ValueError; .NET masks the count to the "
             + $"operand's width, so '{op} {count}' would compute a different value silently. "
             + $"Use the opposite operator with a positive count.",
-            binOp.Right.LineStart,
-            binOp.Right.ColumnStart,
-            code: DiagnosticCodes.Semantic.NegativeConstantShiftCount,
-            span: binOp.Right.Span);
+            binOp.Right, code: DiagnosticCodes.Semantic.NegativeConstantShiftCount);
     }
 
     private void CheckConstantIntegerOverflow(BinaryOp binOp, SemanticType resultType)
@@ -858,8 +853,7 @@ internal partial class TypeChecker
                 if (requiredParamCount > 1)
                 {
                     AddError($"Function '{id.Name}' requires {requiredParamCount} arguments but only 1 is provided via pipe",
-                        binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: binOp.Right.Span);
+                        binOp.Right, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     return SemanticType.Unknown;
                 }
 
@@ -877,8 +871,7 @@ internal partial class TypeChecker
             }
 
             AddError($"'{id.Name}' is not callable",
-                binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedFunction,
-                span: binOp.Right.Span);
+                binOp.Right, code: DiagnosticCodes.Semantic.UndefinedFunction);
             return SemanticType.Unknown;
         }
 
@@ -1064,8 +1057,7 @@ internal partial class TypeChecker
             if (totalArgCount != ft.ParameterTypes.Count)
             {
                 AddError($"Function expects {ft.ParameterTypes.Count} arguments but got {totalArgCount} (including piped value)",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
 
@@ -1122,9 +1114,7 @@ internal partial class TypeChecker
             if (result.IsError)
             {
                 AddError(result.ErrorMessage!,
-                    unOp.LineStart, unOp.ColumnStart,
-                    code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                    span: unOp.Span);
+                    unOp, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
             }
             else if (result.Type == SemanticType.Int)
             {
@@ -1173,10 +1163,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type '{operandType.GetDisplayName()}' does not support unary operator '{GetOperatorSymbol(unOp.Operator)}'",
-                unOp.LineStart,
-                unOp.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidUnaryOperation,
-                span: unOp.Span);
+                unOp, code: DiagnosticCodes.Semantic.InvalidUnaryOperation);
             return SemanticType.Unknown;
         }
 
@@ -1440,10 +1427,7 @@ internal partial class TypeChecker
                     continue;
                 AddError(
                     "Expression of type 'None' has no value and cannot be used as a comparison operand; call it as a statement and compare separately",
-                    operand.LineStart,
-                    operand.ColumnStart,
-                    code: DiagnosticCodes.Semantic.VoidComparisonOperand,
-                    span: operand.Span);
+                    operand, code: DiagnosticCodes.Semantic.VoidComparisonOperand);
                 voidOperandFound = true;
             }
             if (voidOperandFound)
@@ -2302,9 +2286,7 @@ internal partial class TypeChecker
             AddError(
                 $"Redundant '?' on the target of '{op}': the operator already determines the " +
                 $"failure mode. Drop the '?' — write '{op} {coercion.TargetType.Name}'.",
-                coercion.LineStart, coercion.ColumnStart,
-                code: DiagnosticCodes.Semantic.RedundantNullableCastTarget,
-                span: coercion.Span);
+                coercion, code: DiagnosticCodes.Semantic.RedundantNullableCastTarget);
         }
 
         // Classify the target the same way a type test is classified: `as?`/`as!` name a runtime type
@@ -2541,9 +2523,7 @@ internal partial class TypeChecker
         {
             AddError(
                 BuildImpossibleCoercionMessage(possibilitySource, targetType),
-                coercion.LineStart, coercion.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.ImpossibleCoercion,
-                span: coercion.Span);
+                coercion, code: DiagnosticCodes.SemanticOverflow.ImpossibleCoercion);
         }
     }
 
@@ -2788,8 +2768,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'maybe' expression requires a nullable type (T | None), but got '{operandType.GetDisplayName()}'",
-                maybeExpr.LineStart, maybeExpr.ColumnStart, code: DiagnosticCodes.Semantic.InvalidMaybeExpression,
-                span: maybeExpr.Span);
+                maybeExpr, code: DiagnosticCodes.Semantic.InvalidMaybeExpression);
             return SemanticType.Unknown;
         }
 
@@ -2798,9 +2777,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'maybe' cannot be used with unconstrained generic type parameter '{typeParam.Name}'. The type parameter must be constrained to either a reference type or value type.",
-                maybeExpr.LineStart, maybeExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.MaybeOnUnconstrainedTypeParameter,
-                span: maybeExpr.Span);
+                maybeExpr, code: DiagnosticCodes.Semantic.MaybeOnUnconstrainedTypeParameter);
             return SemanticType.Unknown;
         }
 
