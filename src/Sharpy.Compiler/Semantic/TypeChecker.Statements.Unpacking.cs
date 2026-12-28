@@ -90,14 +90,13 @@ internal partial class TypeChecker
         // Assignment value-side: check each RHS node under its target's declared slot and recompose
         // the value tuple's own type (#1707, #1812). This mirrors the flat path so the star and
         // non-star assignment forms classify identically.
-        IReadOnlyList<SemanticType>? perElement = null;
         var valueNodes = TupleLiteralElements(valueNode);
         if (position == UnpackingPosition.Assignment && valueNode != null)
         {
             if (valueNodes != null && valueNodes.Count >= targetsBefore + targetsAfter
                 && (hasStar || valueNodes.Count == targets.Length))
             {
-                perElement = CheckStarValueElements(targets, valueNodes, targetsBefore, targetsAfter, introduces);
+                var perElement = CheckStarValueElements(targets, valueNodes, targetsBefore, targetsAfter, introduces);
                 RecomposeTupleLiteralType(valueNode, valueNodes);
                 source = new TupleType { ElementTypes = perElement.ToList() };
                 _semanticInfo.SetExpressionType(valueNode, source);
@@ -126,16 +125,12 @@ internal partial class TypeChecker
                 : SemanticType.Unknown;
             for (int i = 0; i < targets.Length; i++)
             {
-                SemanticType elemType;
-                if (hasStar && i == starIndex)
-                    elemType = ListOf(restType);
-                else if (!hasStar || i < starIndex)
-                    elemType = tupleType.ElementTypes[i];
-                else
-                    elemType = tupleType.ElementTypes[arity - targetsAfter + (i - starIndex - 1)];
-
-                BindUnpackingLeaf(targets[i], elemType, position, targets, starIndex, perElement,
-                    ValueNodeForTarget(valueNodes, i, starIndex, targetsBefore, targetsAfter), introduces);
+                // Targets before the star count from the front, the others from the end. A value node
+                // is here only when the value is a literal of this arity: any other was refused above.
+                bool isStar = i == starIndex;
+                int element = i < starIndex ? i : arity - targets.Length + i;
+                BindUnpackingLeaf(targets[i], isStar ? ListOf(restType) : tupleType.ElementTypes[element],
+                    position, isStar ? null : valueNodes?[element], introduces);
             }
         }
         else if (hasStar && SequenceElementType(source) is { } seqElem)
@@ -144,7 +139,7 @@ internal partial class TypeChecker
             for (int i = 0; i < targets.Length; i++)
             {
                 var elemType = i == starIndex ? listType : seqElem;
-                BindUnpackingLeaf(targets[i], elemType, position, targets, starIndex, perElement, null, introduces);
+                BindUnpackingLeaf(targets[i], elemType, position, valueNode: null, introduces);
             }
         }
         else
@@ -214,27 +209,10 @@ internal partial class TypeChecker
             new BestCommonTypeOptions(AnnotateSteer: $"'{restName}: list[T] = ...'"));
     }
 
-    /// <summary>The RHS node a non-star target at <paramref name="targetIndex"/> lands on, or null.</summary>
-    private static Expression? ValueNodeForTarget(
-        IReadOnlyList<Expression>? valueNodes, int targetIndex, int starIndex,
-        int targetsBefore, int targetsAfter)
-    {
-        if (valueNodes == null)
-            return null;
-        if (starIndex < 0 || targetIndex < starIndex)
-            return targetIndex < valueNodes.Count ? valueNodes[targetIndex] : null;
-        if (targetIndex == starIndex)
-            return null;
-        int fromEnd = targetsAfter - (targetIndex - starIndex - 1);
-        int valueIndex = valueNodes.Count - fromEnd;
-        return valueIndex >= 0 && valueIndex < valueNodes.Count ? valueNodes[valueIndex] : null;
-    }
-
     /// <summary>Binds one unpacking target (star, identifier, nested tuple, or complex store).</summary>
     private void BindUnpackingLeaf(
         Expression target, SemanticType elemType, UnpackingPosition position,
-        ImmutableArray<Expression> siblings, int starIndex,
-        IReadOnlyList<SemanticType>? perElement, Expression? valueNode, bool introduces)
+        Expression? valueNode, bool introduces)
     {
         switch (target)
         {
@@ -243,23 +221,22 @@ internal partial class TypeChecker
                 // writes through to an existing binding, is refused on a const and on a bare class
                 // attribute, and is fresh under `let` (#1974, #2149). It used to always declare, so
                 // `a, *rest = …` over a module `rest` left the module binding untouched.
-                var starBound = BindAssignmentUnpackingIdentifier(
-                    starId, elemType, siblings, perElement, introduces, starLeaf: starExpr);
+                var starBound = BindAssignmentUnpackingIdentifier(starId, elemType, introduces, starLeaf: starExpr);
                 _semanticInfo.SetExpressionType(starExpr, starBound ?? elemType);
                 break;
 
             case StarExpression { Operand: Identifier starId } starExpr:
                 // A positional introducer's starred leaf (for / with / comprehension) is fresh.
-                DefineUnpackingSymbol(starId, elemType, TargetBindingKind.Declares, predecessor: null);
+                DefineUnpackingSymbol(starId, elemType, predecessor: null);
                 _semanticInfo.SetExpressionType(starExpr, elemType);
                 break;
 
             case Identifier id when position == UnpackingPosition.Assignment:
-                BindAssignmentUnpackingIdentifier(id, elemType, siblings, perElement, introduces);
+                BindAssignmentUnpackingIdentifier(id, elemType, introduces);
                 break;
 
             case Identifier id:
-                DefineUnpackingSymbol(id, elemType, TargetBindingKind.Declares, predecessor: null);
+                DefineUnpackingSymbol(id, elemType, predecessor: null);
                 if (elemType is UnknownType)
                     MarkExpressionAsErrorRecovery(id,
                         ErrorRecoveryReason.Propagated("the unpacked tuple element's type"));
@@ -280,10 +257,9 @@ internal partial class TypeChecker
 
     /// <summary>
     /// The assignment-position identifier binding: a target with a declared binding is a STORE into
-    /// it and keeps its declared type (#1706); a fresh target takes its own element's checked type
-    /// (via <see cref="NonStarTargetType"/>) or the derived slice type. The predecessor, and the
-    /// refusal of a store that reaches a <c>const</c>, come from
-    /// <see cref="StatementStorePredecessor"/> — before it, a star store to a const crashed
+    /// it and keeps its declared type (#1706); a fresh target takes its own element's checked type or
+    /// the derived slice type. The predecessor, and the refusal of a store that reaches a
+    /// <c>const</c>, come from <see cref="StatementStorePredecessor"/> — before it, a star store to a const crashed
     /// (SPY0909 "already defined" in the same scope, CS0131 through an outer const) instead of
     /// reporting SPY0225 (#1974). It binds the starred leaf too (<paramref name="starLeaf"/>), whose
     /// fresh type is the derived <c>list[T]</c> and whose write-through value is checked against the
@@ -293,9 +269,7 @@ internal partial class TypeChecker
     /// </summary>
     /// <returns>The bound type, or null when the store was refused.</returns>
     private SemanticType? BindAssignmentUnpackingIdentifier(
-        Identifier id, SemanticType elemType,
-        ImmutableArray<Expression> siblings, IReadOnlyList<SemanticType>? perElement, bool introduces,
-        StarExpression? starLeaf = null)
+        Identifier id, SemanticType elemType, bool introduces, StarExpression? starLeaf = null)
     {
         if (!introduces)
         {
@@ -323,7 +297,7 @@ internal partial class TypeChecker
 
         var predecessor = store.Predecessor;
 
-        SemanticType boundType;
+        var boundType = elemType;
         if (predecessor != null)
         {
             boundType = DeclaredBindingType(predecessor);
@@ -338,22 +312,15 @@ internal partial class TypeChecker
                 return null;
             }
         }
-        else
-        {
-            boundType = starLeaf != null ? elemType : NonStarTargetType(siblings, id, perElement, elemType);
-        }
 
-        DefineUnpackingSymbol(id, boundType,
-            predecessor != null ? TargetBindingKind.Rebinds : TargetBindingKind.Declares,
-            predecessor);
+        DefineUnpackingSymbol(id, boundType, predecessor);
         if (introduces && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
             RecordLetBinding(letSymbol);
         return boundType;
     }
 
     /// <summary>Defines (or rebinds) one unpacking-target identifier symbol and records its facts.</summary>
-    private void DefineUnpackingSymbol(
-        Identifier id, SemanticType type, TargetBindingKind bindingKind, VariableSymbol? predecessor)
+    private void DefineUnpackingSymbol(Identifier id, SemanticType type, VariableSymbol? predecessor)
     {
         var symbol = new VariableSymbol
         {
@@ -373,9 +340,9 @@ internal partial class TypeChecker
         _symbolTable.Define(symbol);
         SemanticBinding.SetVariableType(symbol, type);
         _semanticInfo.SetIdentifierSymbol(id, symbol);
-        if (predecessor != null && bindingKind == TargetBindingKind.Rebinds)
+        if (predecessor != null)
             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);
-        _semanticInfo.SetTargetBinding(id, StoreTargetBinding(id.Name, bindingKind == TargetBindingKind.Rebinds));
+        _semanticInfo.SetTargetBinding(id, StoreTargetBinding(id.Name, rebinds: predecessor != null));
         _semanticInfo.SetExpressionType(id, type);
     }
 }
