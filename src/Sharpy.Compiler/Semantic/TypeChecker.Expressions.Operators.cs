@@ -131,54 +131,11 @@ internal partial class TypeChecker
             CheckConstantIntegerOverflow(binOp, resultType);
         }
 
-        // Record operator lowering tags so the emitter never re-derives these decisions (#1623).
-        // `/` (#2517): ONE classifier shared with the augmented `/=` site.
-        if (binOp.Operator == BinaryOperator.Divide
-            && ClassifyTrueDivision(leftType, rightType, resultType, binOp.Right, ConstantLookup) is { } divisionKind)
+        // Record the operator lowering tag so the emitter never re-derives the decision (#1623).
+        if (ClassifyArithmeticLowering(binOp.Operator, leftType, rightType, resultType, binOp.Right,
+                powerLeftType: effectiveLeftType, powerRightType: effectiveRightType) is { } loweringKind)
         {
-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(divisionKind));
-        }
-
-        if (binOp.Operator is BinaryOperator.LeftShift or BinaryOperator.RightShift
-            && TypeUtils.IsInteger(rightType) && rightType != SemanticType.Int
-            && leftType is not UserDefinedType and not GenericType)
-        {
-            _semanticInfo.SetOperatorLowering(binOp,
-                new OperatorLowering(OperatorLoweringKind.ShiftCountCastToInt));
-        }
-
-        if (binOp.Operator == BinaryOperator.NullCoalesce && leftType is OptionalType)
-        {
-            var kind = rightType is OptionalType
-                ? OperatorLoweringKind.OptionalCoalesceBothOptional
-                : OperatorLoweringKind.OptionalUnwrapOr;
-            _semanticInfo.SetOperatorLowering(binOp,
-                new OperatorLowering(kind));
-        }
-
-        // `str * int` / `int * str` → StringHelpers.Repeat(str, count): which operand is the
-        // string is decided HERE and carried by the tag, so the emitter never re-inspects types.
-        if (binOp.Operator == BinaryOperator.Multiply && leftType == SemanticType.Str)
-        {
-            _semanticInfo.SetOperatorLowering(binOp,
-                new OperatorLowering(OperatorLoweringKind.StringRepeatStrLeft));
-        }
-        else if (binOp.Operator == BinaryOperator.Multiply && rightType == SemanticType.Str)
-        {
-            _semanticInfo.SetOperatorLowering(binOp,
-                new OperatorLowering(OperatorLoweringKind.StringRepeatStrRight));
-        }
-
-        if (binOp.Operator == BinaryOperator.Power
-            && ClassifyIntegerPower(effectiveLeftType, effectiveRightType) is { } powKind)
-        {
-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(powKind));
-        }
-
-        // `//` and `%` (#1658): ONE classifier shared with the augmented `//=` / `%=` site.
-        if (ClassifyFlooredArithmetic(binOp.Operator, leftType, rightType) is { } flooredKind)
-        {
-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(flooredKind));
+            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(loweringKind));
         }
 
         // #1731/#1741: literal-derived string + string (concatenation) and string * int (repetition)
@@ -391,8 +348,9 @@ internal partial class TypeChecker
     /// <para>The integer arm is <see cref="IntegerPowerRules.Classify"/> — the SAME call whose
     /// <see cref="IntegerPowerRules.Classification.ResultType"/> the checker records for the
     /// expression, so the emitted overload and the recorded type are one decision, not two
-    /// (#1700). Both sites pass the EFFECTIVE operand types (§10.2.11 constant conversion applied
-    /// first), so <c>u64 ** 2</c> classifies as the <c>(ulong, ulong)</c> pair it emits.</para>
+    /// (#1700). The binary site passes the EFFECTIVE operand types (§10.2.11 constant conversion applied
+    /// first), so <c>u64 ** 2</c> classifies as the <c>(ulong, ulong)</c> pair it emits; <c>**=</c> passes
+    /// the types as written, <c>(ulong, int)</c>.</para>
     /// </summary>
     private static OperatorLoweringKind? ClassifyIntegerPower(
         SemanticType leftType, SemanticType rightType)
@@ -415,6 +373,32 @@ internal partial class TypeChecker
 
         return IntegerPowerRules.Classify(leftType, rightType)?.Kind;
     }
+
+    /// <summary>
+    /// How a binary operator lowers when it is not the native C# one, or null: the ONE classifier of the
+    /// binary site (<see cref="CheckBinaryOp"/>) and the augmented site (target = left operand, value =
+    /// right), so the two cannot drift. A <c>**</c> is classified from its own pair of types: the binary
+    /// site's effective ones, the augmented site's written ones.
+    /// </summary>
+    private OperatorLoweringKind? ClassifyArithmeticLowering(
+        BinaryOperator op, SemanticType leftType, SemanticType rightType, SemanticType resultType, Expression rightOperand,
+        SemanticType powerLeftType, SemanticType powerRightType) => op switch
+        {
+            BinaryOperator.Divide => ClassifyTrueDivision(leftType, rightType, resultType, rightOperand, ConstantLookup),
+            BinaryOperator.FloorDivide or BinaryOperator.Modulo => ClassifyFlooredArithmetic(op, leftType, rightType),
+            BinaryOperator.Power => ClassifyIntegerPower(powerLeftType, powerRightType),
+            BinaryOperator.LeftShift or BinaryOperator.RightShift
+                when TypeUtils.IsInteger(rightType) && rightType != SemanticType.Int
+                    && leftType is not UserDefinedType and not GenericType => OperatorLoweringKind.ShiftCountCastToInt,
+            BinaryOperator.NullCoalesce when leftType is OptionalType => rightType is OptionalType
+                ? OperatorLoweringKind.OptionalCoalesceBothOptional
+                : OperatorLoweringKind.OptionalUnwrapOr,
+            // `str * int` / `int * str` → StringHelpers.Repeat(str, count): which operand is the string is
+            // decided HERE and carried by the tag, so the emitter never re-inspects types.
+            BinaryOperator.Multiply when leftType == SemanticType.Str => OperatorLoweringKind.StringRepeatStrLeft,
+            BinaryOperator.Multiply when rightType == SemanticType.Str => OperatorLoweringKind.StringRepeatStrRight,
+            _ => null,
+        };
 
     /// <summary>
     /// Classifies how a <c>//</c> or <c>%</c> lowers, from the two operand types the ONE
