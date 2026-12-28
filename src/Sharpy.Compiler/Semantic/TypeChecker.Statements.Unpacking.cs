@@ -320,21 +320,7 @@ internal partial class TypeChecker
     /// <summary>Defines (or rebinds) one unpacking-target identifier symbol and records its facts.</summary>
     private void DefineUnpackingSymbol(Identifier id, SemanticType type, VariableSymbol? predecessor)
     {
-        var symbol = new VariableSymbol
-        {
-            Name = id.Name,
-            Kind = SymbolKind.Variable,
-            Type = type,
-            IsConstant = false,
-            IsNameBacktickEscaped = id.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            DeclarationLine = id.LineStart,
-            DeclarationColumn = id.ColumnStart,
-            NameDeclarationLine = id.LineStart,
-            NameDeclarationColumn = id.ColumnStart,
-            DeclarationSpan = id.Span,
-            DeclaringFilePath = _currentFilePath,
-        };
+        var symbol = NewVariable(id.Name, id.IsNameBacktickEscaped, type, id, id.LineStart, id.ColumnStart);
         _symbolTable.Define(symbol);
         SemanticBinding.SetVariableType(symbol, type);
         _semanticInfo.SetIdentifierSymbol(id, symbol);

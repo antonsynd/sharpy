@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
@@ -223,21 +224,8 @@ internal partial class TypeChecker
             }
 
             // Create a new variable symbol with the inferred type (or redefine existing)
-            var newSymbol = new VariableSymbol
-            {
-                Name = targetId.Name,
-                Kind = SymbolKind.Variable,
-                Type = inferredType,
-                IsConstant = false,
-                IsNameBacktickEscaped = targetId.IsNameBacktickEscaped,
-                DeclarationLine = assignment.LineStart,
-                DeclarationColumn = assignment.ColumnStart,
-                NameDeclarationLine = targetId.LineStart,
-                NameDeclarationColumn = targetId.ColumnStart,
-                AccessLevel = AccessLevel.Public,
-                DeclarationSpan = assignment.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var newSymbol = NewVariable(targetId.Name, targetId.IsNameBacktickEscaped, inferredType, assignment,
+                targetId.LineStart, targetId.ColumnStart);
             _symbolTable.Define(newSymbol);
             if (assignment.IsLet)
                 RecordLetBinding(newSymbol);
@@ -1045,21 +1033,8 @@ internal partial class TypeChecker
             }
 
             // Function-level const - we need to create it
-            var constSymbol = new VariableSymbol
-            {
-                Name = varDecl.Name,
-                Kind = SymbolKind.Variable,
-                Type = declaredType,
-                IsConstant = true,
-                IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
-                DeclarationLine = varDecl.LineStart,
-                DeclarationColumn = varDecl.ColumnStart,
-                NameDeclarationLine = varDecl.NameLineStart,
-                NameDeclarationColumn = varDecl.NameColumnStart,
-                NameDeclarationColumnEnd = varDecl.NameColumnEnd,
-                DeclarationSpan = varDecl.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var constSymbol = NewVariable(varDecl.Name, varDecl.IsNameBacktickEscaped, declaredType, varDecl,
+                varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd, isConstant: true);
             _symbolTable.Define(constSymbol);
             SemanticBinding.SetVariableType(constSymbol, declaredType);
             _semanticInfo.SetDeclarationSymbol(varDecl, constSymbol);
@@ -1079,26 +1054,47 @@ internal partial class TypeChecker
         // #2125: a second module-level declaration keeps its own checker symbol (today's verdict);
         // NameResolver's first symbol is the export. It is the one module variable the checker still
         // creates (plan-777361 D1, P21b), until #2125 rules the redeclaration.
-        var newSymbol = new VariableSymbol
-        {
-            Name = varDecl.Name,
-            Kind = SymbolKind.Variable,
-            Type = declaredType,
-            IsConstant = false,
-            IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
-            DeclarationLine = varDecl.LineStart,
-            DeclarationColumn = varDecl.ColumnStart,
-            NameDeclarationLine = varDecl.NameLineStart,
-            NameDeclarationColumn = varDecl.NameColumnStart,
-            NameDeclarationColumnEnd = varDecl.NameColumnEnd,
-            DeclarationSpan = varDecl.Span,
-            DeclaringFilePath = _currentFilePath
-        };
+        var newSymbol = NewVariable(varDecl.Name, varDecl.IsNameBacktickEscaped, declaredType, varDecl,
+            varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd);
         _symbolTable.Define(newSymbol);
         if (varDecl.IsLet)
             RecordLetBinding(newSymbol);
         CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
     }
+
+    /// <summary>
+    /// The symbol of a variable this file binds: declared by <paramref name="declaration"/>, its name token at
+    /// (<paramref name="nameLine"/>, <paramref name="nameColumn"/>). The caller defines it.
+    /// Not inlined: its arguments would widen the frame of <see cref="CheckWith"/>, which recurses.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private VariableSymbol NewVariable(
+        string name, bool isNameBacktickEscaped, SemanticType type, Node declaration,
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        => NewVariable(name, isNameBacktickEscaped, type, declaration.LineStart, declaration.ColumnStart, declaration.Span,
+            nameLine, nameColumn, nameColumnEnd, isConstant);
+
+    /// <summary>The same for a declaration that is no node (an <c>except</c> handler, a <c>with</c> item) or whose
+    /// position and span come from two nodes (<c>out let</c>).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private VariableSymbol NewVariable(
+        string name, bool isNameBacktickEscaped, SemanticType type, int line, int column, Text.TextSpan? span,
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        => new()
+        {
+            Name = name,
+            Kind = SymbolKind.Variable,
+            Type = type,
+            IsConstant = isConstant,
+            IsNameBacktickEscaped = isNameBacktickEscaped,
+            DeclarationLine = line,
+            DeclarationColumn = column,
+            NameDeclarationLine = nameLine,
+            NameDeclarationColumn = nameColumn,
+            NameDeclarationColumnEnd = nameColumnEnd,
+            DeclarationSpan = span,
+            DeclaringFilePath = _currentFilePath
+        };
 
     /// <summary>
     /// Writes a variable declaration's checked facts onto its symbol: the type, the declaration
@@ -1466,20 +1462,8 @@ internal partial class TypeChecker
         if (forStmt.Target is Identifier id)
         {
             // Infer the type of the loop variable from the iterator
-            var loopVarSymbol = new VariableSymbol
-            {
-                Name = id.Name,
-                Kind = SymbolKind.Variable,
-                Type = elementType,
-                IsNameBacktickEscaped = id.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = id.LineStart,
-                DeclarationColumn = id.ColumnStart,
-                NameDeclarationLine = id.LineStart,
-                NameDeclarationColumn = id.ColumnStart,
-                DeclarationSpan = id.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var loopVarSymbol = NewVariable(
+                id.Name, id.IsNameBacktickEscaped, elementType, id, id.LineStart, id.ColumnStart);
 
             _symbolTable.Define(loopVarSymbol);
             SemanticBinding.SetVariableType(loopVarSymbol, elementType);
@@ -1770,21 +1754,9 @@ internal partial class TypeChecker
                                 new TypeAnnotation { Name = "Exception", LineStart = handler.LineStart, ColumnStart = handler.ColumnStart }, AnnotationPosition.Value));
                 }
 
-                var varSymbol = new VariableSymbol
-                {
-                    Name = handler.Name,
-                    Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = handler.IsNameBacktickEscaped,
-                    Type = exceptionType,
-                    AccessLevel = AccessLevel.Public,
-                    DeclarationLine = handler.LineStart,
-                    DeclarationColumn = handler.ColumnStart,
-                    NameDeclarationLine = handler.NameLineStart,
-                    NameDeclarationColumn = handler.NameColumnStart,
-                    NameDeclarationColumnEnd = handler.NameColumnEnd,
-                    DeclarationSpan = handler.Span,
-                    DeclaringFilePath = _currentFilePath
-                };
+                var varSymbol = NewVariable(handler.Name, handler.IsNameBacktickEscaped, exceptionType,
+                    handler.LineStart, handler.ColumnStart, handler.Span,
+                    nameLine: handler.NameLineStart, nameColumn: handler.NameColumnStart, nameColumnEnd: handler.NameColumnEnd);
 
                 if (!TryReportNonVariableRedefinition(handler.Name, handler.LineStart, handler.ColumnStart, handler.Span))
                 {
@@ -2000,21 +1972,9 @@ internal partial class TypeChecker
             CheckExpression(item.ContextExpression);
 
             var exceptionType = ResolveAssertRaisesExceptionType(item.ContextExpression);
-            var varSymbol = new VariableSymbol
-            {
-                Name = arId.Name,
-                Kind = SymbolKind.Variable,
-                IsNameBacktickEscaped = arId.IsNameBacktickEscaped,
-                Type = exceptionType,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = item.LineStart,
-                DeclarationColumn = item.ColumnStart,
-                NameDeclarationLine = arId.LineStart,
-                NameDeclarationColumn = arId.ColumnStart,
-                NameDeclarationColumnEnd = arId.ColumnEnd,
-                DeclarationSpan = item.Span,
-                DeclaringFilePath = _currentFilePath
-            };
+            var varSymbol = NewVariable(arId.Name, arId.IsNameBacktickEscaped, exceptionType,
+                item.LineStart, item.ColumnStart, item.Span,
+                nameLine: arId.LineStart, nameColumn: arId.ColumnStart, nameColumnEnd: arId.ColumnEnd);
             if (!TryReportNonVariableRedefinition(arId.Name, item.LineStart, item.ColumnStart, item.Span))
             {
                 _symbolTable.Define(varSymbol);
@@ -2067,21 +2027,9 @@ internal partial class TypeChecker
             // Skip if already defined in the enclosing scope (assert_raises capture)
             if (item.Target is Identifier withId && !IsAssertRaisesExpression(item.ContextExpression))
             {
-                var varSymbol = new VariableSymbol
-                {
-                    Name = withId.Name,
-                    Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = withId.IsNameBacktickEscaped,
-                    Type = asVarType,
-                    AccessLevel = AccessLevel.Public,
-                    DeclarationLine = item.LineStart,
-                    DeclarationColumn = item.ColumnStart,
-                    NameDeclarationLine = withId.LineStart,
-                    NameDeclarationColumn = withId.ColumnStart,
-                    NameDeclarationColumnEnd = withId.ColumnEnd,
-                    DeclarationSpan = item.Span,
-                    DeclaringFilePath = _currentFilePath
-                };
+                var varSymbol = NewVariable(withId.Name, withId.IsNameBacktickEscaped, asVarType,
+                    item.LineStart, item.ColumnStart, item.Span,
+                    nameLine: withId.LineStart, nameColumn: withId.ColumnStart, nameColumnEnd: withId.ColumnEnd);
 
                 if (!TryReportNonVariableRedefinition(withId.Name, item.LineStart, item.ColumnStart, item.Span))
                 {
