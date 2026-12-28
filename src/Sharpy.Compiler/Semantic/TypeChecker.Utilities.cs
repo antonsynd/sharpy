@@ -3073,52 +3073,36 @@ internal partial class TypeChecker
         // The same node met a second time (type-body pre-registration, then the body pass): already
         // registered. A same-NAMED alias declared at another node is a redeclaration (see remarks).
         // At module level this is NameResolver's symbol, met here first.
-        if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol registered
-            && registered.IsDeclaredAt(typeAlias))
+        var existing = _symbolTable.Lookup(typeAlias.Name, searchParents: false);
+        if (existing is TypeAliasSymbol registered && registered.IsDeclaredAt(typeAlias))
         {
             AwaitTargetJudgement(typeAlias, registered);
             return;
         }
 
         // NameResolver owns the verdicts at a declaring position (see remarks).
-        var reportHere = AtNonDeclaringPosition;
+        void Refuse(string message, string code)
+        {
+            if (AtNonDeclaringPosition)
+                AddError(message, typeAlias, code: code);
+        }
 
-        // Validate that exactly one of Type or FunctionType is set
         if (typeAlias.Type == null && typeAlias.FunctionType == null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' must have a type",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' must have a type", DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
         if (typeAlias.Type != null && typeAlias.FunctionType != null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
+                DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
-        // Check for redefinition by a non-alias symbol
-        var existing = _symbolTable.Lookup(typeAlias.Name, searchParents: false);
         if (existing != null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' is already defined",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateDefinition, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' is already defined", DiagnosticCodes.Semantic.DuplicateDefinition);
             return;
         }
 
