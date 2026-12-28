@@ -205,28 +205,11 @@ internal partial class TypeChecker
 
     /// <summary>The field of <paramref name="symbol"/> that <paramref name="field"/> declares, or null.</summary>
     private static VariableSymbol? FieldDeclaredAt(TypeSymbol symbol, VariableDeclaration field)
-    {
-        for (var i = 0; i < symbol.Fields.Count; i++)
-        {
-            var candidate = symbol.Fields[i];
-            if (candidate.Name == field.Name && candidate.IsDeclaredAt(field))
-                return candidate;
-        }
-
-        return null;
-    }
+        => symbol.Fields.Find(candidate => candidate.Name == field.Name && candidate.IsDeclaredAt(field));
 
     /// <summary>The nested type of <paramref name="symbol"/> that <paramref name="definition"/> declares, or null.</summary>
     private TypeSymbol? NestedTypeDeclaredBy(TypeSymbol symbol, Statement definition)
-    {
-        for (var i = 0; i < symbol.NestedTypes.Count; i++)
-        {
-            if (IsDeclaredBy(symbol.NestedTypes[i], definition))
-                return symbol.NestedTypes[i];
-        }
-
-        return null;
-    }
+        => symbol.NestedTypes.Find(nested => IsDeclaredBy(nested, definition));
 
     private void AddValueSite(VariableSymbol symbol, VariableDeclaration declaration, TypeSite? host)
     {
