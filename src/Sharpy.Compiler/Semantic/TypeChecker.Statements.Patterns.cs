@@ -225,24 +225,13 @@ internal partial class TypeChecker
 
             case LiteralPattern literal:
                 {
-                    // Handle None() pattern when matching against Optional[T]
-                    if (literal.Literal is FunctionCall { Function: NoneLiteral } noneCall
-                        && noneCall.Arguments.Length == 0
-                        && scrutineeType is OptionalType)
+                    // `None()` and a bare `None` when matching against Optional[T]: record the
+                    // synthetic None union case for exhaustiveness checking.
+                    if (scrutineeType is OptionalType
+                        && literal.Literal is (NoneLiteral
+                            or FunctionCall { Function: NoneLiteral, Arguments.Length: 0 }))
                     {
-                        // Record synthetic None union case for exhaustiveness checking
-                        var synth = GetSyntheticOptionalUnion();
-                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
-                        _semanticInfo.SetPatternUnionCase(
-                            literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
-                        break;
-                    }
-
-                    // Handle bare None literal when matching against Optional[T]
-                    if (literal.Literal is NoneLiteral && scrutineeType is OptionalType)
-                    {
-                        var synth = GetSyntheticOptionalUnion();
-                        var noneCase = synth.UnionCases.First(c => c.Name == "None");
+                        var noneCase = GetSyntheticOptionalUnion().UnionCases.First(c => c.Name == "None");
                         _semanticInfo.SetPatternUnionCase(
                             literal, noneCase, GetUnionSymbolAndTypeArgs(scrutineeType).TypeArgs);
                         break;
