@@ -5,7 +5,7 @@ NOT a plan. This is the work list `docs/process/plans/plan-273798.md` decides ov
 | Branch | Holds |
 |---|---|
 | `claude/sxc-recorder` (46fcff9bd) | the recorder, T1: 8 commits on the base, tests only |
-| `claude/sxc-f1` to `claude/sxc-f6` | groups 1 to 6, each cut from the base, sharing no product file |
+| `claude/sxc-f1` to `claude/sxc-f6` | groups 1 to 6, each cut from the base, sharing no file |
 | `claude/sxc-f7` (d8bf2a677) | the merge of the six (115045c4a), then group 7: the product tree that lands |
 | `claude/sxc-f8` (fc2e08ad1) | group 7 and C2: the tree that lands |
 | `claude/sxc-c2-base-new` (a012aa540) | the recorder's tip with the two fixture texts of C2: the base that the tip with C2 is compared with |
@@ -17,7 +17,7 @@ Fields. **Form**: what the commit does. **Sites**: line ranges @ 93e125e19 that 
 
 ## Order
 
-Groups 1 to 6 share no product file (2 and 5 each take a row out of `DispatchSiteInventoryTests.cs`, in different places), so their commits can be built and recorded side by side; within a group the order below is binding. Group 7 crosses the files of the others and comes after their merge, in its own order; P10.6 needs P5.1 before it.
+Groups 1 to 6 share no file, product or test (groups 2 and 7 each take a row out of `DispatchSiteInventoryTests.cs`, in different places), so their commits can be built and recorded side by side; within a group the order below is binding. Group 7 crosses the files of the others and comes after their merge, in its own order; P10.6 needs P5.1 before it.
 
 - **Group 1**, definitions: signatures, metadata, properties, events (net 481): P2.9 `22b30a2a7`, P3.1 `1b4ecef63`, P3.5 `1766d8903`, P3.2 `cea9ec0b6`, P3.3 `a2194a5a0`, P3.4 `9764dd14e`, P3.7 `835987ab4`, P3.9 `4efe67563`, P4.5 `7d768cdd7`, P4.2 `f7cf1f38c`, P4.3 `9bd0af38b`, P4.4 `4b30df60f`, P4.1 `7a469a893`, P4.11 `2bf201ea0`, W1 `df82d1008`.
 - **Group 2**, modules, best common type, declared names, scope rules (net 239): P1.1 `ccd65c3a2`, P1.2 `582d7d029`, P1.5 `96ad222dd`, P1.6 `75a04232f`, P2.3 `428710720`, P2.4 `d18192cad`, P2.5 `69ae68c86`, P2.6 `a997add86`, P2.7 `c6fa56acf`, P2.8 `2104c0675`, W2 `feaadfb41`.
@@ -50,7 +50,7 @@ Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the f
 
 **The three defects of b551018dc** (slice 2's G1.1, G4.3, G4.4), put back one at a time, are red in the leg `shapes`: the rows `S2` of the table of mutants in the coverage file.
 
-**No store moves.** No candidate renames, moves or removes a table of `SemanticInfo`, `SemanticBinding` or `CodeGenInfo`, so every commit is compared table by table under one set of names. The commits that change a line which calls a writer say so under **Facts**; for group 5 these are P8.1, P8.5, P8.7, P11.2, P11.3 and P7.4.
+**No store moves.** No candidate renames, moves or removes a table of `SemanticInfo`, `SemanticBinding` or `CodeGenInfo`, so every commit is compared table by table under one set of names. The commits that change a call of a writer say so under **Facts**; for group 5 these are P8.1, P8.5, P8.7, P11.2 and P11.3. P7.4 rewrites a call of `MarkExpressionAsErrorRecovery` only, a mark and no type.
 
 ## Census edits
 
@@ -186,7 +186,7 @@ Red at the base, silent in the lane. Each is a consequence of the merge, and no 
 
 Comments in tests and fixtures that name code which moved, read in the source at the tip of the trial lane. Changing them is no census edit: no letter of D3 covers a comment in a file that is no census, and no fixture file may change under D3. The owner allowed it in the request for this slice: "Comments in tests and fixtures that this slice makes stale may be corrected, comments only (as Q4 in slice 2), and so may the one in builtins/non_constructible_reference.spy that slice 2 left." **C2** (trial `fc2e08ad1`, branch `claude/sxc-f8`, on top of the lane) makes the seven corrections of the first two lists, +15 −14 in five test files and two fixtures. **A question for the owner: may C2 also take the third list, "False at the base already"?** Those comments were wrong before this slice, so the permission does not cover them. Paths are below `src/Sharpy.Compiler.Tests/` unless they start with `src/`; lines @ 93e125e19.
 
-**Three of the files are inputs of the recorder** (marked "an input"). There every line keeps its length in characters and in bytes, and the comparison base must hold the same text (the trap of W10): the legs `warm`, `edited` and `lsp` record the text or its hash. `claude/sxc-c2-base` (bbb230b5d) is the recorder's tip with the two fixture texts of C2, and nothing else; C2 and the tip are compared with it.
+**Three of the files are inputs of the recorder** (marked "an input"). There every line keeps its length in characters and in bytes, and the comparison base must hold the same text (the trap of W10): the legs `warm`, `edited` and `lsp` record the text or its hash. `claude/sxc-c2-base-new` (a012aa540) is the recorder's tip with the two fixture texts of C2, and nothing else; C2 and the tip are compared with it.
 
 ### Made false by this slice
 
@@ -897,6 +897,7 @@ Trial `d99d9ae6e` · **Net:** 45 · **Sites:** `Utilities.cs`:2322-2330,2377-237
 
 - **Form:** `IsValidAssignmentTarget`, `ExtractElementType`, `GetTypeAncestorChain`, `SetErrorRecoveryType` and three arms of `GetAssignmentTargetDescription` go. A summary moves to the method it describes, `FirstInvalidAssignmentTarget`; two comments in `Shared/AstHelper.cs:167,178` follow.
 - **Dead (D7):** the four are private and named nowhere, in source or in a string. The arms: the one caller is the fallback of `InvalidAssignmentTargetMessage`, whose own arm takes a star; the message gets a spread or what `FirstInvalidAssignmentTarget` returns, which descends into a tuple and never returns one. The proof reads kinds of nodes, so a cached symbol, a foreign module, a circular base and an assembly do not enter.
+- **Facts (D9):** `SetErrorRecoveryType` held a call of `SetExpressionType`; it goes with the method, which nothing called.
 - **Kept:** the arm for a list display, unreached by a target too (a reader's account); the comment that said so went with the tuple arms. The words "documented-by-design": `DispatchSiteInventoryTests` reads them.
 - **Census:** the summary of `AssignmentTargetDispatchTotalityTests`, `:11-13`, (f).
 - **Unseen:** P13.3-m3 changes the count of recovery marks beside the removed method and showed nothing on the command line; the builder expects it in the facts only.
