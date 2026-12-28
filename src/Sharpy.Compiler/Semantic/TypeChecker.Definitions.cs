@@ -1813,8 +1813,7 @@ internal partial class TypeChecker
         // identifier" — the check existing for the property shape and missing for its event
         // sibling. Found by the rewrite × scope-shadowing sweep's eventAddAccessor::nestedDefParam
         // cell (#1500's instrument), which could not otherwise reach the emitter it was measuring.
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = SemanticType.Void;
+        using var returnTypeScope = ScopedValue.Push(ref _currentFunctionReturnType, SemanticType.Void);
 
         // Type-check the accessor body. The `event:` scope is function-like, so the class-scope
         // rule (#1786, R-Y) applies through the walk without anything being set here.
@@ -1824,8 +1823,6 @@ internal partial class TypeChecker
         {
             CheckStatement(stmt);
         }
-
-        _currentFunctionReturnType = previousFunctionReturnType;
 
         _symbolTable.ExitScope();
     }
@@ -2229,23 +2226,15 @@ internal partial class TypeChecker
             || SymbolTable.ClassifyScope(_symbolTable.CurrentScope.Name) != SymbolTable.ScopeKind.TypeBody)
             return;
 
-        var previousOwner = _initializerOwner;
-        _initializerOwner = AttributeArgumentReader(method);
-        try
+        using var ownerScope = ScopedValue.Push(ref _initializerOwner, AttributeArgumentReader(method));
+        foreach (var decorator in method.Decorators)
         {
-            foreach (var decorator in method.Decorators)
-            {
-                if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
-                    continue;
-                foreach (var argument in decorator.Arguments)
-                    CheckAttributeArgument(argument);
-                foreach (var keywordArgument in decorator.KeywordArguments)
-                    CheckAttributeArgument(keywordArgument.Value);
-            }
-        }
-        finally
-        {
-            _initializerOwner = previousOwner;
+            if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
+                continue;
+            foreach (var argument in decorator.Arguments)
+                CheckAttributeArgument(argument);
+            foreach (var keywordArgument in decorator.KeywordArguments)
+                CheckAttributeArgument(keywordArgument.Value);
         }
     }
 
