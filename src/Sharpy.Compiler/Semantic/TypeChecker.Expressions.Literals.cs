@@ -201,7 +201,7 @@ internal partial class TypeChecker
         // types so the enclosing store reports the composite mismatch unchanged (#1698, #1701).
         var decidedTypes = indexExpectations != null
             && !indexExpectations.Any(ContainsTypeParameterType)
-            && AdmitTupleElements(directElements, indexExpectations) != ElementAdmissionResult.Refused
+            && AdmitCollectionElements(directElements, slot: null, indexExpectations) != ElementAdmissionResult.Refused
                 ? indexExpectations.ToList()
                 : DecideTupleIndexTypes(tuple, directElements);
 
