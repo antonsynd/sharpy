@@ -32,6 +32,12 @@ public partial class EmittedCodeIdentityTests
         /// <summary>What the compilation left behind besides its result; null on a route that does not hand it out.</summary>
         public Detail? Detail { get; init; }
 
+        /// <summary>The names of the files that the build read from its cache.</summary>
+        public IReadOnlyList<string> Served { get; init; } = [];
+
+        /// <summary>Why this outcome does not show what the input is for. No input is allowed that.</summary>
+        public IReadOnlyList<string> Setup { get; init; } = [];
+
         public static Outcome Thrown(Exception exception) =>
             new([], new Dictionary<string, string>(), [], null) { Exception = $"{exception.GetType().FullName}: {exception.Message}" };
     }
@@ -55,7 +61,18 @@ public partial class EmittedCodeIdentityTests
         {
             _recordDirectory = recordDirectory;
             Directory.CreateDirectory(_root);
+            _shapeAssembly = new Lazy<string>(() =>
+            {
+                var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "built")).FullName, ShapesAssembly + ".dll");
+                File.WriteAllBytes(path, BuildShapeAssembly());
+                return path;
+            });
         }
+
+        private readonly Lazy<string> _shapeAssembly;
+
+        /// <summary>The referenced assembly of the leg <c>shapes</c>. Written once: another write time is another input of a build.</summary>
+        public string ShapeAssembly => _shapeAssembly.Value;
 
         public string Sources => Path.Combine(_root, "src");
         public string Crashes => Path.Combine(_root, "crash");
@@ -89,7 +106,7 @@ public partial class EmittedCodeIdentityTests
             {
                 Directory.Delete(_root, recursive: true);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // A scratch directory left behind changes no record.
             }
@@ -184,6 +201,7 @@ public partial class EmittedCodeIdentityTests
         return new Outcome(result.Diagnostics.GetAll().ToList(), result.GeneratedCSharpFiles, factory.Calls, entry)
         {
             Detail = DetailOf(result.ProjectModel, result.ImportResolver, result.Diagnostics, log, config.ProjectDirectory, workspace),
+            Served = result.Metrics?.SkippedFiles.Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList() ?? [],
         };
     }
 

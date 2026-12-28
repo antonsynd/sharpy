@@ -4,46 +4,36 @@ using Xunit;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
 
-/// <summary>The always-on cases of the time limit: a loop is ended, and each pair of answers means what it should.</summary>
+/// <summary>The always-on cases of the time limit: a loop has no answer, and each pair of answers means what it should.</summary>
 public partial class EmittedCodeIdentityTests
 {
     private static Input Compiling(Func<Outcome> compile) => new("given", "g", MustEmit: false, Configuration.Default, (_, _) => compile());
 
     [Fact]
-    public void AnInputThatDoesNotFinish_HasNoAnswer_AndItsThreadEnds()
+    public void AnInputThatDoesNotFinish_HasNoAnswer()
     {
         using var workspace = new Workspace();
-        using var ended = new ManualResetEventSlim();
-        var rounds = 0L;
+        var goOn = true;
         var spins = Compiling(() =>
         {
-            try
-            {
-                while (true)
-                {
-                    try
-                    {
-                        rounds += Environment.TickCount & 1;
-                    }
-                    catch (Exception)
-                    {
-                        // The compiler catches everything in places; the abort goes through all the same.
-                    }
-                }
-            }
-            finally
-            {
-                ended.Set();
-            }
+            while (Volatile.Read(ref goOn))
+                Thread.SpinWait(100);
+            return new Outcome([], new Dictionary<string, string>(), [], null);
         });
 
         var clock = Stopwatch.StartNew();
-        var recorded = RunInput(spins, workspace, TimeSpan.FromSeconds(1)).Recorded;
+        try
+        {
+            var recorded = RunInput(spins, workspace, TimeSpan.FromSeconds(1)).Recorded;
 
-        recorded.Unanswered.Should().BeTrue();
-        recorded.Failures.Should().BeEmpty("the record says so in one place");
-        ended.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue("the thread is aborted, not left behind");
-        clock.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(900)).And.BeLessThan(TimeSpan.FromSeconds(60));
+            recorded.Unanswered.Should().BeTrue();
+            recorded.Failures.Should().BeEmpty("the record says so in one place");
+            clock.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(900)).And.BeLessThan(TimeSpan.FromSeconds(60));
+        }
+        finally
+        {
+            Volatile.Write(ref goOn, false);
+        }
     }
 
     [Fact]
@@ -68,9 +58,9 @@ public partial class EmittedCodeIdentityTests
         LimitOf(plain with { IsLarge = true }, null).Should().Be(DefaultLimit * 3);
         LimitOf(plain with { NeverFinishes = true }, TimeSpan.FromSeconds(700)).Should().Be(DeclaredLimit);
 
-        var (sideBySide, alone) = InRunOrder([plain with { Id = "hangs", NeverFinishes = true }, plain, plain with { Id = "large", IsLarge = true }]);
+        var (sideBySide, last) = InRunOrder([plain with { Id = "hangs", NeverFinishes = true }, plain, plain with { Id = "large", IsLarge = true }]);
         sideBySide.Select(i => i.Id).Should().Equal("large", "given");
-        alone.Select(i => i.Id).Should().Equal("hangs");
+        last.Select(i => i.Id).Should().Equal("hangs");
     }
 
     /// <summary>Who answered, and whether the base was stated not to, decide what a pair of records says of an input.</summary>

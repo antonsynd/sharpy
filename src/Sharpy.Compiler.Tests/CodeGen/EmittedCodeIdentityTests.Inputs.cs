@@ -10,7 +10,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants", "shapes"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
@@ -19,12 +19,14 @@ public partial class EmittedCodeIdentityTests
         "b: single-file fixtures", "b: directory fixtures", "b: stdlib-tests fixtures",
         "c: @test fixtures", "c: probes", "d: t1 programs",
         "warm: directory fixtures", "warm: single-file fixtures", "edited: directory fixtures", "variants: of a single file", "variants: of a file of a project",
+        "shapes: cold", "shapes: unchanged", "shapes: edited",
     ];
 
     /// <summary>The groups that hold programs which are refused: a full record must hold an error in each.</summary>
     private static readonly string[] RefusedGroups =
         ["a: single-file fixtures", "wrong: probes", "limits: single-file fixtures", "limits: directory fixtures",
-            "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project"];
+            "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project",
+            "shapes: cold", "shapes: edited", "shapes: limited"];
 
     private static readonly string[] AllGroups = RequiredGroups.Union(RefusedGroups, StringComparer.Ordinal).ToArray();
 
@@ -130,6 +132,7 @@ public partial class EmittedCodeIdentityTests
         })],
         "crowded" => CrowdedInputs(),
         "variants" => VariantInputs(fixtures),
+        "shapes" => ShapeInputs(),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),
     };

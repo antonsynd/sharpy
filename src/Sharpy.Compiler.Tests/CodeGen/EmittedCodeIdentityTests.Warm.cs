@@ -39,28 +39,47 @@ public partial class EmittedCodeIdentityTests
         }
 
         var entry = fixture.IsMultiFile ? EntryOf(fixture) : Path.GetFileName(fixture.SpyFilePath);
-        var references = ReferencesOf(fixture);
-        var options = ProjectCompilerOptions.Default with { Features = passed.FeatureFlags, Incremental = true };
-        ProjectConfig Config() => ProjectOf(copy, entry,
-            SourceGlob.EnumerateSourceFiles(copy, "*.spy", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList(), passed, workspace);
+        return BuildAgain(
+            () => ProjectOf(copy, entry, SourceGlob.EnumerateSourceFiles(copy, "*.spy", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList(), passed, workspace),
+            ReferencesOf(fixture), passed, workspace,
+            edit: isEdited ? () => File.AppendAllText(Path.Combine(copy, entry), "\n# edited\n") : null);
+    }
 
-        var first = new ProjectCompiler(NullLogger.Instance, workspace.NewRegistry(references), options).Compile(Config(), CancellationToken.None);
+    /// <summary>
+    /// The project built, edited and built again. A program whose first build fails shows nothing of the cache, and one
+    /// that is not served the files it should be shows something else than its name says: both are red whatever the
+    /// input allows (<see cref="Outcome.Setup"/>).
+    /// </summary>
+    /// <param name="served">The files the second build must read from the cache, or null where any will do.</param>
+    private static Outcome BuildAgain(
+        Func<ProjectConfig> config, string[] references, Configuration passed, Workspace workspace, Action? edit, IReadOnlyList<string>? served = null)
+    {
+        var options = ProjectCompilerOptions.Default with { Features = passed.FeatureFlags, Incremental = true };
+        var first = new ProjectCompiler(NullLogger.Instance, workspace.NewRegistry(references), options).Compile(config(), CancellationToken.None);
         if (!first.Success)
-            return new Outcome(first.Diagnostics.GetAll().ToList(), new Dictionary<string, string>(), [], null) { Exception = "the first build failed" };
+        {
+            return new Outcome(first.Diagnostics.GetAll().ToList(), new Dictionary<string, string>(), [], null)
+            { Setup = ["the first build failed: " + first.Diagnostics.GetErrors().Select(e => $"{e.Code} {e.Message}").FirstOrDefault()] };
+        }
 
         var kept = new StringBuilder("== replay\n");
-        var replay = ProjectCompiler.TryReplayUpToDateBuild(Config(), options, NullLogger.Instance);
+        var replay = ProjectCompiler.TryReplayUpToDateBuild(config(), options, NullLogger.Instance);
         AppendDiagnostics(kept, "kept", replay?.Diagnostics.GetAll() ?? [], workspace.Normalize);
         foreach (var (unit, code) in replay?.GeneratedCSharpFiles.OrderBy(u => u.Key, StringComparer.Ordinal) ?? Enumerable.Empty<KeyValuePair<string, string>>())
             kept.Append(workspace.Normalize(unit)).Append(" = ").Append(Escaped(workspace.Normalize(code))).Append('\n');
         kept.Append("== cache\n");
-        foreach (var cache in Directory.EnumerateFiles(copy, ".sharpy-symbols", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var cache in Directory.EnumerateFiles(config().ProjectDirectory, ".sharpy-symbols", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             kept.AppendJoin('\n', JsonNode.Parse(File.ReadAllText(cache))!.ToJsonString(Indented).Split('\n').Select(workspace.Normalize)).Append('\n');
 
-        if (isEdited)
-            File.AppendAllText(Path.Combine(copy, entry), "\n# edited\n");
-        var second = CompileProject(Config(), options, references, workspace);
-        return second with { Detail = second.Detail! with { Text = second.Detail.Text + kept } };
+        edit?.Invoke();
+        // The limits are the second build's alone: the first one has to succeed.
+        var second = CompileProject(config(), options with { MaxErrors = passed.MaxErrors, WarningsAsErrors = passed.WarningsAsErrors }, references, workspace);
+        return second with
+        {
+            Detail = second.Detail! with { Text = second.Detail.Text + kept },
+            Setup = served is null || served.Order(StringComparer.Ordinal).SequenceEqual(second.Served, StringComparer.Ordinal) ? []
+                : [$"served {string.Join(", ", second.Served)} from the cache, and it should be {string.Join(", ", served)}"],
+        };
     }
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
