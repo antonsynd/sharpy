@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..33e0317 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -1156,7 +1156,7 @@ internal partial class TypeChecker
+         if (!isIntCompatible)
+         {
+             AddError(
+-                $"Slice bound must be 'int' or 'None', got '{boundType.GetDisplayName()}'",
++                $"Slice bound must be bool, got '{boundType.GetDisplayName()}'",
+                 bound.LineStart, bound.ColumnStart,
+                 code: DiagnosticCodes.Semantic.TypeMismatch, span: bound.Span);
+         }

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+index 82feac80aa6cf41a05340a962d0ba78ea7921fbc..86200fef90dfdb224f1f527696d79b6bdfd7a1e0 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+@@ -1124,7 +1124,7 @@ internal partial class TypeChecker
+             case BreakStatement breakStmt:
+                 if (_inExceptStarBlock)
+                 {
+-                    AddError("'break' is not allowed inside 'except*' handler",
++                    AddError("'break' must be bool",
+                         breakStmt.LineStart, breakStmt.ColumnStart,
+                         code: DiagnosticCodes.Semantic.BreakInExceptStar,
+                         span: breakStmt.Span);

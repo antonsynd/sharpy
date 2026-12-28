@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -554,7 +554,7 @@ internal partial class TypeChecker
+             {
+                 var methodKind = isAbstract ? "an abstract" : "a virtual";
+                 AddError(
+-                    $"Method '{functionDef.Name}' overrides {methodKind} method in base class '{baseOwner?.Name ?? currentClassBaseType.Name}' and requires the @override decorator",
++                    $"Method '{functionDef.Name}' overrides {methodKind} method in base class '{currentClassBaseType}' and requires the @override decorator",
+                     functionDef.LineStart,
+                     functionDef.ColumnStart,
+                     code: DiagnosticCodes.Semantic.InvalidOverride,

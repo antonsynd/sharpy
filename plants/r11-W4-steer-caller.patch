@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index e5b287f..0f6e3f2 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1348,7 +1348,7 @@ internal partial class TypeChecker
+         // yield is only valid inside a function
+         if (_currentFunctionReturnType == null)
+         {
+-            AddError("'yield' cannot be used outside of a function",
++            AddError("Cannot assign type outside of a function",
+                 yieldStmt, code: DiagnosticCodes.Semantic.YieldOutsideFunction);
+             return;
+         }

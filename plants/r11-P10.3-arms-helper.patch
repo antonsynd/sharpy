@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 786340d..92d8040 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1721,6 +1721,8 @@ internal partial class TypeChecker
+                     return TargetBindsName(star.Operand, name);
+                 case TupleLiteral tuple:
+                     return tuple.Elements.Any(e => TargetBindsName(e, name));
++                case Parenthesized wrapped:
++                    return TargetBindsName(wrapped.Expression, name);
+                 // Index/member targets mutate a container; they do not rebind the simple name.
+                 default:
+                     return false;

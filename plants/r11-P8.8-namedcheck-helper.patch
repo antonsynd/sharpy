@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -203,7 +203,7 @@
+             && !indexExpectations.Any(ContainsTypeParameterType)
+             && AdmitCollectionElements(directElements, slot: null, indexExpectations) != ElementAdmissionResult.Refused
+                 ? indexExpectations.ToList()
+-                : DecideTupleIndexTypes(tuple, directElements);
++                : directElements.Select(e => e.Type).ToList();
+ 
+         return new TupleType
+         {

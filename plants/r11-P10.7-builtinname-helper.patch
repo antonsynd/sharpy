@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 929e151..d1a13b4 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2413,7 +2413,7 @@ internal partial class TypeChecker
+ 
+         // Builtin types with a CLR backing type (e.g., TextFile from open())
+         // Only IDisposable needs this check — async disposable builtins don't exist yet.
+-        if (type is BuiltinType { ClrType: { } clrType })
++        if (type is BuiltinType { Name: "TextFile", ClrType: { } clrType })
+             return typeof(System.IDisposable).IsAssignableFrom(clrType);
+ 
+         return IsImplementingInterface(type, typeof(System.IDisposable), "IDisposable");

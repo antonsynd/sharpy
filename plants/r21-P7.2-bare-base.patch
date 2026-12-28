@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -967,6 +967,7 @@
+         var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
+         if (expanded is BuiltinType bt)
+         {
++            _ = _symbolTable.BuiltinRegistry.GetFunction(aliasSymbol.Name);
+             var registryType = _symbolTable.BuiltinRegistry.GetType(bt.Name);
+             if (registryType != null && PrimitiveConversionResolver.IsPrimitiveConversion(registryType, _symbolTable.BuiltinRegistry))
+                 return SynthesizePrimitiveFunctionType(registryType);

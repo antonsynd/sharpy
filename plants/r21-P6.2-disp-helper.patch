@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -3104,6 +3104,8 @@
+         return null;
+     }
+ 
++    private static int PlantedKind(Node node) => node switch { BinaryOp => 1, Assignment => 2, _ => 0 };
++
+     private static string SpellOperand(Expression? operand, string fallback)
+         => operand != null && AstHelper.UnwrapParenthesized(operand) is Identifier id
+             ? id.Name

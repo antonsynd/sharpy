@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..fa03ea8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3256,7 +3256,7 @@ internal partial class TypeChecker
+         {
+             if (reportHere)
+             {
+-                AddError($"Type alias '{typeAlias.Name}' must have a type",
++                AddError($"Type alias '{typeAlias.Name}' must be bool",
+                     typeAlias.LineStart, typeAlias.ColumnStart,
+                     code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
+             }

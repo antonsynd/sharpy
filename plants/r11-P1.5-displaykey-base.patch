@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+index 40b36a9df3b2276cd4661e0b6282d9004c5e3815..9ae6b1abb512367cc24b258734e1bb5ba8b7ce3f 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+@@ -191,6 +191,8 @@ internal partial class TypeChecker
+                 || TypeBodyMembership.DescribeMemberOf(t, memberAccess.Member, reachableThroughSelf: false, isInherited: false) != null))
+             return false;
+ 
++        if (receiverType.GetDisplayName() == typeName)
++            return false;
+         AddError($"Type '{typeName}' has no member '{memberAccess.Member}'",
+             memberAccess.LineStart, memberAccess.ColumnStart,
+             code: DiagnosticCodes.Semantic.UndefinedMember, span: memberAccess.Span);

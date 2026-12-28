@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..85ceda4 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2481,6 +2481,9 @@ internal partial class TypeChecker
+                 ReportEscapingControlTransfer(decorated.Statement, insideLoop, hostName, code, reportYield);
+                 return;
+ 
++            case RaiseStatement:
++                return;
++
+             // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
+             // belongs to that scope, not the deferred block, so we stop here.
+             default:

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index ad40dce..5454ade 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2375,7 +2375,7 @@ internal partial class TypeChecker
+         // Check 3: Cannot access fields via super(), wherever in the inheritance chain they are
+         if (FindFieldInHierarchy(classBaseType, memberName).Field != null)
+         {
+-            AddError("Cannot access parent fields via super(); only methods are allowed",
++            AddError($"Cannot access parent fields of {classBaseType} via super(); only methods are allowed",
+                 memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
+             return SemanticType.Unknown;
+         }

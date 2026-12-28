@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2747,7 +2747,7 @@
+     {
+         _semanticInfo.SetExpressionType(target, type);
+         if (type is UnknownType)
+-            MarkExpressionAsErrorRecovery(target, ErrorRecoveryReason.Propagated(source));
++            MarkExpressionAsErrorRecovery(target, ErrorRecoveryReason.DeliberatelyPermissive(source));
+     }
+ 
+     /// <summary>

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..bd1d03d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -534,6 +534,7 @@ internal partial class TypeChecker
+ 
+         _symbolTable.ExitScope();
+ 
++        using (EnterStore(StorePosition.CollectionElement, SemanticType.Unknown, setComp)) { }
+         var commonType = setComp.Element is SpreadElement
+             ? ContextualElementType(elementType, expectations?[0])
+             : JoinCollectionOperands(

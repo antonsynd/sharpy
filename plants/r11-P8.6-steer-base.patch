@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..4e8d6b3 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -991,7 +991,7 @@ internal partial class TypeChecker
+         if (objType is OptionalType)
+         {
+             AddError(
+-                $"Optional type '{objType.GetDisplayName()}' does not support slicing directly. " +
++                $"Optional type '{objType.GetDisplayName()}' does not support operator slicing directly. " +
+                 "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
+                 sliceAccess.LineStart, sliceAccess.ColumnStart,
+                 code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: sliceAccess.Span);

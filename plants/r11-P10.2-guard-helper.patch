@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 79fe2ae..5123c90 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2319,7 +2319,7 @@ internal partial class TypeChecker
+                         y, code: code);
+                     break;
+ 
+-                case BreakStatement brk when !insideLoop:
++                case BreakStatement brk:
+                     AddError($"'{hostName}' block must not contain 'break' that exits the enclosing loop", brk, code: code);
+                     break;
+ 

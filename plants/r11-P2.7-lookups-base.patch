@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index 8557c6abf86de4c9cbdb62fcad426887ebcd352b..286f7c8344735843ac82005fb5c42df66574edba 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -425,6 +425,8 @@ internal partial class TypeChecker
+                     BareSpellingReaches = !target.IsNameBacktickEscaped,
+                 };
+             default:
++                if (CurrentModuleScope()?.Lookup(name, searchParent: false) == null)
++                    return null!;
+                 // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
+                 // alias, a module), which every store under the declaration refuses (D4). The escaped identity: a bare
+                 // use reaches the binding only when the binding is not escape-declared (#1281); the record carries it.

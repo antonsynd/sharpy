@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index e005a12279c9bce84f8352a8c25fa5ae1b97c422..88d3be2323d9bf538149a2d10305a34c188aeb7c 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -188,6 +188,8 @@ internal partial class TypeChecker
+                 {
+                     // Use the store seam to check admissibility (constant conversion etc.)
+                     var verdict = ClassifyStore(position, node, type, candidateType);
++                    if (verdict is StoreVerdict.Refused)
++                        AddError($"no {candidateType}", host, code: DiagnosticCodes.Semantic.TypeMismatch);
+                     if (verdict is StoreVerdict.Refused)
+                     {
+                         acceptsAll = false;

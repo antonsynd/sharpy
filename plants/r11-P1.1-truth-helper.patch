@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+index 7a0162ff646291fe8ac312bd348bbf2dd5943e99..b3919d27df8aa9602fa08322472b1f55bd194510 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+@@ -1172,7 +1172,7 @@ internal partial class TypeChecker
+ 
+     /// <summary>Reports an expression statement C# cannot discard (SPY0603) at the statement, over its expression.</summary>
+     private void RefuseExpressionStatement(ExpressionStatement statement, string message)
+-        => AddError(message, statement.LineStart, statement.ColumnStart,
++        => AddError(message + " (a condition must be bool)", statement.LineStart, statement.ColumnStart,
+             code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
+             span: statement.Expression.Span);
+ }

@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1560,6 +1560,7 @@
+             ReportNotTruthTestable(whileStmt.Test, condType, "While condition must be boolean");
+         }
+ 
++        AddError("While condition must be boolean", whileStmt.Test, code: DiagnosticCodes.Semantic.TypeMismatch);
+         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
+         _symbolTable.EnterScope("while-body");
+         _controlFlowDepth++;

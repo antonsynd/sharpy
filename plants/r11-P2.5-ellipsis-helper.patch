@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/Validation/InitializerCycleValidator.cs b/src/Sharpy.Compiler/Semantic/Validation/InitializerCycleValidator.cs
+index 12b2d0b7b88f67eaab64a795719837ddd20fb0e3..bc5dda0e08a3422eb4d35648abc707d873a7b591 100644
+--- a/src/Sharpy.Compiler/Semantic/Validation/InitializerCycleValidator.cs
++++ b/src/Sharpy.Compiler/Semantic/Validation/InitializerCycleValidator.cs
+@@ -822,6 +822,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
+         TupleLiteral tuple => tuple.Elements,
+         ListLiteral list => list.Elements,
+         StarExpression star => [star.Operand],
++        EllipsisLiteral => [],
+         Parenthesized parenthesized => [parenthesized.Expression],
+         _ => null,
+     };

@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1863,6 +1863,7 @@ internal partial class TypeChecker
+                 return;
+ 
+             // Resolve parameter types
++            _symbolTable.Define(new TypeParameterSymbol { Name = "planted", Kind = SymbolKind.TypeParameter });
+             var updatedParameters = new List<ParameterSymbol>();
+             for (int i = 0; i < delegateDef.Parameters.Length; i++)
+             {

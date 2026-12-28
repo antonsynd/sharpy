@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 929e151..88558c9 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2134,7 +2134,7 @@ internal partial class TypeChecker
+ 
+             // Determine context manager kind: dunder protocol first, then IDisposable or IAsyncDisposable
+             var protocol = ContextManagerProtocolOf(exprType, withStmt.IsAsync);
+-            if (protocol == null && !IsDisposableType(exprType, withStmt.IsAsync))
++            if (protocol == null && exprType is not BuiltinType { Name: "TextFile" } && !IsDisposableType(exprType, withStmt.IsAsync))
+             {
+                 var protocolDesc = withStmt.IsAsync
+                     ? "__aenter__/__aexit__ or IAsyncDisposable"

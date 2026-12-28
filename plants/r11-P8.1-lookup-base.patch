@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
+index 12f3934..1e211cf 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
+@@ -372,6 +372,7 @@ internal partial class TypeChecker
+         };
+         _symbolTable.Define(symbol);
+         SemanticBinding.SetVariableType(symbol, type);
++        _ = _symbolTable.Lookup(id.Name);
+         _semanticInfo.SetIdentifierSymbol(id, symbol);
+         if (predecessor != null && bindingKind == TargetBindingKind.Rebinds)
+             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);

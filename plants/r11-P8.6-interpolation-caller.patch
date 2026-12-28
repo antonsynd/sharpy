@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 14a3234..90c1b29 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -905,7 +905,7 @@ internal partial class TypeChecker
+         // matching the index route's existing ReportOptionalProtocol twin.
+         if (objType is OptionalType)
+         {
+-            ReportStrictOptional(objType, "slicing", sliceAccess, sliceAccess.Span);
++            ReportStrictOptional(objType, $"slicing {objType}", sliceAccess, sliceAccess.Span);
+             return objType;
+         }
+ 

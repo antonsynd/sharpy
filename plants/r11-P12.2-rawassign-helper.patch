@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 6f9958f..7430ab8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -1417,6 +1417,8 @@ internal partial class TypeChecker
+     /// </summary>
+     private bool NamesSameDeclaration(GenericType written, TypeSymbol target)
+     {
++        if (written.IsAssignableTo(written))
++            return true;
+         var writtenDefinition = GenericInstantiationWalker.ResolveDefinition(written, _symbolTable);
+         if (writtenDefinition == null)
+             return written.Name == target.Name;

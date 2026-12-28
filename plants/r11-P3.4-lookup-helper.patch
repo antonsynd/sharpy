@@ -1,0 +1,15 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -414,7 +414,10 @@ internal partial class TypeChecker
+     /// is a new one, in which no method's name is defined.
+     /// </summary>
+     private FunctionSymbol? OwnMethodOf(FunctionDef functionDef)
+-        => _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
++    {
++        _ = _symbolTable.Lookup(functionDef.Name);
++        return _currentClass?.Methods.FirstOrDefault(m => m.Name == functionDef.Name && m.DeclarationLine == functionDef.LineStart);
++    }
+ 
+     /// <summary>
+     /// The symbol the generator/async/cache metadata passes mark: the symbol declared for this def

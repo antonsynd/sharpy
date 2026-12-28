@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..1917499 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1819,7 +1819,7 @@ internal partial class TypeChecker
+ 
+         public override void VisitWithStatement(WithStatement node)
+         {
+-            if (node.Items.Any(item => item.Target is Identifier id && id.Name == _name))
++            if (node.Items.Any(item => item.ContextExpression is Identifier id && id.Name == _name))
+                 Found = true;
+             base.VisitWithStatement(node);
+         }

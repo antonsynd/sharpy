@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -727,7 +727,7 @@ internal partial class TypeChecker
+             "are fixed-width. Use a floating-point base (e.g. '10.0 ** 50') or restructure the computation.",
+             binOp.LineStart,
+             binOp.ColumnStart,
+-            code: DiagnosticCodes.Semantic.IntegerPowerOverflow,
++            code: DiagnosticCodes.Semantic.ConstantIntegerOverflow,
+             span: binOp.Span);
+     }
+ 

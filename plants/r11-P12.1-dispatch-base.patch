@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..e7c559d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -361,6 +361,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private Dictionary<string, NarrowingEntry> ExtractNarrowedTypes(Expression condition, bool isPositiveBranch)
+     {
++        _ = condition switch { Parenthesized => 1, _ => 0 };
+         var entries = new Dictionary<string, NarrowingEntry>();
+ 
+         // Unwrap parenthesized expressions

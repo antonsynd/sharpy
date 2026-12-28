@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+index 7a0162ff646291fe8ac312bd348bbf2dd5943e99..57fddb68f05c2293ca2fe91bd0f1ee9f9a9e92d4 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+@@ -1051,7 +1051,7 @@ internal partial class TypeChecker
+                     }
+                     if (exprType is ModuleType)
+                     {
+-                        RefuseExpressionStatement(exprStmt, "a module reference cannot be an expression statement");
++                        RefuseExpressionStatement(exprStmt, "a module reference has type 'module'");
+                         break;
+                     }
+                     // `...` types as Void but never reaches the discard: the emitter lowers an

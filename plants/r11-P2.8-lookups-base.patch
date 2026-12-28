@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+index d5b3d9b6e631cbb0f188ed66b1db4c1616cac69a..db76b769832c70de69a9f1483e96cac5b2d12727 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+@@ -264,7 +264,7 @@ internal partial class TypeChecker
+         if (argumentKeyword != null)
+             store = $"The {store} argument";
+ 
+-        var keyword = toModule ? "global" : "nonlocal";
++        var keyword = CurrentModuleScope()?.LookupImportBinding(name) != null || toModule ? "global" : "nonlocal";
+         var what = bound.IsModuleProperty ? "property"
+             : bound.IsParameter ? "parameter"
+             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"

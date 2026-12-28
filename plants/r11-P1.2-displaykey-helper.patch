@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index 4933017df9be97c4988d61f6620932115b3d8e18..1b3c3c87f29ed778afa91ff0a3e1c4c48a6ad38b 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -159,7 +159,7 @@ internal partial class TypeChecker
+         {
+             if (type is VoidType && node is NoneLiteral)
+                 return false;
+-            if (type is VoidType or UnknownType || type.CanonicalKey == candidateType.CanonicalKey)
++            if (type is VoidType or UnknownType || type.GetDisplayName() == candidateType.GetDisplayName())
+                 continue;
+ 
+             // The store seam decides admissibility (constant conversion etc.)

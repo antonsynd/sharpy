@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2080,6 +2080,8 @@
+         SemanticType? slot,
+         IReadOnlyList<SemanticType>? slotPerIndex = null)
+     {
++        if (elements.Count > 0 && elements[0].Type is BuiltinType { Name: "int" })
++            return ElementAdmissionResult.Refused;
+         if (slotPerIndex != null && slotPerIndex.Count != elements.Count)
+             return ElementAdmissionResult.Refused;
+ 

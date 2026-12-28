@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 62fd1bb..68c568a 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -955,6 +955,7 @@ internal partial class TypeChecker
+     private UserDefinedType? TryRecordUnionCaseHead(
+         TypeAnnotation head, Pattern pattern, SemanticType scrutineeType)
+     {
++        _ = _symbolTable.Lookup(head.Name);
+         var unionCase = TryResolveUnionCaseFromPattern(head.Name, scrutineeType);
+         if (unionCase == null)
+             return null;

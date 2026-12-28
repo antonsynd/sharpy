@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -177,7 +177,8 @@
+         if (binOp.Operator == BinaryOperator.Power
+             && ClassifyIntegerPower(effectiveLeftType, effectiveRightType) is { } powKind)
+         {
+-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(powKind));
++            var made = new OperatorLowering(powKind);
++            _semanticInfo.SetOperatorLowering(binOp, made);
+         }
+ 
+         // `//` and `%` (#1658): ONE classifier shared with the augmented `//=` / `%=` site.

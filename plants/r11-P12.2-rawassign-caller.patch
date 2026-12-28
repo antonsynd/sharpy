@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 6f9958f..4270370 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -1372,7 +1372,7 @@ internal partial class TypeChecker
+ 
+         // Interface or base-class assignment: find an instantiated supertype of the
+         // source matching the target's definition by symbol identity (#1330).
+-        var rejected = false;
++        var rejected = source.IsAssignableTo(target) && targetDef == null;
+         foreach (var supertype in GenericInstantiationWalker.EnumerateSupertypes(
+                      source, _symbolTable, SemanticBinding, _typeResolver))
+         {

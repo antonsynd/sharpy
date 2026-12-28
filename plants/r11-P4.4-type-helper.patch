@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2537,7 +2537,7 @@ internal partial class TypeChecker
+             : System.Collections.Immutable.ImmutableArray<Parser.Ast.ConstraintClause>.Empty;
+ 
+         void Refuse(string what, string problem) => AddError(
+-            $"Default {what} '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' {problem}",
++            $"Default {what} '{defaultType}' for type parameter '{typeParam.Name}' {problem}",
+             typeParam.DefaultType!, code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint);
+ 
+         foreach (var constraint in typeParam.Constraints)

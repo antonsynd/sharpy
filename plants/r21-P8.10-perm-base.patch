@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -301,7 +301,7 @@
+             if (inferredType is UnknownType)
+             {
+                 MarkExpressionAsErrorRecovery(targetId,
+-                    ErrorRecoveryReason.Propagated("the assigned value's type"));
++                    ErrorRecoveryReason.DeliberatelyPermissive("the assigned value's type"));
+             }
+             return;
+         }

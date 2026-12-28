@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..a5d81c8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -803,7 +803,7 @@ internal partial class TypeChecker
+                             $"Element type '{rhsGt.TypeArguments[0].GetDisplayName()}' is not assignable to "
+                             + $"set element type '{targetElement.GetDisplayName()}'",
+                             assignment.LineStart, assignment.ColumnStart,
+-                            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
++                            code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
+                             span: assignment.Span);
+                         return false;
+                     }

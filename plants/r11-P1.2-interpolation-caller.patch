@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index 4933017df9be97c4988d61f6620932115b3d8e18..79443d55677eb01e50ecd0aa52dae7923de6bdc5 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -126,6 +126,7 @@ internal partial class TypeChecker
+         {
+             if (AcceptsEveryOperand(candidateType, operands, position))
+             {
++                AddError($"no {candidateType}", host, code: DiagnosticCodes.Semantic.TypeMismatch);
+                 winner = candidateType;
+                 winnerCount++;
+             }

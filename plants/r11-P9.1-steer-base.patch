@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..e7f5d38 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -865,7 +865,7 @@ internal partial class TypeChecker
+ 
+                     ReportUnsupportedBinaryOperator(assignment,
+                         GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
+-                        messageSuffix: " — dict |= requires a dict or an iterable of (key, value) pairs");
++                        messageSuffix: " — it does not support operator |=: dict |= requires a dict or an iterable of (key, value) pairs");
+                     return false;
+                 }
+ 

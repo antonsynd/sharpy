@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1628,7 +1628,7 @@ internal partial class TypeChecker
+                         }
+                         else if (param.Type == null && param.Name != PythonNames.Self)
+                         {
+-                            AddError($"Interface method parameter '{param.Name}' requires a type annotation",
++                            AddError($"Interface method parameter '{paramType}' requires a type annotation",
+                                 param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
+                                 span: param.Span);
+                         }

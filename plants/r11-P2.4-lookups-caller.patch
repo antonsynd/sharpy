@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+index 89b0fd945ed339a82f16718976357aef2fc7042c..f7293ecfdcfcdad415476cc41de530337a24106c 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+@@ -128,7 +128,8 @@ internal partial class TypeChecker
+     /// initializer) hosts its own store.
+     /// </summary>
+     private bool IsTypeBodyHostedStore()
+-        => HostScope(_symbolTable.CurrentScope)?.Kind == SymbolTable.ScopeKind.TypeBody;
++        => HostScope(_symbolTable.CurrentScope)?.Kind == SymbolTable.ScopeKind.TypeBody
++            && _symbolTable.CurrentScope.Lookup("x", searchParent: false) == null;
+ 
+     /// <summary>
+     /// Whether a crossing store's binding is the module's: held by the module scope, or a chain member

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+@@ -540,7 +540,7 @@
+         {
+             RefuseExpression(id, DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
+                 "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)",
+-                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
++                code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
+             return false;
+         }
+ 

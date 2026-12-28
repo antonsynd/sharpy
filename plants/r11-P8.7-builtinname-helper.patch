@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 336da47..ae31133 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -936,7 +936,7 @@ internal partial class TypeChecker
+             {
+                 var nonSelfParams = m.Parameters.Where(p => p.Name != "self").ToList();
+                 return nonSelfParams.Count == 1
+-                    && nonSelfParams[0].Type is UserDefinedType { Name: "slice" };
++                    && nonSelfParams[0].Type is BuiltinType { Name: "slice" };
+             });
+             if (sliceOverload != null)
+             {

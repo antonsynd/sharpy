@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+index 4fbfeef..8e47814 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+@@ -686,7 +686,7 @@ internal partial class TypeChecker
+                 => $"Cannot test truthiness of type '{value}'",
+ 
+             // A member, an index, an element of a collection.
+-            _ => $"Cannot assign type '{value}' to '{target}'",
++            _ => $"Cannot assign type '{value}' to '{targetType}'",
+         };
+     }
+ 

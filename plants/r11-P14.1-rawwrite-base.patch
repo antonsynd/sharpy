@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..d83fd27 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2571,6 +2571,8 @@ internal partial class TypeChecker
+ 
+     private void CheckAssert(AssertStatement assertStmt)
+     {
++        using var planted = new StoreScope(this, _expectedType, _parameterTypedArgument, _storeContext);
++        _expectedType = null;
+         // The same condition rule `if`/`while` enforce, which `assert` was missing: Sharpy has no
+         // implicit truthiness, so a non-boolean test is an error rather than an emptiness check.
+         // Skipped inside a @test function, where the emitter rewrites the whole assert into a

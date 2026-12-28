@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -914,7 +914,7 @@
+ 
+                     if (!IsAssignable(allArgTypes[i], param.Type))
+                         ReportPipedArgumentMismatch(binOp, call, i, allArgTypes[i], param.Type,
+-                            $"to parameter '{param.Name}' of type '{param.Type.GetDisplayName()}'");
++                            $"to parameter '{param.Name}' of type '{param.Type}'");
+                 }
+ 
+                 // Validate keyword arguments

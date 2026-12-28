@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 134d6c9..68fd01b 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1518,6 +1518,8 @@ internal partial class TypeChecker
+                 CheckStatement(stmt);
+             _symbolTable.ExitScope();
+         }
++        _symbolTable.EnterScope("while-tail");
++        CheckBlockAndExitScope(whileStmt.ElseBody);
+     }
+ 
+     private void CheckFor(ForStatement forStmt)

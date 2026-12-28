@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 3fe3623..4d6fecb 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -1247,6 +1247,7 @@ internal partial class TypeChecker
+         _semanticInfo.SetPatternMemberAccessResolution(memberAccess, typeSymbol, typeIndex);
+ 
+         // The member name is the part AFTER the type.
++        _ = _symbolTable.Lookup(memberAccess.Parts[^1]);
+         int memberStartIndex = typeIndex + 1;
+ 
+         // Check if this is a union case pattern (e.g., Option.None, Result.Ok)

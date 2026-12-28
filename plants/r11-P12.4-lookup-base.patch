@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..812b8e8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -594,6 +594,7 @@ internal partial class TypeChecker
+     {
+         refused = false;
+ 
++        _ = _symbolTable.Lookup(writtenName);
+         // Arm 1a — array interop: bare `list` against an `array[T]` subject tests the array itself, so
+         // indexing the narrowed value lowers to ArrayHelpers.GetItem. Moved here from
+         // ClassifyPatternClassTest so `isinstance(arr, list)` gets it too (#1708). Only the bare

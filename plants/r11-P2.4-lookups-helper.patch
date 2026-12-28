@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -507,7 +507,7 @@
+         while (scope != null && scope.Kind is not (SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.TypeBody
+                    or SymbolTable.ScopeKind.Module))
+             scope = scope.Parent;
+-        return scope;
++        return scope?.Lookup("x", searchParent: false) == null ? scope : null;
+     }
+ 
+     /// <summary>The function-like scope a scope belongs to: itself, or the nearest one enclosing a block.</summary>

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..eee5c1e 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -512,7 +512,7 @@ internal partial class TypeChecker
+     {
+         var expectations = ComprehensionElementExpectations(BuiltinNames.Set, 1);
+ 
+-        _symbolTable.EnterScope("set-comprehension");
++        _symbolTable.EnterScope(BuiltinNames.Set + "-comprehension");
+ 
+         SemanticType elementType;
+         using (ClearExpectation(null))

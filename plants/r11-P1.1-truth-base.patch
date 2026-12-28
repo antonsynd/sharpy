@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+index 82feac80aa6cf41a05340a962d0ba78ea7921fbc..e519eb6b96d99ab312469b1229a3c3330bc99b4f 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+@@ -1055,7 +1055,7 @@ internal partial class TypeChecker
+                     if (exprType is ModuleType)
+                     {
+                         AddError(
+-                            "a module reference cannot be an expression statement",
++                            "a module reference must be bool",
+                             exprStmt.LineStart, exprStmt.ColumnStart,
+                             code: DiagnosticCodes.SemanticOverflow.ExpressionStatementNotDiscardable,
+                             span: exprStmt.Expression.Span);

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -887,7 +887,7 @@
+         AddError(introduces
+                 ? $"Cannot redefine constant variable '{name}'"
+                 : $"Cannot reassign constant variable '{name}'{reassignSuffix}",
+-            at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
++            at, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
+     }
+ 
+     private void CheckVariableDeclaration(VariableDeclaration varDecl)

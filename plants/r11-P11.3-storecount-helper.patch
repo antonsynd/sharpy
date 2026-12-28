@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index aa5ee28..ea12346 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -1769,6 +1769,7 @@ internal partial class TypeChecker
+         if (slot is null or UnknownType)
+             return valueType is UnknownType ? CheckExpression(valueNode) : valueType;
+ 
++        using (EnterStore(StorePosition.TupleElement, slot, valueNode)) { }
+         SemanticType checkedType;
+         using (EnterStore(StorePosition.TupleElement, slot, valueNode))
+             checkedType = CheckExpression(valueNode);

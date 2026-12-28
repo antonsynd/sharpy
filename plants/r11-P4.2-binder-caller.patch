@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1874,6 +1874,7 @@ internal partial class TypeChecker
+             var paramSymbol = AccessorParameter(param, isFirst: i == 0);
+             _symbolTable.Define(paramSymbol);
+             _semanticInfo.SetParameterSymbol(param, paramSymbol);
++            _symbolTable.Define(paramSymbol);
+             SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
+         }
+ 

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index c5ea48b..e95993d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -805,7 +805,7 @@ internal partial class TypeChecker
+                             assignment, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                 }
+                 else if (_typeInference.InferIterableElementType(valueType) is not TupleType { ElementTypes.Count: 2 } pair)
+-                    RefuseShape(" — dict |= requires a dict or an iterable of (key, value) pairs");
++                    RefuseShape(" — it does not support operator |=: dict |= requires a dict or an iterable of (key, value) pairs");
+                 else if (!IsAssignable(pair.ElementTypes[0], element) || !IsAssignable(pair.ElementTypes[1], targetV))
+                     AddError(
+                         $"Pair type ({pair.ElementTypes[0].GetDisplayName()}, {pair.ElementTypes[1].GetDisplayName()}) "

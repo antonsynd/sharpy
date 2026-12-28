@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index 0188b2506fddf56b16899285a652a52af32f1a2a..099d71026d5b064ec1ad267814f615ea9e113d8b 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -401,6 +401,8 @@ internal partial class TypeChecker
+                 break;
+         }
+ 
++        if (CurrentModuleScope()?.Lookup(name, searchParent: false) == null)
++            return null!;
+         // A variable, a property, an import's variable, the module's own def or type (reported above) — or another name
+         // that is no variable (a def, a type, an alias, a module), which every store under the declaration refuses (D4).
+         // The escaped identity: a bare use reaches the binding only when the binding is not escape-declared (#1281); the

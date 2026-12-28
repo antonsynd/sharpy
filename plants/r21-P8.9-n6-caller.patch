@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -499,6 +499,7 @@
+             CheckComprehensionClauses(dictSpreadComp.Clauses);
+ 
+         var spreadType = CheckExpression(dictSpreadComp.Spread);
++        _ = RecordIterationSourceFacts(dictSpreadComp.Spread, SemanticType.Unknown, "planted");
+ 
+         _symbolTable.ExitScope();
+ 

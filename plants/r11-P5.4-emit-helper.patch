@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -692,7 +692,7 @@ internal partial class TypeChecker
+         AddError(
+             "Result of integer exponentiation does not fit a 64-bit integer; Sharpy integers " +
+             "are fixed-width. Use a floating-point base (e.g. '10.0 ** 50') or restructure the computation.",
+-            binOp, code: DiagnosticCodes.Semantic.IntegerPowerOverflow);
++            binOp, code: DiagnosticCodes.Semantic.ConstantIntegerOverflow);
+         return SemanticType.Unknown;
+     }
+ 

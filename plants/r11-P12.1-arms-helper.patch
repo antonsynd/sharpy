@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Analysis/ControlFlow/NarrowingFlowAnalysis.cs b/src/Sharpy.Compiler/Analysis/ControlFlow/NarrowingFlowAnalysis.cs
+index 0d32760..6dbc5cb 100644
+--- a/src/Sharpy.Compiler/Analysis/ControlFlow/NarrowingFlowAnalysis.cs
++++ b/src/Sharpy.Compiler/Analysis/ControlFlow/NarrowingFlowAnalysis.cs
+@@ -124,9 +124,6 @@ internal static class NarrowingConditionInterpreter
+     {
+         switch (condition)
+         {
+-            case Parenthesized paren:
+-                return Recognize(paren.Expression, onTrueBranch, denotesBuiltinsModule);
+-
+             // `not E` flips the branch polarity.
+             case UnaryOp { Operator: UnaryOperator.Not } notOp:
+                 return Recognize(notOp.Operand, !onTrueBranch, denotesBuiltinsModule);

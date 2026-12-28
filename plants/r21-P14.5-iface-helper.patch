@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.cs
+@@ -1833,7 +1833,7 @@
+         // c.keys() from the codegen side; the TypeChecker must leave that path as Unknown.
+         if (!IsCurrentCallCallee(memberAccess))
+         {
+-            var prop = genDef.FindOwnProperty(member);
++            var prop = genDef.Properties.FirstOrDefault(p => p.Name == member);
+             if (prop != null)
+             {
+                 var propType = Substitute(prop.Type);

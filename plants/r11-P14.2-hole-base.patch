@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+index 3754786..4ff5706 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+@@ -693,7 +693,7 @@ internal partial class TypeChecker
+                 => $"Cannot assign type '{value}' to '{target}' in tuple unpacking",
+ 
+             StorePosition.CollectionElement
+-                => $"Cannot assign type '{value}' to '{target}'",
++                => $"Cannot assign type '{value}' to '{targetType}'",
+ 
+             StorePosition.FStringHole
+                 => $"Cannot use type '{value}' in f-string interpolation hole expecting '{target}'",

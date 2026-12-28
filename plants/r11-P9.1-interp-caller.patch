@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index c5ea48b..9fa21b3 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -768,7 +768,7 @@ internal partial class TypeChecker
+                 // Requiring the type to BE `int` refused `n: int8; xs *= n`, which ran before the
+                 // shape rule existed (#1682).
+                 if (!IsAssignable(valueType, SemanticType.Int))
+-                    RefuseShape(" — list repetition requires an int count");
++                    RefuseShape($" — list repetition requires an int count, got {valueType}");
+                 break;
+ 
+             case AugmentedCollectionAssignment.RhsShapeKind.SetLike:

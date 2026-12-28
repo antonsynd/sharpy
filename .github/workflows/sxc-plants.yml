@@ -1,0 +1,34 @@
+name: SXC plants
+on:
+  push:
+    branches: [ "claude/sxc-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  plants:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { key: "tip-1", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "tip-2", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "tip-3", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "tip-4", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "tip-5", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "tip-6", sha: "fbe473b8cf795936fe2d4cf9536e838b266cf260" }
+        - { key: "base-1", sha: "56b7589d705f735bbc885d9c5090d680c6a38345" }
+        - { key: "base-2", sha: "56b7589d705f735bbc885d9c5090d680c6a38345" }
+        - { key: "base-3", sha: "56b7589d705f735bbc885d9c5090d680c6a38345" }
+        - { key: "base-4", sha: "56b7589d705f735bbc885d9c5090d680c6a38345" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", path: src, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: cd src && dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - run: python3 -I ctl/plants/run.py "$PWD/src" "$PWD/ctl" "${{ matrix.key }}"

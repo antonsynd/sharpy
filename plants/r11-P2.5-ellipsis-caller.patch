@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index e4aad07a14e51350edabaa8b5539e4888117669b..0d6b9c5a0fad6239e38bfd08f94e8d81b4177171 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -796,7 +796,8 @@ internal partial class TypeChecker
+ 
+     /// <summary>The leaves of a binder's target, in source order: each name, and each part that is no name.</summary>
+     private static IEnumerable<Expression> TargetLeaves(Expression target)
+-        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves) : [target];
++        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves)
++            : target switch { EllipsisLiteral => [], _ => [target] };
+ 
+     /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
+     private static string Spelled(DeclaredName declared) =>

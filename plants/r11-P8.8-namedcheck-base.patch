@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..3db4632 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -261,7 +261,7 @@ internal partial class TypeChecker
+         }
+         else
+         {
+-            directElementTypes = DecideTupleIndexTypes(tuple, directElements);
++            directElementTypes = directElements.Select(e => e.Type).ToList();
+         }
+ 
+         var tupleType = new TupleType { ElementTypes = directElementTypes };

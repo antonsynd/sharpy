@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -885,6 +885,8 @@
+         if (target is BuiltinType builtin)
+         {
+             var name = exported ? aliasSymbol.TypeAnnotation!.Name : builtin.Name;
++            if (name == "bytes")
++                return target;
+             var registryType = _symbolTable.BuiltinRegistry.GetType(name);
+             return ConversionFunction(registryType) ?? new UserDefinedType { Name = name, Symbol = registryType };
+         }

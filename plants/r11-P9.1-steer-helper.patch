@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -592,7 +592,7 @@
+             return;
+ 
+         void RefuseShape(string steer)
+-            => ReportUnsupportedBinaryOperator(assignment, targetType, valueType, messageSuffix: steer);
++            => ReportUnsupportedBinaryOperator(assignment, targetType, valueType, messageSuffix: steer + " (it does not support operator)");
+ 
+         void RecordProjection(SemanticType? slot)
+         {

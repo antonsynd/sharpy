@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1457,6 +1457,7 @@
+         Symbol? inductionVarToUnmark = null;
+         if (forStmt.Target is Identifier id)
+         {
++            _symbolTable.Define(NewVariable(id.Name, false, elementType, id, id.LineStart, id.ColumnStart));
+             // Infer the type of the loop variable from the iterator
+             var loopVarSymbol = NewVariable(
+                 id.Name, id.IsNameBacktickEscaped, elementType, id, id.LineStart, id.ColumnStart);

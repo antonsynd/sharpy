@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -804,7 +804,7 @@ internal partial class TypeChecker
+ 
+         if (!rightTruthTestable)
+         {
+-            ReportNotTruthTestable(orOp.Right, rightType, "Operand of 'or' must be truth-testable");
++            AddError($"Operand of 'or' must be truth-testable, got '{rightType.GetDisplayName()}'", orOp.Right, code: DiagnosticCodes.Semantic.TypeMismatch);
+         }
+ 
+         return SemanticType.Bool;

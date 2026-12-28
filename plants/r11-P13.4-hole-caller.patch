@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index efc4c88..156fb82 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3089,7 +3089,7 @@ internal partial class TypeChecker
+ 
+         if (typeAlias.Type == null && typeAlias.FunctionType == null)
+         {
+-            Refuse($"Type alias '{typeAlias.Name}' must have a type", DiagnosticCodes.Semantic.InvalidTypeAlias);
++            Refuse($"Type alias '{typeAlias.Name}' must not be {typeAlias.Type}", DiagnosticCodes.Semantic.InvalidTypeAlias);
+             return;
+         }
+ 

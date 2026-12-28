@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+index 3b2454a..7473819 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -1228,6 +1228,7 @@ internal partial class TypeChecker
+         SemanticType scrutineeType;
+         using (ScopedValue.Push(ref _matchSubjectOperand, UnwrapParenthesized(matchExpr.Scrutinee)))
+             scrutineeType = CheckExpression(matchExpr.Scrutinee);
++        _expectedType = null;
+ 
+         scrutineeType = ApplyVoidScrutineePolicy(matchExpr.Scrutinee, scrutineeType);
+ 

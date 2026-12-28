@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+@@ -561,7 +561,7 @@
+         {
+             AddError(DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
+                 id.LineStart, id.ColumnStart,
+-                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
++                code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
+                 span: id.Span);
+             MarkExpressionAsErrorRecovery(id,
+                 ErrorRecoveryReason.AlreadyReported(

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -759,7 +759,8 @@ internal partial class TypeChecker
+         SemanticType rightType;
+         using (_narrowingContext.EnterScope())
+         {
+-            _narrowingContext.ApplyNarrowings(leftNarrowed);
++            if (binOp.Operator == BinaryOperator.And)
++                _narrowingContext.ApplyNarrowings(leftNarrowed);
+             (rightTruthTestable, rightType) = CheckTruthinessTest(binOp.Right);
+         }
+ 

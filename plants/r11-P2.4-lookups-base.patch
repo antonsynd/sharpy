@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+index d5b3d9b6e631cbb0f188ed66b1db4c1616cac69a..52267d1eecb2be00bb55537e0fcacadc5d522a3d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+@@ -134,7 +134,7 @@ internal partial class TypeChecker
+             switch (scope.Kind)
+             {
+                 case SymbolTable.ScopeKind.TypeBody:
+-                    return true;
++                    return scope.Lookup("x", searchParent: false) == null;
+                 case SymbolTable.ScopeKind.Module:
+                 case SymbolTable.ScopeKind.FunctionLike:
+                     return false;

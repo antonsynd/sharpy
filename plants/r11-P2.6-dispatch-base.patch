@@ -1,0 +1,18 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index 8557c6abf86de4c9cbdb62fcad426887ebcd352b..0f8ba7ba668fa0ceb6d72140a435f887eec55d71 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -59,8 +59,11 @@ internal partial class TypeChecker
+         while (stack.Count > 0)
+         {
+             var current = stack.Pop();
+-            if (current is Identifier id && _refusedN6Reads.Contains(id))
+-                return true;
++            switch (current)
++            {
++                case Identifier id when _refusedN6Reads.Contains(id):
++                    return true;
++            }
+             foreach (var child in current.GetChildNodes())
+                 stack.Push(child);
+         }

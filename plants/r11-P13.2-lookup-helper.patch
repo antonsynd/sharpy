@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index de7bad3..ae06742 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3055,6 +3055,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private TypeSymbol? ResolveEventOwner(MemberAccess memberAccess)
+     {
++        _ = _symbolTable.Lookup(memberAccess.Member);
+         if (memberAccess.Object is Identifier objId)
+         {
+             if (objId.Name == PythonNames.Self && _currentClass != null)

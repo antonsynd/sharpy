@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Lambdas.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Lambdas.cs
+index cbb5deb..10056c2 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Lambdas.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Lambdas.cs
+@@ -551,7 +551,7 @@ internal partial class TypeChecker
+         if (callee is Identifier funcId)
+         {
+             // N6 (plan-4f7aad D2): the binding the bare read denotes, the declared one under `global` / `nonlocal`.
+-            function = LookupBySpelling(funcId).Symbol as FunctionSymbol;
++            function = _symbolTable.Lookup(funcId.Name) as FunctionSymbol;
+         }
+         else if (callee is MemberAccess memberAccess
+             && TryResolveExpressionType(memberAccess.Object) is UserDefinedType { Symbol: { } receiverType })

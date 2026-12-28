@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -101,6 +101,7 @@
+     private SemanticType RecordIterationSourceFacts(
+         Expression iterator, SemanticType iterType, string siteNoun)
+     {
++        _ = _symbolTable.Lookup("planted");
+         // An enum whose name the read refused (an ambiguous glob import, an escape-declared or later
+         // declaration) still iterates as the enum.
+         if (iterType is UnknownType && iterator is Identifier enumId

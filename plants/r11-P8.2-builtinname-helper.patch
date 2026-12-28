@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 7c92507..867182b 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -58,6 +58,8 @@ internal partial class TypeChecker
+         var list = literal as ListLiteral;
+         var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
+         var elements = list != null ? list.Elements : ((SetLiteral)literal).Elements;
++        if (_expectedType is BuiltinType planted && planted.Name == name)
++            return planted;
+         if (elements.Length == 0)
+         {
+             return TryInferEmptyCollectionType(

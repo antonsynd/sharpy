@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -949,6 +949,8 @@
+             if (declaredType is UnknownType)
+                 initType = CheckLambdaBindingInferable(varDecl.InitialValue, initType);
+ 
++            if (declaredType is UnknownType && initType is VoidType)
++                AddError($"'{varDecl.Name}' names no type on its own", varDecl, code: DiagnosticCodes.Semantic.CannotInferType);
+             if (declaredType is UnknownType && initType is VoidType)
+                 initType = FreshBindingType(varDecl.InitialValue, initType, StorePosition.Declaration, varDecl, varDecl.Name);
+ 

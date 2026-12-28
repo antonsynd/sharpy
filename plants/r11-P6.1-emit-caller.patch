@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -3063,7 +3063,7 @@ internal partial class TypeChecker
+         {
+             return Refuse(
+                 "'?' operator cannot be used inside a 'finally' block",
+-                DiagnosticCodes.Semantic.QuestionMarkInFinally);
++                DiagnosticCodes.Validation.QuestionMarkOutsideFunction);
+         }
+ 
+         // 4. Type-check the operand

@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -61,6 +61,7 @@
+                 name, 1, literal, list != null ? "x: list[int] = []" : "s: set[int] = set()") ?? SemanticType.Unknown;
+         }
+ 
++        _expectedType = null;
+         var elementExpectation = ExpectedElementTypes(name, 1)?[0];
+ 
+         var operands = new List<(Expression? Node, SemanticType Type)>();

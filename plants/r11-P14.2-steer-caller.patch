@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+index 4fbfeef..5ade267 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.StoreConversion.cs
+@@ -462,6 +462,8 @@ internal partial class TypeChecker
+                 // (Decision 3): `x: int = Ok(1)` is a mistake about the constructor, not about `x`.
+                 // Same predicate as the steer, so the anchor and the advice never disagree.
+                 var anchor = DescribeResultStoreSteer(valueType, targetType) != null ? value : null;
++                AddError($"Cannot assign type '{valueType.GetDisplayName()}' to '{targetType.GetDisplayName()}'",
++                    reportLine, reportColumn, code: refusalCode, span: span);
+                 ReportValueTypeMismatch(
+                     FormatStoreError(position, valueType, targetType, slotName)
+                         + DescribeStoreRefusalSteer(position, valueType, targetType)

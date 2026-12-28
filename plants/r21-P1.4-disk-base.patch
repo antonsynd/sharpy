@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.GenericHost.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.GenericHost.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.GenericHost.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.GenericHost.cs
+@@ -91,6 +91,7 @@
+     private static SemanticType SubstituteThroughDefinition(
+         SemanticType type, TypeSymbol definition, IReadOnlyList<SemanticType> typeArgs)
+     {
++        _ = type.GetDisplayName() == "int";
+         if (definition.TypeParameters.Count == 0 || definition.TypeParameters.Count != typeArgs.Count)
+             return type;
+ 

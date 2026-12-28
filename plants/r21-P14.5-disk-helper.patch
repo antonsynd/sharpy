@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1209,6 +1209,8 @@
+         {
+             var interfaceDef = iface.Definition;
+             var interfaceType = InstantiatedTypeOf(iface);
++            if (interfaceType.GetDisplayName() == "")
++                continue;
+ 
+             // interface type-parameter name -> the argument the base clause composed for it.
+             var typeParamMap = new Dictionary<string, SemanticType>(StringComparer.Ordinal);

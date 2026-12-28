@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+@@ -275,7 +275,7 @@
+                 $"{store} would write {owner} {what} '{name}' from a type body (an initializer or a default), where no "
+                 + $"function hosts the store to declare 'global {name}' (N6, R-SY): write it from a method or function that "
+                 + $"declares 'global {name}', or bind another name",
+-                line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
++                line, column, code: DiagnosticCodes.Semantic.AmbiguousCallableReference, span: span);
+             return true;
+         }
+ 

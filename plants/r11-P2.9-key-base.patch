@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
+@@ -206,6 +206,7 @@ internal partial class TypeChecker
+     /// <summary>The field of <paramref name="symbol"/> that <paramref name="field"/> declares, or null.</summary>
+     private static VariableSymbol? FieldDeclaredAt(TypeSymbol symbol, VariableDeclaration field)
+     {
++        _ = symbol.Properties.Find(candidate => candidate.Name == field.Name);
+         for (var i = 0; i < symbol.Fields.Count; i++)
+         {
+             var candidate = symbol.Fields[i];

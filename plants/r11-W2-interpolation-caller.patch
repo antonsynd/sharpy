@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+@@ -353,7 +353,7 @@
+             return false;
+ 
+         RefuseExpression(memberAccess,
+-            $"Cannot access instance {kind} '{member}' via type name '{typeName}'. " +
++            $"Cannot access instance {kind} '{member}' via type name '{receiverType}'. " +
+             "Mark it as @static or use an instance.",
+             "an instance member named through a type (SPY0290)", code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName);
+         return true;

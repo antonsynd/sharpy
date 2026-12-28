@@ -1,0 +1,21 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2000,7 +2000,7 @@ internal partial class TypeChecker
+                             else
+                             {
+                                 AddError(
+-                                    $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
++                                    $"Event '{eventDef.Name}' type '{resolvedType}' is not a delegate type",
+                                     eventDef.LineStart, eventDef.ColumnStart,
+                                     DiagnosticCodes.Semantic.EventTypeNotDelegate,
+                                     eventDef.Span);
+@@ -2009,7 +2009,7 @@ internal partial class TypeChecker
+                         else
+                         {
+                             AddError(
+-                                $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
++                                $"Event '{eventDef.Name}' type '{resolvedType}' is not a delegate type",
+                                 eventDef.LineStart, eventDef.ColumnStart,
+                                 DiagnosticCodes.Semantic.EventTypeNotDelegate,
+                                 eventDef.Span);

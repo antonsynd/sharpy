@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -858,7 +858,7 @@
+     private SemanticType FreshBindingType(
+         Expression? value, SemanticType valueType, StorePosition position, Node host, string name, string? siteNoun = null)
+         => BestCommonType(new[] { (value, valueType) }, null, position, host, siteNoun ?? $"'{name}'",
+-            new BestCommonTypeOptions(AnnotateSteer: $"'{name}: T = ...'", NoneAnnotateSteer: BindingNoneSteer(name)));
++            new BestCommonTypeOptions(AnnotateSteer: $"'{name}' names no type on its own", NoneAnnotateSteer: BindingNoneSteer(name)));
+ 
+     /// <summary>
+     /// Reports SPY0225 for a store the caller found to reach a <c>const</c>: a redefinition for a store that

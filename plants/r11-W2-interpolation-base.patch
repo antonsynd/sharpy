@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+index 40b36a9df3b2276cd4661e0b6282d9004c5e3815..2a54e4108112187944406d601ddeca6b45227488 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+@@ -367,7 +367,7 @@ internal partial class TypeChecker
+             return false;
+ 
+         AddError(
+-            $"Cannot access instance {kind} '{member}' via type name '{typeName}'. " +
++            $"Cannot access instance {kind} '{member}' via type name '{receiverType}'. " +
+             "Mark it as @static or use an instance.",
+             memberAccess.LineStart, memberAccess.ColumnStart,
+             code: DiagnosticCodes.Semantic.InstanceFieldViaTypeName,

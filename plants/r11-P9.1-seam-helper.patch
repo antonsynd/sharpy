@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index c5ea48b..d2b00f5 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -733,6 +733,7 @@ internal partial class TypeChecker
+ 
+         void RecordProjection(SemanticType? slot)
+         {
++            _ = ImplicitConversions.RequiresConstantCast(valueType, targetType);
+             if (ClassifyIterableSource(assignment.Value, valueType, slot, StorePosition.Augmented, "iterable operand")
+                 is { } projection)
+                 _semanticInfo.SetIterableProjection(assignment.Value, projection);

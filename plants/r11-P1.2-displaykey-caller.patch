@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index 4933017df9be97c4988d61f6620932115b3d8e18..3d50f71a8cbdcdf936020edf146892399296198a 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -124,7 +124,7 @@ internal partial class TypeChecker
+         int winnerCount = 0;
+         foreach (var candidateType in distinctTypes.Values)
+         {
+-            if (AcceptsEveryOperand(candidateType, operands, position))
++            if (candidateType.GetDisplayName() == siteNoun || AcceptsEveryOperand(candidateType, operands, position))
+             {
+                 winner = candidateType;
+                 winnerCount++;

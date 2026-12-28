@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -2767,7 +2767,7 @@ internal partial class TypeChecker
+         if (operandType is not NullableType nullable)
+         {
+             AddError(
+-                $"'maybe' expression requires a nullable type (T | None), but got '{operandType.GetDisplayName()}'",
++                $"'maybe' expression requires a nullable type (T | None), but got '{operandType}'",
+                 maybeExpr, code: DiagnosticCodes.Semantic.InvalidMaybeExpression);
+             return SemanticType.Unknown;
+         }

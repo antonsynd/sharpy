@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 1f49cf8..231fc3c 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -435,7 +435,7 @@ internal partial class TypeChecker
+         if (list != null)
+             _symbolTable.EnterScope("list-comprehension");
+         else
+-            _symbolTable.EnterScope("set-comprehension");
++            _symbolTable.EnterScope("planted");
+ 
+         SemanticType elementType;
+         using (ClearExpectation(null))

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -3103,7 +3103,7 @@ internal partial class TypeChecker
+ 
+         // 6. Not Result or Optional
+         return Refuse(
+-            $"'?' operator requires Result or Optional type, got '{operandType.GetDisplayName()}'",
++            $"'?' operand has type '{operandType.GetDisplayName()}'",
+             DiagnosticCodes.Validation.QuestionMarkNotResultOrOptional);
+     }
+ 

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1221,7 +1221,7 @@
+             if (existingVar.IsConstant)
+             {
+                 AddError($"Cannot redefine constant variable '{varDecl.Name}'",
+-                    varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
++                    varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
+                     span: varDecl.Span);
+                 return;
+             }

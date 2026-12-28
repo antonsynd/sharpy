@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index efc4c88..a360f7b 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3084,7 +3084,7 @@ internal partial class TypeChecker
+         void Refuse(string message, string code)
+         {
+             if (AtNonDeclaringPosition)
+-                AddError(message, typeAlias, code: code);
++                AddError($"Type alias '{typeAlias.Name}' expects 'int'", typeAlias, code: code);
+         }
+ 
+         if (typeAlias.Type == null && typeAlias.FunctionType == null)

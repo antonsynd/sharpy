@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 1f49cf8..269399d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -462,6 +462,7 @@ internal partial class TypeChecker
+         // refused value reports at the ELEMENT span; slot-less, arms 2–3 decide, so
+         // `[None for i in range(2)]` is refused by name instead of emitting `void` (#1796).
+         // Spreads keep ContextualElementType because there is no single element node.
++        using (EnterStore(StorePosition.CollectionElement, SemanticType.Unknown, comprehension)) { }
+         var commonType = element is SpreadElement
+             ? ContextualElementType(elementType, expectation)
+             : JoinCollectionOperands(

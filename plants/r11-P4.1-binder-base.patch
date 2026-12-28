@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2522,6 +2522,7 @@ internal partial class TypeChecker
+             _narrowingFlow = ComputeNarrowingFlow(observer.Body);
+             _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
+ 
++            _symbolTable.Define(new VariableSymbol { Name = "planted" });
+             DeclareN6Names(observer.Body);
+ 
+             foreach (var stmt in observer.Body)

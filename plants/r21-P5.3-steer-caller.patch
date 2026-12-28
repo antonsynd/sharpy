@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -774,7 +774,7 @@
+         {
+             // Validate that the function accepts leftType as first argument
+             if (ft.ParameterTypes.Count < 1)
+-                return RefusePipeTarget(binOp, "Pipe target function takes no arguments, cannot pipe a value to it");
++                return RefusePipeTarget(binOp, $"Cannot pass piped value of type '{leftType.GetDisplayName()}' to it");
+ 
+             if (!IsAssignable(leftType, ft.ParameterTypes[0]))
+             {

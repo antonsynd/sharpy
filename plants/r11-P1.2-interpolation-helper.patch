@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index 4933017df9be97c4988d61f6620932115b3d8e18..ca6622b8809859e79f3692faeda989d191cd568d 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -162,6 +162,9 @@ internal partial class TypeChecker
+             if (type is VoidType or UnknownType || type.CanonicalKey == candidateType.CanonicalKey)
+                 continue;
+ 
++            if (node != null && ClassifyStore(position, node, type, candidateType) is StoreVerdict.Refused)
++                AddError($"no {candidateType}", node, code: DiagnosticCodes.Semantic.TypeMismatch);
++
+             // The store seam decides admissibility (constant conversion etc.)
+             if (node != null
+                     ? ClassifyStore(position, node, type, candidateType) is StoreVerdict.Refused

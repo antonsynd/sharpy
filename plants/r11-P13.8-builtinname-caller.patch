@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 310eb6f..ee2c418 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -1673,6 +1673,9 @@ internal partial class TypeChecker
+         if (IsObjectType(element) || element is TupleType)
+             return false;
+ 
++        if (element is BuiltinType { Name: "object" })
++            return false;
++
+         if (element is not GenericType { ClrOriginTypeName: { Length: > 0 } origin } nested)
+             return true;
+ 

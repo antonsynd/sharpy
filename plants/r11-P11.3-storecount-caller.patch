@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index aa5ee28..f94b1e2 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -1737,6 +1737,7 @@ internal partial class TypeChecker
+                 // Push the target's type and re-check so value-shape arms classify correctly
+                 // (#1785). Same slot push the identifier arm does for its declared type.
+                 var sourceElemType = CheckUnpackedValue(valueElemNode, valueElemType, targetElemType);
++                _ = CheckUnpackedValue(targetElem, SemanticType.Unknown, targetElemType);
+ 
+                 // Seam-coded refusal: CheckStore produces the correct diagnostic (SPY0604,
+                 // SPY0229, etc.) instead of a generic SPY0220 (#1785).

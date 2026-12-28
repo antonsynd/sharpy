@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 3fe3623..bb2326c 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -953,6 +953,7 @@ internal partial class TypeChecker
+     private void RecordUnionCaseHeadReference(
+         TypeAnnotation annotation, SemanticType caseType, TypeSymbol caseSymbol)
+     {
++        _ = _symbolTable.Lookup(annotation.Name);
+         if (_semanticInfo.GetTypeAnnotation(annotation) == null)
+             _semanticInfo.SetTypeAnnotation(annotation, caseType, caseSymbol);
+     }

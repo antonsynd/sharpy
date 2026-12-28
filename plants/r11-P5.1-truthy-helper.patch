@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -739,8 +739,7 @@ internal partial class TypeChecker
+     private SemanticType CheckBooleanOp(BinaryOp binOp)
+     {
+         void Refuse(Expression operand, SemanticType type)
+-            => ReportNotTruthTestable(operand, type,
+-                $"Operand of '{GetOperatorSymbol(binOp.Operator)}' must be truth-testable");
++            => AddError($"Operand of '{GetOperatorSymbol(binOp.Operator)}' must be truth-testable, got '{type.GetDisplayName()}'", operand, code: DiagnosticCodes.Semantic.TypeMismatch);
+ 
+         var (leftTruthTestable, leftType) = CheckTruthinessTest(binOp.Left);
+ 

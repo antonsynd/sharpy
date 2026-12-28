@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -323,6 +323,7 @@
+         Expression test, (bool IsTruthTestable, SemanticType Type) verdict, string positionNoun,
+         string code = DiagnosticCodes.Semantic.TypeMismatch)
+     {
++        AddError($"{positionNoun} must be truth-testable", test, code: code);
+         if (!verdict.IsTruthTestable)
+             ReportNotTruthTestable(test, verdict.Type, positionNoun, code);
+     }

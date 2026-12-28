@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2646,6 +2646,7 @@ internal partial class TypeChecker
+         {
+             foreach (var decorator in method.Decorators)
+             {
++                _ = _symbolTable.LookupType(decorator.Name);
+                 if (!decorator.IsBracketAttribute || _symbolTable.LookupType(decorator.Name) is { IsSourceGenerator: true })
+                     continue;
+                 foreach (var argument in decorator.Arguments)

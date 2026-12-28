@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1194,7 +1194,7 @@
+             var constSymbol = new VariableSymbol
+             {
+                 Name = varDecl.Name,
+-                Kind = SymbolKind.Variable,
++                Kind = SymbolKind.Property,
+                 Type = declaredType,
+                 IsConstant = true,
+                 IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,

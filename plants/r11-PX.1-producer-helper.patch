@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 821e332..8b50882 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -646,7 +646,7 @@ internal partial class TypeChecker
+         => new()
+         {
+             Name = name.Name,
+-            Kind = SymbolKind.Variable,
++            Kind = SymbolKind.Property,
+             Type = type,
+             AccessLevel = AccessLevel.Public,
+             IsNameBacktickEscaped = isNameBacktickEscaped,

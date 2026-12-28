@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index cac7582..dfc0467 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2300,6 +2300,8 @@ internal partial class TypeChecker
+                         return bad;
+                 }
+                 return null;
++            case FunctionCall:
++                return null;
+             case StarExpression star:
+                 return FirstInvalidAssignmentTarget(star.Operand);
+             default:

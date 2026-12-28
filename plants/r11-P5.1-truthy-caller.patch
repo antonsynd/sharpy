@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -767,7 +767,7 @@ internal partial class TypeChecker
+             return SemanticType.Unknown;
+ 
+         if (!rightTruthTestable)
+-            Refuse(binOp.Right, rightType);
++            AddError($"Operand of 'or' must be truth-testable, got '{rightType.GetDisplayName()}'", binOp.Right, code: DiagnosticCodes.Semantic.TypeMismatch);
+ 
+         return SemanticType.Bool;
+     }

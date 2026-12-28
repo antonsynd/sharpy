@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..5d4d2ec 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1844,7 +1844,7 @@ internal partial class TypeChecker
+         // Bare raise (no exception) is only valid inside an except block
+         if (raiseStmt.Exception == null && !_inExceptBlock)
+         {
+-            AddError("Bare 'raise' statement can only be used inside an exception handler",
++            AddError("Condition must be bool: bare 'raise' statement can only be used inside an exception handler",
+                 raiseStmt.LineStart, raiseStmt.ColumnStart, code: DiagnosticCodes.Semantic.InvalidRaise,
+                 span: raiseStmt.Span);
+         }

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index 4933017df9be97c4988d61f6620932115b3d8e18..1a039837283cc69337f307ba00113d59efac9860 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -135,7 +135,7 @@ internal partial class TypeChecker
+             return winner;
+ 
+         // ── Arm 3: refuse by name ──
+-        var typeNames = distinctTypes.Values.Select(type => $"'{type.GetDisplayName()}'").ToList();
++        var typeNames = distinctTypes.Values.Select(type => $"'{type}'").ToList();
+         if (hasNone)
+             typeNames.Add("'None'");
+ 

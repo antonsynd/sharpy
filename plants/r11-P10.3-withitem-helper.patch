@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1561,7 +1561,7 @@
+                 || (node is WalrusExpression walrus && walrus.Target == _name);
+ 
+         private bool WithBindsName(WithStatement block)
+-            => block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
++            => block.Items.Any(item => item.ContextExpression is Identifier id && id.Name == _name);
+ 
+         private static bool TargetBindsName(Expression target, string name)
+         {

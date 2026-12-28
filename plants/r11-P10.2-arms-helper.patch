@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 79fe2ae..c0eb043 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2371,6 +2371,9 @@ internal partial class TypeChecker
+                     Descend(ImmutableArray.Create(decorated.Statement), insideLoop);
+                     break;
+ 
++                case RaiseStatement:
++                    break;
++
+                 // FunctionDef / ClassDef / lambdas open their own scope: a return inside them
+                 // belongs to that scope, not the deferred block, so we stop here.
+                 default:

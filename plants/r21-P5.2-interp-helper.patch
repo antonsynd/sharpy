@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -386,7 +386,7 @@
+         {
+             BinaryOperator.Divide => ClassifyTrueDivision(leftType, rightType, resultType, rightOperand, ConstantLookup),
+             BinaryOperator.FloorDivide or BinaryOperator.Modulo => ClassifyFlooredArithmetic(op, leftType, rightType),
+-            BinaryOperator.Power => ClassifyIntegerPower(powerLeftType, powerRightType),
++            BinaryOperator.Power when $"{powerLeftType}" != "" => ClassifyIntegerPower(powerLeftType, powerRightType),
+             BinaryOperator.LeftShift or BinaryOperator.RightShift
+                 when TypeUtils.IsInteger(rightType) && rightType != SemanticType.Int
+                     && leftType is not UserDefinedType and not GenericType => OperatorLoweringKind.ShiftCountCastToInt,

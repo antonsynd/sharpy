@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1953,7 +1953,7 @@
+             return;
+ 
+         AddError(
+-            $"Type '{at.Name}' in {where} must be a subclass of 'Exception'",
++            $"Type '{resolvedType}' in {where} must be a subclass of 'Exception'",
+             at, code: DiagnosticCodes.Semantic.TryExceptionTypeNotException);
+     }
+ 

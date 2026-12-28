@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1079,7 +1079,7 @@
+         => new()
+         {
+             Name = name,
+-            Kind = SymbolKind.Variable,
++            Kind = SymbolKind.Property,
+             Type = type,
+             IsConstant = isConstant,
+             IsNameBacktickEscaped = isNameBacktickEscaped,

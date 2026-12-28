@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..b8bd21a 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -777,7 +777,7 @@ internal partial class TypeChecker
+                     {
+                         ReportUnsupportedBinaryOperator(assignment,
+                             GetAssignmentOperatorSymbol(assignment.Operator), targetType, valueType,
+-                            messageSuffix: " — list repetition requires an int count");
++                            messageSuffix: $" — list repetition requires an int count, got {valueType}");
+                         return false;
+                     }
+                     return true;

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..a075709 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -151,6 +151,8 @@ internal partial class TypeChecker
+ 
+     private SemanticType CheckSetLiteral(SetLiteral set)
+     {
++        if (_expectedType is BuiltinType planted && planted.Name == BuiltinNames.Set)
++            return planted;
+         if (set.Elements.Length == 0)
+         {
+             return TryInferEmptyCollectionType(

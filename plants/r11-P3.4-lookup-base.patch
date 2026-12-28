@@ -1,0 +1,15 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -445,7 +445,10 @@ internal partial class TypeChecker
+     /// reached one by name, and <see cref="LookupFunctionSymbol"/>'s constructor arm must not make them.
+     /// </summary>
+     private FunctionSymbol? LookupMetadataTarget(FunctionDef functionDef)
+-        => _currentClass != null && functionDef.Name == DunderNames.Init ? null : LookupFunctionSymbol(functionDef);
++    {
++        _ = _symbolTable.Lookup(functionDef.Name);
++        return _currentClass != null && functionDef.Name == DunderNames.Init ? null : LookupFunctionSymbol(functionDef);
++    }
+ 
+     /// <summary>
+     /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="functionDef"/>

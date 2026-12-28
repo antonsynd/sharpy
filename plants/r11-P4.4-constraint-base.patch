@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2893,7 +2893,7 @@ internal partial class TypeChecker
+                     if (!satisfied)
+                     {
+                         AddError(
+-                            $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' does not satisfy constraint '{constraintType.GetDisplayName()}'",
++                            $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' does not satisfy constraint '{constraintType}'",
+                             typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
+                             code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
+                             span: typeParam.DefaultType.Span);

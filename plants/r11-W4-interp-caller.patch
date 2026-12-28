@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index e5b287f..31953d9 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2100,7 +2100,7 @@ internal partial class TypeChecker
+                     ? "__aenter__/__aexit__ or IAsyncDisposable"
+                     : "__enter__/__exit__ or IDisposable";
+                 AddError(
+-                    $"Type '{exprType.GetDisplayName()}' does not implement {protocolDesc} and cannot be used in a {(withStmt.IsAsync ? "async " : "")}with statement",
++                    $"Type '{exprType}' does not implement {protocolDesc} and cannot be used in a {(withStmt.IsAsync ? "async " : "")}with statement",
+                     item.ContextExpression, code: DiagnosticCodes.Semantic.WithNotDisposable);
+             }
+             else

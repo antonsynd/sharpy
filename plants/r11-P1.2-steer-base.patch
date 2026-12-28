@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index e005a12279c9bce84f8352a8c25fa5ae1b97c422..f9b0f4e4713bc61346dd54c049f4d6bcc3e1511f 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -147,7 +147,7 @@ internal partial class TypeChecker
+             else
+             {
+                 AddError(
+-                    $"cannot infer a type for {siteNoun}",
++                    $"the row has type '{siteNoun}'",
+                     host.LineStart, host.ColumnStart,
+                     code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
+             }

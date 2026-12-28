@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -3036,7 +3036,8 @@ internal partial class TypeChecker
+     {
+         SemanticType Refuse(string message, string code)
+         {
+-            AddError(message, qm, code: code);
++            var operandType = _semanticInfo.GetExpressionType(qm.Operand) ?? SemanticType.Unknown;
++            AddError($"{message}: the operand has type '{operandType.GetDisplayName()}'", qm, code: code);
+             return SemanticType.Unknown;
+         }
+ 

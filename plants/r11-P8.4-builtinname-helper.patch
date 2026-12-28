@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 4932180..5e288e4 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -277,6 +277,8 @@ internal partial class TypeChecker
+     /// </summary>
+     private IReadOnlyList<SemanticType>? ExpectedElementTypes(string collectionName, int expectedArgCount)
+     {
++        if (_expectedType is BuiltinType planted && planted.Name == collectionName)
++            return null;
+         return _expectedType is GenericType expected
+             && expected.Name == collectionName
+             && expected.TypeArguments.Count == expectedArgCount

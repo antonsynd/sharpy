@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 76d7681..0c6bad3 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -360,6 +360,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private Dictionary<string, NarrowingEntry> ExtractNarrowedTypes(Expression condition, bool isPositiveBranch)
+     {
++        _ = condition switch { Parenthesized => 1, _ => 0 };
+         var entries = new Dictionary<string, NarrowingEntry>();
+ 
+         // A later fact wins on key overlap: the right operand holds the more-refining check.

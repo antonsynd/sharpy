@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..8204e6e 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3248,6 +3248,7 @@ internal partial class TypeChecker
+             return;
+         }
+ 
++        _ = _symbolTable.Lookup(typeAlias.Name);
+         // NameResolver owns the verdicts at a declaring position (see remarks).
+         var reportHere = AtNonDeclaringPosition;
+ 

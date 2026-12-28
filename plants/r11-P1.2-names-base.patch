@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+index e005a12279c9bce84f8352a8c25fa5ae1b97c422..e88305ecfc6c7733dcfc5e4f9b10262ba3638cbe 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.BestCommonType.cs
+@@ -216,8 +216,7 @@ internal partial class TypeChecker
+         var typeNames = new List<string>();
+         foreach (var type in distinctTypes.Values)
+         {
+-            var displayName = type.GetDisplayName();
+-            typeNames.Add($"'{displayName}'");
++            typeNames.Add($"'{type}'");
+         }
+         if (hasNone)
+             typeNames.Add("'None'");

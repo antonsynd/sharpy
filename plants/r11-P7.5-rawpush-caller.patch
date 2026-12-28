@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+index cab5f40..7fc0e14 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -1170,6 +1170,7 @@ internal partial class TypeChecker
+     private SemanticType CheckMatchExpression(MatchExpression matchExpr)
+     {
+         var scrutineeType = CheckMatchSubject(matchExpr.Scrutinee);
++        _expectedType = null;
+ 
+         SemanticType? resultType = null;
+         var raisingArms = 0;

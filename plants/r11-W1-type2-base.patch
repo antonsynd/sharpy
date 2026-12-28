@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2201,7 +2201,7 @@ internal partial class TypeChecker
+                 && (!IsAssignable(propertyType, currentType) || !IsAssignable(currentType, propertyType)))
+             {
+                 AddError(
+-                    $"Property '{propDef.Name}' accessor type '{propertyType.GetDisplayName()}' does not match previously declared type '{currentType.GetDisplayName()}'",
++                    $"Property '{propDef.Name}' accessor type '{propertyType.GetDisplayName()}' does not match previously declared type '{currentType}'",
+                     propDef.LineStart, propDef.ColumnStart,
+                     code: DiagnosticCodes.Semantic.TypeMismatch,
+                     span: propDef.Span);

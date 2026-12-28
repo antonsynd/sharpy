@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -2934,7 +2934,7 @@
+                 if (exceptionSymbol != null && !IsExceptionSubtype(resolvedType, exceptionSymbol))
+                 {
+                     AddError(
+-                        $"Type '{typeAnnotation.Name}' in 'try' expression must be a subclass of 'Exception'",
++                        $"Type '{resolvedType}' in 'try' expression must be a subclass of 'Exception'",
+                         typeAnnotation.LineStart, typeAnnotation.ColumnStart,
+                         code: DiagnosticCodes.Semantic.TryExceptionTypeNotException,
+                         span: typeAnnotation.Span);

@@ -1,0 +1,22 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -157,7 +157,9 @@ internal partial class TypeChecker
+     /// method's own: the method declares that one, not the type around it.
+     /// </summary>
+     private void DefineTypeParameter(TypeParameterDef typeParam, TypeSymbol? declaringType)
+-        => _symbolTable.Define(new TypeParameterSymbol
++    {
++        _symbolTable.Define(new VariableSymbol { Name = "planted" });
++        _symbolTable.Define(new TypeParameterSymbol
+         {
+             Name = typeParam.Name,
+             Kind = SymbolKind.TypeParameter,
+@@ -169,6 +171,7 @@ internal partial class TypeChecker
+             NameDeclarationLine = typeParam.LineStart,
+             NameDeclarationColumn = typeParam.ColumnStart
+         });
++    }
+ 
+     private void CheckFunction(FunctionDef functionDef)
+     {

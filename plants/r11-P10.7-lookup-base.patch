@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..c7982d4 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2540,6 +2540,7 @@ internal partial class TypeChecker
+         var enterName = isAsync ? DunderNames.Aenter : DunderNames.Enter;
+         var exitName = isAsync ? DunderNames.Aexit : DunderNames.Exit;
+ 
++        _ = _symbolTable.Lookup("x");
+         bool hasEnter = typeSymbol.Methods.Any(m => m.Name == enterName);
+         bool hasExit = typeSymbol.Methods.Any(m => m.Name == exitName);
+         return hasEnter && hasExit;

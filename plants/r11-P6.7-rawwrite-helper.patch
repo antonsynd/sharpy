@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -2193,6 +2193,7 @@ internal partial class TypeChecker
+         // ARM 1 (R-W): the slot decides.
+         if (slotStore is { Slot: { } condSlot })
+         {
++            _expectedType = condSlot;
+             return AdmitConditionalBranchesIntoSlot(
+                 cond, thenType, elseType, condSlot, slotStore.Position);
+         }

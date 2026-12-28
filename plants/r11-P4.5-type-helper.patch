@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1668,7 +1668,7 @@ internal partial class TypeChecker
+             }
+             else if (param.Type == null && !isSelf)
+             {
+-                AddError($"{owner} parameter '{param.Name}' requires a type annotation",
++                AddError($"{owner} parameter '{paramType}' requires a type annotation",
+                     param.LineStart, param.ColumnStart, code: DiagnosticCodes.Semantic.MissingTypeAnnotation,
+                     span: param.Span);
+             }

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 929e151..43b30aa 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2352,6 +2352,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private (FunctionSymbol Enter, FunctionSymbol Exit)? ContextManagerProtocolOf(SemanticType type, bool isAsync)
+     {
++        _ = _symbolTable.Lookup("x");
+         var methods = GetTypeSymbolFromSemanticType(type)?.Methods;
+         return methods?.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aenter : DunderNames.Enter)) is { } enter
+             && methods.FirstOrDefault(m => m.Name == (isAsync ? DunderNames.Aexit : DunderNames.Exit)) is { } exit

@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1515,6 +1515,7 @@ internal partial class TypeChecker
+         var previousClass = _currentClass;
+         using (EnterTypeBodyScope(structDef, structSymbol, validateTypeParameterDefaults: true))
+         {
++            _symbolTable.EnterScope("planted");
+             RecordCompletedBaseAnnotations(structSymbol);
+             RecordBaseListReferences(structSymbol);
+ 

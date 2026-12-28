@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs
+index 17bf420..f2ceaa8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs
+@@ -2224,7 +2224,7 @@ internal partial class TypeChecker
+         }
+ 
+         ReportValueTypeMismatch(
+-            $"Cannot pass argument of type '{failedArgType.GetDisplayName()}' to parameter of type "
++            $"Cannot pass argument of type '{failedArgType}' to parameter of type "
+                 + DescribeAlternativeTypes(expectedTypes),
+             argNode, expectedTypes[0], line, column, code: DiagnosticCodes.Semantic.TypeMismatch, span: span);
+         return true;

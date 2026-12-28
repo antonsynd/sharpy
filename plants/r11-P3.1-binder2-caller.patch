@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -1570,6 +1570,7 @@
+                 return;
+ 
+             // The parameters before the return type, as an interface method's are not.
++            DefineTypeParameter(delegateDef.TypeParameters[0], delegateSymbol);
+             var updatedParameters = ResolveSignatureParameters(delegateDef.Parameters, "Delegate", receiver: null);
+             var returnType = ResolveReturnAnnotation(delegateDef.ReturnType);
+ 

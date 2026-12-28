@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..8e5246f 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2525,6 +2525,9 @@ internal partial class TypeChecker
+             currentType = GetBaseType(currentType);
+         }
+ 
++        if (classBaseType.Properties.FirstOrDefault(p => p.Name == memberName) != null)
++            return SemanticType.Unknown;
++
+         // Check 4: Validate based on method context
+         ValidateSuperContextRules(memberName, superExpr, memberAccess);
+ 

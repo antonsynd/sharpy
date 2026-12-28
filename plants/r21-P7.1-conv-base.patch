@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -1144,6 +1144,7 @@
+                 }
+                 else
+                 {
++                    _ = ImplicitConversions.RequiresConstantCast(valueType, boundExisting);
+                     if (!CheckStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
+                             walrus, walrus.Span))
+                         return SemanticType.Unknown;

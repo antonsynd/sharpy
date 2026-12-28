@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1556,7 +1556,7 @@
+             => (node is Assignment assignment && TargetBindsName(assignment.Target, _name))
+                 || (node is VariableDeclaration declaration && declaration.Name == _name)
+                 || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
+-                || (node is WithStatement block && WithBindsName(block))
++                || (node is WithStatement block && WithBindsName(block)) || (node is WithStatement other && other.Items.Any(item => item.ContextExpression is Identifier))
+                 || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == _name))
+                 || (node is WalrusExpression walrus && walrus.Target == _name);
+ 

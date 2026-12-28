@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..99d1eab 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -157,6 +157,7 @@ internal partial class TypeChecker
+                 BuiltinNames.Set, 1, set, "s: set[int] = set()") ?? SemanticType.Unknown;
+         }
+ 
++        using (EnterStore(StorePosition.CollectionElement, SemanticType.Unknown, set)) { }
+         SemanticType? elementExpectation = null;
+         if (_expectedType is GenericType { Name: BuiltinNames.Set, TypeArguments.Count: 1 } expectedSet)
+             elementExpectation = expectedSet.TypeArguments[0];

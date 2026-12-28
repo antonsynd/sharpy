@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2226,6 +2226,8 @@
+         IReadOnlyList<(Expression? Node, SemanticType Type)> elements,
+         IReadOnlyList<SemanticType> expectations)
+     {
++        if (elements.Count > 0 && elements[0].Type is BuiltinType { Name: "int" })
++            return ElementAdmissionResult.Refused;
+         if (elements.Count != expectations.Count)
+             return ElementAdmissionResult.Refused;
+ 

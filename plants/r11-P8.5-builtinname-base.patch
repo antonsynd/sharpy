@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+index 64e0f08..c10b2a6 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Literals.cs
+@@ -1001,6 +1001,8 @@ internal partial class TypeChecker
+         // #1792: unwrap T | None so str | None dispatches like str, and materialize the `.Value`
+         // the emitted receiver needs when the payload is a struct (bytes, a tuple).
+         var viewType = ProtocolReceiver(sliceAccess.Object, objType);
++        if (viewType is BuiltinType { Name: "bytes" })
++            return objType;
+ 
+         // Classify the receiver and record the lowering fact
+         if (viewType is GenericType gt && gt.Name == BuiltinNames.List)

@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Unpacking.cs
+@@ -320,6 +320,7 @@
+         var symbol = NewVariable(id.Name, id.IsNameBacktickEscaped, type, id, id.LineStart, id.ColumnStart);
+         _symbolTable.Define(symbol);
+         SemanticBinding.SetVariableType(symbol, type);
++        _ = _symbolTable.Lookup(id.Name);
+         _semanticInfo.SetIdentifierSymbol(id, symbol);
+         if (predecessor != null)
+             _semanticInfo.SetRebindingPredecessor(symbol, predecessor);

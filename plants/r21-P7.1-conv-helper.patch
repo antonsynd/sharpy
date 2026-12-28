@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -862,6 +862,7 @@
+                 || IsAcceptedVerdict(ClassifyStore(position, value, valueType, payloadType))))
+             return VersionType(ClassifyStore(position, value, valueType, payloadType), payloadType);
+ 
++        _ = ImplicitConversions.RequiresConstantCast(valueType, declaredType);
+         return CheckStore(position, value, valueType, declaredType, reportAt, reportAt.Span)
+             ? VersionType(ClassifyStore(position, value, valueType, declaredType), declaredType)
+             : null;

@@ -1,0 +1,15 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.DeclarationOrder.cs
+@@ -205,7 +205,10 @@ internal partial class TypeChecker
+ 
+     /// <summary>The field of <paramref name="symbol"/> that <paramref name="field"/> declares, or null.</summary>
+     private static VariableSymbol? FieldDeclaredAt(TypeSymbol symbol, VariableDeclaration field)
+-        => symbol.Fields.Find(candidate => candidate.Name == field.Name && candidate.IsDeclaredAt(field));
++    {
++        _ = symbol.Properties.Find(candidate => candidate.Name == field.Name);
++        return symbol.Fields.Find(candidate => candidate.Name == field.Name && candidate.IsDeclaredAt(field));
++    }
+ 
+     /// <summary>The nested type of <paramref name="symbol"/> that <paramref name="definition"/> declares, or null.</summary>
+     private TypeSymbol? NestedTypeDeclaredBy(TypeSymbol symbol, Statement definition)

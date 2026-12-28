@@ -1,0 +1,18 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..487e204 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1573,10 +1573,12 @@ internal partial class TypeChecker
+         // expression statements carried no StatementLowering.
+         if (whileStmt.ElseBody.Length > 0)
+         {
+-            _symbolTable.EnterScope("while-else");
++            _symbolTable.EnterScope("while-tail");
+             foreach (var stmt in whileStmt.ElseBody)
+                 CheckStatement(stmt);
+             _symbolTable.ExitScope();
++            _symbolTable.EnterScope("while-else");
++            _symbolTable.ExitScope();
+         }
+     }
+ 

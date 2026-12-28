@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -135,7 +135,8 @@
+         if (ClassifyArithmeticLowering(binOp.Operator, leftType, rightType, resultType, binOp.Right,
+                 powerLeftType: effectiveLeftType, powerRightType: effectiveRightType) is { } loweringKind)
+         {
+-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(loweringKind));
++            var made = new OperatorLowering(loweringKind);
++            _semanticInfo.SetOperatorLowering(binOp, made);
+         }
+ 
+         // #1731/#1741: literal-derived string + string (concatenation) and string * int (repetition)

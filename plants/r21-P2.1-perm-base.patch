@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.ClassScopeRule.cs
+@@ -564,7 +564,7 @@
+                 code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
+                 span: id.Span);
+             MarkExpressionAsErrorRecovery(id,
+-                ErrorRecoveryReason.AlreadyReported(
++                ErrorRecoveryReason.DeliberatelyPermissive(
+                     "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)"));
+             return false;
+         }

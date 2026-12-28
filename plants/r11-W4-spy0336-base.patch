@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+index 4a802fe..db727fa 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1390,7 +1390,7 @@ internal partial class TypeChecker
+         if (_currentFunctionReturnType == null)
+         {
+             AddError("Return statement outside of function",
+-                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.ReturnOutsideFunction,
++                returnStmt.LineStart, returnStmt.ColumnStart, code: DiagnosticCodes.Semantic.AmbiguousCallableReference,
+                 span: returnStmt.Span);
+             return;
+         }

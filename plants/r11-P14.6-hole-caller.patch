@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.Clr.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.Clr.cs
+index 46a16ed..0d33c35 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.Clr.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.Clr.cs
+@@ -852,7 +852,7 @@ internal partial class TypeChecker
+ 
+         AddError(
+             $"{DescribeClrSlot(first)} of '{memberDisplay}' expects {expectedList} but got "
+-            + $"'{first.Type.GetDisplayName()}'",
++            + $"'{first.Type}'",
+             node.LineStart, node.ColumnStart,
+             code: DiagnosticCodes.Semantic.TypeMismatch,
+             span: node.Span ?? args.Call.Span);

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index a01a36270e141db18b41d7d9dafbb1297257d28d..dc9494baef5edc5241252154bf1b2c60658be62e 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -53,7 +53,7 @@ internal partial class TypeChecker
+     /// <summary>Whether <paramref name="node"/> or a node under it is a read that stopped on a refused declaration.</summary>
+     private bool ReadsRefusedN6Name(Node node)
+         => _refusedN6Reads.Count > 0
+-            && AstHelper.ContainsDescendant(node, n => n is Identifier id && _refusedN6Reads.Contains(id));
++            && AstHelper.ContainsDescendant(node, n => n switch { Identifier id => _refusedN6Reads.Contains(id), _ => false });
+ 
+     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
+ 

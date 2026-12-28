@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+index d57fcd6d7e6a636c393010f3baee6e32bb2debb6..a154964e05fc5af9212724d880c5f97b5440cee8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.cs
+@@ -732,7 +732,7 @@ internal partial class TypeChecker
+                 {
+                     var declaredType = _typeResolver.ResolveTypeAnnotation(constDecl.Type, AnnotationPosition.Value);
+                     TryFoldConstantValue(sym, declaredType, initialValue);
+-                    foldedAny |= sym.ConstantValue != null || sym.FloatConstantValue != null;
++                    foldedAny |= _symbolTable.Lookup(constDecl.Name) != null && sym.ConstantValue != null || sym.FloatConstantValue != null;
+                 }
+             }
+         } while (foldedAny);

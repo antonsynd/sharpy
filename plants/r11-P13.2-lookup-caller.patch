@@ -1,0 +1,18 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index de7bad3..7ed23a2 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3081,9 +3081,12 @@ internal partial class TypeChecker
+     /// Handles both self.event_name and obj.event_name patterns.
+     /// </summary>
+     private EventSymbol? TryResolveEventAccess(MemberAccess memberAccess)
+-        => ResolveEventOwner(memberAccess) is { } owner
++    {
++        _ = _symbolTable.Lookup(memberAccess.Member);
++        return ResolveEventOwner(memberAccess) is { } owner
+             ? FindEventInHierarchyWithOwner(owner, memberAccess.Member).Event
+             : null;
++    }
+ 
+     /// <summary>
+     /// Registers a scoped type alias in the current symbol table scope.

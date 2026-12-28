@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2159,6 +2159,8 @@
+         IReadOnlyList<SemanticType> typeArgs,
+         bool substituteNamedUserTypes = false)
+     {
++        if (type is BuiltinType { Name: "int" })
++            return type;
+         if (typeParams.Count != typeArgs.Count)
+             return type;
+ 

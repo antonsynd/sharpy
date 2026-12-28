@@ -1,0 +1,15 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -3134,9 +3134,7 @@
+         // The RIGHT operand is the refused value and the LEFT type is the slot it was measured
+         // against, so `s += n or "z"` and `"a" + (n or "z")` carry the #1819 steer by construction
+         // — the augmented form only ever reached this reporter, never the store seam.
+-        ReportValueTypeMismatch(message, rightNode, left,
+-            line, column,
+-            code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
+-            span: span, data: data);
++        AddError(message, line, column,
++            code: DiagnosticCodes.Semantic.InvalidBinaryOperation, span: span, data: data);
+     }
+ }

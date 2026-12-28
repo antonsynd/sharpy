@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Stores.cs
+@@ -250,7 +250,7 @@
+                 ? $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name"
+                 : $"declare '{keyword} {name}' in this function to write it, or bind a new local with 'let {name} = ...'");
+         AddError($"{store} would write {owner}'s {what} '{name}'{rest}",
+-            at, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore);
++            at, code: DiagnosticCodes.Semantic.AmbiguousCallableReference);
+         return true;
+     }
+ 

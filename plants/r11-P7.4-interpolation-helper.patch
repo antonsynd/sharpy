@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+index 3d42197..ed958a8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.cs
+@@ -548,7 +548,7 @@ internal partial class TypeChecker
+ 
+         AddError(
+             (modArg.IsLet
+-                ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
++                ? $"Cannot infer the type of 'out let {modArg.InlineName}' {modArg.InlineType}"
+                 : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
+             + ": the callee has no resolved signature",
+             modArg.Argument.LineStart, modArg.Argument.ColumnStart,

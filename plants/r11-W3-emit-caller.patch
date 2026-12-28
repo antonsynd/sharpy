@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -1427,7 +1427,7 @@ internal partial class TypeChecker
+                     continue;
+                 AddError(
+                     "Expression of type 'None' has no value and cannot be used as a comparison operand; call it as a statement and compare separately",
+-                    operand, code: DiagnosticCodes.Semantic.VoidComparisonOperand);
++                    operand, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
+                 voidOperandFound = true;
+             }
+             if (voidOperandFound)

@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+index 8557c6abf86de4c9cbdb62fcad426887ebcd352b..2294f31ea03b5e0518bdc6a28fd3a9101f9937f6 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.N6Declarations.cs
+@@ -834,6 +834,8 @@ internal partial class TypeChecker
+                 foreach (var id in TargetIdentifiers(parenthesized.Expression))
+                     yield return id;
+                 break;
++            case EllipsisLiteral:
++                break;
+             case StarExpression star:
+                 foreach (var id in TargetIdentifiers(star.Operand))
+                     yield return id;

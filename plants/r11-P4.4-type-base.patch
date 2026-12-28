@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Definitions.cs
+@@ -2872,7 +2872,7 @@ internal partial class TypeChecker
+ 
+                 case Parser.Ast.StructConstraint when !defaultType.IsValueType:
+                     AddError(
+-                        $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is a reference type, but constraint requires a value type (struct)",
++                        $"Default type '{defaultType}' for type parameter '{typeParam.Name}' is a reference type, but constraint requires a value type (struct)",
+                         typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
+                         code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
+                         span: typeParam.DefaultType.Span);

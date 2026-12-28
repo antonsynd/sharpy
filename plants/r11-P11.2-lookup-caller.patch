@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 62fd1bb..8a5fbcf 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -1023,6 +1023,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private void CheckPropertyPattern(PropertyPattern propertyPattern, SemanticType scrutineeType)
+     {
++        _ = _symbolTable.Lookup("planted");
+         TypeSymbol? typeSymbol = null;
+         if (propertyPattern.Type != null
+             && !TryResolveDestructuringHead(propertyPattern.Type, propertyPattern, scrutineeType,

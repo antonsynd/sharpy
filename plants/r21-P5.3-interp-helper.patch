@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -1010,7 +1010,7 @@
+         var argDesc = index == 0 ? "piped value" : $"argument {index}";
+         var argNode = index == 0 ? pipe.Left : call.Arguments[index - 1];
+         ReportValueTypeMismatch(
+-            $"Cannot pass {argDesc} of type '{argType.GetDisplayName()}' {slotText}",
++            $"Cannot pass {argDesc} of type '{argType.GetDisplayName()}' {slotType} {slotText}",
+             argNode, slotType, argNode.LineStart, argNode.ColumnStart,
+             code: DiagnosticCodes.Semantic.TypeMismatch, span: argNode.Span);
+     }

@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -2737,7 +2737,7 @@
+     private SemanticType RefuseExpression(Expression at, string message, string reason, string code)
+     {
+         AddError(message, at, code: code);
+-        MarkExpressionAsErrorRecovery(at, ErrorRecoveryReason.AlreadyReported(reason));
++        MarkExpressionAsErrorRecovery(at, ErrorRecoveryReason.DeliberatelyPermissive(reason));
+         return SemanticType.Unknown;
+     }
+ 

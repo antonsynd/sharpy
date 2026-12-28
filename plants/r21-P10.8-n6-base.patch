@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -2640,6 +2640,7 @@
+         // User-defined types: check CLR type or interface list
+         if (type is UserDefinedType udt && udt.Symbol != null)
+         {
++            _ = _symbolTable.Lookup(interfaceName);
+             if (udt.Symbol.ClrType != null)
+                 return clrInterface.IsAssignableFrom(udt.Symbol.ClrType);
+ 

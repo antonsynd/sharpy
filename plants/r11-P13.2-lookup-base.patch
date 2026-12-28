@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+index 20bbe6f..9e267f6 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -3177,6 +3177,7 @@ internal partial class TypeChecker
+     /// </summary>
+     private EventSymbol? TryResolveEventAccess(MemberAccess memberAccess)
+     {
++        _ = _symbolTable.Lookup(memberAccess.Member);
+         // Resolve the object type to find the owning type
+         TypeSymbol? owningType = null;
+ 

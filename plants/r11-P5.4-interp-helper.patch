@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -661,7 +661,7 @@ internal partial class TypeChecker
+ 
+         AddError(
+             $"Constant expression evaluates to {value}, which does not fit " +
+-            $"'{(isLong ? "long" : "int")}'; Sharpy integers are fixed-width. " +
++            $"'{resultType}'; Sharpy integers are fixed-width. " +
+             (isLong
+                 ? "This expression is already computed as 'long' and the value exceeds 64 bits, " +
+                   "so restructure the computation."

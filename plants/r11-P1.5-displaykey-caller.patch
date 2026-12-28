@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+index 5be9b51e746d8f39884dcde217e2e3bd24b6a564..2b69dba5c86fb550f5b0ee4b73d83cb9b04c8add 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.TypeDenotingReceiver.cs
+@@ -182,6 +182,8 @@ internal partial class TypeChecker
+                 || TypeBodyMembership.DescribeMemberOf(t, memberAccess.Member, reachableThroughSelf: false, isInherited: false) != null))
+             return false;
+ 
++        if (receiverType.GetDisplayName() == typeName)
++            return false;
+         ReportAbsentMember(memberAccess, $"Type '{typeName}'", suggestion: null);
+         MarkExpressionAsErrorRecovery(memberAccess,
+             ErrorRecoveryReason.AlreadyReported("a member absent from a nested type's chain (SPY0203)"));

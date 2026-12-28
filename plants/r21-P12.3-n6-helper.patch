@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs
+@@ -148,6 +148,7 @@
+     private TruthinessLowering? ClassifyTruthiness(SemanticType type)
+     {
+         type = OperandView(type);
++        _ = _symbolTable?.Lookup("x");
+ 
+         if (type == SemanticType.Bool || type is UnknownType)
+             return TruthinessLowering.NativeBool;

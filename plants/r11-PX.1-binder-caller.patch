@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index 821e332..5e534c1 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -207,6 +207,7 @@ internal partial class TypeChecker
+ 
+                     _symbolTable.Define(newSymbol);
+                     SemanticBinding.SetVariableType(newSymbol, scrutineeType);
++                    _symbolTable.Define(NewCapture(binding.Name, scrutineeType));
+                     _semanticInfo.SetIdentifierSymbol(binding.Name, newSymbol);
+                     _semanticInfo.SetTargetBinding(binding, new TargetBinding(TargetBindingKind.Declares));
+                     break;

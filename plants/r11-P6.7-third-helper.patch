@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -2183,7 +2183,8 @@ internal partial class TypeChecker
+         // fact; the conditional itself records Distributed so the emitter wraps each branch.
+         if (isTruthinessPosition)
+         {
+-            RecordBranchTruthiness(cond.ThenValue, thenType);
++            using (EnterStore(StorePosition.TruthinessTest, SemanticType.Unknown, cond))
++                RecordBranchTruthiness(cond.ThenValue, thenType);
+             RecordBranchTruthiness(cond.ElseValue, elseType);
+ 
+             _semanticInfo.SetTruthinessLowering(cond, TruthinessLowering.Distributed);

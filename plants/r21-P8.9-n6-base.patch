@@ -1,0 +1,11 @@
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs
+@@ -1597,6 +1597,7 @@
+         using (ScopedValue.Push(ref _currentIterationSource, forStmt.Iterator))
+             iterType = CheckExpression(forStmt.Iterator);
+ 
++        _ = _symbolTable.Lookup("planted");
+         // Enum type used as iterable: `for c in Color:` — CheckIdentifier returns Unknown
+         // for TypeSymbol references, so resolve enum types explicitly here.
+         if (iterType is UnknownType && forStmt.Iterator is Identifier enumId)
