@@ -1983,10 +1983,7 @@ internal partial class TypeChecker
             message += ". CPython treats True as 1, but Sharpy requires the conversion to be "
                 + "explicit — use xs[int(flag)]";
         }
-        AddError(
-            message,
-            index.LineStart, index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch, span: index.Span);
+        AddError(message, index, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     /// <summary>
@@ -2011,8 +2008,7 @@ internal partial class TypeChecker
         {
             message += ". Unwrap the Optional key first";
         }
-        AddError(message, index.LineStart, index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch, span: index.Span);
+        AddError(message, index, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     /// <summary>
@@ -2348,9 +2344,7 @@ internal partial class TypeChecker
         // Standalone super() is not valid - must be used as super().method()
         // The parser allows it, but semantically it's invalid
         AddError("super() must be followed by a method call (e.g., super().__init__())",
-            superExpr.LineStart, superExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-            span: superExpr.Span);
+            superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
         return SemanticType.Unknown;
     }
 
@@ -2365,9 +2359,7 @@ internal partial class TypeChecker
         if (_currentClass == null)
         {
             AddError("super() cannot be used outside of a class",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.SuperOutsideClass,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.SuperOutsideClass);
             return SemanticType.Unknown;
         }
 
@@ -2376,9 +2368,7 @@ internal partial class TypeChecker
         if (classBaseType == null)
         {
             AddError($"super() cannot be used in class '{_currentClass.Name}' which has no parent class",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.SuperNoParent,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.SuperNoParent);
             return SemanticType.Unknown;
         }
 
@@ -2386,9 +2376,7 @@ internal partial class TypeChecker
         if (FindFieldInHierarchy(classBaseType, memberName).Field != null)
         {
             AddError("Cannot access parent fields via super(); only methods are allowed",
-                memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                span: memberAccess.Span);
+                memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             return SemanticType.Unknown;
         }
 
@@ -2463,9 +2451,7 @@ internal partial class TypeChecker
             return parentProperty.Type;
 
         AddError($"No method '{memberName}' found in parent class hierarchy of '{_currentClass.Name}'",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
         return SemanticType.Unknown;
     }
 
@@ -2603,9 +2589,7 @@ internal partial class TypeChecker
         if (_currentMethodName == null)
         {
             AddError("super() cannot be used outside of a method",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             return;
         }
 
@@ -2615,25 +2599,19 @@ internal partial class TypeChecker
             if (calledMethodName != DunderNames.Init)
             {
                 AddError("super() in __init__ can only call super().__init__(...)",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             // The placement of a chaining call is one rule for super().__init__() and
             // self.__init__(): SPY0292 (ahead of it, under control flow, repeated, in an expression).
             else if (_controlFlowDepth > 0)
             {
                 AddError("super().__init__() must be the first statement in the constructor, not inside control flow",
-                    superExpr.LineStart, superExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: superExpr.Span);
+                    superExpr, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (_superInitCalled)
             {
                 AddError("super().__init__() can only be called once",
-                    superExpr.LineStart, superExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: superExpr.Span);
+                    superExpr, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             return;
         }
@@ -2647,9 +2625,7 @@ internal partial class TypeChecker
                 && !(_currentMethodIsDunder && IsDunderMethod(calledMethodName)))
             {
                 AddError($"super() in @override method must call super().{_currentMethodName}(...)",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             return;
         }
@@ -2661,18 +2637,14 @@ internal partial class TypeChecker
             if (!IsDunderMethod(calledMethodName))
             {
                 AddError("super() in dunder method must call a dunder method (e.g., super().__eq__(...))",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             return;
         }
 
         // Case 4: Regular method - super() not allowed
         AddError("super() cannot be used in regular methods; only in __init__, @override, or dunder methods",
-            superExpr.LineStart, superExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-            span: superExpr.Span);
+            superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
     }
 
     /// <summary>
@@ -2704,9 +2676,7 @@ internal partial class TypeChecker
             + $"initializer '{initializer}', before {ahead} written ahead of it; move the call first. If an "
             + "argument needs a value computed ahead of the call, compute it inside the argument expression "
             + "(or in a @static helper)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
     }
 
     /// <summary>
