@@ -918,39 +918,23 @@ internal partial class TypeChecker
         var viewType = ProtocolReceiver(sliceAccess.Object, objType);
 
         // Classify the receiver and record the lowering fact
-        if (viewType is GenericType gt && gt.Name == BuiltinNames.List)
+        var kind =
+            viewType is GenericType { Name: BuiltinNames.List } ? SliceLoweringKind.List
+            : viewType == SemanticType.Str ? SliceLoweringKind.Str
+            : viewType is UserDefinedType { Name: "bytes" } ? SliceLoweringKind.Bytes
+            : viewType is GenericType { Name: BuiltinNames.Array, TypeArguments.Count: 1 } ? SliceLoweringKind.Array
+            // #1608: ndarray — a slice is a sub-array VIEW of the same ndarray type (the rule
+            // CheckMultiAxisAccess's hasSlice arm applies). Lowered to NdArray.Slice(SliceSpec):
+            // Sharpy.Slice.GetSlice has no NdArray overload, which is what made a[1:4] fail as
+            // CS1503 behind SPY0908 before this arm existed.
+            : IsNdArrayType(viewType) ? SliceLoweringKind.NdArray
+            : (SliceLoweringKind?)null;
+        if (kind != null)
         {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.List));
-            return objType;
-        }
-        if (viewType == SemanticType.Str)
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Str));
-            return SemanticType.Str;
-        }
-        if (viewType is UserDefinedType { Name: "bytes" })
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Bytes));
-            return objType;
-        }
-        if (viewType is GenericType { Name: BuiltinNames.Array } arrayType
-            && arrayType.TypeArguments.Count == 1)
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Array));
-            return new GenericType
-            {
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType> { arrayType.TypeArguments[0] }
-            };
-        }
-        // #1608: ndarray — a slice is a sub-array VIEW of the same ndarray type (the rule
-        // CheckMultiAxisAccess's hasSlice arm applies). Lowered to NdArray.Slice(SliceSpec):
-        // Sharpy.Slice.GetSlice has no NdArray overload, which is what made a[1:4] fail as
-        // CS1503 behind SPY0908 before this arm existed.
-        if (IsNdArrayType(viewType))
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.NdArray));
-            return objType;
+            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(kind.Value));
+            return kind == SliceLoweringKind.Str ? SemanticType.Str
+                : kind == SliceLoweringKind.Array ? ListOf(((GenericType)viewType).TypeArguments[0])
+                : objType;
         }
 
         // #1610: user-defined __getitem__(self, s: slice) protocol
