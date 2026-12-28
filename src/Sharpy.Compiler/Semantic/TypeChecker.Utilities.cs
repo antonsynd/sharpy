@@ -2071,13 +2071,22 @@ internal partial class TypeChecker
     /// <see cref="ElementAdmissionResult.RefusedReported"/>; the caller adopts the expected type so
     /// the enclosing store never re-reports. A refused spread (Node == null) returns
     /// <see cref="ElementAdmissionResult.Refused"/> for the container to handle.</para>
+    ///
+    /// <para>The elements share <paramref name="slot"/>, or each index has its OWN slot in
+    /// <paramref name="slotPerIndex"/> (a tuple literal); exactly one of the two is given.</para>
     /// </summary>
     private ElementAdmissionResult AdmitCollectionElements(
-        IReadOnlyList<(Expression? Node, SemanticType Type)> elements, SemanticType expectation)
+        IReadOnlyList<(Expression? Node, SemanticType Type)> elements,
+        SemanticType? slot,
+        IReadOnlyList<SemanticType>? slotPerIndex = null)
     {
+        if (slotPerIndex != null && slotPerIndex.Count != elements.Count)
+            return ElementAdmissionResult.Refused;
+
         var verdicts = new StoreVerdict[elements.Count];
         for (int i = 0; i < elements.Count; i++)
         {
+            var expectation = slotPerIndex?[i] ?? slot!;
             verdicts[i] = ClassifyStore(
                 StorePosition.CollectionElement, elements[i].Node, elements[i].Type, expectation);
             if (!IsAcceptedVerdict(verdicts[i]))
@@ -2095,45 +2104,8 @@ internal partial class TypeChecker
         for (int i = 0; i < elements.Count; i++)
         {
             ApplyAcceptedVerdict(
-                StorePosition.CollectionElement, verdicts[i], elements[i].Node, elements[i].Type, expectation);
-        }
-
-        return ElementAdmissionResult.Admitted;
-    }
-
-    /// <summary>
-    /// The positional twin of <see cref="AdmitCollectionElements"/>: each index of a tuple literal
-    /// is classified against its OWN slot. Same all-or-nothing side-effect rule and per-element
-    /// reporting (Decision 7).
-    /// </summary>
-    private ElementAdmissionResult AdmitTupleElements(
-        IReadOnlyList<(Expression? Node, SemanticType Type)> elements,
-        IReadOnlyList<SemanticType> expectations)
-    {
-        if (elements.Count != expectations.Count)
-            return ElementAdmissionResult.Refused;
-
-        var verdicts = new StoreVerdict[elements.Count];
-        for (int i = 0; i < elements.Count; i++)
-        {
-            verdicts[i] = ClassifyStore(
-                StorePosition.CollectionElement, elements[i].Node, elements[i].Type, expectations[i]);
-            if (!IsAcceptedVerdict(verdicts[i]))
-            {
-                if (elements[i].Node != null)
-                {
-                    CheckStore(StorePosition.CollectionElement, elements[i].Node, elements[i].Type,
-                        expectations[i], elements[i].Node!, elements[i].Node!.Span);
-                    return ElementAdmissionResult.RefusedReported;
-                }
-                return ElementAdmissionResult.Refused;
-            }
-        }
-
-        for (int i = 0; i < elements.Count; i++)
-        {
-            ApplyAcceptedVerdict(
-                StorePosition.CollectionElement, verdicts[i], elements[i].Node, elements[i].Type, expectations[i]);
+                StorePosition.CollectionElement, verdicts[i], elements[i].Node, elements[i].Type,
+                slotPerIndex?[i] ?? slot!);
         }
 
         return ElementAdmissionResult.Admitted;
