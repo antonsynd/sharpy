@@ -2436,7 +2436,7 @@ internal partial class TypeChecker
     /// <summary>
     /// SPY0347: a type-parameter default may name only the parameters declared before it in the same
     /// list (PEP 696), which is also what the Sharpy spec's <c>class Container[K, V = list[K]]</c>
-    /// example depends on. Returns false when it reported.
+    /// example depends on. Asked of a parameter that has a default. Returns false when it reported.
     ///
     /// <para>This runs at the DECLARATION on purpose. Defaults are resolved where a short type
     /// argument vector is filled, i.e. at the use site, so before #1245 both
@@ -2456,15 +2456,12 @@ internal partial class TypeChecker
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams, int index)
     {
         var typeParam = typeParams[index];
-        if (typeParam.DefaultType == null)
-            return true;
-
         var visible = new HashSet<string>(
             typeParams.Take(index).Select(tp => tp.Name), StringComparer.Ordinal);
         var declaredHere = new HashSet<string>(
             typeParams.Select(tp => tp.Name), StringComparer.Ordinal);
 
-        foreach (var reference in EnumerateAnnotationNames(typeParam.DefaultType))
+        foreach (var reference in EnumerateAnnotationNames(typeParam.DefaultType!))
         {
             if (visible.Contains(reference.Name))
                 continue;
@@ -2512,13 +2509,11 @@ internal partial class TypeChecker
         }
     }
 
+    /// <summary>SPY0396's rule for a type parameter that has a default: the default satisfies the constraints.</summary>
     private void ValidateTypeParameterDefaultConstraints(
         System.Collections.Immutable.ImmutableArray<TypeParameterDef> typeParams, int index)
     {
         var typeParam = typeParams[index];
-        if (typeParam.DefaultType == null)
-            return;
-
         // Resolved here, at the DECLARATION, and reporting — this is the one place a default's own
         // names are diagnosed. Resolution otherwise happens where a short type-argument vector is
         // filled, i.e. at the use site, so `class Dup[K, V = NoSuchType]` was accepted in silence
@@ -2541,46 +2536,30 @@ internal partial class TypeChecker
             ? earlier.Constraints
             : System.Collections.Immutable.ImmutableArray<Parser.Ast.ConstraintClause>.Empty;
 
+        void Refuse(string what, string problem) => AddError(
+            $"Default {what} '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' {problem}",
+            typeParam.DefaultType!, code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint);
+
         foreach (var constraint in typeParam.Constraints)
         {
             switch (constraint)
             {
                 case Parser.Ast.ClassConstraint when defaultType is TypeParameterType:
                     if (!defaultConstraints.Any(c => c is Parser.Ast.ClassConstraint))
-                    {
-                        AddError(
-                            $"Default type parameter '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is not constrained to a reference type (class)",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type parameter", "is not constrained to a reference type (class)");
                     break;
 
                 case Parser.Ast.ClassConstraint when defaultType.IsValueType:
-                    AddError(
-                        $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is a value type, but constraint requires a reference type (class)",
-                        typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                        span: typeParam.DefaultType.Span);
+                    Refuse("type", "is a value type, but constraint requires a reference type (class)");
                     break;
 
                 case Parser.Ast.StructConstraint when defaultType is TypeParameterType:
                     if (!defaultConstraints.Any(c => c is Parser.Ast.StructConstraint))
-                    {
-                        AddError(
-                            $"Default type parameter '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is not constrained to a value type (struct)",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type parameter", "is not constrained to a value type (struct)");
                     break;
 
                 case Parser.Ast.StructConstraint when !defaultType.IsValueType:
-                    AddError(
-                        $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' is a reference type, but constraint requires a value type (struct)",
-                        typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                        span: typeParam.DefaultType.Span);
+                    Refuse("type", "is a reference type, but constraint requires a value type (struct)");
                     break;
 
                 case Parser.Ast.TypeConstraint tc:
@@ -2596,13 +2575,7 @@ internal partial class TypeChecker
                         : IsAssignable(defaultType, constraintType);
 
                     if (!satisfied)
-                    {
-                        AddError(
-                            $"Default type '{defaultType.GetDisplayName()}' for type parameter '{typeParam.Name}' does not satisfy constraint '{constraintType.GetDisplayName()}'",
-                            typeParam.DefaultType.LineStart, typeParam.DefaultType.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeParameterDefaultViolatesConstraint,
-                            span: typeParam.DefaultType.Span);
-                    }
+                        Refuse("type", $"does not satisfy constraint '{constraintType.GetDisplayName()}'");
                     break;
             }
         }
