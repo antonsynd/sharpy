@@ -3,7 +3,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The programs of the leg <c>shapes</c>, by what gives a symbol its unusual shape.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Concat(OutsideShapes()).Concat(AssemblyShapes());
+    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Append(SetWithoutArguments).Concat(OutsideShapes()).Concat(AssemblyShapes());
 
     // ---- a base class found again by its simple name ----
 
@@ -212,6 +212,12 @@ public partial class EmittedCodeIdentityTests
             Before = program.Form == "wrong" ? NothingYet : null,
             Phases = [.. directory.Slug == "plain" ? [Cold] : Array.Empty<string>(), .. program.Form is "call" or "member" ? [Untouched] : Array.Empty<string>(), Edited],
         };
+
+    /// <summary>The comma cuts the class's own type short: what comes back is a generic type named <c>set</c> without arguments.</summary>
+    private static readonly Shape SetWithoutArguments = new("path-comma-set",
+        "class `set`[T]:\n    x: T\n\n    def __init__(self, x: T):\n        self.x = x\n\ndef pair() -> tuple[`set`[int], int]:\n    raise ValueError(\"x\")\n",
+        "from lib import pair\n\ndef main() -> None:\n    t = pair()\n    s = t[0]\n    s |= s\n    s &= {1}\n    u: set[int] = {1}\n    u |= t[0]\n    u -= s\n    print(1)\n")
+    { Directory = "a,b", Before = NothingYet };
 
     // ---- a module that is no source of the project ----
 

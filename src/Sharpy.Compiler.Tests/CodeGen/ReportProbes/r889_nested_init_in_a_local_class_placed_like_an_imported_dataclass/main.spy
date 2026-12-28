@@ -1,0 +1,11 @@
+from lib import G
+def f():
+    # a comment that gives the other file room for its decorator
+    class G:
+        def m(self) -> int:
+            @lru_cache
+            def __init__(y: int) -> int:
+                return y
+            return 1
+def main():
+    print(G().x)
