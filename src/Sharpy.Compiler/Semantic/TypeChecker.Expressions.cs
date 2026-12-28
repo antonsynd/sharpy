@@ -800,7 +800,7 @@ internal partial class TypeChecker
             ModuleSymbol moduleSymbol => new ModuleType { Symbol = moduleSymbol },
             // Type aliases are transparent in every position (#1527): resolve the alias
             // to its target and type the identifier as if it were the target's own spelling.
-            TypeAliasSymbol aliasSymbol => ResolveTypeAliasInExpressionPosition(aliasSymbol),
+            TypeAliasSymbol aliasSymbol => AliasTargetAsValue(aliasSymbol, exported: false),
             // Primitive type names (int, str, bool, float, etc.) used as function references
             // (e.g., map(int, items)) get a synthesized FunctionType so downstream consumers
             // like BuiltinReturnTypeInference can extract the return type.
@@ -875,6 +875,31 @@ internal partial class TypeChecker
     }
 
     /// <summary>
+    /// The type an alias read as a value has: its target's own (#1527, #1676), a conversion function when it names a
+    /// primitive. An <paramref name="exported"/> alias (<c>lib.A</c>) asks the registry for the name WRITTEN in the alias,
+    /// not for the resolved type's, and is Unknown when it names neither a builtin nor a user type.
+    /// </summary>
+    private SemanticType AliasTargetAsValue(TypeAliasSymbol aliasSymbol, bool exported)
+    {
+        var target = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
+        if (target is BuiltinType builtin)
+        {
+            var name = exported ? aliasSymbol.TypeAnnotation!.Name : builtin.Name;
+            var registryType = _symbolTable.BuiltinRegistry.GetType(name);
+            return ConversionFunction(registryType) ?? new UserDefinedType { Name = name, Symbol = registryType };
+        }
+
+        if (target is UserDefinedType userType)
+            return ConversionFunction(userType.Symbol) ?? userType;
+        return exported ? SemanticType.Unknown : target;
+
+        SemanticType? ConversionFunction(TypeSymbol? type)
+            => type != null && PrimitiveConversionResolver.IsPrimitiveConversion(type, _symbolTable.BuiltinRegistry)
+                ? SynthesizePrimitiveFunctionType(type)
+                : null;
+    }
+
+    /// <summary>
     /// Synthesizes a FunctionType for a primitive type name (int, str, bool, float, etc.)
     /// used as a function reference (e.g., map(int, items), filter(bool, items)).
     /// The return type is the primitive type itself. The input parameter uses a synthetic
@@ -882,59 +907,6 @@ internal partial class TypeChecker
     /// over-constrain T from the predicate's parameter — only the iterable argument
     /// should bind T.
     /// </summary>
-    private SemanticType ResolveTypeAliasInExpressionPosition(TypeAliasSymbol aliasSymbol)
-    {
-        if (aliasSymbol.TypeAnnotation == null)
-            return SemanticType.Unknown;
-
-        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-        if (expanded is BuiltinType bt)
-        {
-            var registryType = _symbolTable.BuiltinRegistry.GetType(bt.Name);
-            if (registryType != null && PrimitiveConversionResolver.IsPrimitiveConversion(registryType, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(registryType);
-            return new UserDefinedType { Name = bt.Name, Symbol = registryType };
-        }
-
-        if (expanded is UserDefinedType { Symbol: TypeSymbol ts } udt)
-        {
-            if (PrimitiveConversionResolver.IsPrimitiveConversion(ts, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(ts);
-            // #1676/#1527: transparent like every other position — an alias to a user type, read as
-            // a value, denotes that type itself, mirroring ResolveModuleExportedAlias's own user-type
-            // arm (which already returns `udt` rather than Unknown for the cross-module spelling).
-            return udt;
-        }
-
-        return expanded;
-    }
-
-    private SemanticType ResolveModuleExportedAlias(TypeAliasSymbol aliasSymbol)
-    {
-        if (aliasSymbol.TypeAnnotation == null)
-            return SemanticType.Unknown;
-
-        var expanded = _typeResolver.ResolveAliasTarget(aliasSymbol, AnnotationPosition.Value);
-        if (expanded is BuiltinType)
-        {
-            var lookupName = aliasSymbol.TypeAnnotation.Name;
-            var registryType = _symbolTable.BuiltinRegistry.GetType(lookupName);
-            if (registryType != null && PrimitiveConversionResolver.IsPrimitiveConversion(registryType, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(registryType);
-            return new UserDefinedType { Name = lookupName, Symbol = registryType };
-        }
-
-        if (expanded is UserDefinedType udt)
-        {
-            if (udt.Symbol is TypeSymbol ts
-                && PrimitiveConversionResolver.IsPrimitiveConversion(ts, _symbolTable.BuiltinRegistry))
-                return SynthesizePrimitiveFunctionType(ts);
-            return udt;
-        }
-
-        return SemanticType.Unknown;
-    }
-
     private SemanticType SynthesizePrimitiveFunctionType(TypeSymbol ts)
     {
         var overloads = PrimitiveConversionResolver.ResolveOverloads(ts, _symbolTable.BuiltinRegistry)
