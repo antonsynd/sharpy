@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic.Validation;
+using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic;
@@ -50,23 +52,8 @@ internal partial class TypeChecker
 
     /// <summary>Whether <paramref name="node"/> or a node under it is a read that stopped on a refused declaration.</summary>
     private bool ReadsRefusedN6Name(Node node)
-    {
-        if (_refusedN6Reads.Count == 0)
-            return false;
-
-        var stack = new Stack<Node>();
-        stack.Push(node);
-        while (stack.Count > 0)
-        {
-            var current = stack.Pop();
-            if (current is Identifier id && _refusedN6Reads.Contains(id))
-                return true;
-            foreach (var child in current.GetChildNodes())
-                stack.Push(child);
-        }
-
-        return false;
-    }
+        => _refusedN6Reads.Count > 0
+            && AstHelper.ContainsDescendant(node, n => n is Identifier id && _refusedN6Reads.Contains(id));
 
     private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
 
@@ -171,18 +158,10 @@ internal partial class TypeChecker
                     && SpellingReaches(name, bound) ? bound : null;
                 (names ??= ImmutableArray.CreateBuilder<N6DeclaredSpelling>()).Add(
                     new N6DeclaredSpelling(kind, name, moduleBinding));
+                RecordN6DeclaredBinding(moduleBinding);
             }
 
-            if (names == null)
-                return null;
-            var record = new N6BodyDeclarations(names.ToImmutable());
-            foreach (var declared in record.Names)
-            {
-                if (declared.Kind == N6DeclarationKind.Global)
-                    RecordN6DeclaredBinding(declared.ModuleBinding);
-            }
-
-            return record;
+            return names == null ? null : new N6BodyDeclarations(names.ToImmutable());
         }
 
         // Statements only: an expression or a pattern holds no statement, so no body.
@@ -419,20 +398,17 @@ internal partial class TypeChecker
                     + "without the declaration, which reads it, or declare a module variable of another name to write",
                     declared.LineStart, declared.ColumnStart,
                     code: DiagnosticCodes.SemanticOverflow.InvalidN6Declaration, span: declared.Span);
-                // The escaped identity holds here as in the default arm: a bare use under it reaches an escape-declared def never.
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
-                {
-                    BareSpellingReaches = !target.IsNameBacktickEscaped,
-                };
-            default:
-                // A variable, a property, an import's variable — or a name that is no variable (a def, a type, an
-                // alias, a module), which every store under the declaration refuses (D4). The escaped identity: a bare
-                // use reaches the binding only when the binding is not escape-declared (#1281); the record carries it.
-                return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
-                {
-                    BareSpellingReaches = !target!.IsNameBacktickEscaped,
-                };
+                break;
         }
+
+        // A variable, a property, an import's variable, the module's own def or type (reported above) — or another name
+        // that is no variable (a def, a type, an alias, a module), which every store under the declaration refuses (D4).
+        // The escaped identity: a bare use reaches the binding only when the binding is not escape-declared (#1281); the
+        // record carries it.
+        return new N6Declaration(kind, name, target, Refused: false, statement.LineStart, statement.ColumnStart)
+        {
+            BareSpellingReaches = !target!.IsNameBacktickEscaped,
+        };
     }
 
     /// <summary>
@@ -525,23 +501,18 @@ internal partial class TypeChecker
         return first;
     }
 
+    /// <summary>The scope that hosts a position: the nearest function-like scope, type body or module, itself included.</summary>
+    private static Scope? HostScope(Scope? scope)
+    {
+        while (scope is { Kind: not (SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.TypeBody
+                   or SymbolTable.ScopeKind.Module) })
+            scope = scope.Parent;
+        return scope;
+    }
+
     /// <summary>The function-like scope a scope belongs to: itself, or the nearest one enclosing a block.</summary>
     private static Scope? OwningFunctionScope(Scope scope)
-    {
-        for (var current = scope; current != null; current = current.Parent)
-        {
-            switch (current.Kind)
-            {
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return current;
-                case SymbolTable.ScopeKind.TypeBody:
-                case SymbolTable.ScopeKind.Module:
-                    return null;
-            }
-        }
-
-        return null;
-    }
+        => HostScope(scope) is { Kind: SymbolTable.ScopeKind.FunctionLike } function ? function : null;
 
     /// <summary>
     /// The statements of a function body that are the function's own, in every block — never a nested
@@ -779,27 +750,10 @@ internal partial class TypeChecker
         // target is the binder above; every other part of the target is walked as the expression it is.
         void VisitTargetReceivers(Expression target, bool inComprehension)
         {
-            switch (target)
+            foreach (var leaf in TargetLeaves(target))
             {
-                case Identifier:
-                    return;
-                case TupleLiteral tuple:
-                    foreach (var element in tuple.Elements)
-                        VisitTargetReceivers(element, inComprehension);
-                    return;
-                case ListLiteral list:
-                    foreach (var element in list.Elements)
-                        VisitTargetReceivers(element, inComprehension);
-                    return;
-                case Parenthesized parenthesized:
-                    VisitTargetReceivers(parenthesized.Expression, inComprehension);
-                    return;
-                case StarExpression star:
-                    VisitTargetReceivers(star.Operand, inComprehension);
-                    return;
-                default:
-                    Visit(target, inComprehension);
-                    return;
+                if (leaf is not Identifier)
+                    Visit(leaf, inComprehension);
             }
         }
 
@@ -813,33 +767,11 @@ internal partial class TypeChecker
     }
 
     /// <summary>The identifiers a binder's target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
-    private static IEnumerable<Identifier> TargetIdentifiers(Expression target)
-    {
-        switch (target)
-        {
-            case Identifier id:
-                yield return id;
-                break;
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    foreach (var id in TargetIdentifiers(element))
-                        yield return id;
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    foreach (var id in TargetIdentifiers(element))
-                        yield return id;
-                break;
-            case Parenthesized parenthesized:
-                foreach (var id in TargetIdentifiers(parenthesized.Expression))
-                    yield return id;
-                break;
-            case StarExpression star:
-                foreach (var id in TargetIdentifiers(star.Operand))
-                    yield return id;
-                break;
-        }
-    }
+    private static IEnumerable<Identifier> TargetIdentifiers(Expression target) => TargetLeaves(target).OfType<Identifier>();
+
+    /// <summary>The leaves of a binder's target, in source order: each name, and each part that is no name.</summary>
+    private static IEnumerable<Expression> TargetLeaves(Expression target)
+        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves) : [target];
 
     /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
     private static string Spelled(DeclaredName declared) =>
