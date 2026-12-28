@@ -3034,15 +3034,18 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType CheckQuestionMarkExpression(QuestionMarkExpression qm)
     {
+        SemanticType Refuse(string message, string code)
+        {
+            AddError(message, qm, code: code);
+            return SemanticType.Unknown;
+        }
+
         // 1. Must be inside a function
         if (_currentFunctionReturnType == null)
         {
-            AddError(
+            return Refuse(
                 "'?' operator can only be used inside a function",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Validation.QuestionMarkOutsideFunction,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Validation.QuestionMarkOutsideFunction);
         }
 
         // 2. Disallow inside a lambda body (docs/language_specification/question_mark_operator.md:
@@ -3050,23 +3053,17 @@ internal partial class TypeChecker
         // Result/Optional return type for the early return to target"). Design Decision 8.
         if (_inLambdaBody)
         {
-            AddError(
+            return Refuse(
                 "'?' operator can only be used inside a function, not inside a lambda body",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Validation.QuestionMarkOutsideFunction,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Validation.QuestionMarkOutsideFunction);
         }
 
         // 3. Disallow in finally blocks
         if (_inFinally)
         {
-            AddError(
+            return Refuse(
                 "'?' operator cannot be used inside a 'finally' block",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Semantic.QuestionMarkInFinally,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Semantic.QuestionMarkInFinally);
         }
 
         // 4. Type-check the operand
@@ -3080,55 +3077,34 @@ internal partial class TypeChecker
         // 5. Handle Result<T, E>
         if (operandType is ResultType result)
         {
-            if (_currentFunctionReturnType is ResultType returnResult)
+            if (_currentFunctionReturnType is not ResultType returnResult)
             {
-                if (!IsAssignable(result.ErrorType, returnResult.ErrorType))
-                {
-                    AddError(
-                        $"'?' error type '{result.ErrorType.GetDisplayName()}' is not assignable to function return error type '{returnResult.ErrorType.GetDisplayName()}'",
-                        qm.LineStart, qm.ColumnStart,
-                        code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                        span: qm.Span);
-                    return SemanticType.Unknown;
-                }
-                return result.OkType;
-            }
-            else
-            {
-                AddError(
+                return Refuse(
                     $"'?' on Result requires function to return Result, but return type is '{_currentFunctionReturnType.GetDisplayName()}'",
-                    qm.LineStart, qm.ColumnStart,
-                    code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                    span: qm.Span);
-                return SemanticType.Unknown;
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
             }
+
+            return IsAssignable(result.ErrorType, returnResult.ErrorType)
+                ? result.OkType
+                : Refuse(
+                    $"'?' error type '{result.ErrorType.GetDisplayName()}' is not assignable to function return error type '{returnResult.ErrorType.GetDisplayName()}'",
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
         }
 
         // 5. Handle Optional<T>
         if (operandType is OptionalType optional)
         {
-            if (_currentFunctionReturnType is OptionalType)
-            {
-                return optional.UnderlyingType;
-            }
-            else
-            {
-                AddError(
+            return _currentFunctionReturnType is OptionalType
+                ? optional.UnderlyingType
+                : Refuse(
                     $"'?' on Optional requires function to return Optional, but return type is '{_currentFunctionReturnType.GetDisplayName()}'",
-                    qm.LineStart, qm.ColumnStart,
-                    code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                    span: qm.Span);
-                return SemanticType.Unknown;
-            }
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
         }
 
         // 6. Not Result or Optional
-        AddError(
+        return Refuse(
             $"'?' operator requires Result or Optional type, got '{operandType.GetDisplayName()}'",
-            qm.LineStart, qm.ColumnStart,
-            code: DiagnosticCodes.Validation.QuestionMarkNotResultOrOptional,
-            span: qm.Span);
-        return SemanticType.Unknown;
+            DiagnosticCodes.Validation.QuestionMarkNotResultOrOptional);
     }
 
     /// <summary>
