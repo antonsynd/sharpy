@@ -2935,17 +2935,9 @@ internal partial class TypeChecker
             _ => null
         };
 
-        if (symbol == null)
-        {
-            return false;
-        }
-
-        if (TypeHierarchyService.IsSameType(symbol, exceptionSymbol))
-        {
-            return true;
-        }
-
-        return TypeHierarchyService.InheritsFrom(symbol, exceptionSymbol);
+        return symbol != null
+            && (TypeHierarchyService.IsSameType(symbol, exceptionSymbol)
+                || TypeHierarchyService.InheritsFrom(symbol, exceptionSymbol));
     }
 
     /// <summary>
@@ -2959,52 +2951,20 @@ internal partial class TypeChecker
             ? new UserDefinedType { Name = "Exception", Symbol = exceptionSymbol }
             : (exceptionTypes.FirstOrDefault(t => t is not UnknownType) ?? SemanticType.Unknown);
 
-        // Start with the ancestor chain of the first type and intersect with each subsequent type's chain.
+        // The ancestors all the types share, in the order of the first one's chain: most specific first. BaseType is
+        // populated on CLR-discovered exception symbols (#1596), so no CLR fallback is needed.
         IReadOnlyList<SemanticType>? commonChain = null;
         foreach (var t in exceptionTypes)
         {
             if (t is UnknownType)
-            {
                 continue;
-            }
 
-            var chain = GetExceptionAncestorChain(t);
-            if (commonChain == null)
-            {
-                commonChain = chain;
-                continue;
-            }
-
-            // Keep only ancestors that appear in 'chain' (preserving most-specific order from commonChain).
-            var filtered = new List<SemanticType>();
-            foreach (var ancestor in commonChain)
-            {
-                if (chain.Any(c => SemanticTypesAreSame(c, ancestor)))
-                {
-                    filtered.Add(ancestor);
-                }
-            }
-            commonChain = filtered;
+            var chain = TypeHierarchyService.GetAncestorChain(t);
+            commonChain = commonChain?.Where(ancestor => chain.Any(c => SemanticTypesAreSame(c, ancestor))).ToList()
+                ?? chain;
         }
 
-        if (commonChain == null || commonChain.Count == 0)
-        {
-            return fallback;
-        }
-
-        // First element is the most specific common ancestor
-        return commonChain[0];
-    }
-
-    /// <summary>
-    /// Walks the ancestor chain for an exception SemanticType via
-    /// <see cref="TypeHierarchyService.GetAncestorChain"/>. BaseType is populated on
-    /// CLR-discovered exception symbols during discovery and BuiltinRegistry
-    /// initialization (#1596), so no CLR fallback is needed.
-    /// </summary>
-    private static IReadOnlyList<SemanticType> GetExceptionAncestorChain(SemanticType type)
-    {
-        return TypeHierarchyService.GetAncestorChain(type);
+        return commonChain is { Count: > 0 } ? commonChain[0] : fallback;
     }
 
     /// <summary>
