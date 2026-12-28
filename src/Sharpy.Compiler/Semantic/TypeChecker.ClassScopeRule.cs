@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
-using Sharpy.Compiler.Text;
 
 // A switch over ClassBodyReadPosition in this file names every position and has no default arm (plan-777361 D4), so a
 // position the enum gains is CS8509 here, an error under warnings-as-errors, until its arm is written. CS8524 is the same
@@ -822,7 +821,7 @@ internal partial class TypeChecker
     /// outline must not list it as a declaration, and no consumer has to know the rule exists.
     /// </param>
     private bool TryRefuseBareClassAttributeStore(
-        string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
+        string targetName, Node bindingNode, BareStoreForm form, Node at)
     {
         // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and methods, in
         // every bare form (R-LH, plan-074752 D4). The ONE membership predicate also names events
@@ -849,7 +848,7 @@ internal partial class TypeChecker
                 $"{write} {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
                 + "a method is not storage, and class-body names are not visible inside methods (R-LH). "
                 + $"Use 'let {targetName} = ...' to declare a new local",
-                line, column, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+                at, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore);
             return true;
         }
 
@@ -887,8 +886,7 @@ internal partial class TypeChecker
         steers.Add($"'{targetName}: <type> = ...' to declare a shadowing local");
         message += $". Use {string.Join(", or ", steers)}";
 
-        AddError(message, line, column,
-            code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+        AddError(message, at, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore);
         return true;
     }
 }

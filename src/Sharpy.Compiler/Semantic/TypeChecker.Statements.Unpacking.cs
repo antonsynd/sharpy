@@ -272,11 +272,8 @@ internal partial class TypeChecker
     {
         if (!introduces)
         {
-            if (TryRefuseBareStore(
-                    id.Name, id, BareStoreForm.TupleElement, id.LineStart, id.ColumnStart, id.Span))
-            {
+            if (TryRefuseBareStore(id.Name, id, BareStoreForm.TupleElement, id))
                 return null;
-            }
 
             RecordModuleAccessCrossingClassMember(id.Name, id);
         }

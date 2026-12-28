@@ -56,7 +56,7 @@ internal partial class TypeChecker
                     AssignmentOperator.NullCoalesceAssign => BareStoreForm.CoalesceAssign,
                     _ => BareStoreForm.Augmented,
                 },
-                assignment.LineStart, assignment.ColumnStart, assignment.Span))
+                assignment))
         {
             return;
         }
