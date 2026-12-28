@@ -1337,11 +1337,7 @@ internal partial class TypeChecker
         // so a narrowed value from the enclosing flow is visible in a nested condition.
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(ifStmt.Test) ?? _currentFacts;
 
-        var (truthTestable, condType) = CheckTruthinessTest(ifStmt.Test);
-        if (!truthTestable)
-        {
-            ReportNotTruthTestable(ifStmt.Test, condType, "If condition must be boolean");
-        }
+        ReportNotTruthTestable(ifStmt.Test, CheckTruthinessTest(ifStmt.Test), "If condition must be boolean");
 
         // Check then branch. Narrowing inside the body is driven by the CFG facts each statement
         // resolves (#1042); only symbol scoping and control-flow depth are managed here.
@@ -1353,11 +1349,7 @@ internal partial class TypeChecker
         {
             _currentFacts = _narrowingFlow?.FactsBeforeBranch(elif.Test) ?? _currentFacts;
 
-            var (elifTruthTestable, elifCondType) = CheckTruthinessTest(elif.Test);
-            if (!elifTruthTestable)
-            {
-                ReportNotTruthTestable(elif.Test, elifCondType, "Elif condition must be boolean");
-            }
+            ReportNotTruthTestable(elif.Test, CheckTruthinessTest(elif.Test), "Elif condition must be boolean");
 
             _symbolTable.EnterScope("elif");
             CheckBlockAndExitScope(elif.Body);
@@ -1379,11 +1371,7 @@ internal partial class TypeChecker
     {
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(whileStmt.Test) ?? _currentFacts;
 
-        var (whileTruthTestable, condType) = CheckTruthinessTest(whileStmt.Test);
-        if (!whileTruthTestable)
-        {
-            ReportNotTruthTestable(whileStmt.Test, condType, "While condition must be boolean");
-        }
+        ReportNotTruthTestable(whileStmt.Test, CheckTruthinessTest(whileStmt.Test), "While condition must be boolean");
 
         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
         _symbolTable.EnterScope("while-body");
@@ -2194,11 +2182,7 @@ internal partial class TypeChecker
         // boolean expression.
         if (!_inTestFunction)
         {
-            var (assertTruthTestable, testType) = CheckTruthinessTest(assertStmt.Test);
-            if (!assertTruthTestable)
-            {
-                ReportNotTruthTestable(assertStmt.Test, testType, "Assert condition must be boolean");
-            }
+            ReportNotTruthTestable(assertStmt.Test, CheckTruthinessTest(assertStmt.Test), "Assert condition must be boolean");
         }
         else
         {

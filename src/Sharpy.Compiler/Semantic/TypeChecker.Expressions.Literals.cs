@@ -613,12 +613,8 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckComprehensionIfClause(IfClause ifClause)
     {
-        var (compTruthTestable, condType) = CheckTruthinessTest(ifClause.Condition);
-        if (!compTruthTestable)
-        {
-            ReportNotTruthTestable(ifClause.Condition, condType, "Comprehension filter must be truth-testable",
-                code: DiagnosticCodes.Semantic.ConditionNotBoolean);
-        }
+        ReportNotTruthTestable(ifClause.Condition, CheckTruthinessTest(ifClause.Condition), "Comprehension filter must be truth-testable",
+            code: DiagnosticCodes.Semantic.ConditionNotBoolean);
     }
 
     private SemanticType CheckStringLiteral(StringLiteral sl)

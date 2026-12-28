@@ -318,6 +318,15 @@ internal partial class TypeChecker
             test.LineStart, test.ColumnStart, code: code, span: test.Span);
     }
 
+    /// <summary>The refusal for a test whose only use is its verdict: nothing is reported when it is truth-testable.</summary>
+    private void ReportNotTruthTestable(
+        Expression test, (bool IsTruthTestable, SemanticType Type) verdict, string positionNoun,
+        string code = DiagnosticCodes.Semantic.TypeMismatch)
+    {
+        if (!verdict.IsTruthTestable)
+            ReportNotTruthTestable(test, verdict.Type, positionNoun, code);
+    }
+
     /// <summary>
     /// Checks a test expression in a truthiness position (if/elif/while/assert/not/and/or/
     /// ternary test/comprehension condition/match guard). Pushes
