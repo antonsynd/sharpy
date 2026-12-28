@@ -1966,36 +1966,4 @@ internal partial class TypeChecker
 
         return null;
     }
-
-    /// <summary>
-    /// The type a non-star target takes when it has no declared binding: its OWN element's checked
-    /// type when the RHS was a literal, else the one type derived for the star's list.
-    /// </summary>
-    private static SemanticType NonStarTargetType(
-        ImmutableArray<Expression> targets, Identifier target,
-        IReadOnlyList<SemanticType>? perElement, SemanticType fallback)
-    {
-        if (perElement == null)
-            return fallback;
-
-        int starPosition = -1;
-        int targetIndex = -1;
-        for (int i = 0; i < targets.Length; i++)
-        {
-            if (starPosition < 0 && targets[i] is StarExpression)
-                starPosition = i;
-            if (targetIndex < 0 && ReferenceEquals(targets[i], target))
-                targetIndex = i;
-        }
-        if (targetIndex < 0)
-            return fallback;
-
-        if (starPosition < 0 || targetIndex < starPosition)
-            return targetIndex < perElement.Count ? perElement[targetIndex] : fallback;
-
-        int fromEnd = targets.Length - targetIndex;
-        int valueIndex = perElement.Count - fromEnd;
-        return valueIndex >= 0 && valueIndex < perElement.Count ? perElement[valueIndex] : fallback;
-    }
-
 }
