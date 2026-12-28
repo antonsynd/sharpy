@@ -275,8 +275,8 @@ public class N6DeclaredNameLspTests : IDisposable
 
     // ── Completion matrix: body host × keyword × cursor ─────────────────────
     //
-    // The checker accepts both declarations in every function-like body (each DeclareN6Names call
-    // site: a def, a property accessor, a property observer, an event accessor), `nonlocal` naming
+    // The checker accepts both declarations in every function-like body (each body DeclareN6Names is
+    // called on: a def, a property accessor, a property observer, an event accessor), `nonlocal` naming
     // a binding only where another function-like body encloses that one before a type body or the
     // module. `@@` marks the host body's first line; `Nested` says whether a function-like body
     // encloses the host's.

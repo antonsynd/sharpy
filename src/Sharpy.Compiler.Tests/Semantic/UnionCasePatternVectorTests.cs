@@ -50,8 +50,8 @@ def describe(r: int !str) -> None:
     {
         // #1737/#1735: the union-case head is recorded on the annotation seam (SetTypeAnnotation), the
         // same seam class-pattern heads use, so hover answers for it (Phase 5) and the reference
-        // matrix sees it. Mutation guard: dropping RecordUnionCaseHeadReference leaves the head
-        // annotation with no recorded type -> red.
+        // matrix sees it. Mutation guard: dropping the SetTypeAnnotation call of
+        // TryRecordUnionCaseHead leaves the head annotation with no recorded type -> red.
         var (module, info) = Analyze(@"
 def describe(r: int !str) -> None:
     match r:
