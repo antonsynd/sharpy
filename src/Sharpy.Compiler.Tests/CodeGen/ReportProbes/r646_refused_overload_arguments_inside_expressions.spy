@@ -1,0 +1,37 @@
+# An argument that every overload refuses, for one type or for several, by position and by keyword, as part of a tuple, a
+# lambda, a conditional, a match arm and an argument of another overloaded call; a repeated keyword, None(), and an argument
+# that is itself wrong.
+def one(a: int, b: int) -> int:
+    return a
+
+
+def one(a: int, b: int, c: int = 1) -> int:
+    return b
+
+
+def two(a: int, b: int) -> int:
+    return a
+
+
+def two(a: int, b: float) -> int:
+    return 2
+
+
+def t(x: int) -> None:
+    print((one(1, "x"), two(1, "x")), (one(1, b="x"), two(1, b="x")))
+    f = lambda: one(1, "x") + two(1, b="x")
+    print(f(), one(1, "x") if two(1, "x") > 0 else two(1, b=None()))
+    print(one(one(1, "x"), "y"), two(1, two(1, "x")), two(1, b=one(1, b="x")))
+    match one(1, "x"):
+        case 1:
+            print(two(1, "x"))
+        case _ if two(1, "x") > 0:
+            print(one(1, nope), two(1, b=nope), one("x", nope))
+        case _:
+            print(1)
+    print(one(1, b="x", b=2), one(1, b=2, b="x"), two(1, b="x", b=1), two(1, b=None(), b="x"), two(a="x", b=nope))
+    print(one(1, ("x", nope)), two(1, lambda: nope), two(1, (one(1, "x"), 2)), two(1, "x" if x > 0 else nope))
+
+
+def main() -> None:
+    t(1)

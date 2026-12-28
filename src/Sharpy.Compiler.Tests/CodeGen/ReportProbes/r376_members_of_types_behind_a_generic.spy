@@ -1,0 +1,55 @@
+# Members of types nested in a generic class, and statics of a generic class named through a subclass, an alias and a value.
+
+
+class G[T]:
+    @static
+    count: int = 5
+
+    @static
+    items: list[T] = []
+
+    inst: int = 1
+
+    enum Color:
+        RED = 1
+
+    class N:
+        @static
+        s: int = 1
+
+        @static
+        t: list[T] = []
+
+        plain: int = 2
+
+
+class D(G[int]):
+    pass
+
+
+class E[U](G[list[U]]):
+    pass
+
+
+class Open(G):
+    pass
+
+
+type A = G[int]
+type Num = int
+type Pair = tuple[int, str]
+type Fn = (int) -> int
+type May = int | None
+
+
+def main() -> None:
+    values: list[int] = [1]
+    print(G[int].Color.RED, G[int].Color.BLUE, G.Color.RED)
+    print(D.count, D.items, D.inst, D.Color.RED, D.N.s, D.nope)
+    print(E[str].items, E.count, E[str].N.t)
+    print(Open.count, Open.items, Open.inst)
+    print(G[int].N.s, G[int].N.t, G[int].N.plain, G[int].N.nope, G.N.s)
+    print(A.count, A.items, A.inst, A.nope, A.N.t, A.Color.RED)
+    print(Num.parse("1"), Num.nope, Pair.nope, Fn.nope, May.nope)
+    print(tuple[int, str].nope, list[int].nope, G[int, str].count, G[undefined_a].count)
+    print(values[0].nope, values[undefined_b].nope, (D.inst, E[str].inst))

@@ -1,0 +1,28 @@
+# The head of a pattern: a case of the subject's union, a class, or a name that is no type.
+union Shape:
+    case Circle(radius: float)
+    case Dot()
+
+
+def of_a_union(s: Shape) -> None:
+    match s:
+        case Circle(radius=r) as c:
+            print(c.radius)
+        case Nope(x):
+            print(x)
+        case Nope(x=y):
+            print(y)
+        case _:
+            pass
+
+
+def of_an_object(o: object) -> None:
+    match o:
+        case Shape(p, q):
+            print(p)
+        case _:
+            pass
+
+
+def main() -> None:
+    of_a_union(Shape.Dot())

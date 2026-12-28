@@ -1,0 +1,32 @@
+# The type of an event from its accessors: which handler decides, which reports, and in which order.
+from system import Action
+
+delegate H(x: int) -> None
+delegate G[T](x: T) -> None
+
+class Pub:
+    event add a(self, h: H):
+        pass
+    event remove a(self, h: G[int]):
+        pass
+    event add b(self, h: int):
+        pass
+    event remove b(self, h: str):
+        pass
+    event add c(self, h: G[int]):
+        pass
+    event remove c(self, h: G[int]):
+        pass
+    event add d(self):
+        pass
+    event remove d(self, h: NopeA):
+        pass
+    event add e(self, h: H):
+        pass
+    event remove e(self, h: NopeB):
+        pass
+    event f: int
+    event g: Action[int]
+
+def main():
+    print("x")

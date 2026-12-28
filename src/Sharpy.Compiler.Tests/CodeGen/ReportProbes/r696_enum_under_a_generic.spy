@@ -1,0 +1,13 @@
+# A member of an enum in a generic class, named through the constructed class.
+class G[T]:
+    enum Shape:
+        BIG_red = 1
+        camelCase = 2
+        PLAIN = 3
+
+def main():
+    print(G[int].Shape.BIG_red)
+    print(G[int].Shape.camelCase)
+    print(G[int].Shape.PLAIN)
+    x = G[int].Shape.camelCase
+    print(x == G[int].Shape.camelCase)

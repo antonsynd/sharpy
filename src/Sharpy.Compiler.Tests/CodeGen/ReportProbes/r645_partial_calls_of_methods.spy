@@ -1,0 +1,34 @@
+# A call with '_' in place of an argument, of a function, a method, a parenthesized one and an unknown one: the parameter the
+# gap takes its type from. More arguments than parameters, a second gap, a wrong argument beside the gap, a wrong result.
+class Acc:
+    n: int = 1
+
+    def add(self, a: int, b: str) -> int:
+        return a
+
+    @static
+    def of(a: str) -> int:
+        return 1
+
+
+def add(a: int, b: str) -> int:
+    return a
+
+
+def main() -> None:
+    acc = Acc()
+    f = add(_, "x")
+    g = acc.add(_, "x")
+    h = (add)(1, _)
+    i = acc.add(1, _)
+    print(f("a"), g("a"), h(1), i(1), f(1), g(1), h("b"), i("b"))
+    j = add(_, 1)
+    k = acc.add(_, _)
+    l = acc.add(1, "x", _)
+    m = nope(_, 1)
+    n = acc.nope(_, 1)
+    o = Acc.of(_)
+    p = (add(_, "x"), acc.add(_, nope))
+    q: (str) -> int = add(_, "x")
+    r: (int) -> str = acc.add(_, "x")
+    print(j, k, l, m, n, o(1), p, q, r, (acc).add(_, "x")(2))

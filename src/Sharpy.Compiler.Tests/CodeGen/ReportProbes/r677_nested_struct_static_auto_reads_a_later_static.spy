@@ -1,0 +1,11 @@
+class C:
+    struct P:
+        a: int = 1
+        @static
+        u: auto = fwd
+        @static
+        fwd: auto = 2
+
+def main():
+    z = C.P.u + 1
+    print(z)

@@ -1,0 +1,7 @@
+def f(z: int?, w: int?, flag: bool) -> None:
+    r = z + 1 if (z is None or w is None) else 0
+    s = z + 1 if not (z is not None and w is not None) else 0
+    t = z + 1 if (z is not None or flag) else 0
+    u = 0 if (z is not None and flag) else z + 1
+def main() -> None:
+    print(1)

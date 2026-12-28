@@ -1,0 +1,10 @@
+# min and max over constants and one typed argument: the constant converts, does not fit, or there are two typed ones.
+def main() -> None:
+    u: uint64 = 2UL
+    b: uint8 = 3
+    s: int16 = 4
+    print(min(u, 1), max(1, u), min(1, u, 2))
+    print(min(u, -1), max(-1, u))
+    print(min(b, 300), max(b, 3), min(s, 70000))
+    print(min(u, b, 1), min(1, 2), min(u, s))
+    print(min(u, 1.5), max("a", 1))

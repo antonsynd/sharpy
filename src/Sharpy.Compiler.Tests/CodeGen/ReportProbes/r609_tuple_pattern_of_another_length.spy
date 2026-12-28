@@ -1,0 +1,19 @@
+# A tuple pattern of the wrong length: its elements are not checked, and its captures stay unbound.
+def main() -> None:
+    t: tuple[int, str] = (1, "a")
+    match t:
+        case (a, b, c):
+            print(a)
+        case ("x", 2):
+            print(1)
+        case (nope(), 1, 2):
+            print(2)
+        case (1, (x, y)):
+            print(x)
+        case _:
+            print(3)
+    match 5:
+        case (a, b):
+            print(b)
+        case _:
+            pass

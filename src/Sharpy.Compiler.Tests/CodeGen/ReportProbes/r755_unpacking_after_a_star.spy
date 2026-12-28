@@ -1,0 +1,12 @@
+# The targets after a star count from the end, whether the value is a name or a literal.
+def main() -> None:
+    t = (1, 2, 3, "x")
+    a, *r, b = t
+    s: str = b
+    print(a, r, s)
+    *q, last = (1,)
+    print(q, last)
+    c, *m, (x, y) = 1, 2, 3, (4, "b")
+    print(c, m, x, y)
+    for d, *e in [[1, 2, 3], [4, 5]]:
+        print(d, e)

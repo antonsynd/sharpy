@@ -1,0 +1,19 @@
+# SPY0400-class refusals of `ref`, `out` and `in` on a variadic parameter, and of one with a default.
+def total(*values: ref int) -> int:
+    return 1
+
+
+def fill(*values: out int) -> None:
+    pass
+
+
+def look(*values: in int) -> int:
+    return 2
+
+
+def both(a: ref int = 1, *rest: ref int) -> None:
+    pass
+
+
+def main() -> None:
+    print(1)

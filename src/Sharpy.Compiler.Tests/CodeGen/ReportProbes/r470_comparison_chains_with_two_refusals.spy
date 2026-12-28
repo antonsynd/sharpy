@@ -1,0 +1,29 @@
+# Chains of comparisons with two refused links, a void operand, a refused head, and an operand that is wrong itself.
+class Plain:
+    pass
+
+
+class Num:
+    def __eq__(self, o: int) -> bool:
+        return True
+
+    def __lt__(self, o: int) -> bool:
+        return True
+
+
+def nothing() -> None:
+    pass
+
+
+def main() -> None:
+    p = Plain()
+    n = Num()
+    print(1 < "a" < 2, p < p < p, 1 < "a" == 1.5 < p)
+    print(nothing() == nothing(), nothing() == 1 != nothing(), 1 < nothing() < 2)
+    print(n == "a" == 1, 1 == n == "a", n < "a" < n, n == 1.5 < "a")
+    print(missing < 1 < "a", 1 < missing < "a", 1 < "a" < missing)
+    print(1 < (p < p) < 2, 1 < (2 if p else "a") < "b", 1 < (lambda: p < p)() < 2)
+    print(1 is 2 is "a", p is None < 1, None < p is None, p == None == p, 1 == None != 2)
+    print((1 < "a" < 2, p < p), 1 < 2 < 3 < "a")
+    x: int8 = 1
+    print(x == 300 == x, 300 < x < 400, x < 3000000000 < x, -1 < x < 1)

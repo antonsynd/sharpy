@@ -1,0 +1,11 @@
+def main():
+    v = 1
+    type v = int
+    type D = int
+    type D = str
+    if v == 1:
+        type D = str
+        d: D = "a"
+        print(d)
+    x: D = 1
+    print(x)

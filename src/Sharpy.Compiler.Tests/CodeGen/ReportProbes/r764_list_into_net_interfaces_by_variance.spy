@@ -1,0 +1,10 @@
+from system.collections.generic import IList, IEnumerable
+class Animal:
+    pass
+class Dog(Animal):
+    pass
+def main() -> None:
+    ds: list[Dog] = [Dog()]
+    a: IList[Dog] = ds
+    b: IEnumerable[Animal] = ds
+    c: IList[Animal] = ds

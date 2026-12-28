@@ -1,0 +1,6 @@
+class Box[T]:
+    v: int = 1
+def f(x: object | None) -> None:
+    # second fact resolves to nothing (open generic refused): entry of the first must stay
+    print(1 if (x is not None and isinstance(x, Box)) and x.v == 1 else 0)
+    print(x.nope if x is not None and isinstance(x, Box) else 0)

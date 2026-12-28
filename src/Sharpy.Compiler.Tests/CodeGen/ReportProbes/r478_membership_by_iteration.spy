@@ -1,0 +1,80 @@
+# `in` answered by iteration: a nested class, a pair declared after its use, a `__next__` without a type, an iterator of an unknown type.
+def early() -> None:
+    print(1 in Later(), "a" in Later())
+    print(1 in Produced(), 1 in Yielded(), 1 in Refused())
+
+
+class Outer:
+    class Inner:
+        def __iter__(self) -> int:
+            yield 1
+
+
+class Later:
+    def __iter__(self) -> Later:
+        return self
+
+    def __next__(self) -> int:
+        return 1
+
+
+class Untyped:
+    def __iter__(self) -> Untyped:
+        return self
+
+    def __next__(self):
+        return 1
+
+
+class Wrong:
+    def __iter__(self) -> Missing:
+        yield 1
+
+
+class WrongNext:
+    def __iter__(self) -> WrongNext:
+        return self
+
+    def __next__(self) -> Missing:
+        return 1
+
+
+class Child(Later):
+    pass
+
+
+class Listed(Later):
+    def __iter__(self) -> list[int]:
+        return [1]
+
+
+class Produced:
+    def __iter__(self) -> Iterator[int]:
+        yield 1
+
+
+class Yielded:
+    def __iter__(self) -> int:
+        yield 1
+
+
+class Refused:
+    def __iter__(self) -> Iterator[Missing]:
+        yield 1
+
+
+class Handed:
+    def __iter__(self) -> Iterator[Missing]:
+        return missing
+
+
+class Given:
+    def __iter__(self) -> Iterator[int]:
+        return missing
+
+
+def main() -> None:
+    print(1 in Outer.Inner())
+    print(1 in Later(), "a" in Later(), "a" in Child(), 1 in Listed())
+    print(1 in Untyped(), 1 in Wrong(), 1 in WrongNext(), 1 in Refused(), 1 in Handed(), 1 in Given())
+    print(1 == 1 in Outer.Inner() == 1)

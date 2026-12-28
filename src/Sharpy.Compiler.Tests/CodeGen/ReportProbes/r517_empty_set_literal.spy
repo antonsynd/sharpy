@@ -1,0 +1,13 @@
+# The empty set display: with a declared type, without one, as an argument, in a tuple, a branch and a lambda.
+def count(s: set[int]) -> int:
+    return len(s)
+
+
+def main() -> None:
+    a: set[int] = {/}
+    b = {/}
+    print(count({/}))
+    c = ({/}, undefined_name)
+    d: set[str] = {/} if a else {1}
+    f = lambda: {/}
+    print(a, b, c, d, f)

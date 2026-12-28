@@ -1,0 +1,8 @@
+# Float literals no type of their suffix holds: alone, two in one tuple, and inside a branch, a lambda and an integer's neighbour.
+def main() -> None:
+    a = 1e400
+    b = (1e39f, 1e29m)
+    c = 1e400 if a > 0.0 else 99999999999999999999999
+    f = lambda x: x + 1e400
+    d: float32 = -1e39f
+    print(a, b, c, d, f)

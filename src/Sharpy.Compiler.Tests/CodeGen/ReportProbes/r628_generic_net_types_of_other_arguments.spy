@@ -1,0 +1,39 @@
+# Stores between two constructions of one .NET generic type, and of a delegate type of several counts, with arguments that
+# differ, widen or are unknown; the value is once a lambda, once an element of a tuple.
+from system import Action, Func
+from system.collections.generic import IEnumerable, IDictionary, Dictionary, Queue, Stack, IComparer, KeyValuePair
+
+
+class Animal:
+    pass
+
+
+class Dog(Animal):
+    pass
+
+
+def f(a: Action[Animal], b: Func[Dog], c: IEnumerable[Dog], d: Queue[Dog], e: Dictionary[str, Dog], g: IComparer[Animal], h: KeyValuePair[str, Dog]) -> None:
+    a1: Action[Dog] = a
+    a2: Action[int] = a
+    a3: Action[Animal, int] = a
+    a4: Action = a
+    b1: Func[Animal] = b
+    b2: Func[int] = b
+    b3: Func[int, int] = b
+    c1: IEnumerable[Animal] = c
+    c2: IEnumerable[int] = c
+    d1: Queue[Animal] = d
+    d2: IEnumerable[Animal] = d
+    d3: Stack[Dog] = d
+    e1: IDictionary[str, Animal] = e
+    e2: Dictionary[str, Animal] = e
+    g1: IComparer[Dog] = g
+    g2: IComparer[int] = g
+    h1: KeyValuePair[str, Animal] = h
+    t: tuple[Queue[Animal], Func[int], Action[Missing]] = (d, b, a)
+    k: Func[int, str] = lambda x: x
+    print(a1, a2, a3, a4, b1, b2, b3, c1, c2, d1, d2, d3, e1, e2, g1, g2, h1, t, k)
+
+
+def main() -> None:
+    print(1)

@@ -1,0 +1,13 @@
+from system import Math, String
+
+def main():
+    print(Math.max(val1="a", val1=[1]))
+    print(Math.max(val1=[1], val1="a"))
+    print(Math.max(val1=None(), val2=1))
+    print(Math.max(val1=1, val1="a"))
+    print(Math.round(value="x", digits=1))
+    print(Math.round(value="x", value=[1]))
+    print(Math.max(val1="a", val1=undefined_q))
+    print(Math.max(val1=undefined_q, val1="a"))
+    print(Math.max(val1=None(), val1="a"))
+    print(Math.max(val1="a", val1=None()))

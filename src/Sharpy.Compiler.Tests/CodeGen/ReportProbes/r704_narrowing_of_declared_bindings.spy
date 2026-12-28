@@ -1,0 +1,22 @@
+`v`: int | None = 3
+w: int | None = 3
+
+def decl_bare() -> None:
+    global v
+
+def decl_w() -> None:
+    global w
+    w = None
+
+def rd() -> int:
+    if `v` is not None:
+        return `v`
+    return 0
+
+def rw() -> int:
+    if w is not None:
+        return w
+    return 0
+
+def main():
+    print(rd())

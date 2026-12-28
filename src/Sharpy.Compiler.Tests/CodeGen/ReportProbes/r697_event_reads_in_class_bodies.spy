@@ -1,0 +1,21 @@
+from system import EventHandler
+
+class C:
+    @static
+    event on_s: EventHandler
+    event on_i: EventHandler
+    a: object = on_s
+    b: object = on_i
+    @static
+    c: object = on_s
+    property d: object = on_s
+    const E: object = on_s
+
+    def m(self, p: object = on_s) -> None:
+        pass
+
+    def n(self, p: object = on_i) -> None:
+        pass
+
+def main():
+    print(1)

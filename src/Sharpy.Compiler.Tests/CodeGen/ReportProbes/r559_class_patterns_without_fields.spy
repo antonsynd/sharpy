@@ -1,0 +1,73 @@
+# Positional patterns on types that have no such fields: classes, enums, builtins that match themselves, protocols.
+interface I:
+    def m(self) -> int: ...
+
+enum Color:
+    RED = 1
+
+class P:
+    x: int = 1
+
+class Q:
+    x: int = 1
+    y: int = 2
+
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T) -> None:
+        self.v = v
+
+def main() -> None:
+    o: object = 1
+    q = Q()
+    b = Box[int](1)
+    match o:
+        case P(a, c):
+            print(a)
+        case Q(a, c, d):
+            print(a)
+        case I(a):
+            print(a)
+        case Color(a):
+            print(a)
+        case int(a, c):
+            print(a)
+        case decimal(a):
+            print(a)
+        case object(a):
+            print(a)
+        case P(1, nope()):
+            print(1)
+        case Nope(a):
+            print(a)
+        case Nope(x=a):
+            print(a)
+        case Nope() as a:
+            print(a)
+        case Box[int](a):
+            print(a.nope)
+        case Box(a):
+            print(a)
+        case _:
+            pass
+    match q:
+        case Q(y=a, z=c, w=nope()):
+            print(a)
+        case Q("a", "b"):
+            print(1)
+        case P(a):
+            print(a)
+        case str(a):
+            print(a)
+        case _:
+            pass
+    match b:
+        case Box("a"):
+            print(1)
+        case Box(v="a"):
+            print(1)
+        case Box(a) as w:
+            print(a.nope, w.nope)
+        case _:
+            pass

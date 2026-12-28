@@ -1,0 +1,26 @@
+import math
+
+def v() -> None:
+    print("v")
+
+def add(a: int, b: int) -> int:
+    return a + b
+
+class C:
+    x: int = 1
+    def m(self) -> int:
+        return 1
+
+def main():
+    c = True
+    f = lambda: 3
+    o = C()
+    (lambda: 1)
+    add(_, 1)
+    (add(_, 1))
+    math
+    (math)
+    v() if c else v()
+    (v() if c else v())
+    ((None))
+    (...)

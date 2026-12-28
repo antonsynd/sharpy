@@ -1,0 +1,41 @@
+# Subjects of match expressions: None, a call without a value, a narrowed name in parentheses, a wrong one; and wrong guards.
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+
+class Plain:
+    pass
+
+
+def nothing() -> None:
+    pass
+
+
+def main() -> None:
+    o: object = Box[int](1)
+    p = Plain()
+    a = match None:
+        case _: 1
+    b = match nothing():
+        case _: 1
+    if isinstance(o, Box[int]):
+        c = match (o):
+            case Box() as x: x.item
+            case _: 0
+        print(c)
+    d = match undefined_name:
+        case 1 if p: undefined_too
+        case n if undefined_three: n
+        case _: "a"
+    e = match 1:
+        case "a": 1
+        case 2 if nothing(): "b"
+        case _: (1, undefined_four)
+    f = match (1, "a"):
+        case (x, y) if x: y
+        case (x, y, z): x
+        case _: None
+    print(a, b, d, e, f)

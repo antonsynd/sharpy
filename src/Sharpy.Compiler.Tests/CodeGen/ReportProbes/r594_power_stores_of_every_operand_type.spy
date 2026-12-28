@@ -1,0 +1,39 @@
+# `**=` on integers, floats, a decimal and types that have no power, in one function.
+class N:
+    v: int = 1
+
+def f() -> None:
+    a: int = 2
+    a **= 3
+    b: int64 = 2
+    b **= a
+    c: float = 2.0
+    c **= 2
+    c **= 0.5
+    a **= 0.5
+    d: decimal = 2
+    d **= 2
+    s: str = "a"
+    s **= 2
+    a **= "b"
+    n = N()
+    n **= 2
+    n.v **= nope
+    n.v **= 2
+    c **= c
+    e: bool = True
+    a **= e
+    e **= a
+    e **= e
+    g: float32 = 1.5
+    g **= 2
+    g **= c
+    u: uint64 = 2
+    u **= a
+    a **= u
+    a **= None
+    a **= nada
+    print(a, b, c, d, s, n.v)
+
+def main() -> None:
+    f()

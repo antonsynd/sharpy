@@ -1,0 +1,33 @@
+# The capture of `with assert_raises(...)` when the argument is missing, doubled, or no exception.
+from unittest import assert_raises
+
+class E1(Exception):
+    pass
+
+def taken() -> None:
+    pass
+
+def main() -> None:
+    with assert_raises(ValueError) as a:
+        raise ValueError("x")
+    print(a.nope)
+    with assert_raises() as b:
+        pass
+    print(b)
+    with assert_raises(int) as c:
+        pass
+    print(c)
+    with assert_raises(ValueError, "x") as d:
+        pass
+    print(d)
+    with assert_raises(5) as e:
+        pass
+    print(e)
+    with assert_raises(nope) as f:
+        pass
+    print(f)
+    with assert_raises(E1) as (g, h):
+        pass
+    with (assert_raises(E1)) as k:
+        pass
+    print(k)

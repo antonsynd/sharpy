@@ -1,0 +1,52 @@
+# super() into a generic base whose argument is unknown, missing, of a wrong count, of the class's own parameter, or bound by
+# the class between; the value given to the parameter is wrong.
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    @virtual
+    def put(self, v: T) -> T:
+        return v
+
+
+class Mid(Box[int8]):
+    pass
+
+
+class A(Box[Missing]):
+    def __init__(self):
+        super().__init__("a")
+
+
+class B(Box[int, str]):
+    def __init__(self):
+        super().__init__("a")
+
+
+class C[U](Box[list[U]]):
+    def __init__(self, u: U):
+        super().__init__(u)
+
+    @override
+    def put(self, v: list[U]) -> list[U]:
+        return super().put(1)
+
+
+class E(Mid):
+    def __init__(self):
+        super().__init__("a")
+
+    @override
+    def put(self, v: int8) -> int8:
+        return super().put("a")
+
+
+class F(Box):
+    def __init__(self):
+        super().__init__("a")
+
+
+def main() -> None:
+    print(1)

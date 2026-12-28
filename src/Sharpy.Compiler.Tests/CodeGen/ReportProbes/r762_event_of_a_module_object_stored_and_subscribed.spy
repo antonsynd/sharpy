@@ -1,0 +1,17 @@
+delegate Handler(x: int)
+class Button:
+    event clicked: Handler
+    def __init__(self):
+        pass
+    def fire(self):
+        self.clicked?.invoke(1)
+button: Button = Button()
+def h(x: int):
+    print(x)
+def hook():
+    button.clicked += h
+def bad():
+    button.clicked = h
+def main():
+    hook()
+    button.fire()

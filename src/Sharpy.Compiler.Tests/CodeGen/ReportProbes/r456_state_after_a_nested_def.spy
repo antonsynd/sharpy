@@ -1,0 +1,59 @@
+# The state of a def after a nested one: the return type, the bare raise in a handler, the yield, `super().__init__()`.
+class Base:
+    def __init__(self, n: int) -> None:
+        pass
+
+
+class Child(Base):
+    def __init__(self) -> None:
+        def helper() -> str:
+            return "a"
+
+        super().__init__(1)
+
+    def go(self) -> int:
+        def helper() -> str:
+            return "a"
+
+        return "b"
+
+
+class Late(Base):
+    def __init__(self, flag: bool) -> None:
+        if flag:
+            def helper() -> str:
+                return 1
+
+        super().__init__(helper())
+
+
+def handler() -> int:
+    try:
+        pass
+    except ValueError:
+        def helper() -> None:
+            try:
+                pass
+            except KeyError:
+                raise
+
+        raise
+    return "c"
+
+
+def numbers() -> int:
+    def helper() -> str:
+        return "a"
+
+    yield "d"
+
+
+async def later() -> int:
+    def helper() -> int:
+        return await later()
+
+    return await later()
+
+
+def main() -> None:
+    print(1)

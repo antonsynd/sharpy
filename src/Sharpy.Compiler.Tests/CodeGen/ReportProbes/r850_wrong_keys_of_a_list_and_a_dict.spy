@@ -1,0 +1,4 @@
+def main():
+    xs = [1, 2]
+    d = {1: 2}
+    print(xs["a"], xs[True], d["a"], d[True])

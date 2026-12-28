@@ -1,0 +1,14 @@
+# A lambda body of None where the slot's return type takes none: a declared slot, an argument, a keyword and a store.
+def apply(f: (int) -> int, other: (int) -> str = lambda x: None) -> int:
+    return f(1)
+
+
+def main() -> None:
+    f: (int) -> int = lambda x: None
+    print(apply(lambda x: None))
+    print(apply(lambda x: x, other=lambda x: None))
+    print(apply(lambda x: None, lambda x: None))
+    f = lambda x: None
+    g: (int) -> int = lambda x: None if x else 1
+    h: (int) -> int? = lambda x: None
+    print(f(1), g(1), h(1), apply(lambda x: undefined_name))

@@ -1,0 +1,73 @@
+# Dotted patterns: a member that is missing, of another type, or behind a name that is no type.
+enum Color:
+    RED = 1
+
+enum Size:
+    S = 1
+
+union Shape:
+    case Circle(radius: int)
+    case Empty
+
+class Cfg:
+    const K: int = 1
+    const N: str = "a"
+
+    property get size(self) -> int:
+        return 1
+
+    @static
+    property get wide() -> int:
+        return 1
+
+def main() -> None:
+    c = Color.RED
+    n: int = 1
+    s: Shape = Shape.Empty()
+    e: Color | None = Color.RED
+    match c:
+        case Color.NOPE:
+            print(1)
+        case Size.S:
+            print(2)
+        case Color.RED.value:
+            print(3)
+        case _:
+            pass
+    match n:
+        case Color.NOPE:
+            print(1)
+        case Cfg.size:
+            print(1)
+        case Cfg.wide:
+            print(1)
+        case Cfg.N:
+            print(1)
+        case Cfg.nope:
+            print(1)
+        case Cfg.K.K:
+            print(1)
+        case Cfg.K.nope:
+            print(1)
+        case Nope.x:
+            print(1)
+        case n.x:
+            print(1)
+        case _:
+            pass
+    match s:
+        case Shape.Circle.radius:
+            print(1)
+        case Shape.Nope:
+            print(1)
+        case Shape.Empty:
+            print(1)
+        case _:
+            pass
+    match e:
+        case Color.RED:
+            print(1)
+        case Color.NOPE:
+            print(1)
+        case _:
+            pass

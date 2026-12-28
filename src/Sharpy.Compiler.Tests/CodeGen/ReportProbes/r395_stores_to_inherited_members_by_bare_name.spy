@@ -1,0 +1,46 @@
+# Stores in every form, by bare name, to methods, fields, constants and properties a class inherits or declares.
+from system import EventHandler
+
+
+class Base:
+    count: int = 0
+    const K: int = 1
+
+    @static
+    total: int = 0
+
+    property level: int = 1
+    event changed: EventHandler
+
+    def area(self) -> int:
+        return 1
+
+
+class C(Base):
+    own: int = 2
+
+    def mine(self) -> int:
+        return 1
+
+    def m(self) -> None:
+        area = 1
+        area += 1
+        area ??= undefined_a
+        print(area := 2)
+        area, mine = 1, 2
+        mine = 3
+        count = undefined_b
+        K = 1
+        total += 1
+        level ??= 1
+        own, count = 1, 2
+        changed = 5
+
+    @static
+    def s() -> None:
+        count = 1
+        area = 1
+
+
+def main() -> None:
+    C().m()

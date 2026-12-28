@@ -1,0 +1,44 @@
+# Class-level reads whose reader is a property of an interface or a half of a split one, of members that stand later, and of a field that no statement declares.
+spare: int = 1
+later: int = 2
+
+
+interface IShape:
+    property area: int
+    property width: int
+
+
+class Square(IShape):
+    property IShape.area: int = later
+    property get IShape.width: int = spare
+
+    @static
+    later: int = 3
+
+    @static
+    property get half: int
+
+    @static
+    property set half: int = spare
+
+    @static
+    spare: int = 4
+
+
+class Mixed:
+    property get level: int = 1
+
+    property set level(self, value: int):
+        self._level = value
+
+    copy: int = _level
+
+    @static
+    other: int = _level
+
+    def m(self, p: int = _level) -> int:
+        return _level
+
+
+def main() -> None:
+    print(Square.half)

@@ -1,0 +1,16 @@
+g: int? = Some(1)
+
+def f() -> None:
+    global g
+    if g is not None:
+        g = 5
+        print((g := 6))
+        g, h = 7, 1
+
+def k() -> None:
+    if g is not None:
+        g = 5
+        print(g)
+
+def main():
+    f()

@@ -1,0 +1,24 @@
+# Shift operators of user types whose count is a string, a small integer or an open type.
+class Line:
+    def __lshift__(self, o: str) -> int:
+        return 1
+
+    def __rshift__(self, o: int64) -> int:
+        return 1
+
+
+class Of[T]:
+    def __lshift__(self, o: T) -> int:
+        return 1
+
+    def __rshift__(self, o: int64) -> int:
+        return 1
+
+
+def main() -> None:
+    n: int64 = 2L
+    b: uint8 = 2
+    print(Line() << "a", Line() >> n, Line() >> 1)
+    print(Of[str]() << "a", Of[int64]() << n, Of[int]() >> n)
+    print(1 << 1, 1 << n, b << b)
+    print(Line() << 1, Line() >> "a", Of[int]() << "a")

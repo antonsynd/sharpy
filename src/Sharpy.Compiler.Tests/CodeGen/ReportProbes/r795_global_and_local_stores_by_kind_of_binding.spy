@@ -1,0 +1,96 @@
+from math import pi
+
+`f`: int = 1
+v: int | None = 3
+const K: int = 1
+let L = 4
+property P: int = 5
+
+def foo() -> int:
+    return 1
+
+def `esc`() -> int:
+    return 1
+
+class Cls:
+    pass
+
+struct Str:
+    a: int
+
+type Al = int
+
+def a1() -> None:
+    global f
+    f = 2
+
+def a2() -> None:
+    global `f`
+    f = 2
+    `f` = 3
+
+def a3() -> None:
+    global foo
+    foo = 2
+    print(foo())
+
+def a4() -> None:
+    global `esc`
+    print(esc())
+    print(`esc`())
+    esc = 3
+
+def a5() -> None:
+    global Cls, Str, Al, pi, K, L, P
+    Cls = 1
+    Str = 1
+    Al = 1
+    pi = 1
+    K = 1
+    L = 1
+    P = 1
+
+def a6() -> None:
+    v = 2
+    foo = 1
+    Cls = 1
+    pi = 2.0
+    K = 1
+    L = 1
+    P = 1
+    v += 1
+    v ??= 1
+    (v, foo) = (1, 2)
+    print(v := 3)
+
+def a7(q: int) -> None:
+    let ll = 1
+    w = 1
+    def inner() -> None:
+        q = 1
+        ll = 1
+        w = 2
+        w += 1
+        def deeper() -> None:
+            global v
+            def d3() -> None:
+                v = 1
+            w = 3
+    g = lambda z: (w := z)
+
+class T:
+    fa: int = (v := 2)
+    fk: int = (K := 2)
+    fl: int = (L := 2)
+    fp: int = (P := 2)
+    fo: int = (foo := 2)
+    fi: float = (pi := 2.0)
+    @static
+    fs: list[int] = [(v := i) for i in [1]]
+    property pr: int = (v := 4)
+    fz: (int) -> int = lambda z: (v := z)
+
+mm: int = (v := 9)
+
+def main():
+    print(1)

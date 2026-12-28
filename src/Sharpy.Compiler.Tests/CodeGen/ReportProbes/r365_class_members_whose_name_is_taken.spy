@@ -1,0 +1,33 @@
+# Unannotated members of a class whose name another member holds, and nested types declared twice.
+
+
+class C:
+    const A = 1
+    const A = 2
+
+    def b(self) -> int:
+        return 1
+
+    const b = 3
+
+    @static
+    d: auto = 4
+
+    @static
+    d: auto = undefined_a
+
+    class E:
+        const F = 5
+
+    class E:
+        const F = undefined_b
+
+    struct G:
+        x: int
+
+    enum G:
+        Y = 1
+
+
+def main() -> None:
+    print(C.A, C.b, C.d, C.E.F, C.G)

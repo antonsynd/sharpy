@@ -1,0 +1,38 @@
+# `x is Name` where the name is a type, a generic type, a nested one, a constant, an enum or its member; alone and at the head of a chain.
+class Outer:
+    LIMIT: int = 5
+
+    class Inner:
+        pass
+
+    class Of[T]:
+        pass
+
+    enum Tone:
+        LOW = "low"
+
+    enum Level:
+        LOW = 1
+
+
+enum Color:
+    RED = 1
+    BLUE = 2
+
+
+def make() -> Color:
+    return Color.RED
+
+
+def main() -> None:
+    c = Color.RED
+    d = Color.BLUE
+    t = Outer.Tone.LOW
+    print(c is Color, make() is Color, (c) is Outer, 1 is Outer)
+    print(c is Outer.Inner, make() is Outer.Inner, c is Outer.Of[int], c is Outer.LIMIT)
+    print(c is Color.RED, c is Color.GREEN, make() is Color.BLUE)
+    print(c is Color.RED is d, c is Outer.Inner is d, c is Color is d)
+    print(make() is Outer.Inner == d, c is Outer.Of[int] == d)
+    print(c is Color.GREEN == d, missing is Color.RED is d, c is Missing.Name == d)
+    print(t is Outer.Tone.LOW, t is Outer.Level.LOW, 1 is Outer.Level.LOW is t)
+    print(c is Outer.Inner is Outer.Inner)

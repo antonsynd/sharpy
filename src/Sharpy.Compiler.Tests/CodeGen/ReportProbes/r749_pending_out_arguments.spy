@@ -1,0 +1,9 @@
+# An `out auto` whose callee is not known: one report for each argument, from left to right.
+def g(x: out int) -> None:
+    x = 1
+
+
+def main() -> None:
+    nope(out x: auto, out let z)
+    g(out v: auto)
+    print(v)

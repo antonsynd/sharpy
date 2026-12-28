@@ -1,0 +1,27 @@
+# Operands of `and`, `or` and `not` that no truth test takes: left, right, both, and nested in one another.
+class Plain:
+    pass
+
+
+def nothing() -> None:
+    pass
+
+
+def main() -> None:
+    p = Plain()
+    t = (1, 2)
+    print(p and True)
+    print(True and p)
+    print(p and t)
+    print(p or True)
+    print(False or p)
+    print(p or t)
+    print(p and missing)
+    print(missing or p)
+    print(p and (t or p))
+    print((p or t) and not p)
+    print(not (p and t), not main)
+    q = [p and t, p or t]
+    r = (p and t) if p else (p or t)
+    f = lambda z: z and p or t
+    print(q, r, f(1), nothing() and p)

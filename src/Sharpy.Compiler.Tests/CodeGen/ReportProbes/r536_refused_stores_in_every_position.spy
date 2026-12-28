@@ -1,0 +1,46 @@
+# One value that does not fit in each position a value is stored: the words of each, and the steer of `and`, `or` and a yield.
+class Shape:
+    size: int = "a"
+    property width: int = "b"
+
+    def __add__(self, other: int) -> int:
+        return other
+
+
+def grow(x: int = "c", *, y: int = 1) -> int:
+    return "d"
+
+
+def numbers() -> Iterator[int]:
+    yield "e"
+    yield None
+
+
+def main() -> None:
+    a: int = "f"
+    a = "g"
+    s = Shape()
+    s.size = "h"
+    s.width = None
+    xs = [1]
+    xs[0] = "i"
+    d = {"a": 1}
+    d["a"] = "j"
+    d[1] = 2
+    grow("k", y="l")
+    grow(None, y=None)
+    f = lambda x=1: x
+    g: (int) -> int = lambda x: "m"
+    h: () -> str = lambda x=1: x
+    a += "n"
+    b: int? = None()
+    b ??= "o"
+    b = 5
+    c: int8? = None()
+    c ??= 300
+    print(s + "p", (a := "q"))
+    e: str = a or 1
+    i: str = a and "r"
+    j: int = a or "s" if a else "t"
+    k, a = 1, "u"
+    print(f, g, h, b, c, e, i, j, k)

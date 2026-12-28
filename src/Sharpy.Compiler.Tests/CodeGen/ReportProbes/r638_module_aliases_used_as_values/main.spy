@@ -1,0 +1,26 @@
+# Aliases of another module and of this one, read as values: of a missing type, an open generic, a function type, None, a
+# nested class, an alias; each as part of a tuple, a lambda, a conditional and an argument, and twice in one expression.
+import lib
+from lib import Gone, Fn, Num as N
+
+type Mine = lib.Gone
+type Own = Missing
+
+
+def g(a: object) -> int:
+    return 1
+
+
+def g(a: str, b: int) -> int:
+    return 2
+
+
+def main() -> None:
+    print((lib.Gone, lib.Fn, lib.Open, lib.Nothing), lib.Gone)
+    f = lambda: lib.Fn
+    print(f(), lib.Fn if lib.Gone else lib.Num, Gone, Fn, N, Mine, Own)
+    print(g(lib.Gone), g(lib.Fn, 1), g(Gone), g(N))
+    print(lib.Gone(), lib.Fn(1), lib.Num("a"), lib.Open(), lib.Inner().k, lib.Inner.k, lib.Chain(1), Own(), Own.nope)
+    a: lib.Fn = lambda x: x
+    b: lib.Gone = 1
+    print(a("x"), b, lib.Lone.nope)

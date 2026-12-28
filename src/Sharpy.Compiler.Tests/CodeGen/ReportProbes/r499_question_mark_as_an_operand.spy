@@ -1,0 +1,37 @@
+# The postfix `?` as part of another expression: an argument of overloads, a slot, an operand, a branch, an arm; refused there once.
+def read(s: str) -> int !ValueError:
+    return Ok(1)
+
+
+def find(s: str) -> int?:
+    return Some(1)
+
+
+def over(x: int) -> int:
+    return x
+
+
+def over(x: str) -> str:
+    return x
+
+
+def one(c: bool) -> int?:
+    print(over(read("a")?), over(find("a")?), over(1?))
+    print(read("a")? + "a", -read("a")?, read("a")? < read("b")? < find("a")?)
+    print(read("a")? and find("a")?, read("a")? |> over, 1 |> over(read("a")?))
+    x: str = find("a")?
+    y: int = read("a")? if c else find("a")?
+    n = 1
+    n += read("a")?
+    match read("a")?:
+        case 1 if read("b")?:
+            print(find("a")?)
+        case _:
+            print(f"{read('a')?}")
+    print([read("a")? for _ in [1]], x, y, n, read(1?)?, read(missing)?)
+    return Some(find(find("a")?)?)
+
+
+def main() -> None:
+    print(one(True))
+    print(find("a")?, read("a")?)

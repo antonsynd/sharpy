@@ -1,0 +1,36 @@
+# What a body reads of its type parameters' constraints: the test against None, and `maybe`.
+interface IGo:
+    def go(self) -> int: ...
+
+class A(IGo):
+    def go(self) -> int:
+        return 3
+
+class Box[T: IGo]:
+    x: T
+
+    def __init__(self, x: T):
+        self.x = x
+
+    def empty(self) -> bool:
+        kept: T = self.x
+        return kept is None
+
+    def swap[Q: IGo](self, q: Q) -> bool:
+        kept: Q = q
+        return kept is None or q is None
+
+def f[T: IGo](x: T) -> bool:
+    y: T = x
+    return y is None or x is None
+
+def first[T: class](x: T | None) -> T?:
+    y: T | None = x
+    return maybe y
+
+def main():
+    b = Box[A](A())
+    print(b.empty())
+    print(b.swap(A()))
+    print(f(A()))
+    print(first("a"))
