@@ -1891,8 +1891,6 @@ internal partial class TypeChecker
     {
         _logger.LogDebug($"Type checking module-level property: {propDef.Name}");
 
-        bool isSetter = propDef.Accessor == PropertyAccessor.Set;
-
         ResolveWriteAccessorReturnAnnotation(propDef);
 
         // The property's type comes from its declaring annotation — the auto-property's type, a
@@ -1974,10 +1972,6 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a function body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
-        using var enclosingBody = EnterFunctionBody(propDef.Body);
-
-        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
-        using var _ = _narrowingContext.EnterIsolatedScope();
 
         // Register accessor parameters in scope (the setter value parameter;
         // module-level properties have no self)
@@ -1989,40 +1983,42 @@ internal partial class TypeChecker
             SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
-        // Getter bodies must return the property type; setter bodies return nothing
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = isSetter ? SemanticType.Void : propertyType;
-
-        var previousMethodName = _currentMethodName;
-        var previousControlFlowDepth = _controlFlowDepth;
-        var previousIsGenerator = _currentFunctionIsGenerator;
-        var previousIsAsync = _currentFunctionIsAsync;
-        _currentMethodName = propDef.Name;
-        _controlFlowDepth = 0;
-        _currentFunctionIsGenerator = false;
-        _currentFunctionIsAsync = false;
-
-        var previousFlow = _narrowingFlow;
-        var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
-        _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-        DeclareN6Names(propDef.Body);
-
-        foreach (var stmt in propDef.Body)
-        {
-            CheckStatement(stmt);
-        }
-
-        _narrowingFlow = previousFlow;
-        _currentFacts = previousFacts;
-        _currentMethodName = previousMethodName;
-        _controlFlowDepth = previousControlFlowDepth;
-        _currentFunctionIsGenerator = previousIsGenerator;
-        _currentFunctionIsAsync = previousIsAsync;
-        _currentFunctionReturnType = previousFunctionReturnType;
+        // Of the write accessors only the setter's body returns nothing here; an init accessor's is checked against
+        // the property's type.
+        CheckPropertyBody(propDef.Body, propDef.Name,
+            propDef.Accessor == PropertyAccessor.Set ? SemanticType.Void : propertyType, isOverride: false);
 
         _symbolTable.ExitScope();
+    }
+
+    /// <summary>
+    /// Checks the body of a property accessor or an observer as a function of its own, in the scope the caller entered
+    /// and after its parameters are defined there (the narrowing flow looks names up in it). The caller says what the
+    /// body returns: a getter's the property's type, a setter's and an observer's nothing. An event accessor is not
+    /// checked through here: it sets the return type alone (<see cref="CheckEvent"/>).
+    /// </summary>
+    private void CheckPropertyBody(
+        ImmutableArray<Statement> body, string propertyName, SemanticType returnType, bool isOverride)
+    {
+        using var enclosingBody = EnterFunctionBody(body);
+
+        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
+        using var narrowings = _narrowingContext.EnterIsolatedScope();
+
+        using var returnTypeScope = ScopedValue.Push(ref _currentFunctionReturnType, returnType);
+        using var methodNameScope = ScopedValue.Push(ref _currentMethodName, propertyName);
+        using var overrideScope = ScopedValue.Push(ref _currentMethodIsOverride, isOverride);
+        using var dunderScope = ScopedValue.Push(ref _currentMethodIsDunder, false);
+        using var depthScope = ScopedValue.Push(ref _controlFlowDepth, 0);
+        using var asyncScope = ScopedValue.Push(ref _currentFunctionIsAsync, false);
+        using var generatorScope = ScopedValue.Push(ref _currentFunctionIsGenerator, false);
+        using var flowScope = ScopedValue.Push(ref _narrowingFlow, ComputeNarrowingFlow(body));
+        using var factsScope = ScopedValue.Push(ref _currentFacts, System.Array.Empty<Analysis.ControlFlow.NarrowingFact>());
+
+        DeclareN6Names(body);
+
+        foreach (var stmt in body)
+            CheckStatement(stmt);
     }
 
     /// <summary>
@@ -2038,10 +2034,6 @@ internal partial class TypeChecker
             return;
 
         _logger.LogDebug($"Type checking property: {_currentClass.Name}.{propDef.Name}");
-
-        // Setter and init accessor bodies return nothing; getters return the property type
-        bool isSetter = propDef.Accessor == PropertyAccessor.Set
-            || propDef.Accessor == PropertyAccessor.Init;
 
         ResolveWriteAccessorReturnAnnotation(propDef);
 
@@ -2092,10 +2084,6 @@ internal partial class TypeChecker
 
         // Function-style: type-check the accessor body like a method body
         _symbolTable.EnterScope($"property:{propDef.Name}:{propDef.Accessor}");
-        using var enclosingBody = EnterFunctionBody(propDef.Body);
-
-        // Isolate control-flow narrowing from the enclosing scope (see CheckFunction)
-        using var _ = _narrowingContext.EnterIsolatedScope();
 
         // Register accessor parameters in scope. 'self' (first parameter on
         // instance properties) is typed as the current class; static properties
@@ -2109,44 +2097,10 @@ internal partial class TypeChecker
             SemanticBinding.SetVariableType(paramSymbol, paramSymbol.Type);
         }
 
-        // Getter bodies must return the property type; setter bodies return nothing
-        var previousFunctionReturnType = _currentFunctionReturnType;
-        _currentFunctionReturnType = isSetter ? SemanticType.Void : propertyType;
-
-        var previousMethodName = _currentMethodName;
-        var previousControlFlowDepth = _controlFlowDepth;
-        var previousIsGenerator = _currentFunctionIsGenerator;
-        var previousIsAsync = _currentFunctionIsAsync;
-        var previousMethodIsOverride = _currentMethodIsOverride;
-        var previousMethodIsDunder = _currentMethodIsDunder;
-        _currentMethodName = propDef.Name;
-        _controlFlowDepth = 0;
-        _currentFunctionIsGenerator = false;
-        _currentFunctionIsAsync = false;
-        _currentMethodIsOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        _currentMethodIsDunder = false;
-
-        var previousFlow = _narrowingFlow;
-        var previousFacts = _currentFacts;
-        _narrowingFlow = ComputeNarrowingFlow(propDef.Body);
-        _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-        DeclareN6Names(propDef.Body);
-
-        foreach (var stmt in propDef.Body)
-        {
-            CheckStatement(stmt);
-        }
-
-        _narrowingFlow = previousFlow;
-        _currentFacts = previousFacts;
-        _currentMethodName = previousMethodName;
-        _controlFlowDepth = previousControlFlowDepth;
-        _currentFunctionIsGenerator = previousIsGenerator;
-        _currentFunctionIsAsync = previousIsAsync;
-        _currentMethodIsOverride = previousMethodIsOverride;
-        _currentMethodIsDunder = previousMethodIsDunder;
-        _currentFunctionReturnType = previousFunctionReturnType;
+        // A setter's and an init accessor's body return nothing, a getter's the property type
+        CheckPropertyBody(propDef.Body, propDef.Name,
+            propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init ? SemanticType.Void : propertyType,
+            isOverride: propDef.Decorators.Any(d => d.Name == DecoratorNames.Override));
 
         _symbolTable.ExitScope();
     }
@@ -2168,8 +2122,6 @@ internal partial class TypeChecker
         foreach (var observer in propDef.Observers)
         {
             _symbolTable.EnterScope($"observer:{propDef.Name}:{observer.Kind}");
-            using var enclosingBody = EnterFunctionBody(observer.Body);
-            using var isolatedNarrowing = _narrowingContext.EnterIsolatedScope();
 
             // Instance auto-properties expose `self`; static ones do not.
             if (!isStatic)
@@ -2207,42 +2159,7 @@ internal partial class TypeChecker
             _symbolTable.Define(paramSymbol);
             SemanticBinding.SetVariableType(paramSymbol, paramType);
 
-            var previousFunctionReturnType = _currentFunctionReturnType;
-            var previousMethodName = _currentMethodName;
-            var previousControlFlowDepth = _controlFlowDepth;
-            var previousIsGenerator = _currentFunctionIsGenerator;
-            var previousIsAsync = _currentFunctionIsAsync;
-            var previousMethodIsOverride = _currentMethodIsOverride;
-            var previousMethodIsDunder = _currentMethodIsDunder;
-            _currentFunctionReturnType = SemanticType.Void;
-            _currentMethodName = propDef.Name;
-            _controlFlowDepth = 0;
-            _currentFunctionIsGenerator = false;
-            _currentFunctionIsAsync = false;
-            _currentMethodIsOverride = false;
-            _currentMethodIsDunder = false;
-
-            var previousFlow = _narrowingFlow;
-            var previousFacts = _currentFacts;
-            _narrowingFlow = ComputeNarrowingFlow(observer.Body);
-            _currentFacts = System.Array.Empty<Analysis.ControlFlow.NarrowingFact>();
-
-            DeclareN6Names(observer.Body);
-
-            foreach (var stmt in observer.Body)
-            {
-                CheckStatement(stmt);
-            }
-
-            _narrowingFlow = previousFlow;
-            _currentFacts = previousFacts;
-            _currentFunctionReturnType = previousFunctionReturnType;
-            _currentMethodName = previousMethodName;
-            _controlFlowDepth = previousControlFlowDepth;
-            _currentFunctionIsGenerator = previousIsGenerator;
-            _currentFunctionIsAsync = previousIsAsync;
-            _currentMethodIsOverride = previousMethodIsOverride;
-            _currentMethodIsDunder = previousMethodIsDunder;
+            CheckPropertyBody(observer.Body, propDef.Name, SemanticType.Void, isOverride: false);
 
             _symbolTable.ExitScope();
         }
