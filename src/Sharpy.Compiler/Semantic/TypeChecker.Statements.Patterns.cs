@@ -1460,112 +1460,62 @@ internal partial class TypeChecker
     private TypeSymbol? _syntheticResultUnion;
 
     /// <summary>
-    /// Returns a synthetic union TypeSymbol for Optional[T] with cases Some(T) and None().
-    /// The type parameter T is substituted at pattern-check time via GetUnionCaseFieldTypes.
+    /// The synthetic union of <c>Optional[T]</c>, with cases Some(T) and None(). The type parameter
+    /// T is substituted at pattern-check time via GetUnionCaseFieldTypes.
     /// </summary>
     private TypeSymbol GetSyntheticOptionalUnion()
-    {
-        if (_syntheticOptionalUnion != null)
-            return _syntheticOptionalUnion;
-
-        var tParam = new TypeParameterType { Name = "T" };
-
-        var someCase = new TypeSymbol
-        {
-            Name = "Some",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "value", Kind = SymbolKind.Variable, Type = tParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var noneCase = new TypeSymbol
-        {
-            Name = "None",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>()
-        };
-
-        var optionalUnion = new TypeSymbol
-        {
-            Name = "Optional",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Union,
-            AccessLevel = AccessLevel.Public,
-            TypeParameters = new List<TypeParameterDef>
-            {
-                new() { Name = "T" }
-            },
-            UnionCases = new List<TypeSymbol> { someCase, noneCase }
-        };
-
-        someCase.BaseType = optionalUnion;
-        noneCase.BaseType = optionalUnion;
-
-        _syntheticOptionalUnion = optionalUnion;
-        return optionalUnion;
-    }
+        => _syntheticOptionalUnion ??= CreateSyntheticUnion("Optional", new[] { "T" },
+            CreateSyntheticCase("Some", ("value", "T")), CreateSyntheticCase("None"));
 
     /// <summary>
-    /// Returns a synthetic union TypeSymbol for Result[T, E] with cases Ok(T) and Err(E).
-    /// The type parameters T and E are substituted at pattern-check time via GetUnionCaseFieldTypes.
+    /// The synthetic union of <c>Result[T, E]</c>, with cases Ok(T) and Err(E). T and E are
+    /// substituted at pattern-check time via GetUnionCaseFieldTypes.
     /// </summary>
     private TypeSymbol GetSyntheticResultUnion()
+        => _syntheticResultUnion ??= CreateSyntheticUnion("Result", new[] { "T", "E" },
+            CreateSyntheticCase("Ok", ("value", "T")), CreateSyntheticCase("Err", ("error", "E")));
+
+    private static TypeSymbol CreateSyntheticUnion(string name, string[] typeParameters, params TypeSymbol[] cases)
     {
-        if (_syntheticResultUnion != null)
-            return _syntheticResultUnion;
-
-        var tParam = new TypeParameterType { Name = "T" };
-        var eParam = new TypeParameterType { Name = "E" };
-
-        var okCase = new TypeSymbol
+        var union = new TypeSymbol
         {
-            Name = "Ok",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "value", Kind = SymbolKind.Variable, Type = tParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var errCase = new TypeSymbol
-        {
-            Name = "Err",
-            Kind = SymbolKind.Type,
-            TypeKind = TypeKind.Class,
-            AccessLevel = AccessLevel.Public,
-            Fields = new List<VariableSymbol>
-            {
-                new() { Name = "error", Kind = SymbolKind.Variable, Type = eParam, AccessLevel = AccessLevel.Public }
-            }
-        };
-
-        var resultUnion = new TypeSymbol
-        {
-            Name = "Result",
+            Name = name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Union,
             AccessLevel = AccessLevel.Public,
-            TypeParameters = new List<TypeParameterDef>
-            {
-                new() { Name = "T" },
-                new() { Name = "E" }
-            },
-            UnionCases = new List<TypeSymbol> { okCase, errCase }
+            TypeParameters = typeParameters.Select(p => new TypeParameterDef { Name = p }).ToList(),
+            UnionCases = cases.ToList()
         };
 
-        okCase.BaseType = resultUnion;
-        errCase.BaseType = resultUnion;
+        foreach (var unionCase in cases)
+            unionCase.BaseType = union;
 
-        _syntheticResultUnion = resultUnion;
-        return resultUnion;
+        return union;
+    }
+
+    /// <summary>One case of a synthetic union; its only field, if any, has the type of a type parameter.</summary>
+    private static TypeSymbol CreateSyntheticCase(string name, (string Name, string TypeParameter)? field = null)
+    {
+        var unionCase = new TypeSymbol
+        {
+            Name = name,
+            Kind = SymbolKind.Type,
+            TypeKind = TypeKind.Class,
+            AccessLevel = AccessLevel.Public
+        };
+
+        if (field is var (fieldName, typeParameter))
+        {
+            unionCase.Fields.Add(new VariableSymbol
+            {
+                Name = fieldName,
+                Kind = SymbolKind.Variable,
+                Type = new TypeParameterType { Name = typeParameter },
+                AccessLevel = AccessLevel.Public
+            });
+        }
+
+        return unionCase;
     }
 
     /// <summary>
