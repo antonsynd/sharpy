@@ -434,7 +434,7 @@ internal partial class TypeChecker
             var effectiveValueType = valueType;
             if (assignment.Operator is not (AssignmentOperator.LeftShiftAssign or AssignmentOperator.RightShiftAssign))
             {
-                if (AugmentedBinaryOperator(assignment.Operator) is { } binaryOp)
+                if (TypeInferenceService.AssignmentOperatorToBinaryOperator(assignment.Operator) is { } binaryOp)
                 {
                     // Only the RIGHT operand can move: the left is the assignment target, which is
                     // never a constant expression (a const cannot be augment-assigned).
@@ -669,31 +669,6 @@ internal partial class TypeChecker
                 new OperatorLowering(OperatorLoweringKind.OptionalCoalesceBothOptional));
         }
     }
-
-    /// <summary>
-    /// The binary operator an augmented assignment desugars to, or null for the forms that have no
-    /// binary twin. Lets the augmented site reuse the binary site's constant pre-step
-    /// (<c>EffectiveOperandTypes</c>) so `u64 += 1` and `u32 += 1` decide a constant operand the
-    /// way `u64 + 1` does (plan-299c1b Decision 3).
-    /// </summary>
-    private static BinaryOperator? AugmentedBinaryOperator(AssignmentOperator op) => op switch
-    {
-        AssignmentOperator.PlusAssign => BinaryOperator.Add,
-        AssignmentOperator.MinusAssign => BinaryOperator.Subtract,
-        AssignmentOperator.StarAssign => BinaryOperator.Multiply,
-        AssignmentOperator.MatMulAssign => BinaryOperator.MatMul,
-        AssignmentOperator.SlashAssign => BinaryOperator.Divide,
-        AssignmentOperator.DoubleSlashAssign => BinaryOperator.FloorDivide,
-        AssignmentOperator.PercentAssign => BinaryOperator.Modulo,
-        AssignmentOperator.PowerAssign => BinaryOperator.Power,
-        AssignmentOperator.AndAssign => BinaryOperator.BitwiseAnd,
-        AssignmentOperator.OrAssign => BinaryOperator.BitwiseOr,
-        AssignmentOperator.XorAssign => BinaryOperator.BitwiseXor,
-        AssignmentOperator.LeftShiftAssign => BinaryOperator.LeftShift,
-        AssignmentOperator.RightShiftAssign => BinaryOperator.RightShift,
-        AssignmentOperator.NullCoalesceAssign => BinaryOperator.NullCoalesce,
-        _ => null,
-    };
 
     /// <summary>
     /// Validates the RHS of a classified collection-mutation augmented assignment against the

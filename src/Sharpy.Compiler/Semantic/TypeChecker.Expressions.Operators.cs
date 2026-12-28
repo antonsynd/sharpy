@@ -3043,24 +3043,10 @@ internal partial class TypeChecker
         _ => op.ToString()
     };
 
-    private static string GetAssignmentOperatorSymbol(AssignmentOperator op) => op switch
-    {
-        AssignmentOperator.PlusAssign => "+=",
-        AssignmentOperator.MinusAssign => "-=",
-        AssignmentOperator.StarAssign => "*=",
-        AssignmentOperator.SlashAssign => "/=",
-        AssignmentOperator.DoubleSlashAssign => "//=",
-        AssignmentOperator.PercentAssign => "%=",
-        AssignmentOperator.PowerAssign => "**=",
-        AssignmentOperator.AndAssign => "&=",
-        AssignmentOperator.OrAssign => "|=",
-        AssignmentOperator.XorAssign => "^=",
-        AssignmentOperator.LeftShiftAssign => "<<=",
-        AssignmentOperator.RightShiftAssign => ">>=",
-        AssignmentOperator.MatMulAssign => "@=",
-        AssignmentOperator.NullCoalesceAssign => "??=",
-        _ => op.ToString()
-    };
+    private static string GetAssignmentOperatorSymbol(AssignmentOperator op)
+        => TypeInferenceService.AssignmentOperatorToBinaryOperator(op) is { } binary
+            ? GetOperatorSymbol(binary) + "="
+            : op.ToString();
 
     private (SemanticType left, SemanticType right) EffectiveOperandTypes(
         BinaryOperator op, Expression left, SemanticType leftType,
