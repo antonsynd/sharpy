@@ -1558,7 +1558,7 @@ internal partial class TypeChecker
                 || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
                 || (node is WithStatement block && WithBindsName(block))
                 || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == _name))
-                || (node is WalrusExpression walrus && walrus.Target == _name);
+                || (node is WalrusExpression walrus && walrus.Target == _name && walrus.Value is Identifier);
 
         private bool WithBindsName(WithStatement block)
             => block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
