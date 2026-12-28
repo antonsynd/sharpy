@@ -1553,7 +1553,7 @@ internal partial class TypeChecker
         }
 
         private bool Rebinds(Node node)
-            => (node is Assignment assignment && TargetBindsName(assignment.Target, _name))
+            => (node is Assignment { Operator: AssignmentOperator.Assign } assignment && TargetBindsName(assignment.Target, _name))
                 || (node is VariableDeclaration declaration && declaration.Name == _name)
                 || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
                 || (node is WithStatement block && WithBindsName(block))
