@@ -597,9 +597,9 @@ First run: `claude/sxc-ci-22` (run 52234711429) with the recorder at b08e3ac12, 
 | W6-m1 | a parent field read through super() is reported at the super() node (span only) | shapes/name-enums-super/edited | diagnostics | 7 (full) | ci-22 |
 | W6-m2 | a wrong dict key gets another code | a/collections/dict_key_refuse_bool_1620 | diagnostics | 5 | ci-22 |
 | W6-m3 | super() in a regular method is reported at the member access (span only) | r217_property_called_like_a_method | diagnostics, _errorRecoveryNodes | 2 | ci-22 |
-| S2-G4.3 | the loop over a cached variadic function type has no exit | shapes/path-v5-call/edited | diagnostics, failures | 7 | ci-41 |
-| S2-G1.1 | the look-up of a field on the ancestor is gone | shapes/name-enums-field-nested/edited | diagnostics, CompilationUnit.Phase | 4 | ci-41 |
 | S2-G4.4 | the count of optional parameters may be negative: "2 to 1" | shapes/path-oneg-call/edited | diagnostics | 7 | ci-41 |
+| S2-G1.1 | the look-up of a field on the ancestor is gone | shapes/name-enums-field-nested/edited | diagnostics, CompilationUnit.Phase | 4 | ci-41 |
+| S2-G4.3 | the loop over a cached variadic function type has no exit | shapes/path-v5-call/edited | diagnostics, failures | 7 | ci-41 |
 
 ## Stack depth (D10)
 
@@ -726,6 +726,7 @@ Every place that allocates what its parent did not:
 | P2.6 | a predicate | only in a program with a refused declaration, where the base made a stack | read in the source, not measured |
 | P2.5 | lists of one leaf and iterators | per target in a function with an N6 declaration | no rise; -48 bytes for a nonlocal `for` target |
 | P7.1 | an enumerator of the facts | per value the slot does not directly admit | not above the noise |
+| P1.2, P2.8, P5.1, P6.3 | the text of a report, joined from parts | only in a refused program | read in the source, not measured |
 | P11.1 | small arrays | once per checker | read in the IL, not measured |
 | P10.2 | an array of one statement | per decorated statement in a `finally` or `defer` | not reached by the programs measured |
 
