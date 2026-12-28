@@ -84,14 +84,9 @@ internal partial class TypeChecker
     {
         if (memberAccess.Object is not MemberAccess qualifier
             || DenotedTypeSymbolOf(qualifier, objectType) is not ({ TypeKind: TypeKind.Enum } enumSymbol, _)
-            || enumSymbol.Fields.FirstOrDefault(f => f.Name == memberAccess.Member) is not { } member)
+            || enumSymbol.Fields.FirstOrDefault(f => f.Name == memberAccess.Member) is not { } member
+            || IsNestedUnderGeneric(enumSymbol))
             return;
-
-        for (var owner = enumSymbol.DeclaringType; owner != null; owner = owner.DeclaringType)
-        {
-            if (owner.IsGeneric)
-                return;
-        }
 
         _semanticInfo.SetMemberAccessResolution(memberAccess, enumSymbol, member);
     }
@@ -116,7 +111,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? BindStaticValueThroughType(MemberAccess memberAccess, SemanticType receiverType)
     {
-        if (memberAccess.Member.Length == 0 || memberAccess.IsNullConditional
+        if (memberAccess.IsNullConditional
             || DenotedTypeSymbolOf(memberAccess.Object, receiverType) is not var (typeSymbol, _)
             || typeSymbol.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
             return null;
@@ -139,9 +134,7 @@ internal partial class TypeChecker
         if (IsNestedUnderGeneric(typeSymbol) || IsNestedUnderGeneric(owner))
         {
             _semanticInfo.SetMemberAccessResolution(memberAccess, owner, field, chainSpelledReceiver: true);
-            var nestedFieldType = ClosedByReceiverChain(memberAccess.Object, GetVariableType(field));
-            _semanticInfo.SetExpressionType(memberAccess, nestedFieldType);
-            return nestedFieldType;
+            return ClosedByReceiverChain(memberAccess.Object, GetVariableType(field));
         }
 
         if (owner.IsGeneric && denoted == null)
@@ -155,9 +148,7 @@ internal partial class TypeChecker
         }
 
         _semanticInfo.SetMemberAccessResolution(memberAccess, owner, field);
-        var fieldType = SubstituteMemberForReceiver(typeSymbol, receiverArguments, owner, GetVariableType(field));
-        _semanticInfo.SetExpressionType(memberAccess, fieldType);
-        return fieldType;
+        return SubstituteMemberForReceiver(typeSymbol, receiverArguments, owner, GetVariableType(field));
     }
 
     /// <summary>
@@ -182,7 +173,7 @@ internal partial class TypeChecker
     /// </summary>
     private bool TryRefuseAbsentMemberThroughNestedType(MemberAccess memberAccess, SemanticType receiverType)
     {
-        if (receiverType is not UnknownType || memberAccess.Object is not MemberAccess || memberAccess.Member.Length == 0
+        if (receiverType is not UnknownType || memberAccess.Object is not MemberAccess
             || memberAccess.Member.StartsWith("__", StringComparison.Ordinal)
             || DenotedTypeSymbolOf(memberAccess.Object, receiverType) is not var (typeSymbol, typeName)
             || typeSymbol.TypeKind is not (TypeKind.Class or TypeKind.Struct)
@@ -191,9 +182,7 @@ internal partial class TypeChecker
                 || TypeBodyMembership.DescribeMemberOf(t, memberAccess.Member, reachableThroughSelf: false, isInherited: false) != null))
             return false;
 
-        AddError($"Type '{typeName}' has no member '{memberAccess.Member}'",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember, span: memberAccess.Span);
+        ReportAbsentMember(memberAccess, $"Type '{typeName}'", suggestion: null);
         MarkExpressionAsErrorRecovery(memberAccess,
             ErrorRecoveryReason.AlreadyReported("a member absent from a nested type's chain (SPY0203)"));
         return true;
@@ -324,9 +313,6 @@ internal partial class TypeChecker
     /// </summary>
     private bool TryRefuseInstanceMemberViaTypeName(MemberAccess memberAccess, SemanticType receiverType)
     {
-        if (memberAccess.Member.Length == 0)
-            return false;
-
         if (DenotedTypeSymbolOf(memberAccess.Object, receiverType) is not var (typeSymbol, typeName))
             return false;
 
