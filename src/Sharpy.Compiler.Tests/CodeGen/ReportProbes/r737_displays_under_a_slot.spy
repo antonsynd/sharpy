@@ -1,0 +1,28 @@
+# The slot of the enclosing store reaches the elements of every display and comprehension.
+class Base:
+    pass
+
+
+class Derived(Base):
+    pass
+
+
+def main() -> None:
+    s: set[float] = {x for x in [1, 2]}
+    print(len(s))
+    g: list[Derived] = [Derived()]
+    gs = [g]
+    ys: set[Base] = {*k for k in gs}
+    print(len(ys))
+    d: dict[str, int8?] = {"a": Some(1)}
+    print(len(d))
+    m: dict[str, object] = {"a": 1, "b": "x"}
+    print(len(m))
+    t: tuple[float, int8] = (1, 2)
+    print(t)
+    u = {i for i in range(3)}
+    i = "free again"
+    print(len(u), i)
+    w = {1, 2}
+    v = w | {3}
+    print(len(v))

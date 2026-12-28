@@ -1,0 +1,12 @@
+type A = int
+type B = A
+type L = list[int]
+type S = str
+type O = object
+type N = int?
+type F = (int) -> int
+class P:
+    v: int = 1
+type Q = P
+type BY = bytes
+type W = int32

@@ -1,0 +1,60 @@
+def opt() -> int?:
+    return Some(3)
+
+def main():
+    # payload route, three hosts, constant conversions
+    a: int8? = Some(1)
+    if a is not None:
+        a = 7
+        print(a)
+        print((a := 9))
+        a, b = 11, 2
+        print(a, b)
+    c: int8 | None = 1
+    if c is not None:
+        c = 7
+        print((c := 9))
+        c, d = 11, 2
+        print(c, d)
+    # not narrowed, nullable value type
+    e: float32 | None = None
+    print((e := 1.5))
+    e, f = 2.5, 1
+    print(e)
+    # reference wrapper
+    s: str? = Some("a")
+    if s is not None:
+        s = "b"
+        print((s := "c"))
+        s, t = "d", 1
+        print(s)
+    n: str | None = None
+    n = "x"
+    print(n)
+    # pass-through
+    h: int? = Some(1)
+    i: int? = Some(2)
+    if h is not None:
+        i = h
+        print(i)
+        print((i := h))
+        i, j = h, 1
+        print(i)
+    if h is not None and i is not None:
+        i = h
+        print(i)
+    k: int8 = 1
+    k = 3 if h is not None else 4
+    print(k, (k := 5))
+    k, m = 6, 1
+    print(k)
+    p: float32 = 0.5
+    p = 0.25
+    print((p := 1.25))
+    p, r = 0.75, 1
+    print(p)
+    q: decimal = 0.5m
+    q = 0.25
+    print((q := 1.25))
+    q, r = 0.75, 1
+    print(q)

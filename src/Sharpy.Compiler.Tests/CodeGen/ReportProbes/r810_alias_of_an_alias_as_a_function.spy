@@ -1,0 +1,6 @@
+type A = int
+type B = A
+def main():
+    print(list(map(A, ["1"])))
+    print(list(map(B, ["1"])))
+    print(B("3"))

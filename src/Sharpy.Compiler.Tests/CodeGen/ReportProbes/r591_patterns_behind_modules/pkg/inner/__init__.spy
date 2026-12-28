@@ -1,0 +1,2 @@
+class Mid:
+    const K: int = 1

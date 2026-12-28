@@ -1,0 +1,40 @@
+# `and` and `or` with an operand of no truth value in a tuple, a lambda, a branch, an arm, an argument of overloads, a condition and a narrowed read.
+class Plain:
+    n: int = 1
+
+
+def over(x: int) -> int:
+    return x
+
+
+def over(x: bool) -> int:
+    return 1
+
+
+def main() -> None:
+    p = Plain()
+    q: Plain | None = None
+    o: int? = Some(1)
+    print((p and True, False or p))
+    f = lambda: p or p
+    g = lambda x: x and p
+    print(f(), g(1))
+    print(p and p if p or p else p and True)
+    print(over(p and True), over(True or p), over(p))
+    print(q is not None and q.n > 0 and q, q is None or q.n > 0 or p)
+    print(q and q.n, q or q.n, o and o + 1)
+    if p and missing or p:
+        print(1)
+    while p or p.missing:
+        break
+    assert p and True, p or True
+    r = [p and x for x in [1, 2] if x or p]
+    match p.n:
+        case 1 if p and True:
+            print(p or True)
+        case _ if p or p:
+            print(2)
+    x: str = p and p
+    y: int = 1 or "a"
+    print(r, x, y, f"{p and p}")
+    print((n := p) and n, n or (m := p), m)

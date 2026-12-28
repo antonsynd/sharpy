@@ -1,0 +1,49 @@
+# A wrong mutation, match, store or loop whose operand is itself wrong inside a tuple, a lambda, a branch or an overload.
+class P:
+    v: int = 1
+    xs: list[int] = [1]
+
+def ov(a: int) -> list[int]:
+    return [a]
+
+def ov(a: str) -> list[str]:
+    return [a]
+def main() -> None:
+    p = P()
+    xs: list[int] = [1]
+    d: dict[str, int] = {}
+    s: set[int] = {1}
+    c: bool = True
+    q: int? = None()
+    xs += [n1 for i in xs]
+    xs += [n2] if c else ["a"]
+    xs += ov(n3)
+    xs += ov("a")
+    xs += ov(1.5)
+    xs *= n4 if c else 2
+    s |= {n5} if c else {"a"}
+    d |= [("a", n6)]
+    d |= {"a": n7}
+    p.v, a = (lambda: n8)(), 1
+    p.v, a = (1 if n9 else "a"), 2
+    a, b = (1, m1), [m2]
+    a, *b2 = 1, m3, (m4, 5)
+    q ??= Some(m5)
+    q ??= Some("a") if c else None()
+    p.xs = match 1:
+        case 1: m6
+        case _: ["a"]
+    x: (int) -> int = lambda y: y + m7
+    f = lambda y: ov(m8)
+    p.v += m9 if c else "a"
+    with ov(k1) as w, (k2, 1) as v:
+        print(w, v)
+    for z in ov(k3) if c else [k4]:
+        print(z)
+    match (k5, ov(1.5)):
+        case (1, [k6]) if ov(k7):
+            print(k6)
+        case _:
+            pass
+    assert ov(k8), (k9, "a" + 1)
+    raise ValueError(ov(j1))

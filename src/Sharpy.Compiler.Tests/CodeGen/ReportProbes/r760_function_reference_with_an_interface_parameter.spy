@@ -1,0 +1,13 @@
+interface Holder[T]:
+    def get(self) -> T: ...
+class StrHolder(Holder[str]):
+    def get(self) -> str:
+        return "a"
+def takes_holder(h: Holder[str]) -> int:
+    return 1
+def takes_unrelated(h: Holder[int]) -> int:
+    return 1
+def main() -> None:
+    f: (StrHolder) -> int = takes_holder
+    g: (StrHolder) -> int = takes_unrelated
+    print(f(StrHolder()))

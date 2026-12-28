@@ -1,0 +1,11 @@
+from lib import Box
+def main():
+    b = Box[int](3)
+    x = b[0]
+    y = b()
+    x + 1
+    u: str = b[0]
+    w: str = b()
+    for z in b:
+        t: str = z
+    print("a" in b)

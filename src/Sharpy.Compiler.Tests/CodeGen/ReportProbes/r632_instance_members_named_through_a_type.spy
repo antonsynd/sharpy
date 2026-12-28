@@ -1,0 +1,50 @@
+# Members refused through a type name, a nested type, a constructed type and the builtins module, each as part of a tuple, a
+# lambda, a conditional, a match arm and an argument of an overloaded call; two in one expression, one behind the other.
+import builtins
+
+
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    property p: int = 1
+
+    def m(self) -> int:
+        return 1
+
+    class In:
+        n: int = 1
+
+
+def g(a: int) -> int:
+    return a
+
+
+def g(a: str) -> int:
+    return 1
+
+
+class Host:
+    n: int = 1
+
+    class Sub:
+        k: int = 2
+
+
+def main() -> None:
+    print((Host.n, Host.Sub.k, Host.Sub.nope), Host.n + Host.Sub.k)
+    f = lambda: Host.n + Host.nope
+    print(f(), Host.n if Host.Sub.k > 0 else Host.Sub.nope)
+    print(g(Host.n), g(Host.Sub.nope), g(nope), Host.n.nope, Host.Sub.nope.nope)
+    print(Box[int].v, Box[int].m(), Box[int].p, Box[int].In.n, Box.v, Box.m(Host.n))
+    match Host.n:
+        case 1:
+            print(Host.n)
+        case _ if Host.Sub.k > 0:
+            print(Host.Sub.nope)
+        case _:
+            print(1)
+    print(builtins.None, (builtins.None, builtins.nope), g(builtins.None), builtins.None.x)
+    print(Host.m, Host().n.k, [Host.n for _ in range(1)], f"{Host.n}{Host.Sub.nope}")

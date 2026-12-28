@@ -1,0 +1,13 @@
+# Two overloads over Self, called through a type parameter that the interface constrains.
+interface IJoin:
+    def join(self, other: Self) -> Self: ...
+
+    def join(self, other: int) -> Self: ...
+
+
+def use[T: IJoin](a: T) -> T:
+    return a.join(a).join(1)
+
+
+def main() -> None:
+    print(1)

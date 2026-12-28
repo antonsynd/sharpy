@@ -1,0 +1,11 @@
+class K:
+    pass
+
+class Box[T]:
+    pass
+
+class B:
+    pass
+
+class C(Box[K]):
+    pass

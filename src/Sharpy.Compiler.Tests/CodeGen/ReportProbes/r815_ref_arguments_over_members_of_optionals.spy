@@ -1,0 +1,17 @@
+class Box:
+    _s: int = 1
+    property get size(self) -> int:
+        return self._s
+
+def f(x: ref int) -> None:
+    x = 1
+
+def h(b: Box | None, c: Box?, d: Box) -> None:
+    f(ref b?.size)
+    f(ref c?.size)
+    f(ref b.size)
+    f(ref c.size)
+    f(ref d.size)
+
+def main():
+    h(None, None(), Box())

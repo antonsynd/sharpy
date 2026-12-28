@@ -1,0 +1,41 @@
+# Starred targets: which value each one takes, before, after and below the star.
+class B:
+    v: int = 1
+    w: str | None = None
+
+def nothing() -> None:
+    pass
+
+def main() -> None:
+    b = B()
+    t: tuple[int, int, int, str] = (1, 2, 3, "x")
+    x: str | None = "a"
+    o: object = 0
+    rs: list[str] = ["a"]
+    a, *r, c = t
+    print(a.nope, r.nope, c.nope)
+    a, *r2, d = 1, 2, 3, "x"
+    print(d.nope)
+    a, *r3, (x, y) = 1, 2, 3, (None, "b")
+    print(x.nope, y.nope)
+    a, *r4, (p, q) = 1, 2, 3, (4, None)
+    print(p, q)
+    a, *r5, (p2, q2) = 1, 2, 3, 4
+    x, *r6 = None, 1, 2
+    e, *r7 = None, 1, 2
+    b.v, *r8 = None, 1
+    b.v, *r9 = nothing(), 1
+    o, *r10 = 1, "a"
+    print(o.nope)
+    a, *rs = 1, 2, 3
+    a, *r11, g = (1,)
+    a, *r12 = 1, 2, "x"
+    a, *r13 = 5
+    a, *r14 = [1]
+    *r15, *r16 = [1]
+    (a, *r17), h = (1, 2, "x"), nope
+    let i, *j = nope, nada
+    print(i, j)
+    a, b.v = 1
+    (a, h), k = (1, 2, 3), 4
+    (a, h), k = 5, 6

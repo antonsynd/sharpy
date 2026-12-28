@@ -1,0 +1,20 @@
+# The index of a sequence and the key of a dict, of a wrong type: bool with its own steer, an optional, a constant that does not
+# fit, a string, one that is itself wrong; read, stored to, augmented, in a tuple, a lambda and a conditional; two at once.
+def main() -> None:
+    xs = [1, 2]
+    d: dict[int8, str] = {1: "a"}
+    e: dict[str, int] = {"a": 1}
+    o: int? = Some(1)
+    s: str? = Some("a")
+    b = True
+    print(xs[b], "ab"[b], b"ab"[b], xs[o], xs["a"], xs[1.5], xs[nope])
+    print(d[b], d[o], d[300], d["a"], d[nope], e[s], e[1], e[None])
+    print((xs[b], xs["a"]), xs[xs["a"]], e[d["a"]], d[xs["a"]])
+    f = lambda: xs["a"] + e[1]
+    print(f(), xs["a"] if e[1] > 0 else xs[b], [xs["a"] for _ in xs])
+    xs["a"] = nope
+    e[1] = "x"
+    e[1] += 1
+    xs[b] += "s"
+    d[300] = "a"
+    xs["a"], e[1] = 1, 2

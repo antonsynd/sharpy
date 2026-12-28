@@ -1,0 +1,12 @@
+# Refused targets of 'as?' and 'as!', and 'maybe' over a value that cannot be None.
+
+
+def n1(x: int, s: str) -> None:
+    a = x as? int8?
+    b = s as! int
+    c = s as? int
+    d = s as? int | None
+    e = maybe x
+
+def main() -> None:
+    n1(5, "a")

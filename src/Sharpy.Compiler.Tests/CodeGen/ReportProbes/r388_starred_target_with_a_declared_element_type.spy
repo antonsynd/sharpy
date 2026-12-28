@@ -1,0 +1,13 @@
+# A starred target that was declared as a list: the rest of the tuple is judged against its element type, the unknown and the wrong ones too.
+
+
+def main() -> None:
+    rest: list[int] = []
+    a, *rest = 1, 2, "b"
+    c, *rest = 1, undefined_a, 3
+    d, *rest = 1, undefined_b, "c", 2.5
+    e, *fresh = 1, "d", 2, undefined_c
+    f, *rest = 1, None
+    for g, *rest in [(1, 2, "e")]:
+        print(g, rest)
+    print(a, c, d, e, f, rest, fresh)

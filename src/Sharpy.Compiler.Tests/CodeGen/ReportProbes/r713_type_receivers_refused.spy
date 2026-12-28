@@ -1,0 +1,27 @@
+# Members named through a type that are not there, are an instance's, or have another type.
+class G[T]:
+    @static
+    s: list[T] = []
+
+    class N:
+        @static
+        ul: list[T] = []
+        inst: int = 1
+
+class Outer:
+    enum C:
+        red = 1
+
+    class D:
+        @static
+        s: int = 5
+        inst: int = 1
+
+def main():
+    a: str = G[int].N.ul
+    b: str = G[int].s
+    print(Outer.D.sx)
+    print(Outer.D.inst)
+    print(G[int].N.ull)
+    print(G[int].N.inst)
+    print(Outer.C.rad)

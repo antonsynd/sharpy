@@ -1,0 +1,34 @@
+# Tuple targets that are constants, functions, fields of the class, module variables and too few or too many, in every position.
+const TOP: int = 1
+total: int = 0
+
+
+class Counter:
+    size: int = 0
+
+    def update(self) -> None:
+        size, other = 1, 2
+        (size := 3)
+        print(size, other)
+
+
+def main() -> None:
+    const LIMIT: int = 3
+
+    def helper() -> int:
+        return 1
+
+    LIMIT, a = 1, 2
+    helper, b = 1, 2
+    total, c = 1, 2
+    TOP, d = 1, 2
+    (e, (LIMIT, helper)) = (1, (2, 3))
+    f, g = 1, 2, 3
+    (h, (i, j)) = (1, (2, 3, 4))
+    for k, l in [(1, 2, 3)]:
+        print(k, l)
+    print([m for m, n in [(1, 2, 3)]], [o for o, p in [1]])
+    for LIMIT, q in [(1, 2)]:
+        print(LIMIT, q)
+    f, g = undefined_name, (1, undefined_too)
+    print(a, b, c, d, e, f, g, h, i, j)

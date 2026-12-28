@@ -1,0 +1,14 @@
+import lib
+
+def main():
+    print(list(map(lib.A, ["1"])))
+    print(list(map(lib.B, ["1"])))
+    a = lib.L
+    b = lib.O
+    c = lib.N
+    d = lib.F
+    e = lib.Q
+    f = lib.BY
+    g = lib.W
+    print(lib.Q().v)
+    print(lib.B("3"))

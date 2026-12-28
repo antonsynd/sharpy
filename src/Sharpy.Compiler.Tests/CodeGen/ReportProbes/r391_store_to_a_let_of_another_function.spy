@@ -1,0 +1,26 @@
+# Stores that cross to a 'let' binding of a function and of the module, in every form, and as arguments.
+let limit = 5
+
+
+def bump(x: out int) -> None:
+    x = 1
+
+
+def main() -> None:
+    let fixed = 1
+    let word: str | None = None
+
+    def inner() -> None:
+        fixed = 2
+        fixed += undefined_a
+        word ??= "a"
+        print(fixed := 3)
+        fixed, other = 4, 5
+        bump(out fixed)
+        limit = 6
+        limit += undefined_b
+        bump(out limit)
+
+    inner()
+    f = lambda: (fixed := 7)
+    print(fixed, word, f())

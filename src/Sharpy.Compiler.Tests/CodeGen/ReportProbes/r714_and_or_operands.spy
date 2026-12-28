@@ -1,0 +1,31 @@
+# 'and' and 'or' over operands that are unknown, cannot be tested, or narrow a name for the right side.
+
+
+def f() -> int:
+    return 1
+
+def nothing() -> None:
+    pass
+
+def take(x: int) -> bool:
+    return x > 0
+
+def main():
+    x: int | None = None
+    y: int? = None()
+    a = undefined_a and undefined_b
+    b = undefined_a or undefined_b
+    c = f or True
+    d = f and True
+    e = True or f
+    g = True and f
+    h = x is None or x + 1 > 0
+    i = x is not None and x + 1 > 0
+    j = x is None and x + 1 > 0
+    k = x is not None or x + 1 > 0
+    l = (y is not None and y > 1) or y > 2
+    m = f and f
+    n = nothing() or nothing()
+    o = (f or f) and (f and f)
+    p = not (x is None) and x + 1 > 0
+    q = (f if True else 1) or f

@@ -1,0 +1,60 @@
+# Expression statements that are refused as statements, or whose operand is wrong: alone, in a branch, a match arm, a lambda and a class body.
+import math
+
+
+class C:
+    x: int = 1
+
+    def m(self) -> None:
+        self.x
+        self.m
+        C
+        lambda: undefined_a
+
+
+def nothing() -> None:
+    pass
+
+
+def main() -> None:
+    lambda: 1
+    lambda x: x + undefined_b
+    lambda x: x
+    (lambda: undefined_c, 1)
+    math
+    math.nope
+    math.pi
+    nothing
+    nothing()
+    (nothing(), undefined_e)
+    nothing() if undefined_f else nothing()
+    [nothing()]
+    C
+    C()
+    C().m
+    C().nope
+    int
+    max
+    list
+    None
+    1
+    "a"
+    1 + "a"
+    ...
+    if True:
+        math
+        undefined_g
+        lambda y: undefined_h
+    match 1:
+        case 1:
+            lambda z: z
+            nothing() + 1
+        case _:
+            math + undefined_i
+    f = lambda: nothing() + undefined_j
+    not math
+    -nothing()
+    x = nothing()
+    y = math
+    z = lambda: math
+    print(math, nothing(), lambda: 1)

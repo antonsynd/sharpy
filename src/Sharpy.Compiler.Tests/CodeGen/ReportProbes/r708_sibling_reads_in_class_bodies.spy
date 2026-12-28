@@ -1,0 +1,62 @@
+from dataclasses import dataclass
+from system import ObsoleteAttribute
+
+class C:
+    v: int = 1
+    @static
+    s: int = 2
+    const K: int = 3
+    a: int = v
+    property p: int = v
+    @static
+    q: int = v
+    const L: int = v
+    @static
+    property sp: int = v
+    property ps: int = s
+
+    def go(self) -> int:
+        return 1
+
+    e: int = go()
+    @[Obsolete("x" + str(v))]
+    def m(self, x: int = v, y: int = s, z: int = K) -> int:
+        return x
+    @[Obsolete(v)]
+    def m2(self) -> int:
+        return 1
+
+struct S:
+    v: int = 1
+    w: int = v
+    @static
+    s: int = 2
+    z: int = s
+
+@dataclass
+class D:
+    v: int = 1
+    w: int = v
+
+class Base:
+    @static
+    bs: int = 1
+    bi: int = 2
+
+class Child(Base):
+    x: int = bs
+    y: int = bi
+    f: (int) -> int = lambda t: t + x
+    l: list[int] = [i + x for i in [1, 2]]
+
+    def r(self) -> int:
+        return x + bi
+
+class Outer:
+    @static
+    o: int = 1
+    class Inner:
+        i: int = o
+
+def main():
+    print(1)

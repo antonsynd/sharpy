@@ -1,0 +1,56 @@
+# Two faults in one pattern: which of them reports, and in which order.
+class P:
+    x: int = 1
+    y: str = "a"
+
+def main() -> None:
+    t: tuple[int, tuple[str, list[int]]] = (1, ("a", [1]))
+    p = P()
+    n: int = 1
+    s: str = "a"
+    match t:
+        case ("a", (1, ["x", *r])):
+            print(r)
+        case (a, (b, c)) if a > "x":
+            print(b.nope, c.nope)
+        case (a, b, c) | (1, _):
+            print(1)
+        case (> "a", _):
+            print(1)
+        case (P(), (int(), str())):
+            print(1)
+        case (1, (_, [P(x="a", z=1), *_])):
+            print(1)
+        case ("a" | 1.5 | None, _):
+            print(1)
+        case ((1 if nope) | 2, _) if nada:
+            print(1)
+    match s:
+        case > 1:
+            print(1)
+        case < nope:
+            print(1)
+        case [a]:
+            print(a)
+        case int() and [1] and "a":
+            print(1)
+    match n:
+        case > "a":
+            print(1)
+        case -1 | "a" | nope2:
+            print(1)
+        case str() as k:
+            print(k.nope)
+        case (str() as k if k > 1):
+            print(k)
+        case Nope() | Nada():
+            print(1)
+        case int[str]():
+            print(1)
+    match p:
+        case P(x="a", y=1):
+            print(1)
+        case P(nope=1, x=v, nada=w) as q:
+            print(v.nope, w, q.nope)
+        case P(1, 2, 3):
+            print(1)

@@ -1,0 +1,12 @@
+# `+=` and `*=` on a LiteralString: literal values stay in, others are refused at the store.
+def main() -> None:
+    s: LiteralString = "a"
+    t: str = "b"
+    s += "c"
+    s += t
+    s *= 2
+    s += 1
+    s -= "a"
+    t += s
+    t += "d"
+    print(s)

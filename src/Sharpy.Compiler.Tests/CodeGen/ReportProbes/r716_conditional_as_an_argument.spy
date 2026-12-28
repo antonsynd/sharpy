@@ -1,0 +1,18 @@
+# Lambdas in the branches of a conditional argument, by position and by name, and a tested conditional.
+
+
+class V:
+    def __add__(self, o: int) -> int:
+        return 1
+def ap(f: (int) -> str, n: int) -> str:
+    return f(n)
+def main() -> None:
+    a = True
+    print(ap(lambda x: x if a else "s", 1))
+    print(ap(f=(lambda x: x) if a else (lambda x: x), n=1))
+    print(ap((lambda x: x) if a else (lambda x: x), 1))
+    print(ap((lambda x: x) if a else None, 1))
+    q: str | None = (w := None) if a else "a"
+    if ("a" if a else 0) if a else 1:
+        pass
+    b: object = V() if a else 3

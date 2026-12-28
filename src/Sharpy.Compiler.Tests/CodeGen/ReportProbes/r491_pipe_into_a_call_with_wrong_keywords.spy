@@ -1,0 +1,24 @@
+# `x |> f(...)` with a keyword that is unknown, given twice, or of another type; and two of them in one call.
+def two(x: int, y: int) -> int:
+    return x + y
+
+
+def ranged(x: int, y: int = 1, z: str = "") -> int:
+    return x
+
+
+def spread(x: int, *xs: int, k: int = 0) -> int:
+    return x
+
+
+def main() -> None:
+    print(1 |> two(w=1))
+    print(1 |> two(x=2))
+    print(1 |> two(y="a"))
+    print("a" |> two(y="b"))
+    print(1 |> ranged(z=1, y="b"))
+    print(1 |> ranged(2, y=3))
+    print(1 |> ranged(q=1, x=2))
+    print(1 |> spread(2, "a", k="b"))
+    print("a" |> spread("b", "c", w=1))
+    print(1 |> ranged(2, z=missing))

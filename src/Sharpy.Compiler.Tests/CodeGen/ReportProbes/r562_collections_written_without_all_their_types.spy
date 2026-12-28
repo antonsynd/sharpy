@@ -1,0 +1,17 @@
+# Collection mutations on slots whose annotation leaves type arguments out.
+def main() -> None:
+    xs: list = [1]
+    d: dict = {1: 2}
+    e: dict[int] = {1: 2}
+    s: set = {1}
+    t: set[int] = {1}
+    xs += 5
+    xs += ["a"]
+    d |= 5
+    e |= 5
+    e |= [(1, 2)]
+    s |= 5
+    t |= s
+    t |= frozenset()
+    t |= set()
+    print(xs, d, e, s, t)

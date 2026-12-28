@@ -1,0 +1,9 @@
+@dataclass
+class P:
+    x = 1
+    y: int = 2
+    z: int
+    w: auto = 3
+
+def main():
+    print(1)

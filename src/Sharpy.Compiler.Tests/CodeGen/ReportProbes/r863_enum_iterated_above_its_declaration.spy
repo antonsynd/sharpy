@@ -1,0 +1,10 @@
+xs = [c for c in sum]
+for d in sum:
+    print(d)
+
+enum sum:
+    A = 1
+    B = 2
+
+def main():
+    print(1)

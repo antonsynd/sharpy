@@ -1,0 +1,43 @@
+# `x |> f` under `global f` where a nearer function of that name lies between: the walk finds the function, the read the module's variable.
+f: int = 5
+g: int = 6
+h: int = 7
+k: int = 8
+m: str = "a"
+
+
+def outer() -> None:
+    def f() -> int:
+        return 1
+
+    def g(x: str) -> int:
+        return 1
+
+    def h(x: int, y: int) -> int:
+        return 1
+
+    def k(x: int) -> str:
+        return "a"
+
+    def m(x: int = 1) -> int:
+        return 1
+
+    def inner() -> None:
+        global f, g, h, k, m
+        print(1 |> f)
+        print(1 |> g)
+        print("a" |> h)
+        print(1 |> h)
+        print(1 |> k)
+        print(1 |> m)
+        print(1 |> k |> g)
+        print(1 |> k())
+        print(1 |> (g, k))
+        n: int | None = None
+        print((n or 3) |> g)
+
+    inner()
+
+
+def main() -> None:
+    outer()

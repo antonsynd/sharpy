@@ -1,0 +1,29 @@
+# Escaped names bound by stores, loops, captures and handlers, and the plain spelling read beside them.
+class CM:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        pass
+
+def main() -> None:
+    t: tuple[int, str] = (1, "a")
+    `int`, y = t
+    print(int("1"), `int`.nope, y.nope)
+    `len` = 5
+    print(len("a"), `len`.nope)
+    `str`: int = 5
+    print(str(1), `str`.nope)
+    let `float` = 1
+    print(float("1"), `float`.nope)
+    for `max` in [1]:
+        print(max(1, 2), `max`.nope)
+    print([min(1, x) for `min` in [1]], [`min`.nope for `min` in [1]])
+    with CM() as `abs`:
+        print(abs(1), `abs`.nope)
+    match t:
+        case (`sum`, b):
+            print(sum([1]), `sum`.nope)
+    match 1:
+        case int() as `all`:
+            print(all([True]), `all`.nope)

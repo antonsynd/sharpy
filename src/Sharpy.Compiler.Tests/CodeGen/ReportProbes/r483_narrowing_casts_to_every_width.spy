@@ -1,0 +1,10 @@
+# `as!` and `as?` between every integer width and a float, and to a target that is itself optional or nullable.
+def main() -> None:
+    n = 5
+    l: int64 = 5L
+    u: uint64 = 5UL
+    f = 5.5
+    print(n as! uint64, l as! uint64, f as! uint64, u as! uint32)
+    print(n as? uint64, f as? uint64, u as? int64, u as! int8)
+    print(l as! int16, l as! uint16, l as! uint8, l as! int32, f as! int64)
+    print(try f as! uint64, try l as! int32, try n as! int64)

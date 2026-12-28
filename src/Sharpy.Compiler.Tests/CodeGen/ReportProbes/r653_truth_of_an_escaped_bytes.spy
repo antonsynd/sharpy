@@ -1,0 +1,17 @@
+# The truth test of classes the program declares under the escaped name bytes: a generic one without a length, in a file that
+# also tests the builtin.
+class `bytes`[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+
+def main() -> None:
+    b = `bytes`[int](1)
+    if b:
+        print(1)
+    print(1 if b else 2, not b)
+    c = b"x"
+    if c:
+        print(3)

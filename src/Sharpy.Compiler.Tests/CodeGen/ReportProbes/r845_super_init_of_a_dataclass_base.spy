@@ -1,0 +1,18 @@
+@dataclass
+class P:
+    x: int
+
+class Q(P):
+    def __init__(self):
+        super().__init__(3)
+
+class R(P):
+    def __init__(self):
+        super().__init__("a")
+
+class Z(P):
+    def __init__(self):
+        super().__init__(1, 2)
+
+def main():
+    print(Q().x)
