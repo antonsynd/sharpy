@@ -55,7 +55,7 @@ internal enum DeclarationSlot
 ///
 /// <para><b>Why a validator, and why it is safe after the TypeChecker.</b> The pipeline runs after the
 /// checker's walk. The checker DECLINES a type definition that owns no symbol without reporting
-/// (<c>TypeChecker.SkipUndeclaredTypeDefinition</c>), and an import outside the module body binds
+/// (<c>TypeChecker.LookupTypeDefinitionSymbol</c>), and an import outside the module body binds
 /// nothing, so the refusal here is the only diagnostic on the statement; a use of the unbound import
 /// keeps the checker's own SPY0200 (plan D6). Codegen is skipped on any semantic error, so a refused
 /// program never reaches the emitter's SPY0510 arms.</para>

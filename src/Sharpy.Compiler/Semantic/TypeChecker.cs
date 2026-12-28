@@ -1129,7 +1129,7 @@ internal partial class TypeChecker
                 // Checking it here put a second verdict beside the refusal (CheckModuleProperty's SPY0232
                 // "Module-level properties cannot have a 'self' parameter" for an accessor in a def) or
                 // silently accepted a member the program then dropped (CheckClassProperty on a property in
-                // a method body). The same rationale as SkipUndeclaredTypeDefinition; codegen is skipped on
+                // a method body). The same rationale as LookupTypeDefinitionSymbol's; codegen is skipped on
                 // the refusal, and the emitter's PropertyDef no-emit / EventDef SPY0510 arms stay backstops.
                 break;
 
