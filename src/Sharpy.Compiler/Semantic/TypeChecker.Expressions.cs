@@ -531,45 +531,30 @@ internal partial class TypeChecker
     /// </summary>
     private void RefuseUnresolvedAutoOutBindings(FunctionCall call)
     {
-        foreach (var modArg in PendingAutoOutModifiedArguments(call))
-        {
-            AddError(
-                (modArg.IsLet
-                    ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
-                    : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
-                + ": the callee has no resolved signature",
-                modArg.Argument.LineStart, modArg.Argument.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember, span: modArg.Span);
-            MarkExpressionAsErrorRecovery(modArg.Argument,
-                ErrorRecoveryReason.AlreadyReported("'auto' could not be inferred — reported just above (#1675)"));
-        }
+        foreach (var arg in call.Arguments)
+            RefuseUnresolvedAutoOutBinding(arg);
+        foreach (var kwarg in call.KeywordArguments)
+            RefuseUnresolvedAutoOutBinding(kwarg.Value);
     }
 
-    /// <summary>
-    /// Every inline <c>out x: auto</c>/<c>ref x: auto</c> argument of <paramref name="call"/> —
-    /// positional or keyword — whose bound symbol never received a real type. Two argument shapes,
-    /// one predicate, so <see cref="RefuseUnresolvedAutoOutBindings"/> cannot miss the keyword form
-    /// a CLR call's named `out` parameter can be written with.
-    /// </summary>
-    private IEnumerable<ModifiedArgument> PendingAutoOutModifiedArguments(FunctionCall call)
+    /// <summary>Refuses one argument of <see cref="RefuseUnresolvedAutoOutBindings"/>; a no-op for any other shape.</summary>
+    private void RefuseUnresolvedAutoOutBinding(Expression argument)
     {
-        foreach (var arg in call.Arguments)
+        if (argument is not ModifiedArgument { InlineName: not null } modArg
+            || _semanticInfo.GetInlineOutSymbol(modArg) is not { Type: UnknownType })
         {
-            if (arg is ModifiedArgument { InlineName: not null } modArg
-                && _semanticInfo.GetInlineOutSymbol(modArg) is { Type: UnknownType })
-            {
-                yield return modArg;
-            }
+            return;
         }
 
-        foreach (var kwarg in call.KeywordArguments)
-        {
-            if (kwarg.Value is ModifiedArgument { InlineName: not null } modArg
-                && _semanticInfo.GetInlineOutSymbol(modArg) is { Type: UnknownType })
-            {
-                yield return modArg;
-            }
-        }
+        AddError(
+            (modArg.IsLet
+                ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
+                : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
+            + ": the callee has no resolved signature",
+            modArg.Argument.LineStart, modArg.Argument.ColumnStart,
+            code: DiagnosticCodes.Semantic.UndefinedMember, span: modArg.Span);
+        MarkExpressionAsErrorRecovery(modArg.Argument,
+            ErrorRecoveryReason.AlreadyReported("'auto' could not be inferred — reported just above (#1675)"));
     }
 
     private SemanticType CheckAwaitExpression(AwaitExpression awaitExpr)
