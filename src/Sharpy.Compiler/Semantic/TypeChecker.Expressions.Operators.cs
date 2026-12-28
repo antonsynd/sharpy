@@ -19,14 +19,9 @@ internal partial class TypeChecker
             return CheckPipeForward(binOp);
         }
 
-        if (binOp.Operator == BinaryOperator.And)
+        if (binOp.Operator is BinaryOperator.And or BinaryOperator.Or)
         {
-            return CheckBooleanAndOp(binOp);
-        }
-
-        if (binOp.Operator == BinaryOperator.Or)
-        {
-            return CheckBooleanOrOp(binOp);
+            return CheckBooleanOp(binOp);
         }
 
         // #1750 (R-U), #1777: for in/not in the container (right) is checked FIRST so its
@@ -237,9 +232,7 @@ internal partial class TypeChecker
                         + "; bind it first ('x: T? = None()')";
                 AddError(
                     $"Type '{receiver.GetDisplayName()}' does not support operator '{symbol}' with operand 'None()' — {steer}",
-                    reportAt.LineStart, reportAt.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidBinaryOperation,
-                    span: reportAt.Span);
+                    reportAt, code: DiagnosticCodes.Semantic.InvalidBinaryOperation);
                 return (SemanticType.Unknown, null);
             }
             return CheckOperandInSlot(receiver, right, SlotOf(optional[0]), dunder, symbol, reportAt);
@@ -542,7 +535,7 @@ internal partial class TypeChecker
     /// made the constant form refuse (SPY0220) a program whose variable form runs. For a signed
     /// pair the <c>int</c> → <c>long</c> ladder still widens by value, exactly as it does for
     /// <c>2 ** 62</c>; the trailing <c>ulong</c> rung keeps a ulong-operand fold whose value
-    /// exceeds <c>long</c> (<c>2 ** 63UL</c>) accepted.</para>
+    /// exceeds <c>long</c> (<c>(-3) ** 40UL</c>) accepted.</para>
     /// </summary>
     private SemanticType? TryFoldIntegerPower(
         BinaryOp binOp, SemanticType leftType, SemanticType rightType)
@@ -558,10 +551,7 @@ internal partial class TypeChecker
         // A constant exponent larger than int.MaxValue can never produce a fixed-width result
         // (and BigInteger.Pow takes an int exponent), so treat it as overflow.
         if (exponent > int.MaxValue)
-        {
-            ReportIntegerPowerOverflow(binOp);
-            return SemanticType.Unknown;
-        }
+            return ReportIntegerPowerOverflow(binOp);
 
         var result = System.Numerics.BigInteger.Pow(baseValue, (int)exponent);
 
@@ -571,29 +561,22 @@ internal partial class TypeChecker
         // IntegerConstantEvaluator, so they cannot diverge.
         //
         // A ulong-classified pair folds at its own width: `4UL ** 2` is uint64, not int32.
-        if (IntegerPowerRules.Classify(leftType, rightType)?.ResultType == SemanticType.ULong)
+        if (IntegerPowerRules.Classify(leftType, rightType)?.ResultType != SemanticType.ULong)
         {
-            if (result >= 0 && result <= ulong.MaxValue)
-                return SemanticType.ULong;
+            if (result >= int.MinValue && result <= int.MaxValue)
+                return SemanticType.Int;
 
-            ReportIntegerPowerOverflow(binOp);
-            return SemanticType.Unknown;
+            if (result >= long.MinValue && result <= long.MaxValue)
+                return SemanticType.Long;
         }
 
-        if (result >= int.MinValue && result <= int.MaxValue)
-            return SemanticType.Int;
-
-        if (result >= long.MinValue && result <= long.MaxValue)
-            return SemanticType.Long;
-
-        // A ulong-typed operand widens a signed-classified fold past long (#1700) — the exponent
-        // side of `2 ** 63UL`, whose value is a legal ulong literal.
+        // A ulong-typed operand widens a signed-classified fold past long too (#1700): `(-3) ** 40UL`,
+        // whose value is a legal ulong literal.
         if ((leftType == SemanticType.ULong || rightType == SemanticType.ULong)
             && result >= 0 && result <= ulong.MaxValue)
             return SemanticType.ULong;
 
-        ReportIntegerPowerOverflow(binOp);
-        return SemanticType.Unknown;
+        return ReportIntegerPowerOverflow(binOp);
     }
 
     /// <summary>
@@ -645,35 +628,19 @@ internal partial class TypeChecker
             $"Shift count {count} is negative. Python raises ValueError; .NET masks the count to the "
             + $"operand's width, so '{op} {count}' would compute a different value silently. "
             + $"Use the opposite operator with a positive count.",
-            binOp.Right.LineStart,
-            binOp.Right.ColumnStart,
-            code: DiagnosticCodes.Semantic.NegativeConstantShiftCount,
-            span: binOp.Right.Span);
+            binOp.Right, code: DiagnosticCodes.Semantic.NegativeConstantShiftCount);
     }
 
     private void CheckConstantIntegerOverflow(BinaryOp binOp, SemanticType resultType)
     {
         // With literal typing correct (#1314, #1320), the expression's result type IS the
         // width the emitter will use — no workaround scan needed.
-        System.Numerics.BigInteger min;
-        System.Numerics.BigInteger max;
-        string widthName;
-        if (resultType == SemanticType.Long)
-        {
-            min = long.MinValue;
-            max = long.MaxValue;
-            widthName = "long";
-        }
-        else if (resultType == SemanticType.Int)
-        {
-            min = int.MinValue;
-            max = int.MaxValue;
-            widthName = "int";
-        }
-        else
-        {
+        if (resultType != SemanticType.Int && resultType != SemanticType.Long)
             return;
-        }
+
+        var isLong = resultType == SemanticType.Long;
+        System.Numerics.BigInteger min = isLong ? long.MinValue : int.MinValue;
+        System.Numerics.BigInteger max = isLong ? long.MaxValue : int.MaxValue;
 
         if (!IntegerConstantEvaluator.TryGetConstantInteger(binOp, out var value))
             return;
@@ -689,16 +656,13 @@ internal partial class TypeChecker
 
         AddError(
             $"Constant expression evaluates to {value}, which does not fit " +
-            $"'{widthName}'; Sharpy integers are fixed-width. " +
-            (widthName == "long"
+            $"'{(isLong ? "long" : "int")}'; Sharpy integers are fixed-width. " +
+            (isLong
                 ? "This expression is already computed as 'long' and the value exceeds 64 bits, " +
                   "so restructure the computation."
                 : "Annotate an operand as 'long' (e.g. '3794L * 1973 * 948') so the whole " +
                   "expression is computed as 'long', or restructure the computation."),
-            binOp.LineStart,
-            binOp.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstantIntegerOverflow,
-            span: binOp.Span);
+            binOp, code: DiagnosticCodes.Semantic.ConstantIntegerOverflow);
     }
 
     /// <summary>
@@ -709,10 +673,7 @@ internal partial class TypeChecker
     private static bool OverflowedOperandAlreadyReported(
         Expression operand, System.Numerics.BigInteger min, System.Numerics.BigInteger max)
     {
-        while (operand is Parenthesized paren)
-            operand = paren.Expression;
-
-        return operand is BinaryOp
+        return UnwrapParenthesized(operand) is BinaryOp
         {
             Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply
         }
@@ -720,92 +681,58 @@ internal partial class TypeChecker
             && (value < min || value > max);
     }
 
-    private void ReportIntegerPowerOverflow(BinaryOp binOp)
+    /// <summary>SPY0328; the fold's type is then <see cref="SemanticType.Unknown"/>.</summary>
+    private SemanticType ReportIntegerPowerOverflow(BinaryOp binOp)
     {
         AddError(
             "Result of integer exponentiation does not fit a 64-bit integer; Sharpy integers " +
             "are fixed-width. Use a floating-point base (e.g. '10.0 ** 50') or restructure the computation.",
-            binOp.LineStart,
-            binOp.ColumnStart,
-            code: DiagnosticCodes.Semantic.IntegerPowerOverflow,
-            span: binOp.Span);
+            binOp, code: DiagnosticCodes.Semantic.IntegerPowerOverflow);
+        return SemanticType.Unknown;
     }
 
     // Constant integer literal evaluation moved to the shared, pure IntegerConstantEvaluator so the
     // lowering pass can re-derive the folded value into an IrConstant without duplicating parsing
     // logic (E2 #1056).
 
-    private SemanticType CheckBooleanAndOp(BinaryOp andOp)
+    /// <summary>
+    /// <c>and</c> / <c>or</c>. The right operand is evaluated only when the left one did not decide the
+    /// result (truthy under <c>and</c>, falsy under <c>or</c>), so the left's narrowings for that outcome
+    /// hold inside it (#1080: in <c>x is None or use(x + 1)</c> the right side sees x non-None). They do
+    /// not leak past the operand.
+    /// </summary>
+    private SemanticType CheckBooleanOp(BinaryOp binOp)
     {
-        var (leftTruthTestable, leftType) = CheckTruthinessTest(andOp.Left);
+        void Refuse(Expression operand, SemanticType type)
+            => ReportNotTruthTestable(operand, type,
+                $"Operand of '{GetOperatorSymbol(binOp.Operator)}' must be truth-testable");
+
+        var (leftTruthTestable, leftType) = CheckTruthinessTest(binOp.Left);
 
         if (leftType is UnknownType)
         {
-            CheckExpression(andOp.Right);
+            CheckExpression(binOp.Right);
             return SemanticType.Unknown;
         }
 
         if (!leftTruthTestable)
-        {
-            ReportNotTruthTestable(andOp.Left, leftType, "Operand of 'and' must be truth-testable");
-        }
+            Refuse(binOp.Left, leftType);
 
-        var leftNarrowed = ExtractNarrowedTypes(andOp.Left, true);
+        var leftNarrowed = ExtractNarrowedTypes(binOp.Left, isPositiveBranch: binOp.Operator == BinaryOperator.And);
 
         bool rightTruthTestable;
         SemanticType rightType;
         using (_narrowingContext.EnterScope())
         {
             _narrowingContext.ApplyNarrowings(leftNarrowed);
-            (rightTruthTestable, rightType) = CheckTruthinessTest(andOp.Right);
+            (rightTruthTestable, rightType) = CheckTruthinessTest(binOp.Right);
         }
 
         if (rightType is UnknownType)
             return SemanticType.Unknown;
 
         if (!rightTruthTestable)
-        {
-            ReportNotTruthTestable(andOp.Right, rightType, "Operand of 'and' must be truth-testable");
-        }
-
-        return SemanticType.Bool;
-    }
-
-    private SemanticType CheckBooleanOrOp(BinaryOp orOp)
-    {
-        var (leftTruthTestable, leftType) = CheckTruthinessTest(orOp.Left);
-
-        if (leftType is UnknownType)
-        {
-            CheckExpression(orOp.Right);
-            return SemanticType.Unknown;
-        }
-
-        if (!leftTruthTestable)
-        {
-            ReportNotTruthTestable(orOp.Left, leftType, "Operand of 'or' must be truth-testable");
-        }
-
-        // Expression-level narrowing (#1080): the right operand is evaluated only when the left is
-        // falsy, so the left's NEGATIVE narrowings hold inside it (e.g. `x is None or use(x + 1)` —
-        // the RHS sees x non-None). The narrowings do not leak past the operand.
-        var leftNegativeNarrowed = ExtractNarrowedTypes(orOp.Left, false);
-
-        bool rightTruthTestable;
-        SemanticType rightType;
-        using (_narrowingContext.EnterScope())
-        {
-            _narrowingContext.ApplyNarrowings(leftNegativeNarrowed);
-            (rightTruthTestable, rightType) = CheckTruthinessTest(orOp.Right);
-        }
-
-        if (rightType is UnknownType)
-            return SemanticType.Unknown;
-
-        if (!rightTruthTestable)
-        {
-            ReportNotTruthTestable(orOp.Right, rightType, "Operand of 'or' must be truth-testable");
-        }
+            Refuse(binOp.Right, rightType);
 
         return SemanticType.Bool;
     }
@@ -926,8 +853,7 @@ internal partial class TypeChecker
                 if (requiredParamCount > 1)
                 {
                     AddError($"Function '{id.Name}' requires {requiredParamCount} arguments but only 1 is provided via pipe",
-                        binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: binOp.Right.Span);
+                        binOp.Right, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     return SemanticType.Unknown;
                 }
 
@@ -945,8 +871,7 @@ internal partial class TypeChecker
             }
 
             AddError($"'{id.Name}' is not callable",
-                binOp.Right.LineStart, binOp.Right.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedFunction,
-                span: binOp.Right.Span);
+                binOp.Right, code: DiagnosticCodes.Semantic.UndefinedFunction);
             return SemanticType.Unknown;
         }
 
@@ -1132,8 +1057,7 @@ internal partial class TypeChecker
             if (totalArgCount != ft.ParameterTypes.Count)
             {
                 AddError($"Function expects {ft.ParameterTypes.Count} arguments but got {totalArgCount} (including piped value)",
-                    call.LineStart, call.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: call.Span);
+                    call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
 
@@ -1190,9 +1114,7 @@ internal partial class TypeChecker
             if (result.IsError)
             {
                 AddError(result.ErrorMessage!,
-                    unOp.LineStart, unOp.ColumnStart,
-                    code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange,
-                    span: unOp.Span);
+                    unOp, code: DiagnosticCodes.Semantic.NumericLiteralOutOfRange);
             }
             else if (result.Type == SemanticType.Int)
             {
@@ -1241,10 +1163,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type '{operandType.GetDisplayName()}' does not support unary operator '{GetOperatorSymbol(unOp.Operator)}'",
-                unOp.LineStart,
-                unOp.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidUnaryOperation,
-                span: unOp.Span);
+                unOp, code: DiagnosticCodes.Semantic.InvalidUnaryOperation);
             return SemanticType.Unknown;
         }
 
@@ -1508,10 +1427,7 @@ internal partial class TypeChecker
                     continue;
                 AddError(
                     "Expression of type 'None' has no value and cannot be used as a comparison operand; call it as a statement and compare separately",
-                    operand.LineStart,
-                    operand.ColumnStart,
-                    code: DiagnosticCodes.Semantic.VoidComparisonOperand,
-                    span: operand.Span);
+                    operand, code: DiagnosticCodes.Semantic.VoidComparisonOperand);
                 voidOperandFound = true;
             }
             if (voidOperandFound)
@@ -2206,19 +2122,8 @@ internal partial class TypeChecker
         // R-W/R-AE: the conditional takes the enclosing store's slot when it IS the store's
         // value node. Each branch is checked under that slot inside its narrowing scope so the
         // seam refuses at the BRANCH's span, not the conditional's.
-        SemanticType? condSlot = null;
-        StorePosition condPosition = StorePosition.Declaration;
-        string? condCallee = null;
-        int? condOrdinal = null;
-        string? condKeyword = null;
-        if (!isTruthinessPosition && _storeContext is { Slot: not null and not UnknownType } sc && sc.IsDirectOperand(cond))
-        {
-            condSlot = sc.Slot;
-            condPosition = sc.Position;
-            condCallee = sc.CalleeDisplay;
-            condOrdinal = sc.ArgumentOrdinal;
-            condKeyword = sc.KeywordName;
-        }
+        var slotStore = !isTruthinessPosition
+            && _storeContext is { Slot: not null and not UnknownType } sc && sc.IsDirectOperand(cond) ? sc : null;
 
         // Expression-level narrowing (#1080): the true arm is evaluated only when the condition holds,
         // so it sees the condition's positive narrowings; the false arm sees the negative narrowings.
@@ -2237,8 +2142,9 @@ internal partial class TypeChecker
         IDisposable? BranchStore(Expression branch)
             => isTruthinessPosition
                 ? EnterStore(StorePosition.TruthinessTest, SemanticType.Unknown, branch)
-                : condSlot != null
-                    ? EnterStore(condPosition, condSlot, branch, condCallee, condOrdinal, condKeyword)
+                : slotStore is { Slot: { } slot }
+                    ? EnterStore(slotStore.Position, slot, branch,
+                        slotStore.CalleeDisplay, slotStore.ArgumentOrdinal, slotStore.KeywordName)
                     : null;
 
         SemanticType thenType;
@@ -2268,29 +2174,18 @@ internal partial class TypeChecker
             return SemanticType.Bool;
         }
 
-        // ARM 1 (R-W): the slot decides, and each branch is ADMITTED OR REFUSED AT ITS OWN SPAN.
-        // Before this arm the slot-directed route did a pairwise `IsAssignable` and returned a
-        // branch type, so a mistyped branch reached Roslyn untouched — `a: Animal = Dog() if c
-        // else "x"` was CS0029 behind SPY0908 and `b: bool = y if flag else n` reported at the
-        // declaration rather than at `y` (#1677, #1743).
-        //
-        // When EVERY branch is admitted the conditional keeps its natural branch type so the
-        // enclosing store's own arm 6 (`ClassifyStore` → `ApplyConditionalBranchVerdicts`) still
-        // records the per-branch cast the integer-constant arm needs — `x: int8 = 7 if c else 8`
-        // is CS0266 without it (#1698). When a branch is refused the conditional reports there and
-        // reads as the SLOT, so the enclosing store accepts slot-into-slot and the user sees
-        // exactly one diagnostic, at the offending branch.
-        if (condSlot != null)
+        // ARM 1 (R-W): the slot decides.
+        if (slotStore is { Slot: { } condSlot })
         {
             return AdmitConditionalBranchesIntoSlot(
-                cond, thenType, elseType, condSlot, condPosition);
+                cond, thenType, elseType, condSlot, slotStore.Position);
         }
 
         // R-W: slot-less → BestCommonType arm 2 (one-accepts-all) or arm 3 (refuse by name).
         // The DP mark and data-level comparison are retired.
         return BestCommonType(
             new[] { ((Expression?)cond.ThenValue, thenType), ((Expression?)cond.ElseValue, elseType) },
-            null, condPosition, cond, "conditional expression",
+            null, StorePosition.Declaration, cond, "conditional expression",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'x: T = ...' on the target",
                 NoneAnnotateSteer: "'x: T | None = ...' on the target"));
@@ -2319,20 +2214,19 @@ internal partial class TypeChecker
         SemanticType slot,
         StorePosition position)
     {
-        var thenVerdict = ClassifyStore(position, cond.ThenValue, thenType, slot);
-        var elseVerdict = ClassifyStore(position, cond.ElseValue, elseType, slot);
+        // Both are classified before either is reported; an admitted branch beside a refused one records nothing.
+        var thenAccepted = IsAcceptedVerdict(ClassifyStore(position, cond.ThenValue, thenType, slot));
+        var elseAccepted = IsAcceptedVerdict(ClassifyStore(position, cond.ElseValue, elseType, slot));
 
-        if (!IsAcceptedVerdict(thenVerdict) || !IsAcceptedVerdict(elseVerdict))
-        {
-            if (!IsAcceptedVerdict(thenVerdict))
-                CheckStore(position, cond.ThenValue, thenType, slot,
-                    cond.ThenValue, cond.ThenValue.Span);
-            if (!IsAcceptedVerdict(elseVerdict))
-                CheckStore(position, cond.ElseValue, elseType, slot,
-                    cond.ElseValue, cond.ElseValue.Span);
+        if (!thenAccepted)
+            CheckStore(position, cond.ThenValue, thenType, slot, cond.ThenValue, cond.ThenValue.Span);
+        if (!elseAccepted)
+            CheckStore(position, cond.ElseValue, elseType, slot, cond.ElseValue, cond.ElseValue.Span);
+        if (!thenAccepted || !elseAccepted)
             return slot;
-        }
 
+        // The second question picks nothing, and stays: IsAssignable resolves the supertypes it walks, which
+        // can report and record.
         if (IsAssignable(thenType, elseType))
             return elseType;
         if (IsAssignable(elseType, thenType))
@@ -2392,9 +2286,7 @@ internal partial class TypeChecker
             AddError(
                 $"Redundant '?' on the target of '{op}': the operator already determines the " +
                 $"failure mode. Drop the '?' — write '{op} {coercion.TargetType.Name}'.",
-                coercion.LineStart, coercion.ColumnStart,
-                code: DiagnosticCodes.Semantic.RedundantNullableCastTarget,
-                span: coercion.Span);
+                coercion, code: DiagnosticCodes.Semantic.RedundantNullableCastTarget);
         }
 
         // Classify the target the same way a type test is classified: `as?`/`as!` name a runtime type
@@ -2631,9 +2523,7 @@ internal partial class TypeChecker
         {
             AddError(
                 BuildImpossibleCoercionMessage(possibilitySource, targetType),
-                coercion.LineStart, coercion.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.ImpossibleCoercion,
-                span: coercion.Span);
+                coercion, code: DiagnosticCodes.SemanticOverflow.ImpossibleCoercion);
         }
     }
 
@@ -2878,8 +2768,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'maybe' expression requires a nullable type (T | None), but got '{operandType.GetDisplayName()}'",
-                maybeExpr.LineStart, maybeExpr.ColumnStart, code: DiagnosticCodes.Semantic.InvalidMaybeExpression,
-                span: maybeExpr.Span);
+                maybeExpr, code: DiagnosticCodes.Semantic.InvalidMaybeExpression);
             return SemanticType.Unknown;
         }
 
@@ -2888,9 +2777,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"'maybe' cannot be used with unconstrained generic type parameter '{typeParam.Name}'. The type parameter must be constrained to either a reference type or value type.",
-                maybeExpr.LineStart, maybeExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.MaybeOnUnconstrainedTypeParameter,
-                span: maybeExpr.Span);
+                maybeExpr, code: DiagnosticCodes.Semantic.MaybeOnUnconstrainedTypeParameter);
             return SemanticType.Unknown;
         }
 
@@ -3003,17 +2890,9 @@ internal partial class TypeChecker
             _ => null
         };
 
-        if (symbol == null)
-        {
-            return false;
-        }
-
-        if (TypeHierarchyService.IsSameType(symbol, exceptionSymbol))
-        {
-            return true;
-        }
-
-        return TypeHierarchyService.InheritsFrom(symbol, exceptionSymbol);
+        return symbol != null
+            && (TypeHierarchyService.IsSameType(symbol, exceptionSymbol)
+                || TypeHierarchyService.InheritsFrom(symbol, exceptionSymbol));
     }
 
     /// <summary>
@@ -3027,52 +2906,20 @@ internal partial class TypeChecker
             ? new UserDefinedType { Name = "Exception", Symbol = exceptionSymbol }
             : (exceptionTypes.FirstOrDefault(t => t is not UnknownType) ?? SemanticType.Unknown);
 
-        // Start with the ancestor chain of the first type and intersect with each subsequent type's chain.
+        // The ancestors all the types share, in the order of the first one's chain: most specific first. BaseType is
+        // populated on CLR-discovered exception symbols (#1596), so no CLR fallback is needed.
         IReadOnlyList<SemanticType>? commonChain = null;
         foreach (var t in exceptionTypes)
         {
             if (t is UnknownType)
-            {
                 continue;
-            }
 
-            var chain = GetExceptionAncestorChain(t);
-            if (commonChain == null)
-            {
-                commonChain = chain;
-                continue;
-            }
-
-            // Keep only ancestors that appear in 'chain' (preserving most-specific order from commonChain).
-            var filtered = new List<SemanticType>();
-            foreach (var ancestor in commonChain)
-            {
-                if (chain.Any(c => SemanticTypesAreSame(c, ancestor)))
-                {
-                    filtered.Add(ancestor);
-                }
-            }
-            commonChain = filtered;
+            var chain = TypeHierarchyService.GetAncestorChain(t);
+            commonChain = commonChain?.Where(ancestor => chain.Any(c => SemanticTypesAreSame(c, ancestor))).ToList()
+                ?? chain;
         }
 
-        if (commonChain == null || commonChain.Count == 0)
-        {
-            return fallback;
-        }
-
-        // First element is the most specific common ancestor
-        return commonChain[0];
-    }
-
-    /// <summary>
-    /// Walks the ancestor chain for an exception SemanticType via
-    /// <see cref="TypeHierarchyService.GetAncestorChain"/>. BaseType is populated on
-    /// CLR-discovered exception symbols during discovery and BuiltinRegistry
-    /// initialization (#1596), so no CLR fallback is needed.
-    /// </summary>
-    private static IReadOnlyList<SemanticType> GetExceptionAncestorChain(SemanticType type)
-    {
-        return TypeHierarchyService.GetAncestorChain(type);
+        return commonChain is { Count: > 0 } ? commonChain[0] : fallback;
     }
 
     /// <summary>
@@ -3102,15 +2949,18 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType CheckQuestionMarkExpression(QuestionMarkExpression qm)
     {
+        SemanticType Refuse(string message, string code)
+        {
+            AddError(message, qm, code: code);
+            return SemanticType.Unknown;
+        }
+
         // 1. Must be inside a function
         if (_currentFunctionReturnType == null)
         {
-            AddError(
+            return Refuse(
                 "'?' operator can only be used inside a function",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Validation.QuestionMarkOutsideFunction,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Validation.QuestionMarkOutsideFunction);
         }
 
         // 2. Disallow inside a lambda body (docs/language_specification/question_mark_operator.md:
@@ -3118,23 +2968,17 @@ internal partial class TypeChecker
         // Result/Optional return type for the early return to target"). Design Decision 8.
         if (_inLambdaBody)
         {
-            AddError(
+            return Refuse(
                 "'?' operator can only be used inside a function, not inside a lambda body",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Validation.QuestionMarkOutsideFunction,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Validation.QuestionMarkOutsideFunction);
         }
 
         // 3. Disallow in finally blocks
         if (_inFinally)
         {
-            AddError(
+            return Refuse(
                 "'?' operator cannot be used inside a 'finally' block",
-                qm.LineStart, qm.ColumnStart,
-                code: DiagnosticCodes.Semantic.QuestionMarkInFinally,
-                span: qm.Span);
-            return SemanticType.Unknown;
+                DiagnosticCodes.Semantic.QuestionMarkInFinally);
         }
 
         // 4. Type-check the operand
@@ -3148,55 +2992,34 @@ internal partial class TypeChecker
         // 5. Handle Result<T, E>
         if (operandType is ResultType result)
         {
-            if (_currentFunctionReturnType is ResultType returnResult)
+            if (_currentFunctionReturnType is not ResultType returnResult)
             {
-                if (!IsAssignable(result.ErrorType, returnResult.ErrorType))
-                {
-                    AddError(
-                        $"'?' error type '{result.ErrorType.GetDisplayName()}' is not assignable to function return error type '{returnResult.ErrorType.GetDisplayName()}'",
-                        qm.LineStart, qm.ColumnStart,
-                        code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                        span: qm.Span);
-                    return SemanticType.Unknown;
-                }
-                return result.OkType;
-            }
-            else
-            {
-                AddError(
+                return Refuse(
                     $"'?' on Result requires function to return Result, but return type is '{_currentFunctionReturnType.GetDisplayName()}'",
-                    qm.LineStart, qm.ColumnStart,
-                    code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                    span: qm.Span);
-                return SemanticType.Unknown;
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
             }
+
+            return IsAssignable(result.ErrorType, returnResult.ErrorType)
+                ? result.OkType
+                : Refuse(
+                    $"'?' error type '{result.ErrorType.GetDisplayName()}' is not assignable to function return error type '{returnResult.ErrorType.GetDisplayName()}'",
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
         }
 
         // 5. Handle Optional<T>
         if (operandType is OptionalType optional)
         {
-            if (_currentFunctionReturnType is OptionalType)
-            {
-                return optional.UnderlyingType;
-            }
-            else
-            {
-                AddError(
+            return _currentFunctionReturnType is OptionalType
+                ? optional.UnderlyingType
+                : Refuse(
                     $"'?' on Optional requires function to return Optional, but return type is '{_currentFunctionReturnType.GetDisplayName()}'",
-                    qm.LineStart, qm.ColumnStart,
-                    code: DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn,
-                    span: qm.Span);
-                return SemanticType.Unknown;
-            }
+                    DiagnosticCodes.Validation.QuestionMarkIncompatibleReturn);
         }
 
         // 6. Not Result or Optional
-        AddError(
+        return Refuse(
             $"'?' operator requires Result or Optional type, got '{operandType.GetDisplayName()}'",
-            qm.LineStart, qm.ColumnStart,
-            code: DiagnosticCodes.Validation.QuestionMarkNotResultOrOptional,
-            span: qm.Span);
-        return SemanticType.Unknown;
+            DiagnosticCodes.Validation.QuestionMarkNotResultOrOptional);
     }
 
     /// <summary>
@@ -3206,37 +3029,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Gets the human-readable symbol for a binary operator.
     /// </summary>
-    internal static string GetOperatorSymbol(BinaryOperator op) => op switch
-    {
-        BinaryOperator.Add => "+",
-        BinaryOperator.Subtract => "-",
-        BinaryOperator.Multiply => "*",
-        BinaryOperator.Divide => "/",
-        BinaryOperator.FloorDivide => "//",
-        BinaryOperator.Modulo => "%",
-        BinaryOperator.Power => "**",
-        BinaryOperator.MatMul => "@",
-        BinaryOperator.BitwiseAnd => "&",
-        BinaryOperator.BitwiseOr => "|",
-        BinaryOperator.BitwiseXor => "^",
-        BinaryOperator.LeftShift => "<<",
-        BinaryOperator.RightShift => ">>",
-        BinaryOperator.LessThan => "<",
-        BinaryOperator.LessThanOrEqual => "<=",
-        BinaryOperator.GreaterThan => ">",
-        BinaryOperator.GreaterThanOrEqual => ">=",
-        BinaryOperator.Equal => "==",
-        BinaryOperator.NotEqual => "!=",
-        BinaryOperator.And => "and",
-        BinaryOperator.Or => "or",
-        BinaryOperator.Is => "is",
-        BinaryOperator.IsNot => "is not",
-        BinaryOperator.In => "in",
-        BinaryOperator.NotIn => "not in",
-        BinaryOperator.NullCoalesce => "??",
-        BinaryOperator.PipeForward => "|>",
-        _ => op.ToString()
-    };
+    internal static string GetOperatorSymbol(BinaryOperator op) => Pretty.UnparseVisitor.BinaryOperatorText(op);
 
     /// <summary>
     /// Gets the human-readable symbol for a unary operator.
