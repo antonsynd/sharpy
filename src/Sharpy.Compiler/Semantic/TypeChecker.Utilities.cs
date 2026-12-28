@@ -354,54 +354,16 @@ internal partial class TypeChecker
     /// Interprets a condition into the per-key type narrowings it implies for the given branch polarity,
     /// each paired with the accessor codegen must apply at a read site (#1081). This is the expression-
     /// level condition interpreter used by <c>and</c>-RHS (and, in Phase 5, ternary/or) scopes; the
-    /// statement-level branch bodies are narrowed by the CFG dataflow facts instead (#1042). Leaf
-    /// recognition (<c>is</c>/<c>is not None</c>, <c>isinstance</c>) is shared with the dataflow engine
-    /// via <see cref="NarrowingConditionInterpreter.RecognizeLeaf"/>; <c>and</c> (positive) and <c>or</c>
-    /// (negative, the De Morgan dual) combine both sides with the right operand winning on key overlap.
+    /// statement-level branch bodies are narrowed by the CFG dataflow facts instead (#1042). Both read
+    /// the condition through <see cref="NarrowingConditionInterpreter.Recognize"/>; here each symbolic
+    /// fact is resolved to a type and the accessor codegen applies at the read site.
     /// </summary>
     private Dictionary<string, NarrowingEntry> ExtractNarrowedTypes(Expression condition, bool isPositiveBranch)
     {
         var entries = new Dictionary<string, NarrowingEntry>();
 
-        // Unwrap parenthesized expressions
-        if (condition is Parenthesized paren)
-        {
-            return ExtractNarrowedTypes(paren.Expression, isPositiveBranch);
-        }
-
-        // Handle 'not <expr>' pattern - flip the branch polarity and recurse
-        if (condition is UnaryOp { Operator: UnaryOperator.Not } notOp)
-        {
-            return ExtractNarrowedTypes(notOp.Operand, !isPositiveBranch);
-        }
-
-        // Handle 'A and B' pattern - in the positive branch both conditions hold, so combine
-        // narrowings from both sides (right operand wins on key overlap — the more-refining check).
-        if (condition is BinaryOp { Operator: BinaryOperator.And } andOp && isPositiveBranch)
-        {
-            foreach (var kvp in ExtractNarrowedTypes(andOp.Left, true))
-                entries[kvp.Key] = kvp.Value;
-            foreach (var kvp in ExtractNarrowedTypes(andOp.Right, true))
-                entries[kvp.Key] = kvp.Value;
-            return entries;
-        }
-
-        // Handle 'A or B' pattern in the else-branch - De Morgan dual of 'and' narrowing:
-        // else of (A or B) is equivalent to then of (not A and not B), so both sides narrow.
-        if (condition is BinaryOp { Operator: BinaryOperator.Or } orOp && !isPositiveBranch)
-        {
-            foreach (var kvp in ExtractNarrowedTypes(orOp.Left, false))
-                entries[kvp.Key] = kvp.Value;
-            foreach (var kvp in ExtractNarrowedTypes(orOp.Right, false))
-                entries[kvp.Key] = kvp.Value;
-            return entries;
-        }
-
-        // Leaf recognition (`is`/`is not None`, `isinstance`) is shared with the dataflow engine via
-        // NarrowingConditionInterpreter.RecognizeLeaf (#1042); here we resolve each recognised symbolic
-        // fact to a concrete narrowed type and the accessor codegen applies at the read site. Branch
-        // polarity has already been flipped through any enclosing `not` by the recursion above.
-        foreach (var fact in NarrowingConditionInterpreter.RecognizeLeaf(condition, isPositiveBranch, DenotesBuiltinsModule))
+        // A later fact wins on key overlap: the right operand holds the more-refining check.
+        foreach (var fact in NarrowingConditionInterpreter.Recognize(condition, isPositiveBranch, DenotesBuiltinsModule))
         {
             if (fact.Kind == NarrowingActionKind.RemoveNone)
             {
@@ -488,16 +450,13 @@ internal partial class TypeChecker
         // Only a bare NAME can be an open generic, so it is the only shape needing the vector-filling
         // rule. A spelling carrying type arguments, or any nullable/optional/result modifier, names
         // what it names; resolve it and record the closed answer.
-        if (annotation.TypeArguments.Length > 0
-            || annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
+        var isWrapped = annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult;
+        if (annotation.TypeArguments.Length > 0 || isWrapped)
         {
-            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
-            if (spelled is UnknownType)
-                return null;
-
             // Nullable/optional/result spellings keep the emitter's own mapping: the wrapper decides
             // the emitted shape, and nothing here improves on it.
-            if (annotation.IsOptional || annotation.IsCSharpNullable || annotation.IsResult)
+            var spelled = _typeResolver.ResolveEvaluatedType(annotation, AnnotationPosition.Value);
+            if (spelled is UnknownType || isWrapped)
                 return null;
 
             _semanticInfo.SetTypeTestType(lodgeOn, spelled);
@@ -594,31 +553,27 @@ internal partial class TypeChecker
     {
         refused = false;
 
+        SemanticType? decided;
+
         // Arm 1a — array interop: bare `list` against an `array[T]` subject tests the array itself, so
         // indexing the narrowed value lowers to ArrayHelpers.GetItem. Moved here from
         // ClassifyPatternClassTest so `isinstance(arr, list)` gets it too (#1708). Only the bare
         // spelling reaches here (a type-argument spelling is resolved before DecideBoundTypeTest).
         if (typeSymbol.Name == BuiltinNames.List
             && !isNameEscaped
-            && subjectType is GenericType { Name: BuiltinNames.Array } arrayScrutinee)
-        {
-            _semanticInfo.SetTypeTestType(lodgeOn, arrayScrutinee, bareSpellingShadowed: bareSpellingShadowed);
-            return arrayScrutinee;
-        }
-
-        // Arm 2 — a non-generic name is already a single closed type.
-        if (!typeSymbol.IsGeneric)
-        {
-            var closed = BuildClosedTypeTestType(typeSymbol);
-            _semanticInfo.SetTypeTestType(lodgeOn, closed, bareSpellingShadowed: bareSpellingShadowed);
-            return closed;
-        }
-
+            && subjectType is GenericType { Name: BuiltinNames.Array })
+            decided = subjectType;
+        // Arm 2 — a non-generic name is already a single closed CLR type.
+        else if (!typeSymbol.IsGeneric)
+            decided = new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
         // Arm 1b — fill the generic vector from the subject's own static type.
-        if (FillTypeArgumentsFromSubject(typeSymbol, subjectType) is { } closedGeneric)
+        else
+            decided = FillTypeArgumentsFromSubject(typeSymbol, subjectType);
+
+        if (decided != null)
         {
-            _semanticInfo.SetTypeTestType(lodgeOn, closedGeneric, bareSpellingShadowed: bareSpellingShadowed);
-            return closedGeneric;
+            _semanticInfo.SetTypeTestType(lodgeOn, decided, bareSpellingShadowed: bareSpellingShadowed);
+            return decided;
         }
 
         // A generic name the subject cannot close (`object`, a type parameter, a non-filling closed
@@ -725,16 +680,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The closed type a non-generic type-test name decides on (arm 2 of <see
-    /// cref="DecideBoundTypeTest"/>). A non-generic name is already a single closed CLR type, so this
-    /// is a plain <see cref="UserDefinedType"/> — the default-<c>object</c> vector the retired erasure
-    /// arm needed is gone (#1708). Generic names never reach here: they fill from the subject or are
-    /// refused.
-    /// </summary>
-    private static SemanticType BuildClosedTypeTestType(TypeSymbol typeSymbol)
-        => new UserDefinedType { Symbol = typeSymbol, Name = typeSymbol.Name };
-
-    /// <summary>
     /// Extract a key to use for type narrowing from an expression.
     /// Delegates to <see cref="AstHelper.ExtractNarrowingKey"/>.
     /// </summary>
@@ -792,8 +737,8 @@ internal partial class TypeChecker
     /// strips <see cref="NullableType"/>/<see cref="OptionalType"/> (with the lowering keyed on the live
     /// type shape), an <c>IsType</c> fact resolves the recorded type expression to a cast. When a key
     /// carries both (e.g. <c>x is not None and isinstance(x, T)</c>), the more specific <c>IsType</c>
-    /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>'s <c>and</c>
-    /// handling. The lowering is materialized per read node so codegen never re-derives flow (#1081).
+    /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>. The
+    /// lowering is materialized per read node so codegen never re-derives flow (#1081).
     /// </summary>
     private bool HasRemoveNoneFact(string key)
     {
@@ -1075,46 +1020,33 @@ internal partial class TypeChecker
         }
 
         // FunctionType is assignable to a delegate type if the signatures are compatible
-        if (source is FunctionType sourceFt)
+        if (source is FunctionType sourceFt && TryGetDelegateInvokeMethod(target) is { } delegateInvoke)
         {
-            var delegateInvoke = TryGetDelegateInvokeMethod(target);
-            if (delegateInvoke != null)
+            if (sourceFt.ParameterTypes.Count != delegateInvoke.Parameters.Count)
+                return false;
+
+            for (int i = 0; i < sourceFt.ParameterTypes.Count; i++)
             {
-                // Compare parameter counts
-                if (sourceFt.ParameterTypes.Count != delegateInvoke.Parameters.Count)
+                var invokeParamType = delegateInvoke.Parameters[i].Type;
+
+                // Either direction, and each direction falls back to IsAssignable — the same
+                // rule the RETURN position below already uses, and the same rule an ordinary
+                // argument slot uses. Without the fallback a parameter position answered
+                // STRICTER here than everywhere else: `str` into `object | None` is accepted at
+                // a call (`take("hi")` runs) and was refused as a delegate parameter, so
+                // `f: Act = show` with `show(msg: object | None)` drew SPY0220 for a conversion
+                // C# performs. That gap only became reachable from ordinary code once
+                // `print`'s `params object?[]` was typed faithfully (#1847), which is how it
+                // was found; it is refused at f84701e04 too.
+                if (!sourceFt.ParameterTypes[i].IsAssignableTo(invokeParamType)
+                    && !IsAssignable(invokeParamType, sourceFt.ParameterTypes[i])
+                    && !IsAssignable(sourceFt.ParameterTypes[i], invokeParamType))
                     return false;
-
-                // Compare parameter types
-                for (int i = 0; i < sourceFt.ParameterTypes.Count; i++)
-                {
-                    var invokeParamType = delegateInvoke.Parameters[i].Type;
-
-                    // Either direction, and each direction falls back to IsAssignable — the same
-                    // rule the RETURN position below already uses, and the same rule an ordinary
-                    // argument slot uses. Without the fallback a parameter position answered
-                    // STRICTER here than everywhere else: `str` into `object | None` is accepted at
-                    // a call (`take("hi")` runs) and was refused as a delegate parameter, so
-                    // `f: Act = show` with `show(msg: object | None)` drew SPY0220 for a conversion
-                    // C# performs. That gap only became reachable from ordinary code once
-                    // `print`'s `params object?[]` was typed faithfully (#1847), which is how it
-                    // was found; it is refused at f84701e04 too.
-                    if (!invokeParamType.IsAssignableTo(sourceFt.ParameterTypes[i])
-                        && !sourceFt.ParameterTypes[i].IsAssignableTo(invokeParamType)
-                        && !IsAssignable(invokeParamType, sourceFt.ParameterTypes[i])
-                        && !IsAssignable(sourceFt.ParameterTypes[i], invokeParamType))
-                        return false;
-                }
-
-                // Compare return types
-                if (delegateInvoke.ReturnType is not VoidType && sourceFt.ReturnType is not VoidType)
-                {
-                    if (!sourceFt.ReturnType.IsAssignableTo(delegateInvoke.ReturnType)
-                        && !IsAssignable(sourceFt.ReturnType, delegateInvoke.ReturnType))
-                        return false;
-                }
-
-                return true;
             }
+
+            return delegateInvoke.ReturnType is VoidType
+                || sourceFt.ReturnType is VoidType
+                || IsAssignable(sourceFt.ReturnType, delegateInvoke.ReturnType);
         }
 
         // Two function types, re-compared with the knowledge the record does not have. Same shape as
@@ -1130,20 +1062,16 @@ internal partial class TypeChecker
         if (source is FunctionType structuralSource && target is FunctionType structuralTarget
             && structuralSource.ParameterTypes.Count == structuralTarget.ParameterTypes.Count)
         {
-            var compatible = true;
-            for (int i = 0; i < structuralSource.ParameterTypes.Count && compatible; i++)
+            for (int i = 0; i < structuralSource.ParameterTypes.Count; i++)
             {
-                compatible = IsAssignable(structuralTarget.ParameterTypes[i], structuralSource.ParameterTypes[i])
-                             || IsAssignable(structuralSource.ParameterTypes[i], structuralTarget.ParameterTypes[i]);
+                if (!IsAssignable(structuralTarget.ParameterTypes[i], structuralSource.ParameterTypes[i])
+                    && !IsAssignable(structuralSource.ParameterTypes[i], structuralTarget.ParameterTypes[i]))
+                    return false;
             }
 
-            if (compatible
-                && (structuralTarget.ReturnType is VoidType
-                    || structuralSource.ReturnType is VoidType
-                    || IsAssignable(structuralSource.ReturnType, structuralTarget.ReturnType)))
-            {
-                return true;
-            }
+            return structuralTarget.ReturnType is VoidType
+                || structuralSource.ReturnType is VoidType
+                || IsAssignable(structuralSource.ReturnType, structuralTarget.ReturnType);
         }
 
         // Generic variance (#827): same-name generics check per-type-parameter variance
@@ -1168,21 +1096,13 @@ internal partial class TypeChecker
         // view AsInstantiatedGeneric already gives a non-generic SOURCE (#1244) — so
         // `G[A]` reaches every interface its declaration reaches, generic or not, without a
         // second, weaker walk living on the data-level UserDefinedType (the #1145 hazard).
-        if (AsInstantiatedGeneric(source) is { } sourceGeneric)
+        // No opinion (null) goes on to the CLR fallback.
+        if (AsInstantiatedGeneric(source) is { } sourceGeneric
+            && target is GenericType or UserDefinedType { Symbol.TypeKind: TypeKind.Interface or TypeKind.Class }
+            && AsInstantiatedGeneric(target) is { } targetGeneric
+            && IsGenericAssignableWithVariance(sourceGeneric, targetGeneric) is { } verdict)
         {
-            var targetGeneric = target as GenericType
-                ?? (target is UserDefinedType { Symbol.TypeKind: TypeKind.Interface or TypeKind.Class }
-                    ? AsInstantiatedGeneric(target)
-                    : null);
-            if (targetGeneric != null)
-            {
-                var varianceResult = IsGenericAssignableWithVariance(sourceGeneric, targetGeneric);
-                if (varianceResult == true)
-                    return true;
-                if (varianceResult == false)
-                    return false;
-                // null → no opinion, continue to CLR fallback
-            }
+            return verdict;
         }
 
         // CLR fallback: when both types have CLR metadata (e.g., module-discovered types like
@@ -1215,14 +1135,9 @@ internal partial class TypeChecker
         // `new Sharpy.List<E>(source)` copy converts it. The two halves are stated together:
         // TryGetClrSequenceInterfaceElement is what RecordSequenceMaterialization keys on, so this
         // accepts exactly the assignments the ring can carry out and never one it cannot (#1390).
-        if (target is GenericType { Name: BuiltinNames.List, ClrOriginTypeName: null, TypeArguments.Count: 1 } listSlot
+        return target is GenericType { Name: BuiltinNames.List, ClrOriginTypeName: null, TypeArguments.Count: 1 } listSlot
             && TryGetClrSequenceInterfaceElement(source) is { } sequenceElement
-            && IsAssignable(sequenceElement, listSlot.TypeArguments[0]))
-        {
-            return true;
-        }
-
-        return false;
+            && IsAssignable(sequenceElement, listSlot.TypeArguments[0]);
     }
 
     /// <summary>
@@ -1454,10 +1369,7 @@ internal partial class TypeChecker
             // Gated, not unconditional (#1330). Two modules each declaring `interface Holder[T]` both
             // carry DefiningFilePath, so identity is authoritative for them and the name never gets a
             // vote — which is exactly the acceptance that used to reach codegen as CS0266.
-            var definitionsMatch = targetDef != null
-                && (TypeHierarchyService.IsSameType(supertype.Definition, targetDef)
-                    || (!TypeHierarchyService.HasComparableIdentityContext(supertype.Definition, targetDef)
-                        && supertype.Definition.Name == target.Name));
+            var definitionsMatch = targetDef != null && NamesSameDeclaration(target, supertype.Definition);
             if (!definitionsMatch || supertype.TypeArguments.Count != target.TypeArguments.Count)
             {
                 continue;
@@ -1484,8 +1396,7 @@ internal partial class TypeChecker
     /// is resolved to its definition and compared by symbol, and the name decides only where identity
     /// genuinely cannot: a synthesized type that carries no definition to resolve, or the mixed
     /// CLR/source context <see cref="TypeHierarchyService.IsSameType"/> answers conservative-false
-    /// for. This is the same gate the supertype match in
-    /// <see cref="IsGenericAssignableWithVariance"/> uses; the two must not drift.</para>
+    /// for. The supertype match in <see cref="IsGenericAssignableWithVariance"/> asks it too.</para>
     /// </summary>
     private bool NamesSameDeclaration(GenericType written, TypeSymbol target)
     {
@@ -1728,19 +1639,12 @@ internal partial class TypeChecker
         // annotation/argument/operator positions with an inward-conversion steer instead of
         // silently copying. Only bridge-collapsed spellings (interfaces, Sharpy wrappers) remain
         // materialization candidates below.
-        if (type is not GenericType { ClrOriginTypeName: { Length: > 0 } origin } mapped)
-            return false;
-
-        var sharpyWrapper = mapped.Name switch
+        if (type is not GenericType { Name: BuiltinNames.List or BuiltinNames.Dict or BuiltinNames.Set } mapped
+            || mapped.ClrOriginTypeName is not { Length: > 0 } origin
+            || origin == Discovery.ClrTypeBridge.SpecialCases.SharpyCollectionFullName(mapped.Name))
         {
-            BuiltinNames.List => Discovery.ClrTypeBridge.SpecialCases.SharpyListFullName,
-            BuiltinNames.Dict => Discovery.ClrTypeBridge.SpecialCases.SharpyDictFullName,
-            BuiltinNames.Set => Discovery.ClrTypeBridge.SpecialCases.SharpySetFullName,
-            _ => null
-        };
-
-        if (sharpyWrapper == null || origin == sharpyWrapper)
             return false;
+        }
 
         // A collection whose element the bridge could not represent (`object`) is left alone. The
         // element type is a degradation, not a fact, and materializing would MAKE IT BINDING: today
@@ -1772,15 +1676,9 @@ internal partial class TypeChecker
         if (element is not GenericType { ClrOriginTypeName: { Length: > 0 } origin } nested)
             return true;
 
-        var sharpyWrapper = nested.Name switch
-        {
-            BuiltinNames.List => Discovery.ClrTypeBridge.SpecialCases.SharpyListFullName,
-            BuiltinNames.Dict => Discovery.ClrTypeBridge.SpecialCases.SharpyDictFullName,
-            BuiltinNames.Set => Discovery.ClrTypeBridge.SpecialCases.SharpySetFullName,
-            _ => null
-        };
-
-        return origin == sharpyWrapper;
+        // Only these three: a `frozenset`/`frozendict` element is not materializable.
+        return nested.Name is BuiltinNames.List or BuiltinNames.Dict or BuiltinNames.Set
+            && origin == Discovery.ClrTypeBridge.SpecialCases.SharpyCollectionFullName(nested.Name);
     }
 
     /// <summary>
@@ -2085,10 +1983,7 @@ internal partial class TypeChecker
             message += ". CPython treats True as 1, but Sharpy requires the conversion to be "
                 + "explicit — use xs[int(flag)]";
         }
-        AddError(
-            message,
-            index.LineStart, index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch, span: index.Span);
+        AddError(message, index, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     /// <summary>
@@ -2113,8 +2008,7 @@ internal partial class TypeChecker
         {
             message += ". Unwrap the Optional key first";
         }
-        AddError(message, index.LineStart, index.ColumnStart,
-            code: DiagnosticCodes.Semantic.TypeMismatch, span: index.Span);
+        AddError(message, index, code: DiagnosticCodes.Semantic.TypeMismatch);
     }
 
     /// <summary>
@@ -2320,15 +2214,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Checks if an expression is a valid assignment target — the universe authority for the
-    /// assignment-target dispatch family (<c>AssignmentTargetDispatchTotalityTests</c>).
-    /// Valid targets: Identifier, MemberAccess (attribute), IndexAccess, TupleLiteral (for unpacking),
-    /// StarExpression (inside a tuple). Invalid targets: FunctionCall, Literal, BinaryExpression, etc.
-    /// Targets arrive canonical from the parser (<see cref="AstHelper.CanonicalizeStoreTarget"/>),
-    /// so the only <c>Parenthesized</c> that can reach the default arm is the refused
-    /// <c>(*a)</c> shape (a Python SyntaxError) — do not add an unwrap here.
-    /// </summary>
-    /// <summary>
     /// The syntactic position an unpacking happens in. SPY0239 names it as a SUFFIX so every
     /// position reports one wording (plan-0667c5 Design Decision 5): before this there were two
     /// wordings per position — the `with` position had lost its suffix entirely, and the `for`
@@ -2374,14 +2259,14 @@ internal partial class TypeChecker
             + UnpackingPositionSuffix(position);
     }
 
-    private bool IsValidAssignmentTarget(Expression target)
-        => FirstInvalidAssignmentTarget(target) == null;
-
     /// <summary>
     /// The innermost sub-expression of <paramref name="target"/> that cannot be assigned to, or
-    /// <c>null</c> when the whole target is valid. One switch, so a shape cannot be valid to
-    /// <see cref="IsValidAssignmentTarget"/> and invalid here; SPY0225 names what this returns —
-    /// the offending element, not the group it sits in (#1841).
+    /// <c>null</c> when the whole target is valid — the universe authority for the assignment-target
+    /// dispatch family (<c>AssignmentTargetDispatchTotalityTests</c>). SPY0225 names what this
+    /// returns: the offending element, not the group it sits in (#1841).
+    /// Targets arrive canonical from the parser (<see cref="AstHelper.CanonicalizeStoreTarget"/>),
+    /// so the only <c>Parenthesized</c> that can reach the default arm is the refused
+    /// <c>(*a)</c> shape (a Python SyntaxError) — do not add an unwrap here.
     /// </summary>
     private Expression? FirstInvalidAssignmentTarget(Expression target)
     {
@@ -2422,7 +2307,7 @@ internal partial class TypeChecker
     /// Gets a human-readable description of an invalid assignment target for error messages.
     /// Message rendering only (documented-by-design): the default is a generic placeholder and
     /// no semantic decision keys on this switch — validity is decided by
-    /// <see cref="IsValidAssignmentTarget"/>, never here.
+    /// <see cref="FirstInvalidAssignmentTarget"/>, never here.
     /// </summary>
     private string GetAssignmentTargetDescription(Expression target)
     {
@@ -2441,24 +2326,9 @@ internal partial class TypeChecker
             UnaryOp => "expression result",
             ConditionalExpression => "conditional expression result",
             ComparisonChain => "comparison result",
-            // A store target's display kind survives canonicalization as IsListDisplay: the parser
-            // turns `[a, b]` into a TupleLiteral, so the ListLiteral arm above is unreachable from
-            // a target position and this is where a list display gets named (#1841, #1733).
-            TupleLiteral { IsListDisplay: true } => "list literal",
-            TupleLiteral => "tuple literal",
-            // The sole starred element of a group: `(*a) = xs` / `(*a), b = xs` are Python
-            // SyntaxErrors and the legal `(*a,) = xs` / `[*a] = xs` parse identically (#1845).
-            SpreadElement => "starred expression",
             _ => "expression"
         };
     }
-
-    /// <summary>
-    /// Extract element type from an iterable type.
-    /// Delegates to <see cref="TypeInferenceService.InferIterableElementType"/>.
-    /// </summary>
-    private SemanticType ExtractElementType(SemanticType iterType)
-        => _typeInference.InferIterableElementType(iterType) ?? SemanticType.Unknown;
 
     /// <summary>
     /// Check if a method name is a dunder method (starts and ends with __ and has content in between)
@@ -2474,9 +2344,7 @@ internal partial class TypeChecker
         // Standalone super() is not valid - must be used as super().method()
         // The parser allows it, but semantically it's invalid
         AddError("super() must be followed by a method call (e.g., super().__init__())",
-            superExpr.LineStart, superExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-            span: superExpr.Span);
+            superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
         return SemanticType.Unknown;
     }
 
@@ -2491,9 +2359,7 @@ internal partial class TypeChecker
         if (_currentClass == null)
         {
             AddError("super() cannot be used outside of a class",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.SuperOutsideClass,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.SuperOutsideClass);
             return SemanticType.Unknown;
         }
 
@@ -2502,27 +2368,16 @@ internal partial class TypeChecker
         if (classBaseType == null)
         {
             AddError($"super() cannot be used in class '{_currentClass.Name}' which has no parent class",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.SuperNoParent,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.SuperNoParent);
             return SemanticType.Unknown;
         }
 
-        // Check 3: Cannot access fields via super()
-        // Check the entire inheritance chain for fields
-        var currentType = classBaseType;
-        while (currentType != null)
+        // Check 3: Cannot access fields via super(), wherever in the inheritance chain they are
+        if (FindFieldInHierarchy(classBaseType, memberName).Field != null)
         {
-            var field = currentType.Fields.FirstOrDefault(f => f.Name == memberName);
-            if (field != null)
-            {
-                AddError("Cannot access parent fields via super(); only methods are allowed",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
-                return SemanticType.Unknown;
-            }
-            currentType = GetBaseType(currentType);
+            AddError("Cannot access parent fields via super(); only methods are allowed",
+                memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
+            return SemanticType.Unknown;
         }
 
         // Check 4: Validate based on method context
@@ -2534,26 +2389,18 @@ internal partial class TypeChecker
         if (parentMethod == null && memberName == DunderNames.Init)
         {
             // __init__ might be in Constructors list - check full hierarchy
-            currentType = classBaseType;
+            var currentType = classBaseType;
             while (currentType != null)
             {
-                // For .NET types, we can't do proper overload resolution here
-                // (we don't have access to the call arguments). Mark the type to skip validation
-                // and let C# do the overload resolution at compile time.
-                if (currentType.ClrType != null)
-                {
+                // For .NET types, we can't do proper overload resolution here (we don't have access
+                // to the call arguments): the type is marked to skip validation and C# does the
+                // overload resolution at compile time. When the parent has multiple constructor
+                // overloads, the call names a SET: CheckChainingInitializerCall resolves it, as
+                // construction does.
+                if (currentType.ClrType != null || currentType.Constructors.Count > 1)
                     return DeferredInitializerSetSignature();
-                }
 
-                // When the parent has multiple constructor overloads, the call names a SET:
-                // CheckChainingInitializerCall resolves it, as construction does.
-                if (currentType.Constructors.Count > 1)
-                {
-                    return DeferredInitializerSetSignature();
-                }
-
-                var parentCtor = currentType.Constructors.FirstOrDefault();
-                if (parentCtor != null)
+                if (currentType.Constructors.FirstOrDefault() is { } parentCtor)
                 {
                     return CloseOverBaseReference(
                         FunctionType.FromParameters(parentCtor.Parameters, SemanticType.Void, skipLeading: 1),
@@ -2604,9 +2451,7 @@ internal partial class TypeChecker
             return parentProperty.Type;
 
         AddError($"No method '{memberName}' found in parent class hierarchy of '{_currentClass.Name}'",
-            memberAccess.LineStart, memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span);
+            memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
         return SemanticType.Unknown;
     }
 
@@ -2744,9 +2589,7 @@ internal partial class TypeChecker
         if (_currentMethodName == null)
         {
             AddError("super() cannot be used outside of a method",
-                superExpr.LineStart, superExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                span: superExpr.Span);
+                superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             return;
         }
 
@@ -2756,25 +2599,19 @@ internal partial class TypeChecker
             if (calledMethodName != DunderNames.Init)
             {
                 AddError("super() in __init__ can only call super().__init__(...)",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             // The placement of a chaining call is one rule for super().__init__() and
             // self.__init__(): SPY0292 (ahead of it, under control flow, repeated, in an expression).
             else if (_controlFlowDepth > 0)
             {
                 AddError("super().__init__() must be the first statement in the constructor, not inside control flow",
-                    superExpr.LineStart, superExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: superExpr.Span);
+                    superExpr, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             else if (_superInitCalled)
             {
                 AddError("super().__init__() can only be called once",
-                    superExpr.LineStart, superExpr.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-                    span: superExpr.Span);
+                    superExpr, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
             }
             return;
         }
@@ -2784,15 +2621,11 @@ internal partial class TypeChecker
         {
             // In @override methods, can call same method name
             // OR if it's a dunder override, can call other dunders (cross-dunder)
-            if (calledMethodName != _currentMethodName)
+            if (calledMethodName != _currentMethodName
+                && !(_currentMethodIsDunder && IsDunderMethod(calledMethodName)))
             {
-                if (!(_currentMethodIsDunder && IsDunderMethod(calledMethodName)))
-                {
-                    AddError($"super() in @override method must call super().{_currentMethodName}(...)",
-                        memberAccess.LineStart, memberAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                        span: memberAccess.Span);
-                }
+                AddError($"super() in @override method must call super().{_currentMethodName}(...)",
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             return;
         }
@@ -2804,18 +2637,14 @@ internal partial class TypeChecker
             if (!IsDunderMethod(calledMethodName))
             {
                 AddError("super() in dunder method must call a dunder method (e.g., super().__eq__(...))",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
             }
             return;
         }
 
         // Case 4: Regular method - super() not allowed
         AddError("super() cannot be used in regular methods; only in __init__, @override, or dunder methods",
-            superExpr.LineStart, superExpr.ColumnStart,
-            code: DiagnosticCodes.Semantic.InvalidSuperUsage,
-            span: superExpr.Span);
+            superExpr, code: DiagnosticCodes.Semantic.InvalidSuperUsage);
     }
 
     /// <summary>
@@ -2847,9 +2676,7 @@ internal partial class TypeChecker
             + $"initializer '{initializer}', before {ahead} written ahead of it; move the call first. If an "
             + "argument needs a value computed ahead of the call, compute it inside the argument expression "
             + "(or in a @static helper)",
-            call.LineStart, call.ColumnStart,
-            code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst,
-            span: call.Span);
+            call, code: DiagnosticCodes.Semantic.ConstructorInitializerNotFirst);
     }
 
     /// <summary>
@@ -2866,15 +2693,6 @@ internal partial class TypeChecker
             result.Add(iface);
         return result;
     }
-
-    /// <summary>
-    /// <summary>
-    /// Gets the inheritance chain for a type, from most specific to least specific.
-    /// For UserDefinedType: [Type, BaseType, BaseType.BaseType, ..., object]
-    /// For primitives: [PrimitiveType, object]
-    /// </summary>
-    private List<SemanticType> GetTypeAncestorChain(SemanticType type)
-        => TypeHierarchyService.GetAncestorChain(type, SemanticBinding).ToList();
 
     /// <summary>
     /// Marks an expression as error recovery in SemanticInfo, on the stated
@@ -2910,18 +2728,6 @@ internal partial class TypeChecker
                 $"Permissive recovery at {expr.LineStart}:{expr.ColumnStart} " +
                 $"({expr.GetType().Name}): {reason.Explanation}");
         }
-    }
-
-    /// <summary>
-    /// Sets an expression's type to UnknownType and marks it as error recovery in SemanticInfo, on
-    /// the stated <paramref name="reason"/>. Use this when the Unknown type is expected because a
-    /// user-facing diagnostic was emitted. This allows the invariant checker to distinguish
-    /// intentional error recovery from silent type inference failures (compiler bugs).
-    /// </summary>
-    private void SetErrorRecoveryType(Expression expr, ErrorRecoveryReason reason)
-    {
-        _semanticInfo.SetExpressionType(expr, SemanticType.Unknown);
-        MarkExpressionAsErrorRecovery(expr, reason);
     }
 
     /// <summary>
@@ -3111,15 +2917,9 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Walks the type hierarchy to find an event with the given name.
-    /// </summary>
-    private static EventSymbol? FindEventInHierarchy(TypeSymbol type, string eventName)
-        => FindEventInHierarchyWithOwner(type, eventName).Event;
-
-    /// <summary>
-    /// Like <see cref="FindEventInHierarchy"/>, but also returns the ANCESTOR that declares the
-    /// event (its owner), needed to substitute the base clause's pinned arguments for an event
-    /// inherited from a source-declared generic base (#1449).
+    /// Walks the type hierarchy to find an event with the given name. Also returns the ANCESTOR that
+    /// declares the event (its owner), needed to substitute the base clause's pinned arguments for an
+    /// event inherited from a source-declared generic base (#1449).
     /// </summary>
     private static (EventSymbol? Event, TypeSymbol? Owner) FindEventInHierarchyWithOwner(
         TypeSymbol type, string eventName)
@@ -3176,37 +2976,9 @@ internal partial class TypeChecker
     /// Handles both self.event_name and obj.event_name patterns.
     /// </summary>
     private EventSymbol? TryResolveEventAccess(MemberAccess memberAccess)
-    {
-        // Resolve the object type to find the owning type
-        TypeSymbol? owningType = null;
-
-        if (memberAccess.Object is Identifier objId)
-        {
-            if (objId.Name == PythonNames.Self && _currentClass != null)
-            {
-                owningType = _currentClass;
-            }
-            else
-            {
-                var symbol = _symbolTable.Lookup(objId.Name);
-                if (symbol is VariableSymbol varSym)
-                {
-                    var varType = GetVariableType(varSym);
-                    if (varType is UserDefinedType udt)
-                        owningType = udt.Symbol;
-                }
-                else if (symbol is TypeSymbol ts)
-                {
-                    owningType = ts;
-                }
-            }
-        }
-
-        if (owningType == null)
-            return null;
-
-        return FindEventInHierarchy(owningType, memberAccess.Member);
-    }
+        => ResolveEventOwner(memberAccess) is { } owner
+            ? FindEventInHierarchyWithOwner(owner, memberAccess.Member).Event
+            : null;
 
     /// <summary>
     /// Registers a scoped type alias in the current symbol table scope.
@@ -3241,52 +3013,36 @@ internal partial class TypeChecker
         // The same node met a second time (type-body pre-registration, then the body pass): already
         // registered. A same-NAMED alias declared at another node is a redeclaration (see remarks).
         // At module level this is NameResolver's symbol, met here first.
-        if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) is TypeAliasSymbol registered
-            && registered.IsDeclaredAt(typeAlias))
+        var existing = _symbolTable.Lookup(typeAlias.Name, searchParents: false);
+        if (existing is TypeAliasSymbol registered && registered.IsDeclaredAt(typeAlias))
         {
             AwaitTargetJudgement(typeAlias, registered);
             return;
         }
 
         // NameResolver owns the verdicts at a declaring position (see remarks).
-        var reportHere = AtNonDeclaringPosition;
+        void Refuse(string message, string code)
+        {
+            if (AtNonDeclaringPosition)
+                AddError(message, typeAlias, code: code);
+        }
 
-        // Validate that exactly one of Type or FunctionType is set
         if (typeAlias.Type == null && typeAlias.FunctionType == null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' must have a type",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' must have a type", DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
         if (typeAlias.Type != null && typeAlias.FunctionType != null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
+                DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
-        // Check for redefinition by a non-alias symbol
-        var existing = _symbolTable.Lookup(typeAlias.Name, searchParents: false);
         if (existing != null)
         {
-            if (reportHere)
-            {
-                AddError($"Type alias '{typeAlias.Name}' is already defined",
-                    typeAlias.LineStart, typeAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateDefinition, span: typeAlias.Span);
-            }
-
+            Refuse($"Type alias '{typeAlias.Name}' is already defined", DiagnosticCodes.Semantic.DuplicateDefinition);
             return;
         }
 

@@ -817,7 +817,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     /// <summary>The parts of a store target, in source order; null for a leaf. The parser canonicalizes every
     /// target but an <c>out</c> operand, so a list display and parentheses reach here.</summary>
-    private static ImmutableArray<Expression>? StoreTargetParts(Expression target) => target switch
+    internal static ImmutableArray<Expression>? StoreTargetParts(Expression target) => target switch
     {
         TupleLiteral tuple => tuple.Elements,
         ListLiteral list => list.Elements,

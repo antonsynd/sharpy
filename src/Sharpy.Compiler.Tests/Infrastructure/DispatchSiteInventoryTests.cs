@@ -250,14 +250,6 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateModuleMembers"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateParametrizeMemberDataProperties"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateStatement"] = "refusal-net:FileBasedIntegrationTests",
-        // The operand pair of a reported node (#1699, 94e87ff99; moved out of OperandSpellings in
-        // 414009c45 so the #1819 augmented-store arm reads the same switch): a switch over the
-        // reported node's shape (binary operation / augmented assignment) that names the two
-        // operands. OperandSpellings (the cast steer) and OperandValueNode (the `or`/`and` steer)
-        // both read it; the NarrowWidthArithmeticMatrixTests refused cells assert the cast-steer
-        // text for both shapes (mutation B-M9, steer returns null, reddens them) and the
-        // LogicalResultSteerMatrixTests augmented cells assert the value-node route.
-        ["Semantic/TypeChecker.Expressions.Operators.cs::TypeChecker.OperandNodes"] = "refusal-net:NarrowWidthArithmeticMatrixTests",
         // plan-775c50 D7 (SPY0389): a ref/out/in operand is refused by the symbol it resolves to, on a
         // bare name or a qualified one; every other operand (a local, a parameter, an element) is no
         // refused kind, and the message names it as "the operand". The generated Operand cells refuse
@@ -435,11 +427,10 @@ public class DispatchSiteInventoryTests
         // The one unpacking-leaf binder: star / identifier / nested tuple / complex-store dispatch,
         // exercised across every target shape by the UnpackingPositionMatrix (#1846, 5492fad00).
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
-        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
-        // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
+        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names and refuses every binder of a
+        // declared name; each arm is a refusal or run cell there.
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.N6DeclaredNamesIn"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
-        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // plan-4f7aad T1 (D1): the pre-pass's walk over every function and accessor body.
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.RecordN6BodyDeclarations"] = "refusal-net:N6BodyDeclarationsRecordTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)

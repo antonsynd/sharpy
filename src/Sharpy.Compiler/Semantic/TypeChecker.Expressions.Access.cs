@@ -416,7 +416,7 @@ internal partial class TypeChecker
                     FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
                     TypeSymbol typeSymbol => new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol },
                     ModuleSymbol nestedModule => new ModuleType { Symbol = nestedModule },
-                    TypeAliasSymbol aliasSymbol => ResolveModuleExportedAlias(aliasSymbol),
+                    TypeAliasSymbol aliasSymbol => AliasTargetAsValue(aliasSymbol, exported: true),
                     // A module can never export a TypeParameterSymbol — a type parameter is scoped
                     // to the function/class/method that introduces it (NameResolver.Declarations.cs)
                     // and ModuleLoader's two ExportedSymbols writers (ExtractExportedSymbol,
