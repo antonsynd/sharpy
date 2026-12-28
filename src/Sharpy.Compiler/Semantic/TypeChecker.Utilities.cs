@@ -2153,10 +2153,10 @@ internal partial class TypeChecker
     /// Substitutes type parameters with their corresponding type arguments in a type.
     /// For example, given return type T and type argument int, returns int.
     /// </summary>
-    private SemanticType SubstituteTypeParameters(
+    private static SemanticType SubstituteTypeParameters(
         SemanticType type,
         IReadOnlyList<TypeParameterDef> typeParams,
-        List<SemanticType> typeArgs,
+        IReadOnlyList<SemanticType> typeArgs,
         bool substituteNamedUserTypes = false)
     {
         if (typeParams.Count != typeArgs.Count)
