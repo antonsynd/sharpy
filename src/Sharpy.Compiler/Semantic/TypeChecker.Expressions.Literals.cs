@@ -582,12 +582,7 @@ internal partial class TypeChecker
             _symbolTable.Define(loopVarSymbol);
             _semanticInfo.SetIdentifierSymbol(id, loopVarSymbol);
             _semanticInfo.SetTargetBinding(id, new TargetBinding(TargetBindingKind.Declares));
-            _semanticInfo.SetExpressionType(forClause.Target, elemType);
-            if (elemType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forClause.Target,
-                    ErrorRecoveryReason.Propagated("the comprehension source's element type"));
-            }
+            SetTargetType(forClause.Target, elemType, "the comprehension source's element type");
         }
         else if (forClause.Target is TupleLiteral targetTuple)
         {
@@ -597,12 +592,7 @@ internal partial class TypeChecker
                 UnpackingPosition.ComprehensionForClause,
                 forClause.LineStart, forClause.ColumnStart, forClause.Target.Span);
 
-            _semanticInfo.SetExpressionType(forClause.Target, elemType);
-            if (elemType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forClause.Target,
-                    ErrorRecoveryReason.Propagated("the comprehension source's element type"));
-            }
+            SetTargetType(forClause.Target, elemType, "the comprehension source's element type");
         }
         else if (forClause.Target is MemberAccess or IndexAccess)
         {
