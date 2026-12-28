@@ -1,0 +1,32 @@
+# A list of lists into a slot whose inner element is only assignable, equal under another spelling, of another count, or no
+# generic at all: an argument of a generic type admits an identity only.
+class Animal:
+    pass
+
+
+class Dog(Animal):
+    def kids(self) -> list[list[Self]]:
+        return [[self]]
+
+
+def take(xs: list[list[Animal]]) -> None:
+    print(len(xs))
+
+
+def f(a: list[list[Dog]], b: dict[str, list[Dog]], c: list[tuple[Dog, int]], d: list[Dog], e: list[list[str | None]]) -> None:
+    x: list[list[Animal]] = a
+    y: dict[str, list[Animal]] = b
+    z: list[tuple[Animal, int]] = c
+    w: list[list[Animal]] = d
+    v: list[Animal] = a
+    u: list[list[str]] = e
+    t: list[list[Dog]] = Dog().kids()
+    s: list[list[Animal]] = Dog().kids()
+    r: list[set[Dog]] = a
+    q: list[dict[Dog, Dog]] = a
+    take(a)
+    print(x, y, z, w, v, u, t, s, r, q)
+
+
+def main() -> None:
+    print(1)

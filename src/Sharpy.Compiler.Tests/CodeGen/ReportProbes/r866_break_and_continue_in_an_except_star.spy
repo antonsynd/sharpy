@@ -1,0 +1,30 @@
+# 'break' and 'continue' that leave an 'except*' handler, beside a 'return' in one and an undefined name.
+
+
+def stop() -> None:
+    for i in range(3):
+        try:
+            raise ExceptionGroup("g", [ValueError("a")])
+        except* ValueError as e:
+            if i == 0:
+                continue
+            break
+
+
+def after() -> int:
+    while True:
+        try:
+            raise ExceptionGroup("g", [ValueError("a")])
+        except* ValueError as e:
+            continue
+        except* TypeError as e:
+            print(undefined_a)
+            break
+        except* KeyError as e:
+            return undefined_c
+    return 0
+
+
+def main() -> None:
+    stop()
+    print(after())

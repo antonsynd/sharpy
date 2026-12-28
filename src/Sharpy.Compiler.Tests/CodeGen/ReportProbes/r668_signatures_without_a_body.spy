@@ -1,0 +1,19 @@
+# The parameters and the return of an interface's method and of a delegate: what is refused, and in which order.
+interface I:
+    def a(self, x, y: NopeA) -> NopeB: ...
+    def b(self: NopeC, self) -> int: ...
+    def c(x: int, self) -> Self: ...
+    def d(self): ...
+    def __init__(self, v: int) -> int: ...
+
+delegate D(self, x: NopeD, y) -> NopeE
+delegate V(x: int, *, y: int)
+
+def use(i: I, v: V) -> None:
+    n: str = i.__init__(3)
+    m: str = i.b(1)
+    v(1, y=2)
+    v(1, 2)
+
+def main():
+    print("x")

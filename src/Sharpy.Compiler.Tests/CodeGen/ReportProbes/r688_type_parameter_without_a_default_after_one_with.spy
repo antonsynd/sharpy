@@ -1,0 +1,8 @@
+struct S[T = int, U]:
+    v: int
+
+class C[T = int, U]:
+    v: int
+
+def main():
+    print(1)

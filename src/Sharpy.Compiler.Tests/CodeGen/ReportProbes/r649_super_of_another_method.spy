@@ -1,0 +1,39 @@
+# super() in an @override method naming another method: refused, except from one dunder to another. An argument of the call is
+# itself wrong, the other method does not exist, and two stand in one expression.
+class Base:
+    @virtual
+    def run(self, n: int) -> int:
+        return n
+
+    @virtual
+    def stop(self) -> int:
+        return 0
+
+    @override
+    def __str__(self) -> str:
+        return "b"
+
+    @override
+    def __hash__(self) -> int:
+        return 1
+
+
+class D(Base):
+    @override
+    def run(self, n: int) -> int:
+        a = super().stop() + super().stop()
+        b = super().stop(nope)
+        c = super().halt("x")
+        d = super().__str__()
+        e = lambda: super().stop()
+        f = (super().run("x"), super().stop("x") if a > 0 else super().run(1))
+        return super().run(n) + a + b + c + e()
+
+    @override
+    def __str__(self) -> str:
+        super().run(1)
+        return super().__str__() + str(super().__hash__())
+
+
+def main() -> None:
+    print(D().run(1))

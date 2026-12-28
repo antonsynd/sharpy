@@ -1,0 +1,35 @@
+# SPY0248 of a method that overrides a .NET base's abstract or virtual member without @override, and a Sharpy base's.
+from system.collections.generic import Comparer
+from system.io import TextWriter
+
+
+class ByLength(Comparer[str]):
+    def compare(self, x: str, y: str) -> int:
+        return len(x) - len(y)
+
+    def other(self) -> int:
+        return 1
+
+
+class Quiet(TextWriter):
+    def flush(self) -> None:
+        pass
+
+    @override
+    def close(self) -> None:
+        pass
+
+
+class Base:
+    @virtual
+    def go(self) -> int:
+        return 1
+
+
+class Child(Base):
+    def go(self) -> int:
+        return 2
+
+
+def main() -> None:
+    print(1)

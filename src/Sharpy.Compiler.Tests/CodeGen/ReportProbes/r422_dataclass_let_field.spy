@@ -1,0 +1,11 @@
+# SPY0350 of a dataclass field written with `let` and no type, beside an assignment without one.
+@dataclass
+class Point:
+    a: int
+    let x = 1
+    y = 2
+    b: int
+
+
+def main() -> None:
+    print(1)

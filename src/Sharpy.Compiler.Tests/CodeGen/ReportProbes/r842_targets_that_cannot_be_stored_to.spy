@@ -1,0 +1,20 @@
+def f() -> int:
+    return 1
+
+def main():
+    t = (1, 2)
+    xs = [1, 2]
+    a, f() = t
+    [a, f()] = t
+    (*a) = xs
+    (*a), b = xs
+    a, (*b) = xs
+    (a, (b, 3)) = (1, (2, 3))
+    for (*q) in xs:
+        pass
+    for a, 3 in [(1, 2)]:
+        pass
+    z = [1 for (*k) in xs]
+    *a = xs
+    [1, 2][0] = 3
+    f() += 1

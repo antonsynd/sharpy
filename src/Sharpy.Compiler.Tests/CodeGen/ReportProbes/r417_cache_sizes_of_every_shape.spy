@@ -1,0 +1,64 @@
+# Capacities of @lru_cache: a negative, a huge, a hexadecimal, none, a bool, a complemented and a named one.
+from functools import lru_cache, cache
+
+SIZE: int = 4
+
+
+@lru_cache(maxsize=-1)
+def a(n: int) -> int:
+    return n
+
+
+@lru_cache(-SIZE)
+def b(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=~5)
+def c(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=True)
+def d(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=-1.5)
+def e(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=SIZE)
+def f(n: int) -> int:
+    return n
+
+
+@lru_cache(size=3)
+def g(n: int) -> int:
+    return n
+
+
+@lru_cache(1, 2)
+def h(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=9999999999)
+def i(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=0x10)
+@cache
+def j(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=(8))
+def k(n: int) -> int:
+    return n
+
+
+def main() -> None:
+    print(1)

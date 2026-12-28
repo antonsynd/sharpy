@@ -1,0 +1,4 @@
+# A comprehension target written `int` leaves the bare int to the builtin.
+def main() -> None:
+    xs = ["7", "8"]
+    print([int(`int`) for `int` in xs])

@@ -1,0 +1,28 @@
+from collections import Counter
+from system.collections.generic import List as NetList, Dictionary, SortedDictionary
+from difflib import SequenceMatcher
+
+def main():
+    c: Counter[str] = Counter(["a", "b"])
+    a: int = c.copy
+    b: int = c.most_common
+    d: int = c.total
+    e: int = c.update
+    f: int = c.elements
+    g: int = c.get
+    h: int = c.keys
+    i: int = c.copy()
+    sm = SequenceMatcher(None, "a", "b")
+    j: int = sm.ratio
+    k: int = sm.set_seq1
+    l: int = sm.get_opcodes
+    m: int = sm.find_longest_match
+    nl = NetList[int]()
+    n: int = nl.add
+    o: int = nl.index_of
+    p: int = nl.to_array
+    q: int = nl.get_range
+    dd = Dictionary[str, int]()
+    r: int = dd.contains_key
+    s: int = dd.add
+    t: int = dd.keys

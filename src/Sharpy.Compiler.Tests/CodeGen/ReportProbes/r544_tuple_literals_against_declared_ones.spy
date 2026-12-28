@@ -1,0 +1,24 @@
+# Tuple literals: named, spread, under a tuple of another length or of type parameters, and with elements that hold nothing.
+def nothing() -> None:
+    pass
+
+
+def pick[T](pair: tuple[T, int]) -> T:
+    return pair[0]
+
+
+def main() -> None:
+    t: tuple[x: int, y: int] = (x=1, y="a")
+    u: tuple[int, int] = (1, 2, 3)
+    v = (x=1, y=None)
+    w: tuple[float, int8] = (1, 300)
+    a = pick((1, "a"))
+    b = pick((undefined_name, 1))
+    c = (*u, 1, *[1, 2])
+    d = (*undefined_name, nothing(), None)
+    e = (nothing(), None)
+    f: tuple[int?, int | None] = (None, None)
+    g: tuple[int?, int8] = (1, 2)
+    h = lambda: (None, 1)
+    i: tuple[int, int] = (1, 2) if a else (1, "b")
+    print(t, u, v, w, a, b, c, d, e, f, g, h, i)

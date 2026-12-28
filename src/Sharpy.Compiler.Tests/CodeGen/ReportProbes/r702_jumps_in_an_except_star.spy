@@ -1,0 +1,14 @@
+def f() -> int:
+    for i in range(2):
+        try:
+            print(i)
+        except* ValueError:
+            break
+        except* TypeError:
+            continue
+        except* KeyError:
+            return undefined_name
+    return 0
+
+def main():
+    print(f())

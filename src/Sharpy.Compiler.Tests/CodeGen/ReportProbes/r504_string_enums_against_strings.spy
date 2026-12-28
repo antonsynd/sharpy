@@ -1,0 +1,19 @@
+# `==` and other operators between a string-backed enum and a str, in both orders, against an int-backed one, and in a chain.
+enum Tone:
+    LOW = "low"
+    HIGH = "high"
+
+
+enum Color:
+    RED = 1
+
+
+def main() -> None:
+    t = Tone.LOW
+    s = "low"
+    print(t == s, s == t, t != s, s != t)
+    print(t == 1, 1 == t, Color.RED == s, s == Color.RED)
+    print(t < s, s < t, t == Color.RED)
+    print(t == s == t != s)
+    print(Color.RED == t, 1.5 != t, missing == t, t == missing, t == None)
+    print(s in [t], t in [s], t is s)

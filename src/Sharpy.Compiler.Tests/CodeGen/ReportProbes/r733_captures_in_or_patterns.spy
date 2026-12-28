@@ -1,0 +1,26 @@
+# A refused capture is reported once and still bound; a bare case name is no capture, and its guard is checked.
+union Color:
+    case Red()
+    case Blue()
+
+
+def f(c: Color, i: int, o: int?) -> None:
+    match c:
+        case (Red if nope) | Blue:
+            print("g")
+        case _:
+            pass
+    match i:
+        case 1 | (int() as v):
+            print(v)
+        case _:
+            pass
+    match o:
+        case Some | 1:
+            pass
+        case _:
+            pass
+
+
+def main() -> None:
+    f(Color.Red(), 1, None())

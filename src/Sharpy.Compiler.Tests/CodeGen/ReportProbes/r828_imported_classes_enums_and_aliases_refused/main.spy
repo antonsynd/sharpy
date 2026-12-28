@@ -1,0 +1,23 @@
+from lib import Sub, Plain, Box, Color, Num, C, Res
+
+def main():
+    with Plain() as p:
+        print(p)
+    for b in Box[int](3):
+        s: str = b
+    if Plain():
+        print("full")
+    x = None
+    for c in Color:
+        n: int = c
+    m: str = Num("1")
+    y: int = 1
+    y += "a"
+    3 |> Plain
+    t: tuple[int, str] = (1, 2)
+    enumbad = [q for q in Undefined]
+    try:
+        pass
+    except Plain as e:
+        pass
+    r = try[Plain] Num("1")

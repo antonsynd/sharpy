@@ -1,0 +1,58 @@
+# Operands of ref, out and in that are properties, constants or neither, through each kind of receiver.
+class Inner:
+    field_value: int = 1
+    property count: int = 3
+
+
+class Box[T]:
+    item: T
+    property size: int = 1
+
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+
+class Shell:
+    class Core:
+        depth: int = 0
+        property level: int = 1
+
+
+class Outer:
+    inner: Inner = Inner()
+    strict: Inner? = None()
+    plain: Inner | None = None
+
+
+def take(value: ref int) -> None:
+    value = value + 1
+
+
+def look(value: in int) -> int:
+    return value
+
+
+def main() -> None:
+    o = Outer()
+    b = Box[int](1)
+    take(ref b.item)
+    take(ref b.size)
+    print(look(in b.size))
+    take(ref o.strict?.count)
+    take(ref o.plain?.count)
+    print(look(in o.strict?.count))
+    print(look(in o.plain?.field_value))
+    print(look(in o.strict?.field_value))
+    take(ref o.inner.nope)
+    print(look(in Inner().count))
+    print(look(in (o.inner).count))
+    take(ref Inner.count)
+    take(ref Inner.field_value)
+    take(ref Shell.Core.level)
+    take(ref Shell.Core.depth)
+    take(ref Shell.Core)
+    take(ref Shell().nope.level)
+    t = (1, 2)
+    print(look(in t.size))
+    f = lambda: look(in b.size)
+    print((look(in b.size), look(in undefined_name.size)), f())

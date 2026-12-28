@@ -1,0 +1,21 @@
+# A nested `__init__` in a method, as a generator, async, and cached: it is taken for the constructor and has no symbol.
+from functools import cache
+
+
+class Host:
+    def run(self) -> None:
+        def __init__(self) -> int:
+            yield 1
+
+    def later(self) -> None:
+        async def __init__(n: int) -> int:
+            return n
+
+    def keep(self) -> None:
+        @cache
+        def __init__(n: int) -> int:
+            return n
+
+
+def main() -> None:
+    Host().run()

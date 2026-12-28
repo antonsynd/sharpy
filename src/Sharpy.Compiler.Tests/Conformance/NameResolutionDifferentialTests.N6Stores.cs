@@ -696,7 +696,7 @@ public partial class NameResolutionDifferentialTests
         AssertNoProblems(problems, "every binder site of the checker refuses a declared name, is a construct target, or is out with its reason");
 
         // Literals, not the roster again.
-        sites.Should().HaveCount(33, "a measured literal: the checker's binder sites in the compiler scan");
+        sites.Should().HaveCount(29, "a measured literal: the checker's binder sites in the compiler scan");
         NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.Image.Count > 0).Should().Be(5);
         NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.RefinedBy != null).Should().Be(7);
         owed.Should().Be((4 + 2 * 4 + 1) * 2);

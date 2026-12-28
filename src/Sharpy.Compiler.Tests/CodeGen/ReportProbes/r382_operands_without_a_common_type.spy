@@ -1,0 +1,31 @@
+# Operands that give no type: a spread into a typed slot that refuses it, None beside failures, and calls without a value.
+
+
+def nothing() -> None:
+    pass
+
+
+def main() -> None:
+    words: list[str] = ["a"]
+    flag: bool = True
+    a: list[int] = [1, *words]
+    b: set[int] = {*words}
+    c = [None, undefined_a]
+    d = [undefined_b, undefined_c]
+    e = {"k": None, "l": undefined_d}
+    f = nothing() if flag else nothing()
+    g = [nothing(), 1]
+    h = [nothing(), nothing()]
+    i = None if flag else None
+    j = (None, undefined_e)
+    k = nothing() if flag else undefined_f
+    l = [nothing(), undefined_g]
+    m = 1 if flag else "a"
+    n = 1 if flag else None
+    o = [1, "a", None, undefined_h]
+    p = {1: None, "a": 2}
+    q: list[int] = [nothing(), None, *words]
+    r = undefined_i if flag else None
+    s = [None]
+    t = [*undefined_j]
+    print(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t)

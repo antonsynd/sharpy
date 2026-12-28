@@ -1,0 +1,21 @@
+# SPY0623 of a declared name as the target of a comprehension's second `for`, and above the declaration.
+x: int = 1
+seen: list[int] = [0]
+
+
+def use(rows: list[list[int]]) -> None:
+    global x
+    a = [x for row in rows for x in row]
+    b = {n for row in rows for (n, x) in [(1, 2)]}
+    print(len(a), len(b))
+
+
+def early(rows: list[list[int]]) -> None:
+    c = [1 for row in rows for seen[0] in row]
+    global seen
+    print(len(c))
+
+
+def main() -> None:
+    use([[1]])
+    early([[1]])

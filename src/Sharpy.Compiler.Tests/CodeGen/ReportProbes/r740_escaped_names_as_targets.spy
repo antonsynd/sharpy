@@ -1,0 +1,8 @@
+# The escape of a comprehension's target travels to its symbol; a flat tuple target's does not.
+def main() -> None:
+    xs = ["7", "8"]
+    print([int(`int`) for `int` in xs])
+    t = (3, "x")
+    `int`, y = t
+    print(`int`, y)
+    print(int("5"))

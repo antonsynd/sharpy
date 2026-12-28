@@ -215,6 +215,20 @@ public partial class EmittedCodeIdentityTests
         outcome.Detail.Text.Should().Contain("# SemanticInfo._expressionTypes (").And.Contain("symbol Type Shape@").And.Contain("== log").And.Contain("reported Error");
     }
 
+    /// <summary>How much of the table was merged goes by hash, with and without an error limit that cuts the conflict's report.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void ATableWhoseMergeStoppedAtAConflict_IsLeftOut(int maxErrors)
+    {
+        using var workspace = new Workspace();
+        Directory.CreateDirectory(workspace.Sources);
+        File.WriteAllText(Path.Combine(workspace.Sources, "lib.spy"), "class K:\n    pass\n\nclass Box[T]:\n    pass\n\nclass B:\n    pass\n\nclass C(Box[K]):\n    pass\n");
+        File.WriteAllText(Path.Combine(workspace.Sources, ProbeEntryFile), "from lib import B, C\n\ndef main():\n    x: object = B() if True else C()\n");
+        var outcome = CompileDirectory(workspace.Sources, ProbeEntryFile, Configuration.Default with { MaxErrors = maxErrors, WarningsAsErrors = maxErrors > 0 }, [CoreReference], workspace);
+        outcome.Detail!.Text.Should().Contain("# SemanticInfo._typeAnnotations (merged as far as a conflict)");
+    }
+
     /// <summary>Compare names the store, the key and both values.</summary>
     [Fact]
     public void ADifferenceInOneFact_IsNamedByStoreAndKey()

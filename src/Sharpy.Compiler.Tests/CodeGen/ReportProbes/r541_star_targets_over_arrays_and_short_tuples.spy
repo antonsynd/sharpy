@@ -1,0 +1,18 @@
+# A starred target over an array, a list, a tuple with nothing left for it, an empty tuple, and with a wrong value under it.
+def main() -> None:
+    xs: array[int] = array[int](2)
+    a, *b = xs
+    c, *d = (1,)
+    *e, f = ("x",)
+    g, *h = 5
+    for i, *j in [(1,), (2,)]:
+        print(i, j)
+    for k, *l in [xs]:
+        print(k, l)
+    m, *n = (undefined_name, 1, "a")
+    *o, p = ()
+    q = ()
+    [*r] = q
+    for *s, in [()]:
+        print(s)
+    print(a, b, c, d, e, f, g, h, m, n, o, p, r)

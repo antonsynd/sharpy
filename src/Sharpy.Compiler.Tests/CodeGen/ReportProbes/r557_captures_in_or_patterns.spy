@@ -1,0 +1,65 @@
+# Captures in or-patterns: the short text, the long text, and which alternative is named.
+union Shape:
+    case Circle(radius: int)
+    case Empty
+
+enum Color:
+    RED = 1
+
+def main() -> None:
+    o: object = 1
+    n: int = 1
+    xs: list[int] = [1]
+    q: int? = Some(1)
+    s: Shape = Shape.Empty()
+    c = Color.RED
+    match o:
+        case (int() as a if a > 0) | (str() as a):
+            print(a)
+        case (int() as a) | (str() as b) | (float() as c2):
+            print(a, b, c2)
+        case ([x, y] as a) | (str() as b):
+            print(a, x)
+        case (int() as a) | str():
+            print(a)
+        case _:
+            pass
+    match n:
+        case (x if x > 0) | 1:
+            print(x)
+        case x | y:
+            print(x, y)
+        case _:
+            pass
+    match xs:
+        case [x] | [1]:
+            print(x)
+        case [1] | [x, *r] | [y, 2]:
+            print(x, r, y)
+        case _:
+            pass
+    match q:
+        case x | None:
+            print(x)
+        case Some(v) | None():
+            print(v)
+        case _:
+            pass
+    match s:
+        case Empty | (Circle(r) if nope):
+            print(r)
+        case (Empty if nada) | Circle(r):
+            print(r)
+        case Empty | other:
+            print(other)
+        case _:
+            pass
+    match c:
+        case Color.RED | x:
+            print(x)
+        case Color.RED | int():
+            print(1)
+        case Color.RED | (int() as z):
+            print(z)
+        case _:
+            pass

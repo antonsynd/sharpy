@@ -1,0 +1,35 @@
+# A name that a def, a class or a type in the same scope already holds, taken again by every kind of store.
+class CM:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        pass
+
+def main() -> None:
+    def f() -> int:
+        return 1
+    class C:
+        pass
+    f = nope
+    f: int = nope
+    C = 1
+    f, a = nada, 1
+    (f, C), a = (1, 2), 3
+    f, *C = 1, 2
+    let f = 2
+    f += 1
+    f ??= 1
+    print((f := 1))
+    for f in range(2):
+        print(f)
+    with CM() as f:
+        print(f)
+    with CM() as f:
+        def f() -> None:
+            pass
+    try:
+        print(1)
+    except ValueError as C:
+        class C:
+            pass

@@ -70,7 +70,10 @@ internal partial class TypeChecker
                         return null;
 
                     var typeArgs = gt.TypeArguments;
-                    return new GenericHostView(definition, t => SubstituteThroughDefinition(t, definition, typeArgs));
+                    // A definition without parameters keeps the type itself, not a rebuilt copy of it.
+                    return new GenericHostView(definition, t => definition.TypeParameters.Count == 0
+                        ? t
+                        : SubstituteTypeParameters(t, definition.TypeParameters, typeArgs));
                 }
 
             case UserDefinedType { Symbol: { } symbol }:
@@ -79,27 +82,5 @@ internal partial class TypeChecker
             default:
                 return null;
         }
-    }
-
-    /// <summary>
-    /// Substitutes <paramref name="definition"/>'s type parameters with <paramref name="typeArgs"/>
-    /// in <paramref name="type"/> — the static twin of <see cref="SubstituteTypeParameters"/>, needed
-    /// here because <see cref="TryGetGenericHostCore"/> has no <see cref="TypeChecker"/> instance to
-    /// call it on. An arity mismatch (a bare generic definition referenced without arguments) leaves
-    /// <paramref name="type"/> unchanged, matching the instance method's own "no opinion" behavior.
-    /// </summary>
-    private static SemanticType SubstituteThroughDefinition(
-        SemanticType type, TypeSymbol definition, IReadOnlyList<SemanticType> typeArgs)
-    {
-        if (definition.TypeParameters.Count == 0 || definition.TypeParameters.Count != typeArgs.Count)
-            return type;
-
-        var substitutions = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < definition.TypeParameters.Count; i++)
-        {
-            substitutions[definition.TypeParameters[i].Name] = typeArgs[i];
-        }
-
-        return TypeSubstitution.Apply(type, substitutions);
     }
 }

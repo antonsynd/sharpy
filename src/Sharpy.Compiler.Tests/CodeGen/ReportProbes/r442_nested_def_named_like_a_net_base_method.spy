@@ -1,0 +1,21 @@
+# A nested def with the name of a .NET base's method: no override, and SPY0248 all the same.
+from system.collections.generic import Comparer
+
+
+class ByLength(Comparer[str]):
+    @override
+    def compare(self, x: str, y: str) -> int:
+        def compare(self: int, x: str, y: str) -> int:
+            return 1
+
+        return compare(1, x, y)
+
+    def other(self) -> int:
+        def compare(self, x: str, y: str) -> int:
+            return 2
+
+        return 3
+
+
+def main() -> None:
+    print(ByLength().compare("a", "b"))

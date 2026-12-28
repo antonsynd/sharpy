@@ -4,7 +4,10 @@ using Sharpy.TestInfrastructure.Integration;
 
 namespace Sharpy.Compiler.Tests.CodeGen;
 
-/// <summary>The leg <c>variants</c>: valid programs with one edit each (<see cref="ProgramVariants"/>).</summary>
+/// <summary>
+/// The legs <c>variants</c>, valid programs with one edit each, and <c>echo</c>, valid programs with one more read of a
+/// name that a statement narrows or binds (<see cref="ProgramVariants"/>).
+/// </summary>
 public partial class EmittedCodeIdentityTests
 {
     /// <summary>How many programs show each cell. The number bounds the record's size, and coverage grows slowly past it.</summary>
@@ -16,21 +19,33 @@ public partial class EmittedCodeIdentityTests
 
     private sealed record Seed(TestFixtureInfo Fixture, string File, string Source, string Name);
 
-    private static IEnumerable<Input> VariantInputs(IReadOnlyList<TestFixtureInfo> fixtures)
+    private static IEnumerable<Input> VariantInputs(IReadOnlyList<TestFixtureInfo> fixtures) =>
+        Chosen(fixtures.Where(f => f.ErrorFile is null), seed =>
+                ProgramVariants.Of(seed.Source, seed.Name).Where(v => !seed.Fixture.IsMultiFile || CrossesModules.IsMatch(v.Cell)))
+            .Select(v => VariantInput($"variants/{v.Cell / 100:D3}/{v.Cell:D5}-{v.Number}",
+                v.Seed.Fixture.IsMultiFile ? "variants: of a file of a project" : "variants: of a single file", v.Seed, v.Variant));
+
+    /// <summary>In ids of their own: a new cell here renames no variant.</summary>
+    private static IEnumerable<Input> EchoInputs(IReadOnlyList<TestFixtureInfo> fixtures) =>
+        Chosen(fixtures.Where(f => f.ErrorFile is null && !f.IsMultiFile), seed => ProgramVariants.Echoes(seed.Source, seed.Name))
+            .Select(v => VariantInput($"echo/{v.Cell / 100:D3}/{v.Cell:D5}-{v.Number}", "echo: of a single file", v.Seed, v.Variant));
+
+    /// <summary>A few variants of every cell, the cells numbered in the order of their names.</summary>
+    private static IEnumerable<(int Cell, int Number, Seed Seed, ProgramVariants.Variant Variant)> Chosen(
+        IEnumerable<TestFixtureInfo> fixtures, Func<Seed, IEnumerable<ProgramVariants.Variant>> made)
     {
-        var seeds = fixtures.Where(f => f.ErrorFile is null).SelectMany(SeedsOf).OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
+        var seeds = fixtures.SelectMany(SeedsOf).OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
         var chosen = new Dictionary<string, List<(uint Rank, Seed Seed, ProgramVariants.Variant Variant)>>(StringComparer.Ordinal);
         Parallel.ForEach(seeds, seed =>
         {
-            var variants = ProgramVariants.Of(seed.Source, seed.Name)
-                .Where(v => !seed.Fixture.IsMultiFile || CrossesModules.IsMatch(v.Cell)).ToList();
+            var variants = made(seed).ToList();
             lock (chosen)
             {
                 foreach (var variant in variants)
                     Keep(seed, variant);
             }
         });
-        return chosen.OrderBy(c => c.Key, StringComparer.Ordinal).SelectMany((c, cell) => c.Value.Select((v, n) => VariantInput(cell, n, v.Seed, v.Variant)));
+        return chosen.OrderBy(c => c.Key, StringComparer.Ordinal).SelectMany((c, cell) => c.Value.Select((v, n) => (cell, n, v.Seed, v.Variant)));
 
         // Equal ranks are told apart by name: the order in which the seeds arrive is not the same in every run.
         void Keep(Seed seed, ProgramVariants.Variant variant)
@@ -61,12 +76,11 @@ public partial class EmittedCodeIdentityTests
         { MayFail = true };
     });
 
-    private static Input VariantInput(int cell, int number, Seed seed, ProgramVariants.Variant variant)
+    private static Input VariantInput(string id, string group, Seed seed, ProgramVariants.Variant variant)
     {
         var fixture = seed.Fixture;
-        var id = $"variants/{cell / 100:D3}/{cell:D5}-{number}";
         var asked = Configuration.Default with { Host = !fixture.IsMultiFile, Features = fixture.Features, Namespace = fixture.IsMultiFile ? "Sharpy.Test" : "" };
-        return new Input(id, fixture.IsMultiFile ? "variants: of a file of a project" : "variants: of a single file", MustEmit: false, asked, (passed, ws) =>
+        return new Input(id, group, MustEmit: false, asked, (passed, ws) =>
         {
             var source = variant.Apply(seed.Source);
             if (!fixture.IsMultiFile)

@@ -1,0 +1,43 @@
+# Calls of generic functions whose formals hold the type parameter inside every kind of type: a function's parameter and its
+# result, a tuple, a list, an optional, a nullable, a result, a task; and hold none there. Lambdas alone, then with an
+# argument that disagrees or is itself wrong.
+from system.threading.tasks import Task
+
+
+def a[T](f: ((T) -> int) -> int, x: T) -> T:
+    return x
+
+
+def b[T](f: (() -> T) -> int, x: T) -> T:
+    return x
+
+
+def c[T](f: (tuple[int, T]) -> int, x: T) -> T:
+    return x
+
+
+def d[T](f: (tuple[int, int]) -> int, g: ((int) -> int) -> int, x: T) -> T:
+    return x
+
+
+def e[T](f: (T?) -> int, g: (T | None) -> int, h: (T !str) -> int, x: T) -> T:
+    return x
+
+
+def k[T](f: (Task[T]) -> int, g: (list[T]) -> int, x: T) -> T:
+    return x
+
+
+def m[T](x: tuple[int, T], y: (T) -> int, z: () -> T, w: (int) -> int) -> list[tuple[T, int]]:
+    return [(x[1], 1)]
+
+
+def main() -> None:
+    print(a(lambda h: h(1), 1), a(lambda h: h("a"), 1), a(lambda h: nope, 1))
+    print(b(lambda h: h(), 1), b(lambda h: h(), "a"))
+    print(c(lambda t: t[1], 1), c(lambda t: t[1], "a"), c(lambda t: t[2], 1))
+    print(d(lambda t: t[0], lambda h: h(1), 1), d(lambda t: "a", lambda h: nope, 1))
+    print(e(lambda o: 1, lambda n: 1, lambda r: 1, 1), e(lambda o: o, lambda n: n, lambda r: r, 1))
+    print(k(lambda t: 1, lambda xs: xs[0], 1), k(lambda t: t, lambda xs: xs[nope], 1))
+    print(m((1, "a"), lambda s: 1, lambda: "b", lambda i: i), m((1, "a"), lambda s: s, lambda: 1, lambda i: i))
+    print(a[int](lambda h: h("a"), 1), m[int]((1, "a"), lambda s: s, lambda: nope, lambda i: "a"))

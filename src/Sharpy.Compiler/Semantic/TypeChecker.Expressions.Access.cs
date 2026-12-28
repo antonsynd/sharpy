@@ -416,7 +416,7 @@ internal partial class TypeChecker
                     FunctionSymbol funcSymbol => FunctionType.FromParameters(funcSymbol.Parameters, funcSymbol.ReturnType),
                     TypeSymbol typeSymbol => new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol },
                     ModuleSymbol nestedModule => new ModuleType { Symbol = nestedModule },
-                    TypeAliasSymbol aliasSymbol => ResolveModuleExportedAlias(aliasSymbol),
+                    TypeAliasSymbol aliasSymbol => AliasTargetAsValue(aliasSymbol, exported: true),
                     // A module can never export a TypeParameterSymbol — a type parameter is scoped
                     // to the function/class/method that introduces it (NameResolver.Declarations.cs)
                     // and ModuleLoader's two ExportedSymbols writers (ExtractExportedSymbol,
@@ -1821,19 +1821,9 @@ internal partial class TypeChecker
         // #892 symptom (CS0021 on .ItemN lowering) — extend this to full overload resolution
         // if that ever occurs.
         var methods = genDef.Methods.Where(m => m.Name == member).ToList();
-        if (methods.Count == 1)
-        {
-            var method = methods[0];
-            var returnType = Substitute(method.ReturnType);
-            if (!IsObjectType(returnType))
-            {
-                var substitutedParams = method.Parameters
-                    .Select(p => p with { Type = Substitute(p.Type) })
-                    .ToList();
-                return FunctionType.FromParameters(
-                    substitutedParams, returnType, skipLeading: LeadingSelfCount(method));
-            }
-        }
+        if (methods.Count == 1
+            && ReferenceSignatureOf(methods[0], Substitute) is var signature && !IsObjectType(signature.ReturnType))
+            return signature;
 
         // Properties on generic discovered receivers (#1294 sub-case B): dict subclasses like
         // Counter expose CLR properties (Keys, Values) whose types carry provenance after the

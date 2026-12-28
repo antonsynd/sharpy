@@ -1,0 +1,54 @@
+# A `for` over range whose variable is stored in the body in every way, each beside an index read.
+class CM:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        pass
+
+def main() -> None:
+    xs: list[int] = [1, 2, 3]
+    ps: list[tuple[int, int]] = [(1, 2)]
+    for i in range(3):
+        i = -1
+        print(xs[i])
+    for i in range(3):
+        i -= 5
+        print(xs[i])
+    for i in range(3):
+        i, j = -1, 2
+        print(xs[i])
+    for i in range(3):
+        (j, i), k = (1, -1), 2
+        print(xs[i])
+    for i in range(3):
+        j, *i = 1, 2
+        print(i)
+    for i in range(3):
+        i: int = -1
+        print(xs[i])
+    for i in range(3):
+        for i in range(-3, 0):
+            print(xs[i])
+    for i in range(3):
+        for i, j in ps:
+            print(xs[i])
+    for i in range(3):
+        with CM() as i:
+            print(xs[i])
+    for i in range(3):
+        try:
+            print(xs[i])
+        except ValueError as i:
+            print(i)
+    for i in range(3):
+        print((i := -1))
+        print(xs[i])
+    for i in range(3):
+        xs[i] = 1
+        def g() -> None:
+            i = -1
+            print(i)
+        print(xs[i])
+    for i in range(3):
+        print(xs[i])

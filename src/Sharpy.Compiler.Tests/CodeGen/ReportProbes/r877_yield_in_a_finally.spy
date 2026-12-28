@@ -1,0 +1,9 @@
+def g():
+    try:
+        yield 1
+    finally:
+        yield 2
+
+
+def main():
+    pass

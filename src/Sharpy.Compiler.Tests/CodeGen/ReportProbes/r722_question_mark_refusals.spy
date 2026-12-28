@@ -1,0 +1,37 @@
+# Every refusal of '?', over operands with an error of their own.
+
+
+def g(a: int) -> int !ValueError:
+    return Ok(a)
+
+def go(a: int) -> int?:
+    return Some(a)
+
+def ge(a: int) -> int !Exception:
+    return Ok(a)
+
+z = g(1, 2)?
+
+def f1() -> int !Exception:
+    h = lambda: g(1, 2)?
+    return Ok(g(1)?)
+
+def f2() -> int !ValueError:
+    return Ok(ge(1)?)
+
+def f3() -> int:
+    x = g(1)?
+    y = go(1)?
+    w = (3)?
+    return x
+
+def f4() -> int !Exception:
+    try:
+        pass
+    finally:
+        q = g(1, 2)?
+    k = h(1)?
+    return Ok(go(1)?)
+
+def main() -> None:
+    r = [g(i)? for i in [1]]

@@ -1,0 +1,16 @@
+# A bare `global` over an escape-declared variable is refused and leaves the variable narrowable.
+`x`: str? = Some("a")
+
+
+def write() -> None:
+    global x
+    x = None()
+
+
+def read() -> None:
+    if `x` is not None:
+        print(`x`.upper())
+
+
+def main() -> None:
+    read()

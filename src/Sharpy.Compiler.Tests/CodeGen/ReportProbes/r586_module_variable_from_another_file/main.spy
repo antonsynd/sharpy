@@ -1,0 +1,63 @@
+# A read of a module variable, own or imported, above or below the function, where a block of the function binds the name too.
+import os
+from lib import far, LIM
+
+def f() -> None:
+    print(later)
+    if True:
+        later = 1
+
+def g() -> None:
+    print(above)
+
+above: int = 1
+
+def h() -> None:
+    print(other)
+    for other in range(3):
+        print(other)
+
+def k() -> None:
+    def inner() -> None:
+        print(later)
+    later: int = 2
+    inner()
+
+def m() -> None:
+    print(CONST, prop, os)
+    if True:
+        CONST = 1
+        prop = 1
+        os = 1
+
+const CONST: int = 1
+later: int = 5
+other: int = 6
+
+property prop: int = 1
+
+def n() -> None:
+    print(far, LIM)
+    for far in range(2):
+        print(far)
+    for LIM in range(2):
+        print(LIM)
+
+def p() -> None:
+    print(CONST, prop, os, helper)
+    for CONST in range(2):
+        pass
+    for prop in range(2):
+        pass
+    for os in range(2):
+        pass
+    for helper in range(2):
+        pass
+
+def helper() -> int:
+    return 1
+
+far2: int = 1
+
+def main() -> None:
+    f()

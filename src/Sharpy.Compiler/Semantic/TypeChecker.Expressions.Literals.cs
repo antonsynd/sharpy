@@ -19,73 +19,80 @@ internal partial class TypeChecker
     private SemanticType? TryInferEmptyCollectionType(
         string collectionName, int expectedArgCount, Expression node, string errorHint)
     {
-        if (_expectedType is GenericType expected
-            && expected.Name == collectionName
-            && expected.TypeArguments.Count == expectedArgCount)
+        if (ExpectedElementTypes(collectionName, expectedArgCount) is { } expected)
         {
             return new GenericType
             {
                 Name = collectionName,
-                TypeArguments = expected.TypeArguments.ToList()
+                TypeArguments = expected.ToList()
             };
         }
 
         AddError(
             $"Cannot infer type of empty {collectionName} literal; add a type annotation (e.g., {errorHint})",
-            node.LineStart, node.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-            span: node.Span);
+            node, code: DiagnosticCodes.Semantic.CannotInferType);
         return null;
     }
 
+    /// <summary>What a list without a common element type is steered to, for the literal and the comprehension.</summary>
+    private static readonly BestCommonTypeOptions ListElementSteers = new(
+        AnnotateSteer: "'xs: list[object] = ...'",
+        NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
+            + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals");
+
+    /// <inheritdoc cref="ListElementSteers"/>
+    private static readonly BestCommonTypeOptions SetElementSteers = new(
+        AnnotateSteer: "'s: set[object] = ...'",
+        NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
+            + "or 's: set[T?] = ...' with None() elements for Sharpy optionals");
+
     /// <summary>
-    /// The element type of a list literal: arm 1 when the context supplies an element slot, else
+    /// The element type of a list or set literal: arm 1 when the context supplies an element slot, else
     /// arms 2–3 of the R-W rule (<see cref="JoinCollectionOperands"/>).
     /// </summary>
-    private SemanticType CheckListLiteral(ListLiteral list)
+    private SemanticType CheckListOrSetLiteral(Expression literal)
     {
-        if (list.Elements.Length == 0)
+        var list = literal as ListLiteral;
+        var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
+        var elements = list != null ? list.Elements : ((SetLiteral)literal).Elements;
+        if (elements.Length == 0)
         {
             return TryInferEmptyCollectionType(
-                BuiltinNames.List, 1, list, "x: list[int] = []") ?? SemanticType.Unknown;
+                name, 1, literal, list != null ? "x: list[int] = []" : "s: set[int] = set()") ?? SemanticType.Unknown;
         }
 
-        SemanticType? elementExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.List, TypeArguments.Count: 1 } expectedList)
-            elementExpectation = expectedList.TypeArguments[0];
+        var elementExpectation = ExpectedElementTypes(name, 1)?[0];
 
-        var elements = new List<(Expression? Node, SemanticType Type)>();
-        foreach (var elem in list.Elements)
+        var operands = new List<(Expression? Node, SemanticType Type)>();
+        foreach (var elem in elements)
         {
             if (elem is SpreadElement spread)
             {
                 var spreadType = CheckExpression(spread.Value);
                 // Extract element type from the spread iterable
                 if (spreadType is GenericType { Name: BuiltinNames.List or BuiltinNames.Set or BuiltinNames.Array } gt && gt.TypeArguments.Count > 0)
-                    elements.Add((null, gt.TypeArguments[0]));
+                    operands.Add((null, gt.TypeArguments[0]));
                 else if (spreadType is TupleType tupleSpread)
-                    elements.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
+                    operands.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
                 else
-                    elements.Add((null, spreadType));
+                    operands.Add((null, spreadType));
             }
             else
             {
                 using (EnterStore(StorePosition.CollectionElement, elementExpectation ?? SemanticType.Unknown, elem))
-                    elements.Add((elem, CheckExpression(elem)));
+                    operands.Add((elem, CheckExpression(elem)));
             }
         }
 
         var commonType = JoinCollectionOperands(
-            elements, elementExpectation, list, "list element",
-            new BestCommonTypeOptions(
-                AnnotateSteer: "'xs: list[object] = ...'",
-                NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
-                    + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals"));
+            operands, elementExpectation, literal, list != null ? "list element" : "set element",
+            list != null ? ListElementSteers : SetElementSteers);
 
         return new GenericType
         {
-            Name = BuiltinNames.List,
+            Name = name,
             TypeArguments = new List<SemanticType> { commonType },
-            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.List)
+            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(name)
         };
     }
 
@@ -97,13 +104,7 @@ internal partial class TypeChecker
                 BuiltinNames.Dict, 2, dict, "d: dict[str, int] = {}") ?? SemanticType.Unknown;
         }
 
-        SemanticType? keyExpectation = null;
-        SemanticType? valueExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.Dict, TypeArguments.Count: 2 } expectedDict)
-        {
-            keyExpectation = expectedDict.TypeArguments[0];
-            valueExpectation = expectedDict.TypeArguments[1];
-        }
+        var expectations = ExpectedElementTypes(BuiltinNames.Dict, 2);
 
         var keys = new List<(Expression? Node, SemanticType Type)>();
         var values = new List<(Expression? Node, SemanticType Type)>();
@@ -121,21 +122,21 @@ internal partial class TypeChecker
             }
             else
             {
-                using (EnterStore(StorePosition.CollectionElement, keyExpectation ?? SemanticType.Unknown, entry.Key))
+                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, entry.Key))
                     keys.Add((entry.Key, CheckExpression(entry.Key)));
-                using (EnterStore(StorePosition.CollectionElement, valueExpectation ?? SemanticType.Unknown, entry.Value))
+                using (EnterStore(StorePosition.CollectionElement, expectations?[1] ?? SemanticType.Unknown, entry.Value))
                     values.Add((entry.Value, CheckExpression(entry.Value)));
             }
         }
 
         var commonKeyType = JoinCollectionOperands(
-            keys, keyExpectation, dict, "dict key",
+            keys, expectations?[0], dict, "dict key",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'d: dict[object, V] = ...'",
                 NoneAnnotateSteer: "'d: dict[K | None, V] = ...' for a .NET-nullable key"));
 
         var commonValueType = JoinCollectionOperands(
-            values, valueExpectation, dict, "dict value",
+            values, expectations?[1], dict, "dict value",
             new BestCommonTypeOptions(
                 AnnotateSteer: "'d: dict[K, object] = ...'",
                 NoneAnnotateSteer: "'d: dict[K, V | None] = ...' for .NET-nullable values, "
@@ -146,53 +147,6 @@ internal partial class TypeChecker
             Name = BuiltinNames.Dict,
             TypeArguments = new List<SemanticType> { commonKeyType, commonValueType },
             GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.Dict)
-        };
-    }
-
-    private SemanticType CheckSetLiteral(SetLiteral set)
-    {
-        if (set.Elements.Length == 0)
-        {
-            return TryInferEmptyCollectionType(
-                BuiltinNames.Set, 1, set, "s: set[int] = set()") ?? SemanticType.Unknown;
-        }
-
-        SemanticType? elementExpectation = null;
-        if (_expectedType is GenericType { Name: BuiltinNames.Set, TypeArguments.Count: 1 } expectedSet)
-            elementExpectation = expectedSet.TypeArguments[0];
-
-        var elements = new List<(Expression? Node, SemanticType Type)>();
-        foreach (var elem in set.Elements)
-        {
-            if (elem is SpreadElement spread)
-            {
-                var spreadType = CheckExpression(spread.Value);
-                if (spreadType is GenericType { Name: BuiltinNames.List or BuiltinNames.Set or BuiltinNames.Array } gt && gt.TypeArguments.Count > 0)
-                    elements.Add((null, gt.TypeArguments[0]));
-                else if (spreadType is TupleType tupleSpread)
-                    elements.AddRange(tupleSpread.ElementTypes.Select(t => ((Expression?)null, t)));
-                else
-                    elements.Add((null, spreadType));
-            }
-            else
-            {
-                using (EnterStore(StorePosition.CollectionElement, elementExpectation ?? SemanticType.Unknown, elem))
-                    elements.Add((elem, CheckExpression(elem)));
-            }
-        }
-
-        var commonType = JoinCollectionOperands(
-            elements, elementExpectation, set, "set element",
-            new BestCommonTypeOptions(
-                AnnotateSteer: "'s: set[object] = ...'",
-                NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
-                    + "or 's: set[T?] = ...' with None() elements for Sharpy optionals"));
-
-        return new GenericType
-        {
-            Name = BuiltinNames.Set,
-            TypeArguments = new List<SemanticType> { commonType },
-            GenericDefinition = _symbolTable.BuiltinRegistry.GetType(BuiltinNames.Set)
         };
     }
 
@@ -216,9 +170,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot spread non-tuple type '{spreadType.GetDisplayName()}' into tuple literal; spread target must be a tuple with known arity",
-                            spread.LineStart, spread.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                            span: spread.Span);
+                            spread, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                         elementTypes.Add(SemanticType.Unknown);
                     }
                 }
@@ -231,12 +183,8 @@ internal partial class TypeChecker
             return new TupleType { ElementTypes = elementTypes };
         }
 
-        List<SemanticType>? indexExpectations = null;
-        if (_expectedType is TupleType expectedTuple
-            && expectedTuple.ElementTypes.Count == tuple.Elements.Length)
-        {
-            indexExpectations = expectedTuple.ElementTypes;
-        }
+        var indexExpectations = _expectedType is TupleType { ElementTypes: var expected }
+            && expected.Count == tuple.Elements.Length ? expected : null;
 
         var directElements = new List<(Expression? Node, SemanticType Type)>(tuple.Elements.Length);
         for (int i = 0; i < tuple.Elements.Length; i++)
@@ -245,34 +193,23 @@ internal partial class TypeChecker
                 directElements.Add((tuple.Elements[i], CheckExpression(tuple.Elements[i])));
         }
 
-        var directElementTypes = directElements.Select(e => e.Type).ToList();
-
         // A tuple literal under a tuple expectation is a row of collection-element stores, one per
         // index (its slots differ, unlike a list's). When EVERY index is admitted the literal adopts
         // the expected element types and each index's accepted verdict applies — that is what makes
         // `t: tuple[LiteralString, int8] = ("a", 1)` a store rather than a type comparison. All-or-
         // nothing, for the same reason the other literals are: a refused index keeps the produced
         // types so the enclosing store reports the composite mismatch unchanged (#1698, #1701).
-        if (indexExpectations != null
+        var decidedTypes = indexExpectations != null
             && !indexExpectations.Any(ContainsTypeParameterType)
-            && AdmitTupleElements(directElements, indexExpectations) != ElementAdmissionResult.Refused)
-        {
-            directElementTypes = indexExpectations.ToList();
-        }
-        else
-        {
-            directElementTypes = DecideTupleIndexTypes(tuple, directElements);
-        }
+            && AdmitCollectionElements(directElements, slot: null, indexExpectations) != ElementAdmissionResult.Refused
+                ? indexExpectations.ToList()
+                : DecideTupleIndexTypes(tuple, directElements);
 
-        var tupleType = new TupleType { ElementTypes = directElementTypes };
-
-        // Propagate element names for named tuple literals
-        if (!tuple.ElementNames.IsEmpty)
+        return new TupleType
         {
-            tupleType = tupleType with { ElementNames = tuple.ElementNames };
-        }
-
-        return tupleType;
+            ElementTypes = decidedTypes,
+            ElementNames = tuple.ElementNames.IsEmpty ? null : tuple.ElementNames
+        };
     }
 
     /// <summary>
@@ -307,8 +244,8 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// The element expectation a comprehension of kind <paramref name="collectionName"/> takes from
-    /// the enclosing context, or <c>null</c> when the context expects something else (or nothing).
+    /// The element types a collection of kind <paramref name="collectionName"/> takes from the
+    /// enclosing context, or <c>null</c> when the context expects something else (or nothing).
     ///
     /// <para>A comprehension is a collection literal whose elements are written once, so it obeys
     /// the SAME contextual-typing rule as <c>[…]</c>, <c>{…}</c> and <c>{k: v}</c> (#1671): when the
@@ -320,8 +257,7 @@ internal partial class TypeChecker
     /// scope's own expressions are checked and is captured here so the clause walk (whose iterables
     /// are not the comprehension's elements) cannot be typed by it.</para>
     /// </summary>
-    private IReadOnlyList<SemanticType>? ComprehensionElementExpectations(
-        string collectionName, int expectedArgCount)
+    private IReadOnlyList<SemanticType>? ExpectedElementTypes(string collectionName, int expectedArgCount)
     {
         return _expectedType is GenericType expected
             && expected.Name == collectionName
@@ -337,17 +273,16 @@ internal partial class TypeChecker
     /// diagnostic. Non-spread comprehension elements route through
     /// <see cref="AdmitCollectionElements"/> instead (#1776).
     /// </summary>
-    private SemanticType ContextualElementType(
-        SemanticType produced, SemanticType? expectation, Expression? element = null)
+    private SemanticType ContextualElementType(SemanticType produced, SemanticType? expectation)
     {
         if (expectation == null)
             return produced;
 
-        var verdict = ClassifyStore(StorePosition.CollectionElement, element, produced, expectation);
+        var verdict = ClassifyStore(StorePosition.CollectionElement, null, produced, expectation);
         if (!IsAcceptedVerdict(verdict))
             return produced;
 
-        ApplyAcceptedVerdict(StorePosition.CollectionElement, verdict, element, produced, expectation);
+        ApplyAcceptedVerdict(StorePosition.CollectionElement, verdict, null, produced, expectation);
         return expectation;
     }
 
@@ -371,9 +306,7 @@ internal partial class TypeChecker
             AddError(
                 $"Async generator expressions are not supported (this generator expression contains {reason}); " +
                 "use an async comprehension instead, e.g. '[x async for x in source]'",
-                genExpr.LineStart, genExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: genExpr.Span);
+                genExpr, code: DiagnosticCodes.Semantic.UnsupportedFeature);
         }
 
         _symbolTable.EnterScope("generator-expression");
@@ -460,18 +393,25 @@ internal partial class TypeChecker
         }
     }
 
-    private SemanticType CheckListComprehension(ListComprehension listComp)
+    private SemanticType CheckListOrSetComprehension(Expression comprehension)
     {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.List, 1);
+        var list = comprehension as ListComprehension;
+        var name = list != null ? BuiltinNames.List : BuiltinNames.Set;
+        var clauses = list != null ? list.Clauses : ((SetComprehension)comprehension).Clauses;
+        var element = list != null ? list.Element : ((SetComprehension)comprehension).Element;
+        var expectation = ExpectedElementTypes(name, 1)?[0];
 
-        _symbolTable.EnterScope("list-comprehension");
+        if (list != null)
+            _symbolTable.EnterScope("list-comprehension");
+        else
+            _symbolTable.EnterScope("set-comprehension");
 
         SemanticType elementType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(listComp.Clauses);
+            CheckComprehensionClauses(clauses);
 
-            if (listComp.Element is SpreadElement spread)
+            if (element is SpreadElement spread)
             {
                 // [*it for it in its] — result type is the inner element type of the spread value
                 var spreadType = CheckExpression(spread);  // caches type for spread node
@@ -479,8 +419,8 @@ internal partial class TypeChecker
             }
             else
             {
-                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, listComp.Element))
-                    elementType = CheckExpression(listComp.Element);
+                using (EnterStore(StorePosition.CollectionElement, expectation ?? SemanticType.Unknown, element))
+                    elementType = CheckExpression(element);
             }
         }
 
@@ -491,69 +431,24 @@ internal partial class TypeChecker
         // refused value reports at the ELEMENT span; slot-less, arms 2–3 decide, so
         // `[None for i in range(2)]` is refused by name instead of emitting `void` (#1796).
         // Spreads keep ContextualElementType because there is no single element node.
-        var commonType = listComp.Element is SpreadElement
-            ? ContextualElementType(elementType, expectations?[0])
+        var commonType = element is SpreadElement
+            ? ContextualElementType(elementType, expectation)
             : JoinCollectionOperands(
-                new (Expression?, SemanticType)[] { (listComp.Element, elementType) },
-                expectations?[0], listComp, "list comprehension element",
-                new BestCommonTypeOptions(
-                    AnnotateSteer: "'xs: list[object] = ...'",
-                    NoneAnnotateSteer: "'xs: list[T | None] = ...' for .NET-nullable elements, "
-                        + "or 'xs: list[T?] = ...' with None() elements for Sharpy optionals"));
+                new (Expression?, SemanticType)[] { (element, elementType) },
+                expectation, comprehension,
+                list != null ? "list comprehension element" : "set comprehension element",
+                list != null ? ListElementSteers : SetElementSteers);
 
         return new GenericType
         {
-            Name = BuiltinNames.List,
-            TypeArguments = new List<SemanticType> { commonType }
-        };
-    }
-
-    private SemanticType CheckSetComprehension(SetComprehension setComp)
-    {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.Set, 1);
-
-        _symbolTable.EnterScope("set-comprehension");
-
-        SemanticType elementType;
-        using (ClearExpectation(null))
-        {
-            CheckComprehensionClauses(setComp.Clauses);
-
-            if (setComp.Element is SpreadElement spread)
-            {
-                // {*it for it in its} — result type is the inner element type of the spread value
-                var spreadType = CheckExpression(spread);  // caches type for spread node
-                elementType = _typeInference.InferIterableElementType(spreadType) ?? SemanticType.Unknown;
-            }
-            else
-            {
-                using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, setComp.Element))
-                    elementType = CheckExpression(setComp.Element);
-            }
-        }
-
-        _symbolTable.ExitScope();
-
-        var commonType = setComp.Element is SpreadElement
-            ? ContextualElementType(elementType, expectations?[0])
-            : JoinCollectionOperands(
-                new (Expression?, SemanticType)[] { (setComp.Element, elementType) },
-                expectations?[0], setComp, "set comprehension element",
-                new BestCommonTypeOptions(
-                    AnnotateSteer: "'s: set[object] = ...'",
-                    NoneAnnotateSteer: "'s: set[T | None] = ...' for .NET-nullable elements, "
-                        + "or 's: set[T?] = ...' with None() elements for Sharpy optionals"));
-
-        return new GenericType
-        {
-            Name = BuiltinNames.Set,
+            Name = name,
             TypeArguments = new List<SemanticType> { commonType }
         };
     }
 
     private SemanticType CheckDictComprehension(DictComprehension dictComp)
     {
-        var expectations = ComprehensionElementExpectations(BuiltinNames.Dict, 2);
+        var expectations = ExpectedElementTypes(BuiltinNames.Dict, 2);
 
         _symbolTable.EnterScope("dict-comprehension");
 
@@ -663,25 +558,13 @@ internal partial class TypeChecker
         if (forClause.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async for' can only be used inside 'async def' functions",
-                forClause.LineStart, forClause.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: forClause.Span);
+                forClause, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // Check iterator type and infer element type (errors reported by validator in pipeline)
         SemanticType iterType;
         using (ScopedValue.Push(ref _currentIterationSource, forClause.Iterator))
             iterType = CheckExpression(forClause.Iterator);
-
-        // Enum type used as iterable in comprehension: `[c.name for c in Color]`
-        if (iterType is UnknownType && forClause.Iterator is Identifier enumId)
-        {
-            var sym = _symbolTable.Lookup(enumId.Name);
-            if (sym is TypeSymbol { TypeKind: TypeKind.Enum } enumTypeSym)
-            {
-                iterType = new UserDefinedType { Name = enumTypeSym.Name, Symbol = enumTypeSym };
-                _semanticInfo.SetExpressionType(forClause.Iterator, iterType);
-            }
-        }
 
         var elemType = RecordIterationSourceFacts(
             forClause.Iterator, iterType, "comprehension iterator");
@@ -692,30 +575,14 @@ internal partial class TypeChecker
         if (forClause.Target is Identifier id)
         {
             // Simple variable: for x in iterable
-            var loopVarSymbol = new VariableSymbol
-            {
-                Name = id.Name,
-                Kind = SymbolKind.Variable,
-                Type = elemType,
-                AccessLevel = AccessLevel.Public,
-                // The escape travels to the symbol, as it does for a statement for-target: a
-                // comprehension binding spelled `` `int` `` must not answer a bare `int` in the
-                // element expression, which silently ran the loop variable instead (#1326).
-                IsNameBacktickEscaped = id.IsNameBacktickEscaped,
-                DeclarationLine = id.LineStart,
-                DeclarationColumn = id.ColumnStart,
-                NameDeclarationLine = id.LineStart,
-                NameDeclarationColumn = id.ColumnStart
-            };
+            // The escape travels to the symbol, as it does for a statement for-target: a
+            // comprehension binding spelled `` `int` `` must not answer a bare `int` in the
+            // element expression, which silently ran the loop variable instead (#1326).
+            var loopVarSymbol = NewCapture(id, elemType, id.IsNameBacktickEscaped);
             _symbolTable.Define(loopVarSymbol);
             _semanticInfo.SetIdentifierSymbol(id, loopVarSymbol);
             _semanticInfo.SetTargetBinding(id, new TargetBinding(TargetBindingKind.Declares));
-            _semanticInfo.SetExpressionType(forClause.Target, elemType);
-            if (elemType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forClause.Target,
-                    ErrorRecoveryReason.Propagated("the comprehension source's element type"));
-            }
+            SetTargetType(forClause.Target, elemType, "the comprehension source's element type");
         }
         else if (forClause.Target is TupleLiteral targetTuple)
         {
@@ -725,12 +592,7 @@ internal partial class TypeChecker
                 UnpackingPosition.ComprehensionForClause,
                 forClause.LineStart, forClause.ColumnStart, forClause.Target.Span);
 
-            _semanticInfo.SetExpressionType(forClause.Target, elemType);
-            if (elemType is UnknownType)
-            {
-                MarkExpressionAsErrorRecovery(forClause.Target,
-                    ErrorRecoveryReason.Propagated("the comprehension source's element type"));
-            }
+            SetTargetType(forClause.Target, elemType, "the comprehension source's element type");
         }
         else if (forClause.Target is MemberAccess or IndexAccess)
         {
@@ -751,12 +613,8 @@ internal partial class TypeChecker
     /// </summary>
     private void CheckComprehensionIfClause(IfClause ifClause)
     {
-        var (compTruthTestable, condType) = CheckTruthinessTest(ifClause.Condition);
-        if (!compTruthTestable)
-        {
-            ReportNotTruthTestable(ifClause.Condition, condType, "Comprehension filter must be truth-testable",
-                code: DiagnosticCodes.Semantic.ConditionNotBoolean);
-        }
+        ReportNotTruthTestable(ifClause.Condition, CheckTruthinessTest(ifClause.Condition), "Comprehension filter must be truth-testable",
+            code: DiagnosticCodes.Semantic.ConditionNotBoolean);
     }
 
     private SemanticType CheckStringLiteral(StringLiteral sl)
@@ -858,8 +716,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(staticSpec, operand);
             if (message != null)
             {
-                AddError(message, part.Expression.LineStart, part.Expression.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: part.Expression.Span);
+                AddError(message, part.Expression, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
             }
         }
 
@@ -907,13 +764,7 @@ internal partial class TypeChecker
                 return FormatOperandOfClr(clr);
         }
 
-        var symbol = type switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType generic => generic.GenericDefinition,
-            _ => null,
-        };
-        if (symbol is { TypeKind: TypeKind.Class or TypeKind.Struct })
+        if (TypeInferenceService.OperatorReceiverSymbol(type) is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
         {
             // A base-typed hole holding a subclass that implements IFormattable is refused here
             // although the runtime would delegate — the hazard R-BY accepts; the dynamic spec is
@@ -990,11 +841,7 @@ internal partial class TypeChecker
         // matching the index route's existing ReportOptionalProtocol twin.
         if (objType is OptionalType)
         {
-            AddError(
-                $"Optional type '{objType.GetDisplayName()}' does not support slicing directly. " +
-                "Narrow it first (if x is not None:) or unwrap it (x.unwrap()).",
-                sliceAccess.LineStart, sliceAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.OptionalRequiresNarrowing, span: sliceAccess.Span);
+            ReportStrictOptional(objType, "slicing", sliceAccess, sliceAccess.Span);
             return objType;
         }
 
@@ -1003,73 +850,41 @@ internal partial class TypeChecker
         var viewType = ProtocolReceiver(sliceAccess.Object, objType);
 
         // Classify the receiver and record the lowering fact
-        if (viewType is GenericType gt && gt.Name == BuiltinNames.List)
+        var kind =
+            viewType is GenericType { Name: BuiltinNames.List } ? SliceLoweringKind.List
+            : viewType == SemanticType.Str ? SliceLoweringKind.Str
+            : viewType is UserDefinedType { Name: "bytes" } ? SliceLoweringKind.Bytes
+            : viewType is GenericType { Name: BuiltinNames.Array, TypeArguments.Count: 1 } ? SliceLoweringKind.Array
+            // #1608: ndarray — a slice is a sub-array VIEW of the same ndarray type (the rule
+            // CheckMultiAxisAccess's hasSlice arm applies). Lowered to NdArray.Slice(SliceSpec):
+            // Sharpy.Slice.GetSlice has no NdArray overload, which is what made a[1:4] fail as
+            // CS1503 behind SPY0908 before this arm existed.
+            : IsNdArrayType(viewType) ? SliceLoweringKind.NdArray
+            : (SliceLoweringKind?)null;
+        if (kind != null)
         {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.List));
-            return objType;
-        }
-        if (viewType == SemanticType.Str)
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Str));
-            return SemanticType.Str;
-        }
-        if (viewType is UserDefinedType { Name: "bytes" })
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Bytes));
-            return objType;
-        }
-        if (viewType is GenericType { Name: BuiltinNames.Array } arrayType
-            && arrayType.TypeArguments.Count == 1)
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.Array));
-            return new GenericType
-            {
-                Name = BuiltinNames.List,
-                TypeArguments = new List<SemanticType> { arrayType.TypeArguments[0] }
-            };
-        }
-        // #1608: ndarray — a slice is a sub-array VIEW of the same ndarray type (the rule
-        // CheckMultiAxisAccess's hasSlice arm applies). Lowered to NdArray.Slice(SliceSpec):
-        // Sharpy.Slice.GetSlice has no NdArray overload, which is what made a[1:4] fail as
-        // CS1503 behind SPY0908 before this arm existed.
-        if (IsNdArrayType(viewType))
-        {
-            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(SliceLoweringKind.NdArray));
-            return objType;
+            _semanticInfo.SetSliceLowering(sliceAccess, new SliceLowering(kind.Value));
+            return kind == SliceLoweringKind.Str ? SemanticType.Str
+                : kind == SliceLoweringKind.Array ? ListOf(((GenericType)viewType).TypeArguments[0])
+                : objType;
         }
 
         // #1610: user-defined __getitem__(self, s: slice) protocol
+        if (TypeInferenceService.OperatorReceiverSymbol(viewType) is { } receiverSymbol
+            && (receiverSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out var getItemMethods)
+                || receiverSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods)))
         {
-            TypeSymbol? receiverSymbol = viewType switch
+            var sliceOverload = getItemMethods.FirstOrDefault(m =>
             {
-                UserDefinedType receiverUdt => receiverUdt.Symbol,
-                GenericType receiverGt => receiverGt.GenericDefinition,
-                _ => null
-            };
-            if (receiverSymbol != null)
+                var nonSelfParams = m.Parameters.Where(p => p.Name != "self").ToList();
+                return nonSelfParams.Count == 1
+                    && nonSelfParams[0].Type is UserDefinedType { Name: "slice" };
+            });
+            if (sliceOverload != null)
             {
-                SymbolMemberList<FunctionSymbol>? getItemMethods = null;
-                receiverSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out getItemMethods);
-                if (getItemMethods == null)
-                    receiverSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods);
-
-                if (getItemMethods != null)
-                {
-                    var sliceOverload = getItemMethods.FirstOrDefault(m =>
-                    {
-                        var nonSelfParams = m.Parameters.Where(p => p.Name != "self").ToList();
-                        return nonSelfParams.Count == 1
-                            && nonSelfParams[0].Type is UserDefinedType paramType
-                            && paramType.Name == "slice";
-                    });
-                    if (sliceOverload != null)
-                    {
-                        _semanticInfo.SetSliceLowering(sliceAccess,
-                            new SliceLowering(SliceLoweringKind.UserProtocol,
-                                ResultType: sliceOverload.ReturnType));
-                        return sliceOverload.ReturnType;
-                    }
-                }
+                _semanticInfo.SetSliceLowering(sliceAccess,
+                    new SliceLowering(SliceLoweringKind.UserProtocol, ResultType: sliceOverload.ReturnType));
+                return sliceOverload.ReturnType;
             }
         }
 
@@ -1083,36 +898,24 @@ internal partial class TypeChecker
             {
                 AddError(
                     "Tuple slicing does not support a step value; use positive constant bounds only",
-                    sliceAccess.LineStart, sliceAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                    sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
                 return objType;
             }
 
             int startIdx = 0;
             int stopIdx = arity;
 
-            if (sliceAccess.Start != null)
+            bool constantBounds =
+                (sliceAccess.Start == null
+                    || (TryResolveConstantIntBound(sliceAccess.Start, out startIdx) && startIdx >= 0))
+                && (sliceAccess.Stop == null
+                    || (TryResolveConstantIntBound(sliceAccess.Stop, out stopIdx) && stopIdx >= 0));
+            if (!constantBounds)
             {
-                if (!TryResolveConstantIntBound(sliceAccess.Start, out startIdx) || startIdx < 0)
-                {
-                    AddError(
-                        "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
-                        sliceAccess.LineStart, sliceAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
-                    return objType;
-                }
-            }
-
-            if (sliceAccess.Stop != null)
-            {
-                if (!TryResolveConstantIntBound(sliceAccess.Stop, out stopIdx) || stopIdx < 0)
-                {
-                    AddError(
-                        "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
-                        sliceAccess.LineStart, sliceAccess.ColumnStart,
-                        code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
-                    return objType;
-                }
+                AddError(
+                    "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
+                    sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
+                return objType;
             }
 
             startIdx = Math.Min(startIdx, arity);
@@ -1132,8 +935,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type '{objType.GetDisplayName()}' does not support slicing",
-                sliceAccess.LineStart, sliceAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
         }
         return objType;
     }
@@ -1157,8 +959,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Slice bound must be 'int' or 'None', got '{boundType.GetDisplayName()}'",
-                bound.LineStart, bound.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch, span: bound.Span);
+                bound, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
     }
 
@@ -1201,9 +1002,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Type '{objType.GetDisplayName()}' does not support multi-axis subscripting",
-                    multiAxis.LineStart, multiAxis.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.MultiAxisNotSupported,
-                    span: multiAxis.Span);
+                    multiAxis, code: DiagnosticCodes.SemanticOverflow.MultiAxisNotSupported);
             }
             return SemanticType.Unknown;
         }

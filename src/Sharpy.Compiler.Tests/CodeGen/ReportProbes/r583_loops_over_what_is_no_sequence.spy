@@ -1,0 +1,53 @@
+# `for` and comprehensions over the same wrong sources, with name, tuple, member and index targets.
+class P:
+    x: int = 1
+
+class K:
+    pass
+
+def nothing() -> None:
+    pass
+
+async def a() -> None:
+    async for x in [1]:
+        print(x)
+
+def main() -> None:
+    p = P()
+    xs: list[int] = [1]
+    ps: list[tuple[int, str]] = [(1, "a")]
+    async for x in xs:
+        print(x)
+    for x in 5:
+        print(x)
+    for x in nothing():
+        print(x)
+    for x in (None, None):
+        print(x)
+    for x in (1, "a"):
+        print(x)
+    for p.x in nope():
+        print(p.x)
+    for p.x in ["a"]:
+        print(p.x)
+    for p.nope in xs:
+        pass
+    for xs["a"] in xs:
+        pass
+    for m, n in nope:
+        print(m, n)
+    for m, n in xs:
+        print(m, n)
+    for m, n, o in ps:
+        print(m, n, o)
+    for m, *n in ps:
+        print(m, n.nope)
+    for m, (n, o) in ps:
+        print(m)
+    q = [x for x in 5]
+    q2 = [x for x in (None, None)]
+    q3 = [x for x in K]
+    q4 = [x for p.x in nope]
+    q5 = [m for m, n in xs]
+    q6 = [x for x in (1, "a")]
+    print(q, q2, q3, q4, q5, q6)

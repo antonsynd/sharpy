@@ -1,0 +1,4 @@
+def main():
+    const X: int = 1
+    X: int = 2
+    print(X)

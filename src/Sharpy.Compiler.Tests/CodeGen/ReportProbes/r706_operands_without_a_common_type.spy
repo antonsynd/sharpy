@@ -1,0 +1,29 @@
+# Rows of operands that have no best common type, one per arm that refuses.
+def v() -> None:
+    print("v")
+
+class A:
+    pass
+
+class B:
+    pass
+
+def main():
+    u: uint8 = 1
+    two = [1, u]
+    x = v()
+    y = [None]
+    z = [None, 1]
+    w = [None, "a", 1]
+    q = [undefined_a, None]
+    r = [undefined_a, 1]
+    s = [v(), 1]
+    t = [v(), v()]
+    a = [A(), B()]
+    b = [A(), B(), None]
+    d = {None: 1}
+    e: list[int] = [None, 1]
+    f: list[int?] = [None, 1]
+    k = None
+    m = None if True else None
+    n = v() if True else 1

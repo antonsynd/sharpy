@@ -1,0 +1,24 @@
+# What `|=` on a dict takes: an equal dict or pairs that fit.
+class Base:
+    pass
+
+class Derived(Base):
+    pass
+
+def main() -> None:
+    d: dict[str, Base] = {}
+    e: dict[str, Derived] = {}
+    f: dict[int, Base] = {}
+    g: dict[str, int] = {}
+    d |= e
+    d |= f
+    g |= [(1, 2)]
+    g |= [("a", "b")]
+    g |= [("a", 1)]
+    g |= [("a", 1, 2)]
+    g |= ["ab"]
+    g |= 5
+    g |= nope
+    g |= (("a", 1), ("b", 2))
+    g |= (("a", 1), ("b", "c"))
+    print(d, g)

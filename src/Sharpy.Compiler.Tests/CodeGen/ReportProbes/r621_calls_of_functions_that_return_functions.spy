@@ -1,0 +1,8 @@
+# A function value whose result is again a function, called twice, once with a wrong argument at each level.
+def add(a: int) -> (int) -> int:
+    return lambda b: a + b
+
+
+def main() -> None:
+    f: (int) -> (int) -> int = add
+    print(f(1)(2), f("a")(1), f(1)("a"), f(nope)(1))

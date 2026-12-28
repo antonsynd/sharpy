@@ -1,0 +1,8 @@
+# `??=` on a const, beside `+=` and `=` on one: each has its own text.
+def main() -> None:
+    const X: int = 1
+    X ??= 2
+    X += 2
+    X = 3
+    const Y: int? = Some(1)
+    Y ??= nope

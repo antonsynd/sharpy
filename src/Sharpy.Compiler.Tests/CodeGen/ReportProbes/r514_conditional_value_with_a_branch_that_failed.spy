@@ -1,0 +1,19 @@
+# A conditional value stored in a narrower slot, one branch of which has no type or does not fit.
+def take(x: int8) -> None:
+    pass
+
+
+def main() -> None:
+    flag = True
+    a: int8 = undefined_name if flag else 3
+    b: int8 = 3 if flag else undefined_name
+    c: int8 = 300 if flag else undefined_name
+    d: int8 = (1 if flag else 2) if flag else undefined_name
+    take(undefined_name if flag else 300)
+    take(300 if flag else "a")
+    x = 1 if flag else 2
+    a = x if flag else undefined_name
+    a += undefined_name if flag else 3
+    f: float32 = 1.5 if flag else undefined_name
+    s: float32 = 1.5 if flag else 2
+    print(a, b, c, d, f, s, [1 if flag else undefined_name], a + (1 if flag else undefined_name))

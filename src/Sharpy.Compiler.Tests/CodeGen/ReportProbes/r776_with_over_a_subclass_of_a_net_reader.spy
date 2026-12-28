@@ -1,0 +1,11 @@
+from system.collections.generic import IEnumerator
+from system.io import Stream, StringReader, TextReader
+from system.data import IDbConnection, IDataReader
+
+class R(StringReader):
+    def __init__(self):
+        super().__init__("a")
+
+def main():
+    with R() as r:
+        print(r.read_line())

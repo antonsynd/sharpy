@@ -1,0 +1,36 @@
+class Dog:
+    pass
+
+
+class Pup(Dog):
+    pass
+
+
+def v() -> None:
+    pass
+
+
+def main() -> None:
+    xs: list[int] = [1]
+    b: list[int8] = [2]
+    xs += b
+    xs += 5
+    xs += ("a", "b")
+    xs += (1, "a")
+    xs *= 1.5
+    ds: list[Dog] = []
+    ps: list[Pup] = []
+    ds += ps
+    s: set[int] = {1}
+    t: set[int8] = {2}
+    s |= t
+    s |= [1]
+    d: dict[str, Dog] = {}
+    e: dict[str, Pup] = {}
+    d |= e
+    d |= 5
+    d |= [("a", 1)]
+    k: dict[str, int] = {}
+    k |= (("a", 1), ("b", 2))
+    k |= [("a", 1)]
+    k |= ((1, 1), ("b", 2))

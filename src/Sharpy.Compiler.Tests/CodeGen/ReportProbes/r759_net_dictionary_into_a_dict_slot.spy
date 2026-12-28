@@ -1,0 +1,10 @@
+from system.diagnostics import ProcessStartInfo
+def main() -> None:
+    info = ProcessStartInfo()
+    info.environment.clear()
+    e = info.environment
+    e["a"] = "b"
+    print(len(e), len(info.environment))
+    f: dict[str, str | None] = info.environment
+    f["c"] = "d"
+    print(len(f), len(info.environment))

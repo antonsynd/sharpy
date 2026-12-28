@@ -120,7 +120,7 @@ internal partial class TypeChecker
 
         // Validate constructor arguments against __init__ parameters (skip 'self'): a single
         // __init__ directly, several through SelectInitializerOverload.
-        var initMethods = typeSymbol.Methods.Where(m => m.Name == DunderNames.Init).ToList();
+        var initMethods = InitializerOverloadsOf(typeSymbol);
         // A generic type constructed WITHOUT written type arguments: its __init__ parameters are
         // open until inference below closes them, and the arguments are checked against the CLOSED
         // slots then, once — exactly as a generic def's are after its inference (#1797,
@@ -442,10 +442,7 @@ internal partial class TypeChecker
 
         var values = new List<(Expression? Node, SemanticType Type)>();
         foreach (var kwarg in call.KeywordArguments)
-        {
-            var type = kwargTypes[kwarg.Name];
-            values.Add((kwarg.Value, type));
-        }
+            values.Add((kwarg.Value, kwargTypes[kwarg.Name]));
 
         // `dict(a=1, b="x")` and `{"a": 1, "b": "x"}` are two spellings of ONE construct, so the
         // value row goes through the same join the literal's does (Construction.cs doc contract).

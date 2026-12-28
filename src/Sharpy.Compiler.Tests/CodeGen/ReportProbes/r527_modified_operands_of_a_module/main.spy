@@ -1,0 +1,36 @@
+# Members of a module and of its types as operands of ref, out and in: a constant, a property, a variable, none.
+import lib
+
+
+property get own() -> int:
+    return 5
+
+
+def take(value: ref int) -> None:
+    value = value + 1
+
+
+def look(value: in int) -> int:
+    return value
+
+
+def fill(value: out int) -> None:
+    value = 1
+
+
+def main() -> None:
+    take(ref lib.LIMIT)
+    fill(out lib.LIMIT)
+    print(look(in lib.LIMIT))
+    take(ref lib.count)
+    take(ref lib.size)
+    print(look(in lib.size), look(in own))
+    take(ref own)
+    take(ref lib.Totals.TOP)
+    take(ref lib.Totals.seen)
+    take(ref lib.Totals.Inner.deep)
+    take(ref lib.nope)
+    take(ref lib.Totals.nope)
+    o: object = 1
+    take(ref o.size)
+    print((look(in lib.size), look(in undefined_name)))

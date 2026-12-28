@@ -1,0 +1,25 @@
+# Displays and comprehensions stored where the element types are declared: a wrong element, two of them, and the wrong kind of display.
+def show(xs: list[int8], *, names: set[str]) -> None:
+    pass
+
+
+def main() -> None:
+    a: list[int8] = [1, 300, "a"]
+    b: set[int8] = {1, 300}
+    c: dict[str, int8] = {"a": 1, 2: 300}
+    d: list[float] = {1, 2}
+    e: set[float] = [1, 2]
+    f: list[int8] = [x for x in [1, 2]]
+    g: set[float] = {x for x in [1, 2]}
+    h: dict[str, int8] = {x: 300 for x in [1]}
+    i: list[list[int8]] = [[1], [300], ["a"]]
+    j: tuple[int8, str] = (300, 1)
+    k: tuple[int8, tuple[int8, str]] = (1, (300, "a"))
+    l: list[int8] = [1, *[2, 3], *["a"]]
+    m: set[int8] = {*{1}, undefined_name}
+    show([1, 300], names={"a", 1})
+    show([undefined_name, "b"], names={x for x in [1]})
+    n: list[int?] = [1, None, None(), Some("a")]
+    o: list[int8] = [1 if a else 300, 2 if a else 3]
+    p: list[object] = [1, "a", None, {1: "b"}]
+    print(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p)

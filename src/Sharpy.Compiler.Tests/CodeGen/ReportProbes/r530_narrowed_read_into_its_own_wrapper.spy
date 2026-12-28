@@ -1,0 +1,42 @@
+# A narrowed name, member or element stored into a slot of its declared wrapper: the wrapper itself is passed on.
+class Holder:
+    size: int? = Some(1)
+    plain: int | None = 2
+
+
+def take(x: int?) -> int?:
+    return x
+
+
+def give(x: int?) -> int?:
+    if x is not None:
+        return x
+    return None()
+
+
+def main() -> None:
+    a: int? = Some(1)
+    h = Holder()
+    if a is not None:
+        b: int? = a
+        b = a
+        print(take(a), b)
+        c: int? = a if b else a
+        d: str? = a
+        h.size = a
+        xs: list[int?] = [a, a]
+        t: tuple[int?, int] = (a, a)
+        print((b := a), c, d, xs, t)
+        e, f = a, (a)
+        b, g = a, undefined_name
+        print(e, f, g, take(x=a), take((a)))
+        w: int8? = a
+        print(w)
+    if h.size is not None:
+        i: int? = h.size
+        print(i, take(h.size))
+    p: int | None = 1
+    if p is not None:
+        q: int | None = p
+        r: int? = p
+        print(q, r)

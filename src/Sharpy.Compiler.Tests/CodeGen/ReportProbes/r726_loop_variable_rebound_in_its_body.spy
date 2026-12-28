@@ -1,0 +1,47 @@
+class CM:
+    def __enter__(self) -> tuple[int, int]:
+        return (2, 7)
+
+    def __exit__(self):
+        pass
+
+
+def main():
+    xs: list[int] = [10, 20, 30]
+    for i in range(3):
+        print(100, xs[i])
+    for i in range(3):
+        with CM() as (i, j):
+            print(j)
+        print(101, xs[i])
+    for i in range(3):
+        i -= 1
+        print(102, xs[i])
+    for i in range(3):
+        print((i := -1))
+        print(103, xs[i])
+    for i in range(3):
+        def g() -> int:
+            nonlocal i
+            i = -1
+            return i
+        print(g())
+        print(104, xs[i])
+    for i in range(3):
+        try:
+            raise ValueError("q")
+        except ValueError as i:
+            print("e")
+        print(105, xs[i])
+    for i in range(3):
+        *r, i = [1, -1]
+        print(106, xs[i])
+    for i in range(3):
+        let i = -1
+        print(107, xs[i])
+    for i in range(2):
+        n = 0
+        while n < 2:
+            n += 1
+            print(108, xs[i])
+            print((i := -1))

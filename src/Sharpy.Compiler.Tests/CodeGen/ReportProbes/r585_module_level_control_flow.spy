@@ -1,0 +1,35 @@
+# Compound statements at module level, where no function gives a return type.
+x: int? = Some(1)
+xs: list[int] = [1]
+
+match x:
+    case Some(v):
+        print(v)
+    case _:
+        pass
+
+if x is not None:
+    x = 2
+elif nope:
+    pass
+else:
+    x = "a"
+
+while xs:
+    xs = 1
+
+for i in xs:
+    print(i)
+
+try:
+    pass
+except ValueError:
+    return 1
+
+defer:
+    pass
+
+return
+
+def main() -> None:
+    pass

@@ -1,0 +1,24 @@
+# Member and index targets in a tuple: a value that does not fit, None that does, a value checked twice.
+class B:
+    v: int
+    w: str | None
+    q: int?
+
+    def __init__(self) -> None:
+        self.v = 1
+        self.w = None
+        self.q = None()
+
+def main() -> None:
+    b = B()
+    xs: list[int] = [1]
+    b.v, n = "a", 1
+    b.w, n = None, 1
+    b.q, n = None(), 1
+    b.q, n = None, 1
+    xs[0], n = "a", 1
+    xs["i"], n = 1, 1
+    b.nope, n = nada, 1
+    b.v, n = nada, 1
+    b.v, b.w = nada2, 5
+    print(b, n)

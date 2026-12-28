@@ -29,11 +29,16 @@ public partial class EmittedCodeIdentityTests
         public Detail? Detail { get; init; }
     }
 
-    private static Result RunInput(Input input, Workspace workspace) => RunInput(input, input.Asked, workspace);
+    private static Result RunInput(Input input, Workspace workspace, TimeSpan? limit = null) => RunInput(input, input.Asked, workspace, limit);
 
-    private static Result RunInput(Input input, Configuration passed, Workspace workspace)
+    private static Result RunInput(Input input, Configuration passed, Workspace workspace, TimeSpan? limit = null)
     {
-        var outcome = Run(input, passed, workspace);
+        if (RunWithin(LimitOf(input, limit), input, passed, workspace) is not { } outcome)
+        {
+            var asked = HeaderOf(input) + "=== no answer\n";
+            return new Result(new Recorded(input.Group, input.Probe, 0, HashOf(asked), [], Unanswered: true, NeverFinishes: input.NeverFinishes), asked, []);
+        }
+
         var facts = outcome.Detail is { } detail ? HashOf(detail.Text) : null;
         var failures = FailuresOf(input, outcome).Select(workspace.Normalize).ToList();
         var text = Render(input, outcome, workspace.Normalize) + (facts is null ? "" : $"=== facts {facts}\n");
@@ -43,7 +48,9 @@ public partial class EmittedCodeIdentityTests
             failures.Clear();
         }
 
-        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts, outcome.Diagnostics.Count(d => d.IsError)), text,
+        failures.AddRange(outcome.Setup.Select(workspace.Normalize));
+        return new Result(new Recorded(input.Group, input.Probe, outcome.Units.Count, HashOf(text), failures, facts,
+            outcome.Diagnostics.Count(d => d.IsError), NeverFinishes: input.NeverFinishes), text,
             outcome.Calls.SelectMany(c => c.Seen).ToList())
         { Detail = outcome.Detail };
     }
@@ -97,10 +104,14 @@ public partial class EmittedCodeIdentityTests
         File.ReadLines(file).Select(l => Regex.Match(l, @"^from __future__ import (?<names>[\w, ]+)")).Where(m => m.Success)
             .SelectMany(m => m.Groups["names"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
+    /// <summary>What the text says of the input itself.</summary>
+    private static string HeaderOf(Input input) => string.Concat(
+        new[] { $"input {input.Id}", $"asked {input.Asked}{(input.MustEmit ? " must-emit" : "")}", input.Note }.OfType<string>().Select(l => Escaped(l) + "\n"));
+
     private static string Render(Input input, Outcome outcome, Func<string?, string> normalize)
     {
-        var text = new StringBuilder();
-        void Line(string line) => text.Append(line.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n")).Append('\n');
+        var text = new StringBuilder(HeaderOf(input));
+        void Line(string line) => text.Append(Escaped(line)).Append('\n');
         void DiagnosticLines(IEnumerable<CompilerDiagnostic> diagnostics, string indent)
         {
             // The order of the files is not the compiler's promise and varies from run to run; the order within one is.
@@ -112,10 +123,6 @@ public partial class EmittedCodeIdentityTests
             }
         }
 
-        Line($"input {input.Id}");
-        Line($"asked {input.Asked}{(input.MustEmit ? " must-emit" : "")}");
-        if (input.Note is { } note)
-            Line(note);
         if (outcome.Exception is { } thrown)
             Line($"threw {normalize(thrown)}");
         DiagnosticLines(outcome.Diagnostics, "");

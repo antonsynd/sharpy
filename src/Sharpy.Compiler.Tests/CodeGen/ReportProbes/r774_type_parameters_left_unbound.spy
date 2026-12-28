@@ -1,0 +1,14 @@
+def f[T](x: list[T], y: int) -> T:
+    return x[0]
+
+def f[T](x: list[T], y: str) -> T:
+    return x[0]
+
+def h[T](x: list[T]) -> T:
+    return x[0]
+
+def main():
+    s: str = h([])
+    r = h([])
+    z: str = f([], "a")
+    q = f([], 1)

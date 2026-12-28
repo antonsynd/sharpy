@@ -323,20 +323,19 @@ public partial class NameResolutionDifferentialTests
     private static readonly string[] NarrowingPolarities = { "then", "else", "early exit" };
 
     /// <summary>The narrowing axis's expression route (verify pass 2's F-C): every call of <c>TypeNarrowingContext.ApplyNarrowings</c> in the compiler, keyed
-    /// <c>file:Method</c> with an ordinal past the first (<see cref="ApplyNarrowingsSites"/>), mapped to the narrowing whose read it scopes. A site the
+    /// <c>file:Method</c> with an ordinal past the first (<see cref="ApplyNarrowingsSites"/>), mapped to the narrowings whose read it scopes. A site the
     /// compiler gains is red until it has a row.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<N6Narrowing>> N6NarrowingRouteSources = Roster.Map(
-        ("TypeChecker.Expressions.Operators.cs:CheckBooleanAndOp", Roster.To(N6Narrowing.AndRight)),
-        ("TypeChecker.Expressions.Operators.cs:CheckBooleanOrOp", Roster.To(N6Narrowing.OrRight)),
+        ("TypeChecker.Expressions.Operators.cs:CheckBooleanOp", Roster.To(N6Narrowing.AndRight, N6Narrowing.OrRight)),
         ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression", Roster.To(N6Narrowing.TernaryThen)),
         ("TypeChecker.Expressions.Operators.cs:CheckConditionalExpression#2", Roster.To(N6Narrowing.TernaryElse)));
 
     private const string BinderAtEveryPosition = "a binder of the declared spelling: refused at every position (the prior check refuses any binder above the "
         + "declaration, the binder refusal after it), so position never moves its verdict; axis 12's binder × declaration cells hold it";
 
-    /// <summary>A use of the declared spelling no <c>Use</c> section reaches (the review's Codex 3): <c>ForStatement</c>'s section passes its target's
-    /// identifiers to <c>Use</c> as a binder, and <c>TargetIdentifiers</c> never yields the receiver of <c>for x[0] in …</c>, so the walker does not see it
-    /// (T9 adds it). A key of <see cref="N6UseFormSources"/> beside the walker's sections.</summary>
+    /// <summary>A use of the declared spelling that <c>ForStatement</c>'s own section does not pass to <c>Use</c> (the review's Codex 3): the section
+    /// passes its target's identifiers as a binder, and <c>VisitTargetReceivers</c> hands the receiver of <c>for x[0] in …</c> to the walk, whose
+    /// <c>Identifier</c> section calls <c>Use</c>. A key of <see cref="N6UseFormSources"/> beside the walker's sections.</summary>
     internal const string UncoveredForSubscriptReceiver = "ForStatement's subscript target receiver (no Use call: T9)";
 
     /// <summary>The use-form axis's sources (verify pass 2's F-D): every section of <c>CheckN6DeclaredNameUses</c>' walker that calls <c>Use</c>, keyed by its
@@ -1288,7 +1287,7 @@ public partial class NameResolutionDifferentialTests
         problems.AddRange(Roster.TotalityProblems("N6TypeBodyStoreForm ← TypeBodyStoreForms", Enum.GetValues<N6TypeBodyStoreForm>(), Roster.ImageOf(TypeBodyStoreForms)));
         AssertNoProblems(problems, "every axis of the consumer product is the image of a compiler enumeration or a closed literal set");
 
-        ApplyNarrowingsSites.Value.Should().HaveCount(4, "measured @ 25462ae26: the and / or right operands and the conditional's two branches");
+        ApplyNarrowingsSites.Value.Should().HaveCount(3, "the right operand of and / or (one site) and the conditional's two branches");
         N6UseSites.Value.Should().HaveCount(14, "measured @ 25462ae26: fourteen Use calls, one per walker section");
     }
 

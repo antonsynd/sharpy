@@ -1,0 +1,41 @@
+# Which literal, shift count and exponent an augmented assignment converts, and which it refuses.
+class V:
+    n: int = 1
+
+    def __lshift__(self, k: long) -> V:
+        return self
+
+    def __pow__(self, k: int) -> V:
+        return self
+
+def main() -> None:
+    d: decimal = 1.5
+    f: float32 = 1.5
+    x: float = 1.5
+    n: int = 1
+    m: long = 3
+    u: uint64 = 2
+    s: str = "a"
+    v = V()
+    d += 1.5
+    d += x
+    f *= 2.5
+    f -= x
+    n <<= m
+    n >>= 2
+    n <<= 1.5
+    m <<= n
+    v <<= m
+    v **= 2
+    u **= 2
+    n **= m
+    x **= 2
+    n **= "a"
+    s *= n
+    n *= s
+    s += 1
+    n += nope
+    n /= 2
+    n //= 0
+    nada **= 2
+    print(d, f, x, n, m, u, s, v)

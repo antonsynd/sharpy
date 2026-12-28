@@ -1,0 +1,28 @@
+# Faults of one parameter list in their order: a name twice, a default before none, no type, a modifier's, a default's value.
+def f(a: int = "x", b, a: str, c: ref int = 1, d: Nowhere = undefined) -> int:
+    return 1
+
+
+def g(first: int, /, first: int, *, last: int = (1, "a"), other: int) -> int:
+    return 1
+
+
+class Host:
+    count: int = 1
+
+    def go(self, self: int, n: int = count, m => n + "a") -> int:
+        return 1
+
+    def late(self, a: int => b, b: int => a + 1) -> int:
+        return a
+
+
+interface IHost:
+    def go(self, a, a: int, b: int = "x") -> int: ...
+
+
+delegate Work(self, a, a: int, b: out int) -> int
+
+
+def main() -> None:
+    print(1)

@@ -10,7 +10,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The input set: which program is compiled, in which configuration, by which route.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants"];
+    private static readonly string[] AllLegs = ["a", "b", "c", "d", "probes", "wrong", "limits", "warm", "edited", "lsp", "registry", "crowded", "variants", "shapes", "echo"];
 
     /// <summary>The groups a full record must hold at least one emitting input of.</summary>
     private static readonly string[] RequiredGroups =
@@ -19,12 +19,14 @@ public partial class EmittedCodeIdentityTests
         "b: single-file fixtures", "b: directory fixtures", "b: stdlib-tests fixtures",
         "c: @test fixtures", "c: probes", "d: t1 programs",
         "warm: directory fixtures", "warm: single-file fixtures", "edited: directory fixtures", "variants: of a single file", "variants: of a file of a project",
+        "shapes: cold", "shapes: unchanged", "shapes: edited", "echo: of a single file",
     ];
 
     /// <summary>The groups that hold programs which are refused: a full record must hold an error in each.</summary>
     private static readonly string[] RefusedGroups =
         ["a: single-file fixtures", "wrong: probes", "limits: single-file fixtures", "limits: directory fixtures",
-            "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project"];
+            "lsp: single-file fixtures", "lsp: directory fixtures", "variants: of a single file", "variants: of a file of a project",
+            "shapes: cold", "shapes: edited", "shapes: limited", "echo: of a single file"];
 
     private static readonly string[] AllGroups = RequiredGroups.Union(RefusedGroups, StringComparer.Ordinal).ToArray();
 
@@ -83,6 +85,12 @@ public partial class EmittedCodeIdentityTests
 
         /// <summary>Units may come from the cache of an earlier build, so the emitter may see fewer than come out.</summary>
         public bool MayReuse { get; init; }
+
+        /// <summary>
+        /// The base compiler never finishes on this program, which puts it outside the contract: it is listed and not
+        /// compared. An answer of the base makes the statement a problem.
+        /// </summary>
+        public bool NeverFinishes { get; init; }
     }
 
     private static List<Input> SelectInputs(Settings settings)
@@ -124,6 +132,8 @@ public partial class EmittedCodeIdentityTests
         })],
         "crowded" => CrowdedInputs(),
         "variants" => VariantInputs(fixtures),
+        "echo" => EchoInputs(fixtures),
+        "shapes" => ShapeInputs(),
         "probes" => probes.Where(p => !IsOwnProbe(p)).Select(p => ProbeInput(p, "probes", "probes", p.Asked)),
         _ => throw new ArgumentOutOfRangeException(nameof(leg), leg, "not a leg"),
     };
@@ -207,8 +217,9 @@ public partial class EmittedCodeIdentityTests
     private const string ProbeEntryFile = "main.spy";
 
     /// <summary>
-    /// Programs that reach the report sites and branches of the validators and of the type checker's
-    /// <c>TypeChecker.Expressions.Access*.cs</c>, and the tables of the lowering, that no other input does. Most have a diagnostic that no fixture has. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
+    /// Programs that reach the report sites and branches of the validators and of the type checker, and the tables of the
+    /// lowering, that no other input does, or that change where one of the checker's rules is broken. Most have a
+    /// diagnostic that no fixture has; some are right. Read like the probes, and named r&lt;number&gt;_&lt;what is reached&gt;.
     /// </summary>
     private static string WrongProbeDirectory => Path.Combine(Path.GetDirectoryName(ProbeDirectory)!, "ReportProbes");
 

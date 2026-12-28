@@ -1,0 +1,27 @@
+# A second def of one name, a generator, an async def and a cached def among them: the second has no symbol.
+from functools import cache
+
+
+def items() -> int:
+    return 1
+
+
+def items() -> int:
+    yield 1
+
+
+def main() -> None:
+    def near() -> int:
+        return 1
+
+    def near() -> int:
+        yield 1
+
+    async def near() -> int:
+        return 2
+
+    @cache
+    def near() -> int:
+        return 3
+
+    print(items())
