@@ -1,0 +1,45 @@
+# Throwaway: builds the compiler of single commits for a stack and allocation measurement. Lives only on claude/sxc-ci-* branches.
+name: SXC compilers
+on:
+  push:
+    branches: [ "claude/sxc-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: compilers ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+        - { job: "0", list: "base=93e125e1968ac768db22b5c30d7c40be59e8e722 P11.8=e98e97ef27a8fecac1bad3b64e553951c87f43e2 W5=761266359d951d97af54acb573992ba617fb028b P6.4=0e486e7decb5c9003c5f0a58c9f540e8b5f74572 P9.4=688417aa83a796cbc7f3412f779f13e35419c1fe P3.8=6dfeeca7d25dd9da8df39a1ad22f3acd8540edce P12.3=39c0560e7ee79b3f980418d05c7fd309ec1d4065" }
+        - { job: "1", list: "merge=9094b6a64e62b6ae4fe0181c5694dc36727465e2 PX.1=04e00efe4f4ed1ddea47ad6851038f59e02d1d8f P6.3=7830570cee6763d1d9e52e1b59fb4cc896afae54 P6.6=bbeabecf4dcb134ed3c3572279bfdc6435bc1593 P9.3=73bae6067ed8fa85a065a2a5010735f9752d35f3 P8.9=f25b78e3198682809711d97529bb97dd4755d6d0 P13.1=3aea4eb0f7e773679fc442831f25a20082333437" }
+        - { job: "2", list: "P10.3=fbc3207183fa63ddcb03acc26d88ea484d00fac0 P7.3=083e50b3a58c6cb4ca05ccea2f3d42c13010ba62 P5.2=f3f7f67af6d395bc336948059132671b41bc6b5a P7.1=d49edc39e64d555c6ff9aa09d60c910aaf38360a P2.1=139f77f35a6036edf176c024d6e95edd8e06ac35 P8.10=e87d65672a65da7ee46c6833d0cb85fd7794ec8d P14.5=0a03c3f6025ba8e2088a472c25bba0057de5e853" }
+        - { job: "3", list: "P10.7=7808a6f3eacb2d33126fca432ea5f62106aec536 P7.4=3a4ab28f8311dca064dc42a6ac44cf5860c4d6f3 P5.3=7893acb918f7b9d661fe86c12f7b3adc881f1257 P7.2=7fd86d923182331f9c8b62198cf36632b57f89bf P2.10=b591e4253ff655973f52fc444f201f20e43779f9 P10.6=030d4ed05483f72037ed3f1af2e91ec3e47e1d14 C1=9563fb317c2ff0de9ed6f63f579935a4f7ba0276" }
+        - { job: "4", list: "W4=4351daadd879e7c611713db6944fd7f80ef707f9 P7.5=fceeede7e77e2a3a4155fad06bc18235f18ca71b P6.2=e5ed765a0c82d9e5729942fc6e70f6ec3c52aadc P9.2=a86b21feaaf4529ff4f1cecb39bf77e2ad280afe P1.4=68dafb7c01fab0584fec1c024a7394b7829c74a0 P10.8=bfa436028d2f198382982394fdb417f3910c0c8e" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "93e125e1968ac768db22b5c30d7c40be59e8e722", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Build
+      run: |
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "::error::FETCH $k"; exit 1; }
+          for c in Debug Release; do
+            dotnet build src/Sharpy.Compiler -c $c --nologo -v q > b.log 2>&1 || { tail -5 b.log; echo "::error::BUILD $k $c"; continue; }
+            mkdir -p "$RUNNER_TEMP/c/$k.${c:0:1}"; cp src/Sharpy.Compiler/bin/$c/net10.0/Sharpy.Compiler.dll "$RUNNER_TEMP/c/$k.${c:0:1}/"; echo "$k $c $(date +%T)"
+          done
+        done
+        tar -C "$RUNNER_TEMP" -cf - c | zstd -T0 -10 -q -c > "$RUNNER_TEMP/dll.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: "dll-${{ matrix.job }}", path: "${{ runner.temp }}/dll.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
