@@ -1,0 +1,54 @@
+name: SXC five
+on:
+  push:
+    branches: [ "claude/sxc-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  five:
+    name: five ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { n: "0", shas: "93e125e1968ac768db22b5c30d7c40be59e8e722 22b30a2a727eb161392e5eb88d247921723f99e4 96ad222dd934a09da512b20a8beeffb880aace4a e164875886f06e5ec6a811bfcec4688559b74019 1e0e06ac17e9767a7c314a8a68d6ced902e3a118 706a59a69b33e813b141deb521f9046eb8faa7e3 479bef881d261987da968fad5ae520a22066007f 116482f6ed51e78651a569f1c06ca9ee27db0421" }
+        - { n: "1", shas: "1b4ecef6397a67da19c11bc5ff9f30d47a94dcbe 835987ab4b5807576e68e58fdd09f413c52e947c 69ae68c86ea505513568b49a7ada9b0c73aa75e0 f13484c7ae791100778e31cf6bf9812c8b745f6a f9f8b16a4b4988285620de2bb042a7752f3bfcaa ee372cb0e81828c646a9419288a4ad7d8171c017 82f0f0aad18bf2daeff36463b338f01f5d9ae769" }
+        - { n: "2", shas: "1766d89037eea8f058cb8cde6fb4352c387a2dd5 f9aae4ae13d05fd4c1a4f67a927cf0f24200be59 9bd0af38b2841cee1ce395745c633101b74bbcec 2104c067588c0b7861d45c20d1811d78b5b8714b d99d9ae6eb860522eddad7b0f19b9e7f8a0ab3bd d788a282e46fbaa1989e6aaa72d43e435f10c0b2 23a0bcf8e1be6dc355ef4c173c0823d504769eb3" }
+        - { n: "3", shas: "6b69fe3a174a4121851358f70e99c33c702bf824 75a04232f6df77be9db87d42e790a68ef7c83867 871226ce4b0003a240eedfaee6e3337adef9ad23 2bf201ea095d62541b67c85238dd2a1ff8ae2855 c214c5c9c9cb5638e91751e11d670f298294ee99 02b881d51b5a5fad64ea2ce95739902feb678889 22e9dffd33976b53fd77b1b29f0672d002204d9b" }
+        - { n: "4", shas: "21ca4c3a6f371d0b5e4ee3cc48f9d7a3564e5d14 4efe67563310daf8de1afff4c50489034577db7b 7447b21bcd13ae8a740be673d83c7ffdc8afa33a 092c90804839eb071dfc670a140e2a2020eff3a9 e32783e2d65fd862671e4eef115f654b7c8e5a8e 0493a8b2abde90af6ecdfc03cefcc6d89f2bf81c c5f8cb065854f1be3ab152cae102b2664ed76452" }
+        - { n: "5", shas: "6d41d155d6139660302dc7fa5a37799158dcbdcc ef51f429642d2e093a5927a42bc3c50d00ee4949 99ca7cf6e3369c02c0807c898c95d5407c1533e6 069edeb2114b50b29062634dc5d4b564ab814594 99db44c63a38caf6c2be388232d5ed6b1aa92b0d 371a4da45f02831253b1bc53e2c28d013ee13da2 2cd7679d8b5fe6c2999ec8e5f29eea4e98969d1a" }
+        - { n: "6", shas: "cea9ec0b6b16a96d04580f9b1b07bcd3c1a1db45 428710720a9c52464bf065fb81043d7cc91552e2 a997add862749a08753ea50f6a7c4fd7bfd6aeb7 5dc554978533636dade86e5d48f45721cd5aac11 e63df941d2af8402e3a52443b11d919c22e1f7bc 5d5851a467f1d8268eb323935b982652a2072128 6f4ed8154c7bdb93194257da4c73ff52e53e777e" }
+        - { n: "7", shas: "b7b863e17a607f3ce153075febdbe47b5d6995bb 7d768cdd7ecfe06b1df02902a853005964b7bd32 4b30df60fc3de146c5ae38f7c5f67862ded28969 feaadfb41d577b771726f10be3ffbaa0fb58b3f2 5db6d7a3d1bc04ebaa21cb85e0cb3fe6a83ade99 b2c0c807c7b0153d2025bf289564c4604995f2a2 d8bf2a6777306b0214c9ed5861bec278ebb3c0b8" }
+        - { n: "8", shas: "ccd65c3a205381b8131a86e0df34b06eecaae575 1b4d1cccc40e28081dfc151e7e520c87ecd7380e 042f8c4ccc10d10fe191998c60abf2d321011614 df82d100862d1fb50314654b12baef1e82e727d8 17f4d4214e4bc9979c8ab8324f4020397077ff3a 0e69837104e44f5edf24a9e04cef1296c0e5847a fc2e08ad16940e4c20a44c7d2f867d21fcc0ccda" }
+        - { n: "9", shas: "a2194a5a0914b43bcdcb924e9206341a51ab3249 6914592a6444e563f5e1a1d9bc1b0f4adbe4fa1c 5d0fc4c8fa35db9526a858462b3d9d9041897c3e 715a5e401e51dafae3144fb4e194468b7c63cc7f 82f0ab3224b226d64cd24833ac0397d6529b3bee 7c0bbbd0fae903ae72f000ce88f48a7de02aeac1 854fb1f77d7074c9f9a3abae8cbc2b44db5b4f82" }
+        - { n: "10", shas: "4f2ef8962d2921ec5b3381ff6e49c17a235f6653 d18192cadeee6d275b511344bee7c000c589dce7 8ecb4474f83e999d591250b875058d2e39dd3cab 1d6030f899fad57bd5c65a8565e6a2c2de6ab6a3 73e85b43c041d6f846fc065d35ea94132584ff0e f15f773e99f31af2f687e33d6a432f3830ccb3aa" }
+        - { n: "11", shas: "582d7d029bef98bb98e4e9048db6ebb3143d567f f7cf1f38c5eb941b1599d70982b0fc9e5d02d9fb c6fa56acf602a1c2aeb2cd8b30ec2403ba14038f 6514a8600eafca378c119eab1abf43a43a51a617 c2d66d91ff8a8b1a2e7e10c2af61761ce85bf782 e7c37279292f6fb13ae964194405298b0b72313c" }
+        - { n: "12", shas: "9764dd14e402156126b33f8069577f9237fc4011 338186c96c5b1684935d6c16d9b3958cb117550d 7a469a893a836b9f9c6161404feb6d2bcf43d9b6 c980721d1cae5c86dd13ad62950a065dad7a6348 15b5f0bddd415d0d594d275bd18983582ac9fc53 dcf031d34b2587cbf18ac55c368dd95f69447d73" }
+        - { n: "13", shas: "3190fa00d3b809d77fedc94f1437e2ca379f62c8 1694e676ffb2dabe4878fa3f5ba68c8e5628a7ee 35383b138cfb59bebcb10312a19522b576e7caab 4b0ddaa9910a997e13ec72e2e8af16a538e6fbf5 780b40676fcdb7ccf2fc4bc0adb6fab82e393289 c416c4e66327f89bae4ba2546e7eccaa3cc73f0e" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "claude/sxc-f9", fetch-depth: 0, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Five classes on each commit
+      run: |
+        bad=0; C="TruthinessConformanceTests LogicalResultSteerMatrixTests AssignmentTargetDispatchTotalityTests DeferBodyControlFlowTotalityTests NarrowingFlowAnalysisTotalityTests"
+        f=""; for c in $C; do f="$f|FullyQualifiedName~.$c"; done
+        for s in ${{ matrix.shas }}; do
+          git checkout -q --detach "$s"
+          rc=0; dotnet build src/Sharpy.Compiler.Tests --nologo -v q > "$RUNNER_TEMP/b.log" 2>&1 || { rc=$?; tail -20 "$RUNNER_TEMP/b.log"; }
+          if [ $rc = 0 ]; then dotnet test src/Sharpy.Compiler.Tests --no-build --filter "${f#|}" --logger "console;verbosity=normal" > "$RUNNER_TEMP/t.log" 2>&1 || rc=$?; else : > "$RUNNER_TEMP/t.log"; fi
+          per=""; for c in $C; do per="$per $(grep -acE "^ *Passed .*\.$c\." "$RUNNER_TEMP/t.log" || true)"; done
+          echo "SXC-FIVE $s rc=$rc passed=$(grep -acE '^ *Passed ' "$RUNNER_TEMP/t.log" || true) failed=$(grep -acE '^ *Failed ' "$RUNNER_TEMP/t.log" || true) per=$per"
+          [ $rc = 0 ] || { bad=1; grep -a -A12 '\[FAIL\]' "$RUNNER_TEMP/t.log" | head -60; }
+        done
+        exit $bad
