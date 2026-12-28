@@ -2217,29 +2217,15 @@ internal partial class TypeChecker
             if (udt.Symbol.ClrType != null)
                 return clrInterface.IsAssignableFrom(udt.Symbol.ClrType);
 
-            var allInterfaces = CollectAllInterfaces(udt.Symbol);
-            foreach (var iface in allInterfaces)
-            {
-                if (iface.Name == interfaceName)
-                    return true;
-                if (iface.ClrType != null && clrInterface.IsAssignableFrom(iface.ClrType))
-                    return true;
-            }
-
-            return false;
+            return GetInterfaces(udt.Symbol).Any(iface => iface.Name == interfaceName
+                || (iface.ClrType != null && clrInterface.IsAssignableFrom(iface.ClrType)));
         }
 
-        // Generic types backed by a symbol (e.g., List<T>, Dict<K,V>)
-        if (type is GenericType gt)
-        {
-            var sym = _symbolTable.Lookup(gt.Name) as TypeSymbol;
-            if (sym?.ClrType != null)
-                return clrInterface.IsAssignableFrom(sym.ClrType);
-            return false;
-        }
-
-        // All other types (builtins without CLR type, functions, tuples, etc.)
-        return false;
+        // Generic types backed by a symbol (e.g., List<T>, Dict<K,V>); all other types
+        // (builtins without CLR type, functions, tuples, etc.) implement none.
+        return type is GenericType gt
+            && _symbolTable.Lookup(gt.Name) is TypeSymbol { ClrType: { } clrType }
+            && clrInterface.IsAssignableFrom(clrType);
     }
 
     /// <summary>
