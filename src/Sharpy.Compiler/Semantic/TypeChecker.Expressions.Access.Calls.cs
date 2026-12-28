@@ -2132,9 +2132,8 @@ internal partial class TypeChecker
         if (firstKind != OverloadFailureKind.Type)
             return TryReportKeywordBindingRefusal(call, firstKind, firstRef, candidates);
 
-        SemanticType failedArgType;
+        SemanticType? failedArgType;
         Expression? argNode;
-        StorePosition position;
         KeywordArgument? kwarg = null;
 
         if (firstRef.Keyword is { } kwName)
@@ -2146,34 +2145,22 @@ internal partial class TypeChecker
             // slot-typed construction (`None()`) has no recorded expression type, so re-deriving the
             // keyword's type from SemanticInfo answered "no opinion" and dropped `g(x=None())` to
             // SPY0354 while its positional twin `g(None())` refused with SPY0244 (#1810).
-            if (kwargTypes == null)
-            {
-                var derived = new Dictionary<string, SemanticType>();
-                foreach (var ka in call.KeywordArguments)
-                {
-                    var kaType = _semanticInfo.GetExpressionType(ka.Value);
-                    if (kaType != null)
-                        derived[ka.Name] = kaType;
-                }
-                kwargTypes = derived;
-            }
-            if (!kwargTypes.TryGetValue(kwName, out failedArgType!))
-                return false;
+            failedArgType = kwargTypes != null
+                ? kwargTypes.GetValueOrDefault(kwName)
+                : _semanticInfo.GetExpressionType(kwarg.Value);
             argNode = kwarg.Value;
-            position = StorePosition.ArgumentKeyword;
         }
         else if (firstRef.Ordinal is { } argIndex && argIndex < argTypes.Count)
         {
             failedArgType = argTypes[argIndex];
             argNode = argIndex < call.Arguments.Length ? call.Arguments[argIndex] : null;
-            position = StorePosition.ArgumentPositional;
         }
         else
         {
             return false;
         }
 
-        if (failedArgType is UnknownType)
+        if (failedArgType is null or UnknownType)
             return false;
 
         // Distinct expected types at that position, in candidate order. An UnknownType is
@@ -2218,8 +2205,8 @@ internal partial class TypeChecker
         // against ONE slot, so it is omitted rather than made to pick a favourite.
         if (expectedTypes.Count == 1)
         {
-            CheckStoreAt(position, argNode, failedArgType, expectedTypes[0], line, column, span,
-                slotName: kwarg?.Name);
+            CheckStoreAt(kwarg != null ? StorePosition.ArgumentKeyword : StorePosition.ArgumentPositional,
+                argNode, failedArgType, expectedTypes[0], line, column, span, slotName: kwarg?.Name);
             return true;
         }
 
