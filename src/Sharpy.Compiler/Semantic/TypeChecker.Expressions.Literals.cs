@@ -822,13 +822,7 @@ internal partial class TypeChecker
                 return FormatOperandOfClr(clr);
         }
 
-        var symbol = type switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType generic => generic.GenericDefinition,
-            _ => null,
-        };
-        if (symbol is { TypeKind: TypeKind.Class or TypeKind.Struct })
+        if (TypeInferenceService.OperatorReceiverSymbol(type) is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
         {
             // A base-typed hole holding a subclass that implements IFormattable is refused here
             // although the runtime would delegate — the hazard R-BY accepts; the dynamic spec is
@@ -934,37 +928,21 @@ internal partial class TypeChecker
         }
 
         // #1610: user-defined __getitem__(self, s: slice) protocol
+        if (TypeInferenceService.OperatorReceiverSymbol(viewType) is { } receiverSymbol
+            && (receiverSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out var getItemMethods)
+                || receiverSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods)))
         {
-            TypeSymbol? receiverSymbol = viewType switch
+            var sliceOverload = getItemMethods.FirstOrDefault(m =>
             {
-                UserDefinedType receiverUdt => receiverUdt.Symbol,
-                GenericType receiverGt => receiverGt.GenericDefinition,
-                _ => null
-            };
-            if (receiverSymbol != null)
+                var nonSelfParams = m.Parameters.Where(p => p.Name != "self").ToList();
+                return nonSelfParams.Count == 1
+                    && nonSelfParams[0].Type is UserDefinedType { Name: "slice" };
+            });
+            if (sliceOverload != null)
             {
-                SymbolMemberList<FunctionSymbol>? getItemMethods = null;
-                receiverSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out getItemMethods);
-                if (getItemMethods == null)
-                    receiverSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods);
-
-                if (getItemMethods != null)
-                {
-                    var sliceOverload = getItemMethods.FirstOrDefault(m =>
-                    {
-                        var nonSelfParams = m.Parameters.Where(p => p.Name != "self").ToList();
-                        return nonSelfParams.Count == 1
-                            && nonSelfParams[0].Type is UserDefinedType paramType
-                            && paramType.Name == "slice";
-                    });
-                    if (sliceOverload != null)
-                    {
-                        _semanticInfo.SetSliceLowering(sliceAccess,
-                            new SliceLowering(SliceLoweringKind.UserProtocol,
-                                ResultType: sliceOverload.ReturnType));
-                        return sliceOverload.ReturnType;
-                    }
-                }
+                _semanticInfo.SetSliceLowering(sliceAccess,
+                    new SliceLowering(SliceLoweringKind.UserProtocol, ResultType: sliceOverload.ReturnType));
+                return sliceOverload.ReturnType;
             }
         }
 
