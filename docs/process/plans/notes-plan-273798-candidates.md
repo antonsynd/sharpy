@@ -37,7 +37,7 @@ One job per commit on GitHub, on a throwaway branch `claude/sxc-ci-<n>`, never m
 
 Green is all of: `EMIT-IDENTITY ... differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
-**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`). A commit whose tree did not change kept its result; only its message, or a parent's, did. The result of each is in the coverage file, "Per commit"; C2, C3 and the whole solution are under "Whole trees" there.
+**The trial's gates.** Each of the 92 commits against the base, all inputs, with the scan and census tests: 61 on recorder 7352ca26f (45,167 inputs, `claude/sxc-ci-25`, run 52244667449), P10.3 on the recorder's tip 46fcff9bd (45,171 inputs, `claude/sxc-ci-42`, run 52293051766), and the 30 that a late change of the stack touched on 46fcff9bd again (`claude/sxc-ci-47`, run 52308730230). A commit whose tree did not change kept its result; only its message, or a parent's, did. The result of each is in the coverage file, "Per commit"; C2, C3 and the whole solution are under "Whole trees" there.
 
 ## The recorder (T1)
 
