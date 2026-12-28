@@ -1704,102 +1704,63 @@ internal partial class TypeChecker
         for (int i = 0; i < typeSymbol.Events.Count; i++)
         {
             var eventSymbol = typeSymbol.Events[i];
-            if (eventSymbol.Type is UnknownType)
+            if (eventSymbol.Type is not UnknownType)
+                continue;
+
+            // Find all EventDefs for this event (may have separate add/remove)
+            var eventDefs = body
+                .OfType<EventDef>()
+                .Where(e => e.Name == eventSymbol.Name)
+                .ToList();
+            if (eventDefs.FirstOrDefault() is not { } eventDef)
+                continue;
+
+            // An auto-event's type is its annotation; a function-style one's is its handler's.
+            var resolvedType = _typeResolver.ResolveTypeAnnotation(
+                eventDef.IsFunctionStyle ? HandlerAnnotation(eventDef) : eventDef.Type, AnnotationPosition.Value);
+
+            // Validate handler parameter type consistency between add/remove accessors (#262)
+            if (eventDef.IsFunctionStyle
+                && eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Add) is { } addDef
+                && eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Remove) is { } removeDef
+                && HandlerAnnotation(addDef) is { } addAnnotation
+                && HandlerAnnotation(removeDef) is { } removeAnnotation)
             {
-                // Find all EventDefs for this event (may have separate add/remove)
-                var eventDefs = body
-                    .OfType<EventDef>()
-                    .Where(e => e.Name == eventSymbol.Name)
-                    .ToList();
+                var addType = _typeResolver.ResolveTypeAnnotation(addAnnotation, AnnotationPosition.Value);
+                var removeType = _typeResolver.ResolveTypeAnnotation(removeAnnotation, AnnotationPosition.Value);
 
-                var eventDef = eventDefs.FirstOrDefault();
-                if (eventDef != null)
+                if (!addType.Equals(removeType))
                 {
-                    SemanticType resolvedType;
-                    if (eventDef.IsFunctionStyle)
-                    {
-                        // For function-style events, the handler type comes from the handler parameter
-                        // (second parameter after self, or first parameter for static events)
-                        var handlerParam = eventDef.Parameters
-                            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-                        if (handlerParam?.Type != null)
-                        {
-                            resolvedType = _typeResolver.ResolveTypeAnnotation(handlerParam.Type, AnnotationPosition.Value);
-                        }
-                        else
-                        {
-                            resolvedType = SemanticType.Unknown;
-                        }
-
-                        // Validate handler parameter type consistency between add/remove accessors (#262)
-                        if (eventDefs.Count > 1)
-                        {
-                            var addDef = eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Add);
-                            var removeDef = eventDefs.FirstOrDefault(e => e.Accessor == Parser.Ast.EventAccessor.Remove);
-                            if (addDef != null && removeDef != null)
-                            {
-                                var addHandlerParam = addDef.Parameters
-                                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-                                var removeHandlerParam = removeDef.Parameters
-                                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-
-                                if (addHandlerParam?.Type != null && removeHandlerParam?.Type != null)
-                                {
-                                    var addType = _typeResolver.ResolveTypeAnnotation(addHandlerParam.Type, AnnotationPosition.Value);
-                                    var removeType = _typeResolver.ResolveTypeAnnotation(removeHandlerParam.Type, AnnotationPosition.Value);
-
-                                    if (!addType.Equals(removeType))
-                                    {
-                                        AddError(
-                                            $"Event '{eventDef.Name}' add/remove accessors have mismatched handler types: add expects '{addType.GetDisplayName()}', remove expects '{removeType.GetDisplayName()}'",
-                                            removeDef.LineStart, removeDef.ColumnStart,
-                                            DiagnosticCodes.Semantic.EventAccessorParamMismatch,
-                                            removeDef.Span);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // Auto-event: type comes from type annotation
-                        resolvedType = _typeResolver.ResolveTypeAnnotation(eventDef.Type, AnnotationPosition.Value);
-                    }
-
-                    if (resolvedType != SemanticType.Unknown)
-                    {
-                        // Verify the resolved type is a delegate type
-                        if (resolvedType is UserDefinedType udt && udt.Symbol?.TypeKind == TypeKind.Delegate)
-                        {
-                            typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
-                        }
-                        else if (resolvedType is GenericType gt)
-                        {
-                            if (gt.GenericDefinition?.TypeKind == TypeKind.Delegate)
-                            {
-                                typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
-                            }
-                            else
-                            {
-                                AddError(
-                                    $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
-                                    eventDef.LineStart, eventDef.ColumnStart,
-                                    DiagnosticCodes.Semantic.EventTypeNotDelegate,
-                                    eventDef.Span);
-                            }
-                        }
-                        else
-                        {
-                            AddError(
-                                $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
-                                eventDef.LineStart, eventDef.ColumnStart,
-                                DiagnosticCodes.Semantic.EventTypeNotDelegate,
-                                eventDef.Span);
-                        }
-                    }
+                    AddError(
+                        $"Event '{eventDef.Name}' add/remove accessors have mismatched handler types: add expects '{addType.GetDisplayName()}', remove expects '{removeType.GetDisplayName()}'",
+                        removeDef.LineStart, removeDef.ColumnStart,
+                        DiagnosticCodes.Semantic.EventAccessorParamMismatch,
+                        removeDef.Span);
                 }
             }
+
+            if (resolvedType == SemanticType.Unknown)
+                continue;
+
+            if (resolvedType is UserDefinedType { Symbol.TypeKind: TypeKind.Delegate }
+                or GenericType { GenericDefinition.TypeKind: TypeKind.Delegate })
+            {
+                typeSymbol.Events[i] = eventSymbol with { Type = resolvedType };
+            }
+            else
+            {
+                AddError(
+                    $"Event '{eventDef.Name}' type '{resolvedType.GetDisplayName()}' is not a delegate type",
+                    eventDef.LineStart, eventDef.ColumnStart,
+                    DiagnosticCodes.Semantic.EventTypeNotDelegate,
+                    eventDef.Span);
+            }
         }
+
+        // The handler is the first parameter that is not the receiver (a static event has none).
+        static TypeAnnotation? HandlerAnnotation(EventDef accessor)
+            => accessor.Parameters
+                .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))?.Type;
     }
 
     /// <summary>
