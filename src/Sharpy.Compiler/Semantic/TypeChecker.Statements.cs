@@ -161,8 +161,7 @@ internal partial class TypeChecker
             var store = StatementStorePredecessor(targetId.Name, introduces: assignment.IsLet);
             if (store.RefusedConstant != null)
             {
-                ReportStatementStoreToConstant(targetId.Name, assignment.IsLet, reassignSuffix: "",
-                    assignment.LineStart, assignment.ColumnStart, assignment.Span);
+                ReportStoreToConstant(targetId.Name, assignment.IsLet, assignment);
                 return;
             }
 
@@ -879,16 +878,16 @@ internal partial class TypeChecker
             new BestCommonTypeOptions(AnnotateSteer: $"'{name}: T = ...'", NoneAnnotateSteer: BindingNoneSteer(name)));
 
     /// <summary>
-    /// Reports SPY0225 for a statement store <see cref="StatementStorePredecessor"/> refused: a
-    /// redefinition for an introducing store, a reassignment for a write-through one.
+    /// Reports SPY0225 for a store the caller found to reach a <c>const</c>: a redefinition for a store that
+    /// introduces its name (a declaration, a <c>let</c>), a reassignment for any other, a walrus included.
     /// </summary>
-    private void ReportStatementStoreToConstant(
-        string name, bool introduces, string reassignSuffix, int line, int column, Text.TextSpan? span)
+    private void ReportStoreToConstant(
+        string name, bool introduces, Node at, string reassignSuffix = "")
     {
         AddError(introduces
                 ? $"Cannot redefine constant variable '{name}'"
                 : $"Cannot reassign constant variable '{name}'{reassignSuffix}",
-            line, column, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: span);
+            at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
     }
 
     private void CheckVariableDeclaration(VariableDeclaration varDecl)
@@ -1069,21 +1068,12 @@ internal partial class TypeChecker
             return;
         }
 
-        if (existingSymbol is VariableSymbol existingVar)
+        // In Sharpy, variables can be redefined in the same scope with a new type (Python-like behavior; Scope.Define
+        // replaces the existing symbol). Constants cannot be redefined.
+        if (existingSymbol is VariableSymbol { IsConstant: true })
         {
-            // In Sharpy, variables can be redefined in the same scope (Python-like behavior)
-            // However, constants cannot be redefined
-            if (existingVar.IsConstant)
-            {
-                AddError($"Cannot redefine constant variable '{varDecl.Name}'",
-                    varDecl.LineStart, varDecl.ColumnStart, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget,
-                    span: varDecl.Span);
-                return;
-            }
-
-            // For non-const variables, allow redefinition with new type
-            // This enables Python-like behavior where variables can be reassigned to different types
-            // The Scope.Define will replace the existing symbol
+            ReportStoreToConstant(varDecl.Name, introduces: true, varDecl);
+            return;
         }
 
         // #2125: a second module-level declaration keeps its own checker symbol (today's verdict);
