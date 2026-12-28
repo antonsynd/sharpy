@@ -30,8 +30,7 @@ internal partial class TypeChecker
 
         AddError(
             $"Cannot infer type of empty {collectionName} literal; add a type annotation (e.g., {errorHint})",
-            node.LineStart, node.ColumnStart, code: DiagnosticCodes.Semantic.CannotInferType,
-            span: node.Span);
+            node, code: DiagnosticCodes.Semantic.CannotInferType);
         return null;
     }
 
@@ -171,9 +170,7 @@ internal partial class TypeChecker
                     {
                         AddError(
                             $"Cannot spread non-tuple type '{spreadType.GetDisplayName()}' into tuple literal; spread target must be a tuple with known arity",
-                            spread.LineStart, spread.ColumnStart,
-                            code: DiagnosticCodes.Semantic.InvalidTupleUnpacking,
-                            span: spread.Span);
+                            spread, code: DiagnosticCodes.Semantic.InvalidTupleUnpacking);
                         elementTypes.Add(SemanticType.Unknown);
                     }
                 }
@@ -309,9 +306,7 @@ internal partial class TypeChecker
             AddError(
                 $"Async generator expressions are not supported (this generator expression contains {reason}); " +
                 "use an async comprehension instead, e.g. '[x async for x in source]'",
-                genExpr.LineStart, genExpr.ColumnStart,
-                code: DiagnosticCodes.Semantic.UnsupportedFeature,
-                span: genExpr.Span);
+                genExpr, code: DiagnosticCodes.Semantic.UnsupportedFeature);
         }
 
         _symbolTable.EnterScope("generator-expression");
@@ -563,8 +558,7 @@ internal partial class TypeChecker
         if (forClause.IsAsync && !_currentFunctionIsAsync)
         {
             AddError("'async for' can only be used inside 'async def' functions",
-                forClause.LineStart, forClause.ColumnStart,
-                code: DiagnosticCodes.Semantic.AwaitOutsideAsync, span: forClause.Span);
+                forClause, code: DiagnosticCodes.Semantic.AwaitOutsideAsync);
         }
 
         // Check iterator type and infer element type (errors reported by validator in pipeline)
@@ -747,8 +741,7 @@ internal partial class TypeChecker
             var message = FormatSpecGrammar.Validate(staticSpec, operand);
             if (message != null)
             {
-                AddError(message, part.Expression.LineStart, part.Expression.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification, span: part.Expression.Span);
+                AddError(message, part.Expression, code: DiagnosticCodes.SemanticOverflow.InvalidFormatSpecification);
             }
         }
 
@@ -930,8 +923,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     "Tuple slicing does not support a step value; use positive constant bounds only",
-                    sliceAccess.LineStart, sliceAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                    sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
                 return objType;
             }
 
@@ -947,8 +939,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     "Tuple slicing requires constant non-negative integer bounds (use positive indices)",
-                    sliceAccess.LineStart, sliceAccess.ColumnStart,
-                    code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                    sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
                 return objType;
             }
 
@@ -969,8 +960,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Type '{objType.GetDisplayName()}' does not support slicing",
-                sliceAccess.LineStart, sliceAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.ProtocolMissingMethod, span: sliceAccess.Span);
+                sliceAccess, code: DiagnosticCodes.Semantic.ProtocolMissingMethod);
         }
         return objType;
     }
@@ -994,8 +984,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"Slice bound must be 'int' or 'None', got '{boundType.GetDisplayName()}'",
-                bound.LineStart, bound.ColumnStart,
-                code: DiagnosticCodes.Semantic.TypeMismatch, span: bound.Span);
+                bound, code: DiagnosticCodes.Semantic.TypeMismatch);
         }
     }
 
@@ -1038,9 +1027,7 @@ internal partial class TypeChecker
             {
                 AddError(
                     $"Type '{objType.GetDisplayName()}' does not support multi-axis subscripting",
-                    multiAxis.LineStart, multiAxis.ColumnStart,
-                    code: DiagnosticCodes.SemanticOverflow.MultiAxisNotSupported,
-                    span: multiAxis.Span);
+                    multiAxis, code: DiagnosticCodes.SemanticOverflow.MultiAxisNotSupported);
             }
             return SemanticType.Unknown;
         }
