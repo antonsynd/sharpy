@@ -3022,15 +3022,9 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Walks the type hierarchy to find an event with the given name.
-    /// </summary>
-    private static EventSymbol? FindEventInHierarchy(TypeSymbol type, string eventName)
-        => FindEventInHierarchyWithOwner(type, eventName).Event;
-
-    /// <summary>
-    /// Like <see cref="FindEventInHierarchy"/>, but also returns the ANCESTOR that declares the
-    /// event (its owner), needed to substitute the base clause's pinned arguments for an event
-    /// inherited from a source-declared generic base (#1449).
+    /// Walks the type hierarchy to find an event with the given name. Also returns the ANCESTOR that
+    /// declares the event (its owner), needed to substitute the base clause's pinned arguments for an
+    /// event inherited from a source-declared generic base (#1449).
     /// </summary>
     private static (EventSymbol? Event, TypeSymbol? Owner) FindEventInHierarchyWithOwner(
         TypeSymbol type, string eventName)
@@ -3087,37 +3081,9 @@ internal partial class TypeChecker
     /// Handles both self.event_name and obj.event_name patterns.
     /// </summary>
     private EventSymbol? TryResolveEventAccess(MemberAccess memberAccess)
-    {
-        // Resolve the object type to find the owning type
-        TypeSymbol? owningType = null;
-
-        if (memberAccess.Object is Identifier objId)
-        {
-            if (objId.Name == PythonNames.Self && _currentClass != null)
-            {
-                owningType = _currentClass;
-            }
-            else
-            {
-                var symbol = _symbolTable.Lookup(objId.Name);
-                if (symbol is VariableSymbol varSym)
-                {
-                    var varType = GetVariableType(varSym);
-                    if (varType is UserDefinedType udt)
-                        owningType = udt.Symbol;
-                }
-                else if (symbol is TypeSymbol ts)
-                {
-                    owningType = ts;
-                }
-            }
-        }
-
-        if (owningType == null)
-            return null;
-
-        return FindEventInHierarchy(owningType, memberAccess.Member);
-    }
+        => ResolveEventOwner(memberAccess) is { } owner
+            ? FindEventInHierarchyWithOwner(owner, memberAccess.Member).Event
+            : null;
 
     /// <summary>
     /// Registers a scoped type alias in the current symbol table scope.
