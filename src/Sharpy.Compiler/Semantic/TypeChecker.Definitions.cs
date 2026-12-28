@@ -1168,33 +1168,40 @@ internal partial class TypeChecker
             return;
         }
 
-        // The class body, entered as every type body is (EnterTypeBodyScope): its scope, type
-        // parameters, the class context (self, Self), then its aliases and nested types.
+        CheckClassOrStructBody(classDef, classSymbol, classDef.Body);
+
+        RecordForwardingConstructors(classSymbol);
+        RecordSelfInterfaceBridges(classSymbol);
+    }
+
+    /// <summary>
+    /// The body of a class or a struct, entered as every type body is (<see cref="EnterTypeBodyScope"/>): its scope,
+    /// type parameters, the class context (self, Self), then its aliases and nested types.
+    /// </summary>
+    private void CheckClassOrStructBody(Statement definition, TypeSymbol symbol, ImmutableArray<Statement> body)
+    {
         var previousClass = _currentClass;
-        using (EnterTypeBodyScope(classDef, classSymbol, validateTypeParameterDefaults: true))
+        using (EnterTypeBodyScope(definition, symbol, validateTypeParameterDefaults: true))
         {
-            RecordCompletedBaseAnnotations(classSymbol);
-            RecordBaseListReferences(classSymbol);
+            RecordCompletedBaseAnnotations(symbol);
+            RecordBaseListReferences(symbol);
 
             // Detect bracket attributes that are source generators
-            DetectGeneratorAttributes(classDef);
+            DetectGeneratorAttributes(definition);
 
             // The declared members before any member is checked — field types, then the @dataclass
             // members, property, event and method signature types (forward references between methods
             // see resolved return types) — once: the module's pre-pass resolved them before any body of
             // the module (plan-777361 D2).
-            ResolveDeclaredMembers(classDef, classSymbol, previousClass);
+            ResolveDeclaredMembers(definition, symbol, previousClass);
 
             // Check all members
-            foreach (var statement in classDef.Body)
+            foreach (var statement in body)
             {
                 CheckStatement(statement);
             }
             // Access validation is handled by AccessValidator in the validation pipeline
         }
-
-        RecordForwardingConstructors(classSymbol);
-        RecordSelfInterfaceBridges(classSymbol);
     }
 
     /// <summary>
@@ -1389,26 +1396,7 @@ internal partial class TypeChecker
             return;
         }
 
-        // The struct body, entered as every type body is (EnterTypeBodyScope; see CheckClass).
-        var previousClass = _currentClass;
-        using (EnterTypeBodyScope(structDef, structSymbol, validateTypeParameterDefaults: true))
-        {
-            RecordCompletedBaseAnnotations(structSymbol);
-            RecordBaseListReferences(structSymbol);
-
-            // Detect bracket attributes that are source generators
-            DetectGeneratorAttributes(structDef);
-
-            // The declared members before any member is checked, once (plan-777361 D2; see CheckClass).
-            ResolveDeclaredMembers(structDef, structSymbol, previousClass);
-
-            // Check all members
-            foreach (var statement in structDef.Body)
-            {
-                CheckStatement(statement);
-            }
-            // Access validation is handled by AccessValidator in the validation pipeline
-        }
+        CheckClassOrStructBody(structDef, structSymbol, structDef.Body);
     }
 
     private void CheckInterface(InterfaceDef interfaceDef)
@@ -1423,7 +1411,7 @@ internal partial class TypeChecker
             return;
         }
 
-        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClass): its
+        // The interface body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody): its
         // aliases are registered, so a nested alias used bare inside the interface — `type Id = int`
         // then `-> Id` — is no SPY0202 (#1729, n09b), and the Self context is set BEFORE signature,
         // property and event resolution, so `Self` in an abstract interface method resolves to the
@@ -1518,7 +1506,7 @@ internal partial class TypeChecker
 
         // The declared members before any member is checked — const and field types, property and event
         // types — once: the module's pre-pass resolved them before any body of the module, a nested type's
-        // included (plan-777361 D2, T5b's H3; see CheckClass).
+        // included (plan-777361 D2, T5b's H3; see CheckClassOrStructBody).
         ResolveDeclaredMembers(interfaceDef, interfaceSymbol, previousClass);
 
         // Type-check default method bodies (methods with real implementations).
@@ -1601,7 +1589,7 @@ internal partial class TypeChecker
             return;
         }
 
-        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClass), so
+        // The union body, entered as every type body is (EnterTypeBodyScope; see CheckClassOrStructBody), so
         // 'self' and Self resolve to the union type. Its type parameter defaults are not validated
         // here, as before.
         var previousClass = _currentClass;
