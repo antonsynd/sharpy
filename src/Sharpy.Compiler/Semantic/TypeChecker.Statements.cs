@@ -1191,14 +1191,12 @@ internal partial class TypeChecker
             : $"'{id.Name}' declared inside the {blockKind} block at line {blockLine} is out of scope here — in "
               + "Sharpy, a block-scoped variable is visible only inside its block, after its declaration, while Python "
               + $"makes '{id.Name}' a local of the whole function that binds it, its nested functions included";
-        AddError(
+        RefuseExpression(id,
             binding + $" — and reading module variable '{id.Name}', declared below this function, in its place is "
             + "refused until such reads get their rule (N5, #2425); give the function's variable or the module variable "
             + "another name",
-            id, code: DiagnosticCodes.Semantic.UndefinedVariable);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)"));
+            "a read past a block-scoped variable of a module variable declared below the function (SPY0200, #2425)",
+            code: DiagnosticCodes.Semantic.UndefinedVariable);
         return true;
     }
 

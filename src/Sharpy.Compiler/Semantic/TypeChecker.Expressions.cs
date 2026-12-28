@@ -1226,13 +1226,9 @@ internal partial class TypeChecker
             return true;
         }
 
-        AddError(DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)"));
+        RefuseExpression(id, DescribeLoadTimeReadOfRedeclaredBuiltin(id.Name, symbol, isSelfRead: declared == readerIndex),
+            "a load-time read of a builtin its module declares at or after the reader (SPY0619, N2, R-LJ)",
+            code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
         _loadTimeAmbiguousReads.Add(id);
         return true;
     }
