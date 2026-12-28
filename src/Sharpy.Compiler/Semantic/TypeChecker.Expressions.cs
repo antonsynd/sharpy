@@ -956,9 +956,7 @@ internal partial class TypeChecker
         var candidate = StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
-            AddError($"Cannot reassign constant variable '{walrus.Target}'",
-                walrus.LineStart, walrus.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: walrus.Span);
+            ReportStoreToConstant(walrus.Target, introduces: false, walrus);
             return SemanticType.Unknown;
         }
 

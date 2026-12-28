@@ -289,8 +289,7 @@ internal partial class TypeChecker
         var store = StatementStorePredecessor(id.Name, introduces);
         if (store.RefusedConstant != null)
         {
-            ReportStatementStoreToConstant(id.Name, introduces, " in tuple unpacking",
-                id.LineStart, id.ColumnStart, id.Span);
+            ReportStoreToConstant(id.Name, introduces, id, " in tuple unpacking");
             return null;
         }
 
