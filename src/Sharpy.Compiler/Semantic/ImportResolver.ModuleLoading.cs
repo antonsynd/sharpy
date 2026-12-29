@@ -36,7 +36,7 @@ internal partial class ImportResolver
             if (NativeSyntaxRedirect(importAlias.Name) is { } redirect)
             {
                 AddError(redirect.ModuleMessage, importAlias.LineStart, importAlias.ColumnStart,
-                    code: redirect.Code, span: importAlias.Span ?? importStmt.Span);
+                    code: Sharpy.Compiler.Semantic.SxdPlant.Off("D2.import") ? DiagnosticCodes.Semantic.ModuleNotFound : redirect.Code, span: importAlias.Span ?? importStmt.Span);
                 result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                 continue;
             }
@@ -195,14 +195,14 @@ internal partial class ImportResolver
             if (fromImport.ImportAll)
             {
                 AddError(redirect.ModuleMessage, fromImport.LineStart, fromImport.ColumnStart,
-                    code: redirect.Code, span: fromImport.Span);
+                    code: Sharpy.Compiler.Semantic.SxdPlant.Off("D2.star") ? DiagnosticCodes.Semantic.ModuleNotFound : redirect.Code, span: fromImport.Span);
             }
             else
             {
                 foreach (var alias in fromImport.Names)
                 {
                     AddError(redirect.MessageFor(alias.Name), alias.LineStart, alias.ColumnStart,
-                        code: redirect.Code, span: alias.Span ?? fromImport.Span);
+                        code: Sharpy.Compiler.Semantic.SxdPlant.Off("D2.name") ? DiagnosticCodes.Semantic.ModuleNotFound : redirect.Code, span: alias.Span ?? fromImport.Span);
                 }
             }
 

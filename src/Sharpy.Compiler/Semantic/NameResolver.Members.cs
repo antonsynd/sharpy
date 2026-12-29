@@ -367,7 +367,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving constant declaration: {constDecl.Name}");
 
-        if (RefuseRedefinition("Constant", constDecl.Name, constDecl))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Constant") && RefuseRedefinition("Constant", constDecl.Name, constDecl))
             return;
 
         var varSymbol = new VariableSymbol
@@ -520,7 +520,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving type alias declaration: {typeAlias.Name}");
 
-        if (RefuseRedefinition("Type alias", typeAlias.Name, typeAlias))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Type_alias") && RefuseRedefinition("Type alias", typeAlias.Name, typeAlias))
             return;
 
         // Validate that exactly one of Type or FunctionType is set
