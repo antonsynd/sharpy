@@ -927,13 +927,7 @@ internal class TypeResolver
         // bare spelling whose lookup answered an escape-declared user type (e.g. `list[int]`
         // while a `` class `list`[T] `` shadows the name) falls back to the registry. An escaped
         // spelling binding a bare-declared user/import symbol is quoting (#713) and stands.
-        if (typeSymbol != null)
-        {
-            if (escaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(typeSymbol))
-                typeSymbol = null;
-            else if (!escaped && typeSymbol.IsNameBacktickEscaped)
-                typeSymbol = _symbolTable.BuiltinRegistry.GetType(annotation.Name);
-        }
+        typeSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(typeSymbol, annotation.Name, escaped) as TypeSymbol;
 
         // #1626: the representative from LookupType may be arity-0 (non-generic) while the
         // written arity selects a different group member. Swap to the correct member so
