@@ -34,6 +34,7 @@ internal sealed class SemanticFacts
     private readonly Func<string, string> _normalize;
     private readonly SemanticInfo? _merged;
     private string? _halfMerged;
+    private bool _naming;
 
     /// <summary>State of the symbols that came from an assembly, by digest: the record keeps each once.</summary>
     public Dictionary<string, string> ClrSymbols { get; } = new(StringComparer.Ordinal);
@@ -184,11 +185,16 @@ internal sealed class SemanticFacts
         _text.Append("== ").Append(SectionLabel(section)).Append('\n');
         var own = section is SemanticInfo ? _ownLines : null;
         var questions = QuestionsOf(section.GetType()).Select(q => (q.Name, Answers: AnswersTo(q, section))).ToList();
-        foreach (var slot in SlotsOf(section.GetType()))
+        var stores = SlotsOf(section.GetType())
+            .Select(slot => (Slot: slot, Value: slot.Omitted is null ? slot.Read(section) : null))
+            .Where(s => s.Value is not null && !questions.Any(q => IsAnswered(s.Value, q.Answers))).ToList();
+        // The stores that a symbol's hash orders are read last: two copies of one import read alike, and only a store
+        // that goes by the program tells which of them is which. They are written in their place.
+        var linesOf = stores.OrderBy(s => IsOrderedBySymbolHash(s.Value!.GetType()))
+            .ToDictionary(s => s.Slot, s => LinesOf(s.Value!).ToList());
+        foreach (var (slot, _) in stores)
         {
-            if (slot.Omitted is not null || slot.Read(section) is not { } value || questions.Any(q => IsAnswered(value, q.Answers)))
-                continue;
-            var lines = LinesOf(value).ToList();
+            var lines = linesOf[slot];
             if (lines.Count == 0)
                 continue;
 
@@ -227,6 +233,9 @@ internal sealed class SemanticFacts
                 _text.Append(Value(node)).Append(" = ").Append(Value(answer)).Append('\n');
         }
     }
+
+    private static bool IsOrderedBySymbolHash(Type type) =>
+        IsHashOrdered(type) && typeof(Symbol).IsAssignableFrom(type.GetGenericArguments().FirstOrDefault());
 
     /// <summary>What a method of <paramref name="section"/> says of every node of the trees, except null and false.</summary>
     private Dictionary<object, object> AnswersTo(MethodInfo question, object section)
@@ -308,11 +317,53 @@ internal sealed class SemanticFacts
     /// <summary>
     /// The one place an order is replaced: a hash-ordered collection goes by its keys. Places in a tree go by the tree;
     /// a symbol without a label yet goes by its state, so that two that would read alike are told apart the same way in
-    /// every process.
+    /// every process. Where even that reads alike, the keys that do not, and what waits to be written, name their symbols
+    /// first.
     /// </summary>
-    private List<(object? Key, object? Value)> InKeyOrder(List<(object? Key, object? Value)> entries) =>
-        entries.Select(e => (Entry: e, Order: OrderOf(e.Key), Text: SortText(e.Key))).OrderBy(e => e.Order).ThenBy(e => e.Text, StringComparer.Ordinal)
-            .Select(e => e.Entry).ToList();
+    private List<(object? Key, object? Value)> InKeyOrder(List<(object? Key, object? Value)> entries)
+    {
+        var ordered = Ordered();
+        var alike = ordered.GroupBy(e => e.Text, StringComparer.Ordinal).ToLookup(g => g.Count() > 1, g => g.First().Entry.Key as Symbol);
+        if (alike[true].Any(s => s is not null))
+        {
+            foreach (var symbol in alike[false].OfType<Symbol>())
+                SymbolReference(symbol);
+            NameWhatIsPending();
+            ordered = Ordered();
+        }
+
+        return ordered.Select(e => e.Entry).ToList();
+
+        List<((object? Key, object? Value) Entry, int Order, string Text)> Ordered() =>
+            entries.Select(e => (Entry: e, Order: OrderOf(e.Key), Text: SortText(e.Key))).OrderBy(e => e.Order).ThenBy(e => e.Text, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Goes through what waits to be written, and all it leads to, for the labels alone: its text follows in its place.
+    /// A store that a symbol's hash orders is left out here, since it cannot tell which symbol is which.
+    /// </summary>
+    private void NameWhatIsPending()
+    {
+        if (_naming)
+            return;
+        _naming = true;
+        var named = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        while (_pending.Where(named.Add).ToList() is { Count: > 0 } waiting)
+        {
+            foreach (var next in waiting)
+            {
+                if (next is Symbol symbol && !IsDeclaredInSource(symbol))
+                    continue;
+                if (next is Symbol or IrNode)
+                    Fields(next);
+                else
+                    SlotsOf(next.GetType()).Where(s => s.Omitted is null && s.Name != _halfMerged).Select(s => s.Read(next))
+                        .Where(v => v is not null && !IsOrderedBySymbolHash(v.GetType())).ToList().ForEach(v => LinesOf(v!).ToList());
+            }
+        }
+
+        _naming = false;
+    }
 
     private int OrderOf(object? key) => key is not null && _nodes.TryGetValue(key, out var node) ? node.Order : int.MaxValue;
 
@@ -320,7 +371,7 @@ internal sealed class SemanticFacts
     {
         null => "",
         Symbol symbol when _labels.TryGetValue(symbol, out var label) => "0" + label,
-        Symbol symbol => $"1{SymbolLabel(symbol)} {string.Join(' ', SlotsOf(symbol.GetType()).Select(s => s.Read(symbol) is { } v && ShapeOf(v.GetType()) == Shape.Scalar ? $"{s.Name}={v}" : ""))}",
+        Symbol symbol => $"1{SymbolLabel(symbol)} {string.Join(' ', SlotsOf(symbol.GetType()).Select(s => s.Read(symbol) is { } v && ShapeOf(v.GetType()) is Shape.Scalar or Shape.Clr ? $"{s.Name}={Value(v)}" : ""))}",
         _ when _nodes.ContainsKey(key) => "",
         _ => Value(key),
     };
