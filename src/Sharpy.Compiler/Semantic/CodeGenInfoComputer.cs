@@ -1165,7 +1165,7 @@ internal class CodeGenInfoComputer
     private void ReportNameCollision(string pair, string csharpName,
         (string originalName, DeclarationPosition? position) first, string steer, DeclarationPosition? position)
     {
-        var prose = first.position is { } at ? $" (line {at.Line})" : "";
+        var prose = first.position is { Line: < 0 } at ? $" (line {at.Line})" : "";
         ReportCollision(
             $"Name collision: {pair}{prose} both compile to '{csharpName}'. {steer}",
             DiagnosticCodes.CodeGen.MemberNameCollision, position,
