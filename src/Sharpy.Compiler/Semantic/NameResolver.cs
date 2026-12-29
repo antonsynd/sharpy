@@ -139,56 +139,9 @@ internal partial class NameResolver
         var previousFilePath = _currentFilePath;
         try
         {
-            foreach (var (classDef, symbol, modulePath, filePath) in _classDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveClassInheritance(classDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
-
-            foreach (var (structDef, symbol, modulePath, filePath) in _structDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveStructInheritance(structDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
-
-            foreach (var (interfaceDef, symbol, modulePath, filePath) in _interfaceDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveInterfaceInheritance(interfaceDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
+            ForEachDefinition(_classDefs, ResolveClassInheritance, cancellationToken);
+            ForEachDefinition(_structDefs, ResolveStructInheritance, cancellationToken);
+            ForEachDefinition(_interfaceDefs, ResolveInterfaceInheritance, cancellationToken);
 
             DetectCircularInheritance();
         }
@@ -199,6 +152,29 @@ internal partial class NameResolver
 
         var totalTypes = _classDefs.Count + _structDefs.Count + _interfaceDefs.Count;
         _logger.LogInfo($"Completed name resolution pass 2 ({totalTypes} types processed)");
+    }
+
+    /// <summary>Resolves each definition with its own file and module scope in force.</summary>
+    private void ForEachDefinition<TDef>(
+        List<(TDef Def, TypeSymbol Symbol, string? ModulePath, string? FilePath)> definitions,
+        Action<TDef, TypeSymbol> resolve, CancellationToken cancellationToken)
+    {
+        foreach (var (definition, symbol, modulePath, filePath) in definitions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _currentFilePath = filePath;
+            if (modulePath != null)
+                _symbolTable.EnterModuleScope(modulePath);
+            try
+            {
+                resolve(definition, symbol);
+            }
+            finally
+            {
+                if (modulePath != null)
+                    _symbolTable.ExitScope();
+            }
+        }
     }
 
     /// <summary>
@@ -213,38 +189,27 @@ internal partial class NameResolver
         // whose chain closes has its base edge removed once all are reported, so no later walk of
         // the hierarchy (a member lookup, an MRO, a protocol check) runs on the cycle.
         var inCycle = new List<TypeSymbol>();
-        foreach (var (classDef, symbol, modulePath, filePath) in _classDefs)
+        foreach (var (classDef, symbol, _, filePath) in _classDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
 
-                var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
-                var walked = new List<string>();
-                var current = typeSymbol;
-                while (current != null)
-                {
-                    if (!visited.Add(current))
-                    {
-                        // Found a cycle - build the chain for the error message
-                        var chain = string.Join(" -> ", walked) + " -> " + current.Name;
-                        AddError($"Circular inheritance detected: {chain}",
-                            classDef.LineStart, classDef.ColumnStart,
-                            code: DiagnosticCodes.Semantic.CircularInheritance, span: classDef.Span);
-                        inCycle.Add(typeSymbol);
-                        break;
-                    }
-                    walked.Add(current.Name);
-                    current = _semanticBinding.GetBaseType(current);
-                }
-            }
-            finally
+            var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
+            var walked = new List<string>();
+            var current = symbol;
+            while (current != null)
             {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
+                if (!visited.Add(current))
+                {
+                    // Found a cycle - build the chain for the error message
+                    var chain = string.Join(" -> ", walked) + " -> " + current.Name;
+                    AddError($"Circular inheritance detected: {chain}",
+                        classDef.LineStart, classDef.ColumnStart,
+                        code: DiagnosticCodes.Semantic.CircularInheritance, span: classDef.Span);
+                    inCycle.Add(symbol);
+                    break;
+                }
+                walked.Add(current.Name);
+                current = _semanticBinding.GetBaseType(current);
             }
         }
 
@@ -252,41 +217,17 @@ internal partial class NameResolver
             _semanticBinding.RemoveBaseType(symbol);
 
         // Check struct base-type chains for cycles (structs only implement interfaces)
-        foreach (var (structDef, symbol, modulePath, filePath) in _structDefs)
+        foreach (var (structDef, symbol, _, filePath) in _structDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
-
-                DetectInterfaceCycleForType(typeSymbol, structDef.LineStart, structDef.ColumnStart, structDef.Span);
-            }
-            finally
-            {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
-            }
+            DetectInterfaceCycleForType(symbol, structDef.LineStart, structDef.ColumnStart, structDef.Span);
         }
 
         // Check interface chains for cycles
-        foreach (var (interfaceDef, symbol, modulePath, filePath) in _interfaceDefs)
+        foreach (var (interfaceDef, symbol, _, filePath) in _interfaceDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
-
-                DetectInterfaceCycle(typeSymbol, interfaceDef);
-            }
-            finally
-            {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
-            }
+            DetectInterfaceCycle(symbol, interfaceDef);
         }
     }
 
