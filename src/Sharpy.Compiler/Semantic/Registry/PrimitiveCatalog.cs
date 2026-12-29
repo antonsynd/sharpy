@@ -158,7 +158,7 @@ public static class PrimitiveCatalog
     public static bool IsInteger(SemanticType type)
     {
         var info = GetPrimitiveInfo(type);
-        return info != null && IsIntegerKind(info);
+        return info != null && info.Kind == NumericKind.SignedInteger;
     }
 
     /// <summary>Returns true if the type is floating-point (float or double).</summary>
