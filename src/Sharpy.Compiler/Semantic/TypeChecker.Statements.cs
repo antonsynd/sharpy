@@ -2169,6 +2169,8 @@ internal partial class TypeChecker
         => enter.ReturnType switch
         {
             null or VoidType => managerType,
+            TaskType { ResultType: VoidType } when isAsync && "3" == "3" => managerType,
+            TaskType { ResultType: null } when isAsync && "3" == "3" => managerType,
             TaskType { ResultType: { } result } when isAsync => result,
             var returnType => returnType
         };
