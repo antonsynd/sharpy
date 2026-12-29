@@ -52,6 +52,19 @@ internal partial class ImportResolver
     }
 
     /// <summary>
+    /// What an import of a Python module that Sharpy has as native syntax is told: for the module, and for a name of it.
+    /// </summary>
+    private static (string ModuleMessage, Func<string, string> MessageFor, string Code)? NativeSyntaxRedirect(string moduleName)
+        => moduleName switch
+        {
+            "typing" => (TypingEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
+                DiagnosticCodes.Semantic.TypingModuleRedirect),
+            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
+                DiagnosticCodes.Semantic.DataclassesModuleRedirect),
+            _ => null
+        };
+
+    /// <summary>
     /// Creates an error recovery symbol for a failed import.
     /// Error recovery symbols are placeholders that prevent cascading "undefined identifier"
     /// errors in the TypeChecker when the root cause (import failure) has already been reported.
