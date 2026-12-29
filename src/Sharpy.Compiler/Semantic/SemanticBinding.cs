@@ -637,7 +637,6 @@ public class SemanticBinding
 
         // Same consumption point, same obligation (#1342): the Self-interface bridge specs are
         // bridged at MaterializeCodeGenInfo on the project-level binding, after this merge.
-        AddMissing(_selfInterfaceBridges, other._selfInterfaceBridges);
         AddMissing(_synthesizedInterfaces, other._synthesizedInterfaces);
 
         // Same consumption point (#1791): compile-time constant facts are bridged at
