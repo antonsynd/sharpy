@@ -790,7 +790,7 @@ public sealed record FunctionType : SemanticType
         {
             ParameterTypes = effectiveParams.Select(p => p.Type).ToList(),
             ReturnType = returnType,
-            VariadicParameterIndex = VariadicIndexOf(effectiveParams),
+            VariadicParameterIndex = VariadicIndexOf(parameters.ToList()),
             OptionalParameterCount = effectiveParams.Count(p => p.HasDefault && !p.IsVariadic)
         };
     }
