@@ -1487,7 +1487,7 @@ internal class TypeInferenceService
                 // No element: a __next__-based enumerator's self-referential __iter__ (-> Counter: return
                 // self) falls through to __getitem__/the CLR fallback below (SynthesizedInterfaceVisibilityTests'
                 // IterAndNext case).
-                var iterMethod = symbol.Methods.FirstOrDefault(m => m.Name == DunderNames.Iter);
+                var iterMethod = ProtocolMembership.FindDunderInChain(symbol, DunderNames.Iter);
                 if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
                     return iterElement;
 
