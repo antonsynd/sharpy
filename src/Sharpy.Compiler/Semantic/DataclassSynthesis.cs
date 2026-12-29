@@ -198,7 +198,7 @@ internal static class DataclassSynthesis
         if (options.Repr && !explicitMethods.Contains(DunderNames.Repr))
         {
             var reprSymbol = SynthesizedMethod(
-                DunderNames.Repr, SemanticType.Str, new List<ParameterSymbol> { SelfParameter(classSymbol) });
+                DunderNames.Repr, SemanticType.Object, new List<ParameterSymbol> { SelfParameter(classSymbol) });
 
             classSymbol.ProtocolMethods[DunderNames.Repr] = new List<FunctionSymbol> { reprSymbol };
             classSymbol.Methods.Add(reprSymbol);
