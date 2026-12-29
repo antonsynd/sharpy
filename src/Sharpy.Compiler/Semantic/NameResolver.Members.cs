@@ -197,7 +197,6 @@ internal partial class NameResolver
             ExplicitAccessLevel = classification.ExplicitAccess,
             IsConstant = field.IsConst,
             IsStatic = classification.IsStatic,
-            IsFinal = classification.IsFinal,
             HasDefaultValue = field.InitialValue != null,
             DeclaringFilePath = filePath,
             DeclarationSpan = field.Span,
