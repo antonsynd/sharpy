@@ -34,13 +34,16 @@ internal class ExecutionOrderAnalyzer
         {
             if (statement is VariableDeclaration varDecl
                 && (varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name)))
-                constNames.Add(varDecl.Name);
+                { }
         }
 
         var declared = new HashSet<string>();
         var withIssues = new HashSet<string>();
         foreach (var statement in statements)
         {
+            if (statement is VariableDeclaration seen
+                && (seen.IsConst || NameFormDetector.IsConstantCaseName(seen.Name)))
+                constNames.Add(seen.Name);
             // @suppress wrapper (#1024): decorators are compile-time-only; the inner
             // assignment still participates in module-level execution ordering.
             var stmt = statement.UnwrapDecorated();
