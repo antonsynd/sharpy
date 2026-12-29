@@ -1,0 +1,13 @@
+import aaa
+from aaa import back, Q
+
+
+class P:
+    x: int = 1
+
+
+const LIMIT: int = 5
+
+
+def make() -> P:
+    return Q()

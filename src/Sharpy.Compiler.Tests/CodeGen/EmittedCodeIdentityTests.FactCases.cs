@@ -205,6 +205,34 @@ public partial class EmittedCodeIdentityTests
         SemanticFacts.IsAnswered(new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance) { [one] = "other" }, named).Should().BeFalse();
     }
 
+    /// <summary>
+    /// An import under another name makes several symbols that read alike, and a store that goes by a symbol's hash holds
+    /// them in another order in every process. The import that made each tells them apart, whichever store comes first.
+    /// </summary>
+    [Theory]
+    [InlineData("imported")]
+    [InlineData("members of the imported")]
+    [InlineData("members of another key")]
+    public void SymbolsThatReadAlike_AreNamedByTheProgram_NotByTheirHash(string what)
+    {
+        string Once()
+        {
+            var copies = Enumerable.Range(0, 6).Select(_ => new VariableSymbol { Name = "Again", DeclaringFilePath = "lib.spy", DeclarationLine = 1, DeclarationColumn = 1 }).ToList();
+            var hosts = copies.Select((c, i) => new TypeSymbol { Name = what == "members of another key" ? $"Host{i}" : "Host", DeclaringFilePath = "lib.spy", DeclarationLine = 1, Fields = [c] }).ToList();
+            var binding = new SemanticBinding();
+            foreach (var copy in copies)
+                binding.SetCodeGenInfo(copy, new CodeGenInfo { CSharpName = "Again", OriginalName = "Again" });
+            if (what == "members of another key")
+                hosts.ForEach(h => binding.SetCodeGenInfo(h, new CodeGenInfo { CSharpName = h.Name, OriginalName = h.Name }));
+            else
+                binding.SetReExportedSymbols(new FromImportStatement { Module = "lib", LineStart = 1 }, copies.Select((c, i) => (Name: $"name{i}", Symbol: what == "imported" ? c : (Symbol)hosts[i])).ToDictionary(s => s.Name, s => s.Symbol));
+            copies.Zip([SemanticType.Int, SemanticType.Str, SemanticType.Bool]).ToList().ForEach(c => c.First.Type = c.Second);
+            return SemanticFacts.OfObject(binding, t => t).Text;
+        }
+
+        Enumerable.Range(0, 20).Select(_ => Once()).Distinct().Should().ContainSingle();
+    }
+
     [Fact]
     public void ACompilationThatFails_StillHasItsFacts()
     {
