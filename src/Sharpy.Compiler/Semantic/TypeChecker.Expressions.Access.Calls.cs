@@ -2731,7 +2731,7 @@ internal partial class TypeChecker
                 // (at least partial) bindings, so re-enter overload selection with the concrete
                 // expected type. Any additional bindings (e.g. U = bytes from a selected
                 // bytes(str) -> bytes overload) are folded back into the inferred types.
-                var inferredBindings = TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferenceResult.InferredTypes);
+                var inferredBindings = new Dictionary<string, SemanticType>();
                 var additionalBindings = ResolvePendingOverloadSelections(inferredBindings, argTypes: null);
                 if (additionalBindings != null)
                 {
