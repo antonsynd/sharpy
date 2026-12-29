@@ -1020,41 +1020,12 @@ internal class TypeResolver
             .ToList();
 
         // Validate type argument count (PEP 696: allow fewer if remaining have defaults)
-        if (typeSymbol.IsGeneric && typeArgs.Count != typeSymbol.TypeParameters.Count)
+        if (typeSymbol.IsGeneric && !TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
         {
-            if (typeArgs.Count < typeSymbol.TypeParameters.Count)
-            {
-                // Fill in defaults for missing type arguments
-                bool allDefaulted = true;
-                for (int i = typeArgs.Count; i < typeSymbol.TypeParameters.Count; i++)
-                {
-                    var tp = typeSymbol.TypeParameters[i];
-                    if (tp.DefaultType != null)
-                    {
-                        typeArgs.Add(ResolveTypeParameterDefault(typeSymbol.TypeParameters, i, typeArgs));
-                    }
-                    else
-                    {
-                        allDefaulted = false;
-                        break;
-                    }
-                }
-
-                if (!allDefaulted)
-                {
-                    AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-                        annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: annotation.Span);
-                    return SemanticType.Unknown;
-                }
-            }
-            else
-            {
-                AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-                    annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: annotation.Span);
-                return SemanticType.Unknown;
-            }
+            AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
+                annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
+                span: annotation.Span);
+            return SemanticType.Unknown;
         }
 
         return new GenericType
@@ -1144,6 +1115,26 @@ internal class TypeResolver
         {
             _suppressDiagnostics = wasSuppressed;
         }
+    }
+
+    /// <summary>
+    /// Completes a short type-argument vector from its parameters' declared PEP-696 defaults, in
+    /// place, stopping at the first parameter without one (defaults are trailing-only, enforced by
+    /// <c>ValidateTypeParameterDefaultOrdering</c>), and says whether the vector is now whole. The one
+    /// answer to "what does a short vector mean?", shared by the annotation and by the function and type
+    /// references (#1219): each keeps its own diagnostic wording, which is user-visible and pinned.
+    ///
+    /// <para>Filling in order matters: <paramref name="typeArgs"/> grows as it goes, so a chained default
+    /// (<c>class Dup[K, V = K]</c>, the PEP's <c>slice</c> example) sees the value its predecessor just
+    /// resolved to (#1245).</para>
+    /// </summary>
+    internal bool TryCompleteTypeArguments(
+        IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
+    {
+        for (int i = typeArgs.Count; i < typeParameters.Count && typeParameters[i].DefaultType != null; i++)
+            typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, typeArgs));
+
+        return typeArgs.Count == typeParameters.Count;
     }
 
     /// <summary>
