@@ -1857,7 +1857,6 @@ public class SemanticInfo : ISemanticQuery
             {
                 case GenericType generic:
                     AddClrType(generic.GenericDefinition?.ClrType);
-                    generic.TypeArguments.ForEach(Walk);
                     break;
                 case OptionalType optional:
                     Walk(optional.UnderlyingType);
