@@ -357,7 +357,7 @@ internal class TypeInferenceService
                 // float32 (#2189), any other float => float64
                 BinaryOperator.Power => InferPowerResultType(left, right),
 
-                _ when IsComparisonOperator(op) => InferNumericResultType(left, right) != null ? SemanticType.Bool : null,
+                _ when IsComparisonOperator(op) => SemanticType.Bool,
 
                 _ => null
             };
