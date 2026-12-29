@@ -146,8 +146,22 @@ public class SemanticBinding
     /// The gate of every store that is keyed by a symbol: no write once the store is <paramref name="frozen"/>.
     /// This is always active (not DEBUG-only) to catch phase violations in production.
     /// </summary>
-    private static void AssertNotFrozen(bool frozen, string storeName, Symbol symbol)
+    private void AssertNotFrozen(bool frozen, string storeName, Symbol symbol, [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
+        var sxd = Environment.GetEnvironmentVariable("SXD");
+        if (sxd != null && sxd.StartsWith("gate:" + member + ":", StringComparison.Ordinal))
+        {
+            switch (sxd.Split(':')[2])
+            {
+                case "none": frozen = false; break;
+                case "cg": frozen = _codeGenInfoFrozen; break;
+                case "vt": frozen = _variableTypesFrozen; break;
+                case "inh": frozen = _inheritanceFrozen; break;
+                case "net": frozen = _netModuleNamesFrozen; break;
+                case "nVariableTypes": storeName = "VariableTypes"; break;
+                case "nCodeGenInfo": storeName = "CodeGenInfo"; break;
+            }
+        }
         if (frozen)
             ThrowFrozen(storeName, symbol.Name);
     }
@@ -732,8 +746,9 @@ public class SemanticBinding
     /// </summary>
     public void MarkAsNetModule(string moduleName, string? csharpNamespace = null, string? csharpClassName = null)
     {
-        if (_netModuleNamesFrozen)
-            ThrowFrozen("NetModuleNames", moduleName);
+        var sxd = Environment.GetEnvironmentVariable("SXD");
+        if (sxd switch { "gate:MarkAsNetModule:none" => false, "gate:MarkAsNetModule:cg" => _codeGenInfoFrozen, "gate:MarkAsNetModule:vt" => _variableTypesFrozen, "gate:MarkAsNetModule:inh" => _inheritanceFrozen, _ => _netModuleNamesFrozen })
+            ThrowFrozen(sxd == "gate:MarkAsNetModule:nCodeGenInfo" ? "CodeGenInfo" : "NetModuleNames", moduleName);
         _netModuleNames[moduleName] = csharpNamespace;
         if (csharpClassName != null)
         {

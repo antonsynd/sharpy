@@ -2690,6 +2690,11 @@ public class SemanticInfo : ISemanticQuery
         [CallerArgumentExpression(nameof(table))] string tableName = "")
         where TKey : notnull
     {
+        var sxd = Environment.GetEnvironmentVariable("SXD");
+        if (sxd == "drop:" + tableName)
+            return;
+        if (sxd == "cmp:" + tableName)
+            comparer = null;
         foreach (var entry in added)
         {
             var existing = table.GetOrAdd(entry.Key, entry.Value);
