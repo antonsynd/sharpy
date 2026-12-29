@@ -167,8 +167,8 @@ internal class TypeInferenceService
         if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
             return false;
 
-        return EnumSymbolOf(UnwrapNullable(left), _symbolTable) is { } leftEnum
-            && EnumSymbolOf(UnwrapNullable(right), _symbolTable) is { } rightEnum
+        return EnumSymbolOf(TypeUtils.UnwrapAllNullable(left), _symbolTable) is { } leftEnum
+            && EnumSymbolOf(TypeUtils.UnwrapAllNullable(right), _symbolTable) is { } rightEnum
             && !(leftEnum.IsStringEnum && rightEnum.IsStringEnum)
             && !TypeHierarchyService.IsSameEnumDeclaration(leftEnum, rightEnum);
     }
@@ -216,7 +216,7 @@ internal class TypeInferenceService
         // strict tagged union) is deliberately excluded — it must be narrowed/unwrapped first.
         if (IsComparisonOperator(op) && (left is NullableType || right is NullableType))
         {
-            var nullableResult = InferBinaryOpType(op, UnwrapNullable(left), UnwrapNullable(right));
+            var nullableResult = InferBinaryOpType(op, TypeUtils.UnwrapAllNullable(left), TypeUtils.UnwrapAllNullable(right));
             if (nullableResult != null)
                 return nullableResult;
         }
@@ -1391,7 +1391,7 @@ internal class TypeInferenceService
     {
         // T | None (C# nullable interop) is iterable as its underlying type (null fails at
         // runtime — Python-parity). OptionalType (T?) is strict and is NOT unwrapped here.
-        iterableType = UnwrapNullable(iterableType);
+        iterableType = TypeUtils.UnwrapAllNullable(iterableType);
 
         // Dict view types: items() yields (K, V) tuples, keys() yields K, values() yields V
         if (iterableType is GenericType { Name: BuiltinNames.DictItemsView } itemsView && itemsView.TypeArguments.Count == 2)
@@ -1537,7 +1537,7 @@ internal class TypeInferenceService
     /// </remarks>
     public SemanticType? GetProjectedDictKeysType(SemanticType type)
     {
-        if (UnwrapNullable(type) is not GenericType { Name: BuiltinNames.Dict } dict
+        if (TypeUtils.UnwrapAllNullable(type) is not GenericType { Name: BuiltinNames.Dict } dict
             || dict.TypeArguments.Count != 2)
         {
             return null;
@@ -1620,7 +1620,7 @@ internal class TypeInferenceService
         // nullable yields the element type of T (a null receiver fails at runtime — Python-parity).
         // OptionalType (T?) is intentionally NOT unwrapped: it is strict and the ProtocolValidator
         // reports an actionable narrow/unwrap error instead.
-        container = UnwrapNullable(container);
+        container = TypeUtils.UnwrapAllNullable(container);
 
         // A user generic host's own __getitem__ (#1859), substituted through the receiver's own type
         // arguments — BEFORE the builtin-container TypeArguments[0] guess below, which otherwise
@@ -1704,7 +1704,7 @@ internal class TypeInferenceService
     public IReadOnlyList<FunctionSymbol>? TypedIndexerOverloads(
         SemanticType container, string dunderName, int minParameterCount)
     {
-        container = UnwrapNullable(container);
+        container = TypeUtils.UnwrapAllNullable(container);
         TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
         if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
@@ -1727,7 +1727,7 @@ internal class TypeInferenceService
     public FunctionSymbol? SelectSetItemOverloadByKey(
         IReadOnlyList<FunctionSymbol> overloads, SemanticType key, SemanticType container)
     {
-        container = UnwrapNullable(container);
+        container = TypeUtils.UnwrapAllNullable(container);
         FunctionSymbol? accepting = null;
         foreach (var candidate in overloads)
         {
@@ -1748,7 +1748,7 @@ internal class TypeInferenceService
     /// <c>Grid[int]</c> stores <c>int</c>).
     /// </summary>
     public SemanticType IndexerValueParameterType(FunctionSymbol setItemOverload, SemanticType container)
-        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, UnwrapNullable(container));
+        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, TypeUtils.UnwrapAllNullable(container));
 
     /// <summary>
     /// Renders the non-self parameter lists of indexing-dunder overloads for a diagnostic, e.g.
@@ -1906,18 +1906,6 @@ internal class TypeInferenceService
 
     private Type? TryConstructClosedGeneric(GenericType generic)
         => Discovery.ClrTypeHelper.TryConstructClosedGeneric(Visibility, generic, GetClrType);
-
-    /// <summary>
-    /// Recursively unwraps <see cref="NullableType"/> (C# nullable interop) wrappers for
-    /// container/protocol-position inference (indexing, iteration). <see cref="OptionalType"/>
-    /// is deliberately NOT unwrapped — T? is strict and must be narrowed/unwrapped explicitly.
-    /// Not applied to general assignability.
-    /// </summary>
-    private static SemanticType UnwrapNullable(SemanticType type) => type switch
-    {
-        NullableType nt => UnwrapNullable(nt.UnderlyingType),
-        _ => type
-    };
 
     /// <summary>
     /// Extracts the element type T from a CLR type implementing IEnumerable&lt;T&gt;.
