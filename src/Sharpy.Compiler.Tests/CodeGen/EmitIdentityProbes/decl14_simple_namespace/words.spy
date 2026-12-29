@@ -1,2 +1,0 @@
-def join_words(left: str, right: str) -> str:
-    return left + " " + right

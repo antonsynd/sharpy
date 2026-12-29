@@ -1,6 +1,0 @@
-from System.IO import StringWriter
-
-def main():
-    with StringWriter() as writer:
-        print("Inside with block")
-    print("Done")
