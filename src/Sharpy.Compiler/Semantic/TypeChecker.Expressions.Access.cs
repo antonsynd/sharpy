@@ -2657,8 +2657,8 @@ internal partial class TypeChecker
     {
         // A generic reference (callee[T, ...]) resolves, arity-checks, and lowers uniformly
         // through the GenericReferenceResolver regardless of callee kind — bare or module- or
-        // instance-qualified array/type/function (#1143). It records the GenericFunctionType/
-        // GenericType expression type and the node-keyed GenericReference fact, and declines
+        // instance-qualified array/type/function (#1143). It answers the GenericFunctionType/
+        // GenericType and records the node-keyed GenericReference fact, and declines
         // gracefully for ordinary value indexing so the value-indexing path below runs unchanged.
         if (TryResolveGenericReference(indexAccess, out var genericReferenceType))
             return genericReferenceType;
