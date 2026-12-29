@@ -2787,7 +2787,7 @@ public class SemanticInfo : ISemanticQuery
     {
         foreach (var symbol in symbols)
         {
-            if (symbol.Name == name && symbol.DeclarationLine == line && symbol.DeclarationColumn == column)
+            if (symbol.Name == name && symbol.DeclarationColumn == column)
                 return symbol;
         }
 
