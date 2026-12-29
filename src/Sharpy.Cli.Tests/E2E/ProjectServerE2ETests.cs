@@ -149,6 +149,28 @@ public sealed class ProjectServerE2ETests : IDisposable
         Assemblies().Should().NotBeEmpty();
     }
 
+    /// <summary>On Unix a name with a slash that is no full path is no pipe name; it ended the command with a stack trace.</summary>
+    [Fact]
+    public void AnImpossiblePipeName_CompilesInProcess()
+    {
+        var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", "--server=no/such");
+
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain("compiling in-process");
+    }
+
+    /// <summary>The value of --server is optional, so it takes the project after it; the one in the directory was built instead.</summary>
+    [Fact]
+    public void AProjectTakenForThePipe_IsRefused()
+    {
+        _ws.WriteFile("app/sub/other.spyproj", Project);
+        var result = Exec(_ws.PathFor("app"), "project", "--server", "sub/other.spyproj");
+
+        result.ExitCode.Should().Be(1);
+        result.StdErr.Should().Contain("Put the project first");
+        Assemblies().Should().BeEmpty();
+    }
+
     /// <summary>A server that serves somebody else is not waited for, and is not left a compile to do later.</summary>
     [Fact]
     public void ABusyServer_CompilesInProcess()

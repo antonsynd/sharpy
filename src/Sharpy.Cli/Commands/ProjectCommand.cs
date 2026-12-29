@@ -60,6 +60,14 @@ internal static class ProjectCommand
             var modulePath = parseResult.GetValue(modPathOpt) ?? Array.Empty<string>();
             var noDeps = parseResult.GetValue(noDepsOpt);
 
+            // `project --server app.spyproj` gives the file to --server, whose value is optional, and
+            // leaves the project to be discovered: another one may be built than the one named.
+            if (parseResult.GetValue(serverOpt) is { } pipe && Path.GetExtension(pipe) == ".spyproj")
+            {
+                Console.Error.WriteLine($"Error: --server took '{pipe}' for the name of its pipe. Put the project first, or write --server=<pipe>.");
+                return CliHelpers.ExitCompileError;
+            }
+
             // The input-kind refusal comes before anything is written or validated: a .spy (Sharpy
             // source, not XML) or a directory used to reach the XML loader as "Unexpected error:
             // Data at the root level is invalid", and until P46 verify the refusal ran after the

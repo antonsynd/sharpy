@@ -169,10 +169,10 @@ internal static class CompileServerClient
             failureReason = "no server listening";
             return false;
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is ArgumentException or PlatformNotSupportedException)
         {
             // A malformed/over-long pipe name (e.g. on macOS the Unix-domain-socket path backing the
-            // pipe is capped at 104 chars) throws here — fall back rather than crash the client.
+            // pipe is capped at 104 chars; on Unix one with a slash that is no full path) throws here — fall back rather than crash the client.
             failureReason = $"invalid pipe name: {ex.Message}";
             return false;
         }
