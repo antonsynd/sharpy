@@ -457,7 +457,7 @@ public sealed record UserDefinedType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(UserDefinedType? other) => SameCanonicalKey(other);
+    public bool Equals(UserDefinedType? other) => ReferenceEquals(this, other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
