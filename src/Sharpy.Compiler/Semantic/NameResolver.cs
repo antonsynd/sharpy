@@ -723,7 +723,6 @@ internal partial class NameResolver
         AccessLevel = AccessLevel.Public,
         DeclarationLine = member.LineStart,
         DeclarationColumn = member.ColumnStart,
-        NameDeclarationLine = member.LineStart,
         NameDeclarationColumn = member.NameColumnStart,
         NameDeclarationColumnEnd = member.NameColumnEnd,
         DeclarationSpan = member.Span
