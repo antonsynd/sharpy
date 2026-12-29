@@ -129,7 +129,7 @@ public partial class EmittedCodeIdentityTests
         {
             var (text, symbols) = SemanticFacts.OfBuiltins(new BuiltinRegistry(), ws.Normalize);
             return new Outcome([], new Dictionary<string, string>(), [], null) { Detail = new Detail(text, symbols, []) };
-        })],
+        }), .. ReferenceInputs()],
         "crowded" => CrowdedInputs(),
         "variants" => VariantInputs(fixtures),
         "echo" => EchoInputs(fixtures),
