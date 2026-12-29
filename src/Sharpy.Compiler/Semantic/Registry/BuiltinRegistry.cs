@@ -32,16 +32,6 @@ internal class BuiltinRegistry
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, TypeSymbol> _interfaceSymbols = new();
 
     /// <summary>
-    /// Names excluded from primitive registration because they are registered separately
-    /// with additional wiring (object, None/void). The ConversionFunction field on
-    /// PrimitiveInfo drives registration for all other primitives.
-    /// </summary>
-    private static readonly HashSet<Type> SeparatelyRegisteredClrTypes = new()
-    {
-        typeof(void), typeof(object)
-    };
-
-    /// <summary>
     /// The canonical Sharpy name for each CLR type that has multiple catalog entries.
     /// User-facing short names for common types (int, float, long, str, bool),
     /// width-qualified names for narrower types (int8, uint8, uint32, etc.).
@@ -195,8 +185,6 @@ internal class BuiltinRegistry
             .ThenBy(e => e.Name, StringComparer.Ordinal))
         {
             if (info.ConversionFunction == null)
-                continue;
-            if (SeparatelyRegisteredClrTypes.Contains(info.ClrType))
                 continue;
 
             if (registeredClrTypes.TryGetValue(info.ClrType, out var existingName))
