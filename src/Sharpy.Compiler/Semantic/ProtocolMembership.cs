@@ -329,8 +329,7 @@ internal sealed class ProtocolMembership
             // indexer without implementing IList/IDictionary (e.g. collections.Counter, OrderedDict,
             // ChainMap) are recognized as subscriptable.
             case DunderNames.GetItem:
-                return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
+                return clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(IDictionary<,>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyDictionary<,>));
