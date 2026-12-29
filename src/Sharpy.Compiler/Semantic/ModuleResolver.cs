@@ -265,7 +265,7 @@ internal class ModuleResolver
         }
 
         // Build the canonical name
-        if (fileName != DunderNames.Init)
+        if (fileName.Length > 0)
         {
             packageParts.Add(fileName);
         }
