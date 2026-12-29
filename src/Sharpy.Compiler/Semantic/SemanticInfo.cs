@@ -1876,9 +1876,6 @@ public class SemanticInfo : ISemanticQuery
                 case TupleType tuple:
                     tuple.ElementTypes.ForEach(Walk);
                     break;
-                case GenericFunctionType genericFunction:
-                    genericFunction.TypeArguments.ForEach(Walk);
-                    break;
                 case UnionType union:
                     AddClrType(union.Symbol?.ClrType);
                     union.CaseTypes.ForEach(Walk);
