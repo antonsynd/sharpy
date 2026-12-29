@@ -1637,7 +1637,7 @@ internal class TypeInferenceService
         // CLR Iterator<T> types
         if (iterableType is BuiltinType builtin && builtin.ClrType != null)
         {
-            var elementType = GetIteratorElementType(builtin.ClrType);
+            var elementType = Discovery.ClrTypeHelper.GetIteratorElementType(builtin.ClrType);
             if (elementType != null)
                 return _clrTypeMapper.Value.MapClrTypeToSemanticType(elementType);
         }
@@ -2091,21 +2091,6 @@ internal class TypeInferenceService
         NullableType nt => UnwrapNullable(nt.UnderlyingType),
         _ => type
     };
-
-    private Type? GetIteratorElementType(Type clrType)
-    {
-        var currentType = clrType;
-        while (currentType != null)
-        {
-            if (currentType.IsGenericType &&
-                currentType.GetGenericTypeDefinition().FullName == "Sharpy.Iterator`1")
-            {
-                return currentType.GetGenericArguments()[0];
-            }
-            currentType = currentType.BaseType;
-        }
-        return null;
-    }
 
     /// <summary>
     /// Extracts the element type T from a CLR type implementing IEnumerable&lt;T&gt;.
