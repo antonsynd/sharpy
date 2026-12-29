@@ -202,7 +202,7 @@ internal partial class ImportResolver
                 foreach (var alias in fromImport.Names)
                 {
                     AddError(redirect.MessageFor(alias.Name), alias.LineStart, alias.ColumnStart,
-                        code: redirect.Code, span: alias.Span ?? fromImport.Span);
+                        code: redirect.Code, span: fromImport.Span);
                 }
             }
 
