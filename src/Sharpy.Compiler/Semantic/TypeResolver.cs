@@ -310,15 +310,13 @@ internal class TypeResolver
             if (_currentTypeContext == null)
             {
                 AddError("'Self' can only be used inside a class, struct, or interface definition",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfOutsideClass, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.SelfOutsideClass);
                 result = SemanticType.Unknown;
             }
             else if (_isStaticContext)
             {
                 AddError("'Self' cannot be used in static methods",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfInStaticMethod, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.SelfInStaticMethod);
                 result = SemanticType.Unknown;
             }
             else
@@ -397,16 +395,14 @@ internal class TypeResolver
                 if (annotation.TypeArguments.Length == 0)
                 {
                     AddError($"Generic type alias '{aliasSymbol.Name}' requires {aliasSymbol.TypeParameters.Count} type argument(s)",
-                        annotation.LineStart, annotation.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeAliasArityMismatch, span: annotation.Span);
+                        annotation, code: DiagnosticCodes.Semantic.TypeAliasArityMismatch);
                     result = SemanticType.Unknown;
                     boundSymbol = null; // error — no reference
                 }
                 else if (annotation.TypeArguments.Length != aliasSymbol.TypeParameters.Count)
                 {
                     AddError($"Type alias '{aliasSymbol.Name}' expects {aliasSymbol.TypeParameters.Count} type argument(s) but got {annotation.TypeArguments.Length}",
-                        annotation.LineStart, annotation.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeAliasArityMismatch, span: annotation.Span);
+                        annotation, code: DiagnosticCodes.Semantic.TypeAliasArityMismatch);
                     result = SemanticType.Unknown;
                     boundSymbol = null; // error — no reference
                 }
@@ -529,10 +525,7 @@ internal class TypeResolver
                     }
                     else
                     {
-                        AddError($"Type '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
-                            annotation.LineStart, annotation.ColumnStart,
-                            code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
-                        result = SemanticType.Unknown;
+                        result = ReportTypeNotFound("Type", annotation);
                     }
                 }
             }
@@ -556,8 +549,7 @@ internal class TypeResolver
             AddError(position == AnnotationPosition.Value
                     ? "'None' is not a type; annotate a local, parameter, field or type argument as `T | None`, or use `object`"
                     : "'None' is not a type, so `None?`, `None | None` and `None !E` wrap nothing; a return type spells no value as bare `None`",
-                annotation.LineStart, annotation.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.NoneAnnotationInValuePosition, span: annotation.Span);
+                annotation, code: DiagnosticCodes.SemanticOverflow.NoneAnnotationInValuePosition);
             result = SemanticType.Unknown;
         }
 
@@ -891,8 +883,7 @@ internal class TypeResolver
             if (annotation.TypeArguments.Length != 1)
             {
                 AddError("Array type 'array' requires exactly 1 type argument",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
 
@@ -928,8 +919,8 @@ internal class TypeResolver
         {
             if (annotation.TypeArguments.Length == 0)
             {
-                AddError("Function type requires at least a return type", annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidFunctionType, span: annotation.Span);
+                AddError("Function type requires at least a return type",
+                    annotation, code: DiagnosticCodes.Semantic.InvalidFunctionType);
                 return SemanticType.Unknown;
             }
 
@@ -1007,12 +998,7 @@ internal class TypeResolver
         }
 
         if (typeSymbol == null)
-        {
-            AddError($"Generic type '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
-                annotation.LineStart, annotation.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
-            return SemanticType.Unknown;
-        }
+            return ReportTypeNotFound("Generic type", annotation);
 
         // Resolve type arguments
         var typeArgs = annotation.TypeArguments
@@ -1023,8 +1009,7 @@ internal class TypeResolver
         if (typeSymbol.IsGeneric && !TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
         {
             AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-                annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                span: annotation.Span);
+                annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
             return SemanticType.Unknown;
         }
 
@@ -1286,8 +1271,7 @@ internal class TypeResolver
         var available = string.Join(", ", arityGroup.Keys.OrderBy(a => a));
         AddError(
             $"Type '{annotation.Name}' does not take {requestedArity} type argument(s) (available: {available})",
-            annotation.LineStart, annotation.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount, span: annotation.Span);
+            annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         resolved = null!;
         return false;
     }
@@ -1297,6 +1281,17 @@ internal class TypeResolver
         var typeNames = _symbolTable.GetVisibleSymbolNames()
             .Where(n => _symbolTable.LookupType(n) != null);
         return EditDistance.FindClosestMatch(name, typeNames);
+    }
+
+    private void AddError(string message, TypeAnnotation at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code: code, span: at.Span);
+
+    /// <summary>SPY0202 for the name of <paramref name="annotation"/>, with the nearest visible type.</summary>
+    private SemanticType ReportTypeNotFound(string noun, TypeAnnotation annotation)
+    {
+        AddError($"{noun} '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
+            annotation, code: DiagnosticCodes.Semantic.UndefinedType);
+        return SemanticType.Unknown;
     }
 
     private void AddError(string message, int? line = null, int? column = null, string? code = null,
