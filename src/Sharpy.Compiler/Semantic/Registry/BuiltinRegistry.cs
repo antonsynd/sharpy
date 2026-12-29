@@ -860,7 +860,8 @@ internal class BuiltinRegistry
                 // unknown keyword (#1955).
                 var isFormatTemplateReceiver = HasCoreAttribute(
                     method.GetParameters()[0].CustomAttributes, "Sharpy.FormatTemplateAttribute");
-                var keywordSteer = GetKeywordSteer(method);
+                var keywordSteer = OverloadIndexBuilder.FirstStringArgument(
+                    method.CustomAttributes, "Sharpy.SharpyKeywordSteerAttribute");
                 foreach (var overloadSig in expanded)
                 {
                     methods.Add(_discovery.ConvertToFunctionSymbol(overloadSig, "str", sharedTypeParams: null) with
@@ -883,16 +884,6 @@ internal class BuiltinRegistry
     /// </summary>
     private static bool HasCoreAttribute(IEnumerable<CustomAttributeData> attributes, string fullName)
         => attributes.Any(a => a.AttributeType.FullName == fullName);
-
-    /// <summary>The steer recorded by <c>Sharpy.SharpyKeywordSteerAttribute</c> on <paramref name="method"/>, or null.</summary>
-    private static string? GetKeywordSteer(MethodInfo method)
-    {
-        var attr = method.CustomAttributes.FirstOrDefault(
-            a => a.AttributeType.FullName == "Sharpy.SharpyKeywordSteerAttribute");
-        if (attr == null || attr.ConstructorArguments.Count < 1)
-            return null;
-        return attr.ConstructorArguments[0].Value as string;
-    }
 
     /// <summary>
     /// Builds a <see cref="FunctionSignature"/> from a CLR extension method, stripping the
@@ -924,7 +915,7 @@ internal class BuiltinRegistry
                     CreateTypeSignatureFromClr(param.ParameterType, typeMapper),
                     Discovery.ClrDeclaredNullability.DescribeArgument(param)),
                 HasDefault = param.HasDefaultValue,
-                DefaultValue = param.HasDefaultValue ? ConvertDefaultValue(param.DefaultValue) : null,
+                DefaultValue = param.HasDefaultValue ? OverloadIndexBuilder.ConvertDefaultValue(param.DefaultValue) : null,
                 IsVariadic = param.GetCustomAttribute<ParamArrayAttribute>() != null,
                 FormatSpecOf = OverloadIndexBuilder.GetFormatSpecOf(param),
             });
@@ -987,23 +978,6 @@ internal class BuiltinRegistry
         }
 
         return signature;
-    }
-
-    private static string? ConvertDefaultValue(object? value)
-    {
-        if (value == null || value == DBNull.Value)
-            return null;
-
-        return value switch
-        {
-            string s => $"\"{s}\"",
-            char c => $"'{c}'",
-            bool b => b.ToString().ToLowerInvariant(),
-            int or long or short or byte or sbyte or uint or ulong or ushort => value.ToString(),
-            float f => f.ToString("G9", System.Globalization.CultureInfo.InvariantCulture),
-            double d => d.ToString("G17", System.Globalization.CultureInfo.InvariantCulture),
-            _ => null
-        };
     }
 
     private static readonly UserDefinedType ValueErrorType = new() { Name = "ValueError" };
