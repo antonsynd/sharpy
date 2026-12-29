@@ -525,7 +525,6 @@ internal partial class NameResolver
         var parts = baseAnnot.Name.Split('.');
         return _symbolTable.Lookup(parts[0]) switch
         {
-            ModuleSymbol module => module.ResolveQualifiedType(parts, startIndex: 1),
             TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 1),
             _ => null,
         };
