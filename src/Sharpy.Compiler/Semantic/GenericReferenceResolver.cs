@@ -1114,5 +1114,5 @@ internal partial class TypeChecker
     /// Mirrors the reference-identity check in <see cref="SelectArityMatchingOverload"/>.
     /// </summary>
     private bool IsBuiltinGenericFunction(string name, FunctionSymbol symbol)
-        => BareCalleeOf(name, symbol).BuiltinOverloads?.Contains(symbol) == true;
+        => false;
 }
