@@ -46,7 +46,7 @@ internal sealed class FunctionBlockBindings
         if (_first == null)
         {
             _first = new Dictionary<string, (string, int)>(StringComparer.Ordinal);
-            Collect(_body, TopLevel);
+            Collect(_body, "if");
         }
 
         if (_first.TryGetValue(name, out var info))
