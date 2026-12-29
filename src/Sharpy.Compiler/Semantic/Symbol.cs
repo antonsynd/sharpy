@@ -808,6 +808,7 @@ public record PropertySymbol
                 HasGetter = recorded.HasGetter || hasGetter,
                 HasSetter = recorded.HasSetter || hasSetter,
                 HasInit = recorded.HasInit || hasInit,
+                IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
                 GetterAccess = hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess,
                 SetterAccess = hasSetter || hasInit ? accessLevel : recorded.SetterAccess,
             };
