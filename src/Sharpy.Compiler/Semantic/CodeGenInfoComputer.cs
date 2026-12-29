@@ -1098,7 +1098,7 @@ internal class CodeGenInfoComputer
             {
                 CSharpName = ModuleLevelFunctionCSharpName(funcDef),
                 OriginalName = funcDef.Name,
-                IsModuleLevel = true
+                IsModuleLevel = false
             });
         }
     }
