@@ -198,7 +198,7 @@ internal class TypeResolver
     /// legal; null when the alias carries none.
     /// </summary>
     private SemanticType? ResolveAliasBody(TypeAliasSymbol alias)
-        => alias.TypeAnnotation != null ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
+        => alias.TypeAnnotation != null ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Value)
             : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType)
             : null;
 
