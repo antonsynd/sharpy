@@ -941,24 +941,11 @@ internal class ModuleLoader
             .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames)))
             .ToList();
 
-        delegateSymbol.Methods.Add(new FunctionSymbol
-        {
-            Name = "Invoke",
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            ReturnType = delegateDef.ReturnType != null
+        delegateSymbol.Methods.Add(NameResolver.DelegateInvoke(delegateDef, parameters,
+            delegateDef.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(delegateDef.ReturnType, typeParamNames)
                 : SemanticType.Void,
-            IsAbstract = true,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = delegateDef.Span,
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd
-        });
+            CurrentModulePath));
 
         return delegateSymbol;
     }
