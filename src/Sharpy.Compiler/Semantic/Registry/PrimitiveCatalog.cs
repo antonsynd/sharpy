@@ -228,6 +228,8 @@ public static class PrimitiveCatalog
             return GetByName("int");
         }
 
+        if (left.Kind == NumericKind.Decimal || right.Kind == NumericKind.Decimal)
+            return left.Kind == NumericKind.Decimal ? right : left;
         return WideningRank(left) >= WideningRank(right) ? left : right;
     }
 
