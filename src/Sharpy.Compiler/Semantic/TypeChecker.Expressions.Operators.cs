@@ -2516,8 +2516,6 @@ internal partial class TypeChecker
     /// </summary>
     private TypeSymbol? IntBackedEnumOf(SemanticType type)
     {
-        if (type is NullableType nullable)
-            type = nullable.UnderlyingType;
         return TypeInferenceService.EnumSymbolOf(type, _symbolTable) is { IsStringEnum: false } symbol ? symbol : null;
     }
 
