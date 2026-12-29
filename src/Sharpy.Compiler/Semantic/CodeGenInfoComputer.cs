@@ -524,7 +524,7 @@ internal class CodeGenInfoComputer
                 ? existing with { StaticStorage = storage, IsOnGenericHost = isOnGenericHost }
                 : new CodeGenInfo
                 {
-                    CSharpName = DetermineCSharpNameForFromImport(name, export, isNetModule: false),
+                    CSharpName = DetermineCSharpNameForFromImport(name, export),
                     OriginalName = name,
                     StaticStorage = storage,
                     IsOnGenericHost = isOnGenericHost,
@@ -535,7 +535,6 @@ internal class CodeGenInfoComputer
     private void ProcessFromImport(FromImportStatement fromImport)
     {
         RecordImportRequirements(fromImport);
-        var isNetModule = _semanticBinding.IsNetModule(fromImport.Module);
 
         // The source module's layout, on the import node (a from-import names no ModuleSymbol, #2039).
         // Read from the binding import resolution wrote to: in a project build `_semanticBinding` is
@@ -578,8 +577,7 @@ internal class CodeGenInfoComputer
         if (fromImport.ImportAll)
         {
             foreach (var binding in kept)
-                RecordFromImportedName(binding.Name, aliasName: null, binding.Symbol, isNetModule,
-                    sourceIsNetModule, sourceLayout);
+                RecordFromImportedName(binding.Name, aliasName: null, binding.Symbol, sourceIsNetModule, sourceLayout);
             return;
         }
 
@@ -587,8 +585,7 @@ internal class CodeGenInfoComputer
         {
             var effectiveName = imported.AsName ?? imported.Name;
             if (kept.Find(binding => binding.Name == effectiveName) is { } binding)
-                RecordFromImportedName(imported.Name, imported.AsName, binding.Symbol, isNetModule,
-                    sourceIsNetModule, sourceLayout);
+                RecordFromImportedName(imported.Name, imported.AsName, binding.Symbol, sourceIsNetModule, sourceLayout);
         }
     }
 
@@ -598,11 +595,11 @@ internal class CodeGenInfoComputer
     /// identically for an explicit from-import and for each name a star import bound (#2385): its C#
     /// spelling, its import kind, and an imported type's namespace-sibling layout.
     /// </summary>
-    private void RecordFromImportedName(string name, string? aliasName, Symbol symbol, bool isNetModule,
+    private void RecordFromImportedName(string name, string? aliasName, Symbol symbol,
         bool sourceIsNetModule, ModuleLayout? sourceLayout)
     {
         var effectiveName = aliasName ?? name;
-        var csharpName = DetermineCSharpNameForFromImport(name, symbol, isNetModule);
+        var csharpName = DetermineCSharpNameForFromImport(name, symbol);
         IReadOnlyList<string>? siblingSegments = symbol is TypeSymbol { ClrType: null, DeclaringType: null } importedType
             && !sourceIsNetModule
                 ? (!string.IsNullOrEmpty(importedType.DefiningFilePath)
@@ -645,7 +642,7 @@ internal class CodeGenInfoComputer
         => type.IsGeneric
            || (type.ClrArityGroup is { } group && group.Keys.Any(arity => arity > 0));
 
-    private string DetermineCSharpNameForFromImport(string name, Symbol symbol, bool isNetModule)
+    private string DetermineCSharpNameForFromImport(string name, Symbol symbol)
     {
         // A from-imported member of a Sharpy module — function, variable, const or property — is
         // spelled by its DECLARATION's materialized name: one identifier authority for every
@@ -668,23 +665,10 @@ internal class CodeGenInfoComputer
         // the member it names was declared (and emitted) with the origin's escape.
         var escaped = DeclarationEscape(symbol);
 
-        // For .NET module variable fields, SCREAMING_SNAKE_CASE names match C# verbatim
-        // (e.g., csv.QUOTE_ALL). Other names need PascalCase conversion to match the
-        // generated C# field names (e.g., string.digits → Digits, math.pi → Pi).
-        if (isNetModule && symbol is VariableSymbol)
-        {
-            if (NameFormDetector.IsConstantCaseName(name))
-                return name;
-            return NameCasing.ResolveMethod(name, escaped);
-        }
-
-        // Use the same logic as RoslynEmitter for from-imports:
-        // - ALL_CAPS names (constants) use ToConstantCase (preserves SCREAMING_SNAKE_CASE)
-        // - Other names become PascalCase
+        // An ALL_CAPS name keeps its spelling, a .NET module's constant (csv.QUOTE_ALL) included; any
+        // other name becomes PascalCase, the generated C# field's (string.digits → Digits, math.pi → Pi).
         if (NameFormDetector.IsConstantCaseName(name))
-        {
             return NameCasing.ResolveConstant(name, escaped);
-        }
         return NameCasing.ResolveMethod(name, escaped);
     }
 
