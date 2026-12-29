@@ -360,7 +360,7 @@ internal sealed class ProtocolMembership
     /// </summary>
     private static bool ImplementsGeneric(Type clrType, Type openInterface)
     {
-        foreach (var i in clrType.GetInterfaces())
+        foreach (var i in clrType.GetInterfaces().Append(clrType))
         {
             if (i.IsGenericType && i.GetGenericTypeDefinition() == openInterface)
                 return true;
