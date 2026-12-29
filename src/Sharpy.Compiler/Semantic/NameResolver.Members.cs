@@ -194,7 +194,6 @@ internal partial class NameResolver
             IsNameBacktickEscaped = field.IsNameBacktickEscaped,
             Type = type,
             AccessLevel = classification.Access,
-            ExplicitAccessLevel = classification.ExplicitAccess,
             IsConstant = field.IsConst,
             IsStatic = classification.IsStatic,
             IsFinal = classification.IsFinal,
