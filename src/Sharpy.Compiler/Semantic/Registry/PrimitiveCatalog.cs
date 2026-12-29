@@ -185,36 +185,6 @@ public static class PrimitiveCatalog
     private static bool IsIntegerKind(PrimitiveInfo info)
         => info.Kind is NumericKind.SignedInteger or NumericKind.UnsignedInteger;
 
-    // Promotion priority: higher value = wider type
-    // When mixing types, the result is the type with higher priority.
-    // Integer pairs never reach it — they are decided by the §12.4.7 arm in GetPromotedType —
-    // so the integer ranks below only order a float/decimal pair's integer partner.
-    private static int GetPromotionPriority(PrimitiveInfo info)
-    {
-        // Handle void type (no promotion possible)
-        if (info.ClrType == typeof(void))
-            return 0;
-
-        return info.ClrType switch
-        {
-            // Decimals don't mix with floats
-            Type when info.Kind == NumericKind.Decimal => 100,
-            // Floating point: double > float
-            Type t when t == typeof(double) => 50,
-            Type t when t == typeof(float) => 40,
-            // Integers by size and signedness
-            Type t when t == typeof(ulong) => 35,
-            Type t when t == typeof(long) => 34,
-            Type t when t == typeof(uint) => 33,
-            Type t when t == typeof(int) => 32,
-            Type t when t == typeof(ushort) => 31,
-            Type t when t == typeof(short) => 30,
-            Type t when t == typeof(byte) => 29,
-            Type t when t == typeof(sbyte) => 28,
-            _ => 0
-        };
-    }
-
     /// <summary>
     /// Returns the result type when performing arithmetic between two numeric types.
     /// Uses standard .NET numeric promotion rules.
@@ -226,7 +196,7 @@ public static class PrimitiveCatalog
         if (left.Kind == NumericKind.None || right.Kind == NumericKind.None)
             return null;
 
-        // Decimal mixes with integer kinds (promoting to decimal via the priority rule below)
+        // Decimal mixes with integer kinds (promoting to decimal via the widening rank below)
         // but never with float/double — the same restriction CPython's Decimal has, where
         // `Decimal(7) // 3` is `Decimal('2')` but `Decimal(7) + 1.5` is a TypeError (#1188).
         if ((left.Kind == NumericKind.Decimal && right.Kind == NumericKind.FloatingPoint) ||
@@ -237,8 +207,8 @@ public static class PrimitiveCatalog
         // ulong first (its partner must be convertible to ulong, i.e. unsigned), then long, then
         // uint (whose partner decides between long and uint), then int. Applies to same-signedness
         // pairs too: `sbyte + short` and `byte + ushort` are `int` in C#, not the wider narrow
-        // type the priority table below would pick (#1699). The priority table survives for the
-        // float and decimal ranks only.
+        // type the widening rank below would pick (#1699), which decides the pairs with a float or
+        // a decimal only.
         if (IsIntegerKind(left) && IsIntegerKind(right))
         {
             if (left.ClrType == typeof(ulong) || right.ClrType == typeof(ulong))
@@ -259,11 +229,7 @@ public static class PrimitiveCatalog
             return GetByName("int");
         }
 
-        // Return the type with higher priority
-        var leftPriority = GetPromotionPriority(left);
-        var rightPriority = GetPromotionPriority(right);
-
-        return leftPriority >= rightPriority ? left : right;
+        return WideningRank(left) >= WideningRank(right) ? left : right;
     }
 
     /// <summary>Overload that accepts SemanticTypes directly.</summary>
@@ -278,23 +244,8 @@ public static class PrimitiveCatalog
         if (promoted == null)
             return null;
 
-        // Return the matching SemanticType singleton — all CLR numeric types have singletons
-        return promoted.ClrType switch
-        {
-            Type t when t == typeof(int) => SemanticType.Int,
-            Type t when t == typeof(long) => SemanticType.Long,
-            Type t when t == typeof(float) => SemanticType.Float32,  // C# float -> Sharpy float32
-            Type t when t == typeof(double) => SemanticType.Double,  // C# double -> Sharpy float/double
-            Type t when t == typeof(sbyte) => SemanticType.SByte,
-            Type t when t == typeof(byte) => SemanticType.Byte,
-            Type t when t == typeof(short) => SemanticType.Short,
-            Type t when t == typeof(ushort) => SemanticType.UShort,
-            Type t when t == typeof(uint) => SemanticType.UInt,
-            Type t when t == typeof(ulong) => SemanticType.ULong,
-            Type t when t == typeof(decimal) => SemanticType.Decimal,
-            null => SemanticType.Unknown,
-            _ => SemanticType.Unknown
-        };
+        // The matching SemanticType singleton — all CLR numeric types have one
+        return TypeResolver.ClrTypeToSemanticType(promoted.ClrType) ?? SemanticType.Unknown;
     }
 
     // ==================== 1.5 Conversion Checking ====================
@@ -305,10 +256,9 @@ public static class PrimitiveCatalog
     /// <summary>
     /// Compact widening-lattice level for a numeric primitive: higher = wider. Same-size
     /// signed/unsigned integers share a level (they are mutually inconvertible, so a valid implicit
-    /// conversion always moves strictly up a level). Distinct from <see cref="GetPromotionPriority"/>
-    /// (which selects the arithmetic result type) though consistently ordered; this one is the
-    /// conversion-cost lattice per docs/language_specification/overload_resolution.md. Returns -1 for
-    /// non-numeric types (which have no widening).
+    /// conversion always moves strictly up a level). It is the conversion-cost lattice per
+    /// docs/language_specification/overload_resolution.md, and it selects the arithmetic result type
+    /// of a pair with a float or a decimal. Returns -1 for non-numeric types (which have no widening).
     /// </summary>
     private static int WideningRank(PrimitiveInfo info) => info.Kind switch
     {
