@@ -1,2 +1,0 @@
-class Two:
-    y: int = 2
