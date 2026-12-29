@@ -1747,7 +1747,7 @@ internal class TypeInferenceService
     /// <c>Grid[int]</c> stores <c>int</c>).
     /// </summary>
     public SemanticType IndexerValueParameterType(FunctionSymbol setItemOverload, SemanticType container)
-        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, TypeUtils.UnwrapAllNullable(container));
+        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, (container is NullableType one ? one.UnderlyingType : container));
 
     /// <summary>
     /// Renders the non-self parameter lists of indexing-dunder overloads for a diagnostic, e.g.
