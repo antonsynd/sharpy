@@ -486,7 +486,7 @@ internal class TypeInferenceService
 
         // Equality operators are always allowed (all .NET types support equality)
         if (op == BinaryOperator.Equal || op == BinaryOperator.NotEqual)
-            return SemanticType.Bool;
+            return null;
 
         // Comparison operators require IComparable constraint
         return IsComparisonOperator(op) && HasComparableConstraint(typeParam.Constraints) ? SemanticType.Bool : null;
