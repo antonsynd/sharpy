@@ -177,7 +177,7 @@ internal partial class ImportResolver
     /// </remarks>
     private TypeSymbol CreateReExportedTypeSymbol(TypeSymbol originalType, FromImportStatement fromImport, string effectiveName)
     {
-        var definingModule = originalType.DefiningModule ?? _semanticBinding.GetResolvedModulePath(fromImport) ?? fromImport.Module;
+        var definingModule = originalType.DefiningModule ?? _semanticBinding.GetResolvedModulePath(fromImport) ?? "";
 
         _logger.LogDebug($"[ImportResolver] CreateReExportedTypeSymbol: {originalType.Name} -> {effectiveName}");
         _logger.LogDebug($"[ImportResolver]   Original DefiningModule: {originalType.DefiningModule ?? "null"}");
