@@ -2365,7 +2365,7 @@ internal partial class TypeChecker
             return builtinsQualifiedType;
         }
 
-        if (moduleSymbol.TryGetExport(memberName, out var exportedSymbol))
+        if (moduleSymbol.Exports.TryGetValue(memberName, out var exportedSymbol))
         {
             if (exportedSymbol is TypeSymbol typeSymbol)
                 return typeSymbol;
