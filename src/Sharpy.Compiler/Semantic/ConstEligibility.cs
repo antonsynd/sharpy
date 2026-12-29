@@ -340,7 +340,7 @@ internal sealed class ConstEligibility
         if (type is NullableType)
             return ConstIneligibilityCause.NullableType;
         if (!IsConstEligibleSemanticType(type) || entry.Decl.InitialValue == null)
-            return ConstIneligibilityCause.IneligibleType;
+            return ConstIneligibilityCause.UnfoldedInteger;
 
         var kind = ClassifyInitializer(entry, entry.Decl.InitialValue);
 
