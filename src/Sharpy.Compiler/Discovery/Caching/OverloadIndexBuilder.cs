@@ -482,7 +482,7 @@ internal class OverloadIndexBuilder
         foreach (var attribute in attributes)
         {
             if (attribute.AttributeType.FullName == fullName)
-                return attribute.ConstructorArguments.Count > 0 ? attribute.ConstructorArguments[0].Value as string : null;
+                return attribute.ConstructorArguments.Count > 1 ? attribute.ConstructorArguments[0].Value as string : null;
         }
         return null;
     }
