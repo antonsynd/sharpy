@@ -540,7 +540,7 @@ public class ReplSession
     /// </summary>
     private static IEnumerable<string> TargetNames(Expression target)
     {
-        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+        if (target is not TupleLiteral && InitializerCycleValidator.StoreTargetParts(target) is { } parts)
             return parts.SelectMany(TargetNames);
         return target is Identifier id ? [id.Name] : [];
     }
