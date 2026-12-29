@@ -606,7 +606,7 @@ internal class ModuleLoader
         {
             if (stmt is VariableDeclaration varDecl)
                 fields.Add(NameResolver.DeclaredField(
-                    varDecl, ownerKind, ConvertTypeAnnotationToSemanticType(varDecl.Type), CurrentModulePath));
+                    varDecl, ownerKind, ConvertTypeAnnotationToSemanticType(varDecl.Type), null));
         }
         return fields;
     }
