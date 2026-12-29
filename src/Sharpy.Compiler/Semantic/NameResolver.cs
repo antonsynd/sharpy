@@ -203,7 +203,7 @@ internal partial class NameResolver
                     // Found a cycle - build the chain for the error message
                     var chain = string.Join(" -> ", walked) + " -> " + current.Name;
                     AddError($"Circular inheritance detected: {chain}", classDef, code: DiagnosticCodes.Semantic.CircularInheritance);
-                    inCycle.Add(symbol);
+                    _semanticBinding.RemoveBaseType(symbol);
                     break;
                 }
                 walked.Add(current.Name);
