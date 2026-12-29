@@ -460,6 +460,31 @@ internal partial class NameResolver
             propDef.Accessor == PropertyAccessor.Set);
 
     /// <summary>
+    /// The symbol of a module property, here and in the module loader's export arm. The type and the access are the
+    /// caller's; the accessors come from <see cref="AddModulePropertyHalf"/>.
+    /// </summary>
+    internal static VariableSymbol DeclaredModuleProperty(
+        PropertyDef def, SemanticType type, AccessLevel access, string? filePath) => new()
+        {
+            Name = def.Name,
+            Kind = SymbolKind.Variable,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            Type = type,
+            AccessLevel = access,
+            // Module-level members are implicitly static (emitted on the static module class)
+            IsStatic = true,
+            IsModuleProperty = true,
+            HasDefaultValue = def.DefaultValue != null,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd
+        };
+
+    /// <summary>
     /// Records one half of a module property on its symbol: which accessors it has, and their access
     /// levels. The property's own explicit level is the getter's (the setter's, where there is no getter):
     /// that is what a read and a from-import ask for. An auto property stands for both accessors, and each
@@ -535,25 +560,7 @@ internal partial class NameResolver
             }
         }
 
-        var propSymbol = new VariableSymbol
-        {
-            Name = propDef.Name,
-            Kind = SymbolKind.Variable,
-            IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            // Module-level members are implicitly static (emitted on the static module class)
-            IsStatic = true,
-            IsModuleProperty = true,
-            HasDefaultValue = propDef.DefaultValue != null,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = propDef.Span,
-            DeclarationLine = propDef.LineStart,
-            DeclarationColumn = propDef.ColumnStart,
-            NameDeclarationLine = propDef.NameLineStart,
-            NameDeclarationColumn = propDef.NameColumnStart,
-            NameDeclarationColumnEnd = propDef.NameColumnEnd
-        };
-
+        var propSymbol = DeclaredModuleProperty(propDef, SemanticType.Unknown, AccessLevel.Public, _currentFilePath);
         AddModulePropertyHalf(propSymbol, propDef);
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
