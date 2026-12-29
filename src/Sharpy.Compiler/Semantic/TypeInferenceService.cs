@@ -1678,7 +1678,7 @@ internal class TypeInferenceService
         // User-defined types with __getitem__
         TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
 
-        if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.GetItem) is { } getItemMethods)
+        if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.SetItem) is { } getItemMethods)
         {
             var bestOverload = FindBestOverload(getItemMethods, index, container);
             if (bestOverload != null)
