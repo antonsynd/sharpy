@@ -303,7 +303,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return false;
 
-        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
+        var type = _semanticBinding.GetVariableType(entry.Symbol);
         if (!IsConstEligibleSemanticType(type))
             return false;
 
