@@ -346,7 +346,7 @@ internal sealed class ProtocolMembership
             // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
             // interfaces, because an interface's GetInterfaces() never contains itself.
             case DunderNames.Bool:
-                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible);
+                return false;
             case DunderNames.Reversed:
                 return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable);
             default:
