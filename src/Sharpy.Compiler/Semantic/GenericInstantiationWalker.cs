@@ -210,7 +210,7 @@ internal static class GenericInstantiationWalker
 
                 var concreteArguments = ApplyAll(rawArguments, substitution);
 
-                if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
+                if (!visited.Add(MakeKey(interfaceRef.Definition, Array.Empty<SemanticType>())))
                     continue;
 
                 yield return interfacesOnly
