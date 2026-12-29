@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
@@ -439,15 +438,14 @@ internal class TypeResolver
             }
 
             // #1613: a CLR name group carried by the import representative must be resolved
-            // by written arity BEFORE the bare-generic dispatch — else the arity-0 representative
-            // (IComparable, non-generic) is treated as non-generic and the arity-1 member
-            // (IComparable<T>) is never selected, causing a false constraint-unsatisfied error.
+            // by written arity (0: the arm above takes every written argument) BEFORE the
+            // bare-generic dispatch — else the arity-0 representative (IComparable, non-generic)
+            // is treated as non-generic and the arity-1 member (IComparable<T>) is never selected,
+            // causing a false constraint-unsatisfied error.
             var refusedByArityGroup = false;
-            if (typeSymbol?.ClrArityGroup is { } importArityGroup
-                && (annotation.TypeArguments.Length > 0
-                    || (annotation.TypeArguments.Length == 0 && !bareGenericFillsFromContext)))
+            if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
             {
-                if (TrySelectArity(importArityGroup, annotation.TypeArguments.Length, annotation.Name, out var arityMember, out var refusal))
+                if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
                 else
                 {
@@ -485,7 +483,7 @@ internal class TypeResolver
             {
                 // Try CLR type fallback for .NET interop types (Exception, etc.) — a bare-name
                 // claim, so an escaped spelling never reaches it.
-                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, annotation.TypeArguments.Length);
+                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, arity: 0);
                 if (clrTypeSymbol != null)
                 {
                     boundSymbol = clrTypeSymbol;
@@ -819,16 +817,6 @@ internal class TypeResolver
         return null;
     }
 
-    /// <summary>
-    /// CamelCase interop spellings of the builtin collections mapped to their lowercase builtin
-    /// name; see the redirect in <see cref="ResolveGenericType"/> (#1134). The table itself lives on
-    /// <see cref="Registry.BuiltinRegistry.CamelCaseAliases"/> because the CLR fallback reads the
-    /// same set to keep a reflected <c>Sharpy.Dict</c>/<c>Sharpy.List</c> from answering for these
-    /// names (#1625) — two copies of the alias set could disagree about who owns a spelling.
-    /// </summary>
-    private static ImmutableDictionary<string, string> BuiltinCamelCaseAliases
-        => Registry.BuiltinRegistry.CamelCaseAliases;
-
     private SemanticType ResolveGenericType(TypeAnnotation annotation)
     {
         // Same escape discipline as ResolveTypeAnnotation (#1325): the name-special forms
@@ -961,7 +949,7 @@ internal class TypeResolver
         var normalizedToBuiltin = false;
         if (!escaped
             && (typeSymbol == null || typeSymbol is { ClrType: { IsAbstract: true, IsSealed: true, IsInterface: false } })
-            && BuiltinCamelCaseAliases.TryGetValue(annotation.Name, out var builtinAlias)
+            && Registry.BuiltinRegistry.CamelCaseAliases.TryGetValue(annotation.Name, out var builtinAlias)
             && _symbolTable.BuiltinRegistry.GetType(builtinAlias) is { } aliasedBuiltin)
         {
             typeSymbol = aliasedBuiltin;
