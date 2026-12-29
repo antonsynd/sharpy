@@ -223,11 +223,6 @@ internal class ModuleRegistry
                 RecordModuleUsage(moduleName);
             return result;
         }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<T>();
-        }
         catch (InvalidOperationException ex)
         {
             _logger.LogWarning($"Error getting {what} for module '{moduleName}': {ex.Message}", 0, 0);
