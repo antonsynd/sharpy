@@ -277,25 +277,25 @@ internal class ModuleLoader
                 var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
                 {
                     Name = p.Name,
-                    IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-                    Type = ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames),
-                    HasDefault = p.DefaultValue != null,
-                    DefaultValue = p.DefaultValue,
-                    IsVariadic = p.IsVariadic,
-                    IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                    IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                    Modifier = p.Modifier
+                    IsNameBacktickEscaped = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.IsNameBacktickEscaped") ? default! : (p.IsNameBacktickEscaped),
+                    Type = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.Type") ? SemanticType.Unknown : (ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)),
+                    HasDefault = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.HasDefault") ? default! : (p.DefaultValue != null),
+                    DefaultValue = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.DefaultValue") ? default! : (p.DefaultValue),
+                    IsVariadic = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.IsVariadic") ? default! : (p.IsVariadic),
+                    IsPositionalOnly = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.IsPositionalOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.PositionalOnly),
+                    IsKeywordOnly = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.IsKeywordOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.KeywordOnly),
+                    Modifier = SxdPlant.Off("ExtractExportedSymbol:ParameterSymbol.Modifier") ? default! : (p.Modifier)
                 }).ToList();
 
                 var funcSymbol = new FunctionSymbol
                 {
                     Name = functionDef.Name,
                     Kind = SymbolKind.Function,
-                    IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
-                    Parameters = parameters,
-                    ReturnType = functionDef.ReturnType != null
+                    IsNameBacktickEscaped = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.IsNameBacktickEscaped") ? default! : (functionDef.IsNameBacktickEscaped),
+                    Parameters = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.Parameters") ? new() : (parameters),
+                    ReturnType = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.ReturnType") ? SemanticType.Unknown : (functionDef.ReturnType != null
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
-                        : SemanticType.Void,
+                        : SemanticType.Void),
                     // Module-level generic functions must export their type parameters, exactly as
                     // ExtractMethodSymbol and the class/struct/interface extractions do. Without
                     // this a cross-module generic export reports IsGeneric == false, defeating
@@ -304,24 +304,24 @@ internal class ModuleLoader
                     // threaded into ConvertTypeAnnotationToSemanticType just above — a symbol can
                     // carry the first and still convert `key: K` to a UserDefinedType without the
                     // second, which is precisely what #1208 was.
-                    TypeParameters = functionDef.TypeParameters.ToList(),
-                    AccessLevel = accessLevel,
-                    DeclaringFilePath = CurrentModulePath,
-                    DeclarationSpan = functionDef.Span,
-                    DeclarationLine = functionDef.LineStart,
-                    DeclarationColumn = functionDef.ColumnStart,
-                    NameDeclarationLine = functionDef.NameLineStart,
-                    NameDeclarationColumn = functionDef.NameColumnStart,
-                    NameDeclarationColumnEnd = functionDef.NameColumnEnd,
+                    TypeParameters = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.TypeParameters") ? new() : (functionDef.TypeParameters.ToList()),
+                    AccessLevel = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.AccessLevel") ? default! : (accessLevel),
+                    DeclaringFilePath = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+                    DeclarationSpan = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.DeclarationSpan") ? default! : (functionDef.Span),
+                    DeclarationLine = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.DeclarationLine") ? (int?)null : (functionDef.LineStart),
+                    DeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.DeclarationColumn") ? (int?)null : (functionDef.ColumnStart),
+                    NameDeclarationLine = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.NameDeclarationLine") ? (int?)null : (functionDef.NameLineStart),
+                    NameDeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.NameDeclarationColumn") ? (int?)null : (functionDef.NameColumnStart),
+                    NameDeclarationColumnEnd = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.NameDeclarationColumnEnd") ? (int?)null : (functionDef.NameColumnEnd),
                     // #1365 — the facts NameResolver stamps on the same declaration. An imported
                     // symbol that lacks them is not the same symbol: overload dedup compares
                     // SignatureKey, hover reads Documentation, SPY0466 reads DeprecationMessage and
                     // SPY0480 reads IsMustUse. SignatureKey CALLS NameResolver's formula rather
                     // than restating it, so the two can never disagree about one signature.
-                    SignatureKey = NameResolver.GetMethodSignatureKey(functionDef),
-                    Documentation = functionDef.DocString,
-                    DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators),
-                    IsMustUse = NameResolver.HasMustUse(functionDef.Decorators)
+                    SignatureKey = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.SignatureKey") ? default! : (NameResolver.GetMethodSignatureKey(functionDef)),
+                    Documentation = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.Documentation") ? default! : (functionDef.DocString),
+                    DeprecationMessage = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.DeprecationMessage") ? default! : (NameResolver.GetDeprecationMessage(functionDef.Decorators)),
+                    IsMustUse = SxdPlant.Off("ExtractExportedSymbol:FunctionSymbol.IsMustUse") ? default! : (NameResolver.HasMustUse(functionDef.Decorators))
                 };
                 moduleInfo.ExportedSymbols.Add(functionDef.Name, funcSymbol);
 
@@ -393,21 +393,21 @@ internal class ModuleLoader
                 {
                     Name = varDecl.Name,
                     Kind = SymbolKind.Variable,
-                    Type = varType,
-                    IsConstant = varDecl.IsConst,
-                    IsFinal = varDecl.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    HasDefaultValue = !varDecl.IsConst && varDecl.InitialValue != null,
-                    ConstantValue = varConstValue,
-                    FloatConstantValue = varFloatValue,
-                    IsCompileTimeConstant = varIsCompileTime,
-                    AccessLevel = varAccessLevel,
-                    DeclarationLine = varDecl.LineStart,
-                    DeclarationColumn = varDecl.ColumnStart,
-                    NameDeclarationLine = varDecl.NameLineStart,
-                    NameDeclarationColumn = varDecl.NameColumnStart,
-                    NameDeclarationColumnEnd = varDecl.NameColumnEnd,
-                    DeclarationSpan = varDecl.Span,
-                    DeclaringFilePath = CurrentModulePath
+                    Type = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.Type") ? SemanticType.Unknown : (varType),
+                    IsConstant = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.IsConstant") ? default! : (varDecl.IsConst),
+                    IsFinal = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.IsFinal") ? default! : (varDecl.Decorators.Any(d => d.Name == DecoratorNames.Final)),
+                    HasDefaultValue = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.HasDefaultValue") ? default! : (!varDecl.IsConst && varDecl.InitialValue != null),
+                    ConstantValue = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.ConstantValue") ? default! : (varConstValue),
+                    FloatConstantValue = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.FloatConstantValue") ? default! : (varFloatValue),
+                    IsCompileTimeConstant = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.IsCompileTimeConstant") ? default! : (varIsCompileTime),
+                    AccessLevel = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.AccessLevel") ? default! : (varAccessLevel),
+                    DeclarationLine = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.DeclarationLine") ? (int?)null : (varDecl.LineStart),
+                    DeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.DeclarationColumn") ? (int?)null : (varDecl.ColumnStart),
+                    NameDeclarationLine = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.NameDeclarationLine") ? (int?)null : (varDecl.NameLineStart),
+                    NameDeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.NameDeclarationColumn") ? (int?)null : (varDecl.NameColumnStart),
+                    NameDeclarationColumnEnd = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.NameDeclarationColumnEnd") ? (int?)null : (varDecl.NameColumnEnd),
+                    DeclarationSpan = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.DeclarationSpan") ? default! : (varDecl.Span),
+                    DeclaringFilePath = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol.DeclaringFilePath") ? default! : (CurrentModulePath)
                 };
                 moduleInfo.ExportedSymbols.Add(varDecl.Name, varSymbol);
                 break;
@@ -436,22 +436,22 @@ internal class ModuleLoader
                 {
                     Name = propDef.Name,
                     Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    Type = propType,
+                    IsNameBacktickEscaped = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.IsNameBacktickEscaped") ? default! : (propDef.IsNameBacktickEscaped),
+                    Type = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.Type") ? SemanticType.Unknown : (propType),
                     // Module-level members are implicitly static (emitted on the static module class)
-                    IsStatic = true,
-                    IsModuleProperty = true,
-                    HasPropertyGetter = propHasGetter,
-                    HasPropertySetter = propHasSetter,
-                    HasDefaultValue = propDef.DefaultValue != null,
-                    AccessLevel = GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped),
-                    DeclarationLine = propDef.LineStart,
-                    DeclarationColumn = propDef.ColumnStart,
-                    NameDeclarationLine = propDef.NameLineStart,
-                    NameDeclarationColumn = propDef.NameColumnStart,
-                    NameDeclarationColumnEnd = propDef.NameColumnEnd,
-                    DeclarationSpan = propDef.Span,
-                    DeclaringFilePath = CurrentModulePath
+                    IsStatic = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.IsStatic") ? default! : (true),
+                    IsModuleProperty = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.IsModuleProperty") ? default! : (true),
+                    HasPropertyGetter = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.HasPropertyGetter") ? default! : (propHasGetter),
+                    HasPropertySetter = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.HasPropertySetter") ? default! : (propHasSetter),
+                    HasDefaultValue = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.HasDefaultValue") ? default! : (propDef.DefaultValue != null),
+                    AccessLevel = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.AccessLevel") ? default! : (GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped)),
+                    DeclarationLine = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.DeclarationLine") ? (int?)null : (propDef.LineStart),
+                    DeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.DeclarationColumn") ? (int?)null : (propDef.ColumnStart),
+                    NameDeclarationLine = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.NameDeclarationLine") ? (int?)null : (propDef.NameLineStart),
+                    NameDeclarationColumn = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.NameDeclarationColumn") ? (int?)null : (propDef.NameColumnStart),
+                    NameDeclarationColumnEnd = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.NameDeclarationColumnEnd") ? (int?)null : (propDef.NameColumnEnd),
+                    DeclarationSpan = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.DeclarationSpan") ? default! : (propDef.Span),
+                    DeclaringFilePath = SxdPlant.Off("ExtractExportedSymbol:VariableSymbol#2.DeclaringFilePath") ? default! : (CurrentModulePath)
                 });
                 break;
 
@@ -729,21 +729,21 @@ internal class ModuleLoader
             {
                 Name = varDecl.Name,
                 Kind = SymbolKind.Variable,
-                IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
-                Type = ConvertTypeAnnotationToSemanticType(varDecl.Type),
-                IsConstant = varDecl.IsConst,
-                IsStatic = classification.IsStatic,
-                IsFinal = classification.IsFinal,
-                HasDefaultValue = varDecl.InitialValue != null,
-                AccessLevel = classification.Access,
-                ExplicitAccessLevel = classification.ExplicitAccess,
-                DeclaringFilePath = CurrentModulePath,
-                DeclarationSpan = varDecl.Span,
-                DeclarationLine = varDecl.LineStart,
-                DeclarationColumn = varDecl.ColumnStart,
-                NameDeclarationLine = varDecl.NameLineStart,
-                NameDeclarationColumn = varDecl.NameColumnStart,
-                NameDeclarationColumnEnd = varDecl.NameColumnEnd
+                IsNameBacktickEscaped = SxdPlant.Off("ExtractFields:VariableSymbol.IsNameBacktickEscaped") ? default! : (varDecl.IsNameBacktickEscaped),
+                Type = SxdPlant.Off("ExtractFields:VariableSymbol.Type") ? SemanticType.Unknown : (ConvertTypeAnnotationToSemanticType(varDecl.Type)),
+                IsConstant = SxdPlant.Off("ExtractFields:VariableSymbol.IsConstant") ? default! : (varDecl.IsConst),
+                IsStatic = SxdPlant.Off("ExtractFields:VariableSymbol.IsStatic") ? default! : (classification.IsStatic),
+                IsFinal = SxdPlant.Off("ExtractFields:VariableSymbol.IsFinal") ? default! : (classification.IsFinal),
+                HasDefaultValue = SxdPlant.Off("ExtractFields:VariableSymbol.HasDefaultValue") ? default! : (varDecl.InitialValue != null),
+                AccessLevel = SxdPlant.Off("ExtractFields:VariableSymbol.AccessLevel") ? default! : (classification.Access),
+                ExplicitAccessLevel = SxdPlant.Off("ExtractFields:VariableSymbol.ExplicitAccessLevel") ? default! : (classification.ExplicitAccess),
+                DeclaringFilePath = SxdPlant.Off("ExtractFields:VariableSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+                DeclarationSpan = SxdPlant.Off("ExtractFields:VariableSymbol.DeclarationSpan") ? default! : (varDecl.Span),
+                DeclarationLine = SxdPlant.Off("ExtractFields:VariableSymbol.DeclarationLine") ? (int?)null : (varDecl.LineStart),
+                DeclarationColumn = SxdPlant.Off("ExtractFields:VariableSymbol.DeclarationColumn") ? (int?)null : (varDecl.ColumnStart),
+                NameDeclarationLine = SxdPlant.Off("ExtractFields:VariableSymbol.NameDeclarationLine") ? (int?)null : (varDecl.NameLineStart),
+                NameDeclarationColumn = SxdPlant.Off("ExtractFields:VariableSymbol.NameDeclarationColumn") ? (int?)null : (varDecl.NameColumnStart),
+                NameDeclarationColumnEnd = SxdPlant.Off("ExtractFields:VariableSymbol.NameDeclarationColumnEnd") ? (int?)null : (varDecl.NameColumnEnd)
             });
         }
         return fields;
@@ -831,24 +831,24 @@ internal class ModuleLoader
             Name = enumDef.Name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Enum,
-            AccessLevel = GetAccessLevel(enumDef.Name, enumDef.IsNameBacktickEscaped),
-            IsNameBacktickEscaped = enumDef.IsNameBacktickEscaped,
-            DeclarationLine = enumDef.LineStart,
-            DeclarationColumn = enumDef.ColumnStart,
-            NameDeclarationLine = enumDef.NameLineStart,
-            NameDeclarationColumn = enumDef.NameColumnStart,
-            NameDeclarationColumnEnd = enumDef.NameColumnEnd,
-            DeclarationSpan = enumDef.Span,
-            DeclaringFilePath = CurrentModulePath,
-            DefiningFilePath = CurrentModulePath,
-            DefiningModule = definingModulePath,
+            AccessLevel = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.AccessLevel") ? default! : (GetAccessLevel(enumDef.Name, enumDef.IsNameBacktickEscaped)),
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.IsNameBacktickEscaped") ? default! : (enumDef.IsNameBacktickEscaped),
+            DeclarationLine = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DeclarationLine") ? (int?)null : (enumDef.LineStart),
+            DeclarationColumn = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DeclarationColumn") ? (int?)null : (enumDef.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.NameDeclarationLine") ? (int?)null : (enumDef.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.NameDeclarationColumn") ? (int?)null : (enumDef.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.NameDeclarationColumnEnd") ? (int?)null : (enumDef.NameColumnEnd),
+            DeclarationSpan = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DeclarationSpan") ? default! : (enumDef.Span),
+            DeclaringFilePath = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+            DefiningFilePath = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DefiningFilePath") ? default! : (CurrentModulePath),
+            DefiningModule = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DefiningModule") ? default! : (definingModulePath),
             // The same predicate NameResolver applies at the declaration, shared rather than
             // restated (#1442/#1284): without it an imported string enum is checked as an int enum,
             // so `.value` types int, `str` assignment is refused and iteration answers wrong.
-            IsStringEnum = NameResolver.IsStringEnum(enumDef),
-            Documentation = enumDef.DocString,
-            DeprecationMessage = NameResolver.GetDeprecationMessage(enumDef.Decorators),
-            IsMustUse = NameResolver.HasMustUse(enumDef.Decorators)
+            IsStringEnum = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.IsStringEnum") ? default! : (NameResolver.IsStringEnum(enumDef)),
+            Documentation = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.Documentation") ? default! : (enumDef.DocString),
+            DeprecationMessage = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.DeprecationMessage") ? default! : (NameResolver.GetDeprecationMessage(enumDef.Decorators)),
+            IsMustUse = SxdPlant.Off("ExtractFullEnumSymbol:TypeSymbol.IsMustUse") ? default! : (NameResolver.HasMustUse(enumDef.Decorators))
         };
 
         // Register enum members as static fields for pattern matching resolution
@@ -857,17 +857,17 @@ internal class ModuleLoader
             enumSymbol.Fields.Add(new VariableSymbol
             {
                 Name = member.Name,
-                IsNameBacktickEscaped = member.IsNameBacktickEscaped,
+                IsNameBacktickEscaped = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.IsNameBacktickEscaped") ? default! : (member.IsNameBacktickEscaped),
                 Kind = SymbolKind.Variable,
-                IsStatic = true,
-                IsConstant = true,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = member.LineStart,
-                DeclarationColumn = member.ColumnStart,
-                NameDeclarationLine = member.LineStart,
-                NameDeclarationColumn = member.NameColumnStart,
-                NameDeclarationColumnEnd = member.NameColumnEnd,
-                DeclarationSpan = member.Span
+                IsStatic = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.IsStatic") ? default! : (true),
+                IsConstant = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.IsConstant") ? default! : (true),
+                AccessLevel = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.AccessLevel") ? default! : (AccessLevel.Public),
+                DeclarationLine = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.DeclarationLine") ? (int?)null : (member.LineStart),
+                DeclarationColumn = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.DeclarationColumn") ? (int?)null : (member.ColumnStart),
+                NameDeclarationLine = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.NameDeclarationLine") ? (int?)null : (member.LineStart),
+                NameDeclarationColumn = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.NameDeclarationColumn") ? (int?)null : (member.NameColumnStart),
+                NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.NameDeclarationColumnEnd") ? (int?)null : (member.NameColumnEnd),
+                DeclarationSpan = SxdPlant.Off("ExtractFullEnumSymbol:VariableSymbol.DeclarationSpan") ? default! : (member.Span)
             });
         }
 
@@ -892,22 +892,22 @@ internal class ModuleLoader
             Name = unionDef.Name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Union,
-            AccessLevel = GetAccessLevel(unionDef.Name, unionDef.IsNameBacktickEscaped),
-            IsAbstract = true,
-            IsNameBacktickEscaped = unionDef.IsNameBacktickEscaped,
-            TypeParameters = unionDef.TypeParameters.ToList(),
-            DeclarationLine = unionDef.LineStart,
-            DeclarationColumn = unionDef.ColumnStart,
-            NameDeclarationLine = unionDef.NameLineStart,
-            NameDeclarationColumn = unionDef.NameColumnStart,
-            NameDeclarationColumnEnd = unionDef.NameColumnEnd,
-            DeclarationSpan = unionDef.Span,
-            DeclaringFilePath = CurrentModulePath,
-            DefiningFilePath = CurrentModulePath,
-            DefiningModule = definingModulePath,
-            Documentation = unionDef.DocString,
-            DeprecationMessage = NameResolver.GetDeprecationMessage(unionDef.Decorators),
-            IsMustUse = NameResolver.HasMustUse(unionDef.Decorators)
+            AccessLevel = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.AccessLevel") ? default! : (GetAccessLevel(unionDef.Name, unionDef.IsNameBacktickEscaped)),
+            IsAbstract = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.IsAbstract") ? default! : (true),
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.IsNameBacktickEscaped") ? default! : (unionDef.IsNameBacktickEscaped),
+            TypeParameters = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.TypeParameters") ? new() : (unionDef.TypeParameters.ToList()),
+            DeclarationLine = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DeclarationLine") ? (int?)null : (unionDef.LineStart),
+            DeclarationColumn = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DeclarationColumn") ? (int?)null : (unionDef.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.NameDeclarationLine") ? (int?)null : (unionDef.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.NameDeclarationColumn") ? (int?)null : (unionDef.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.NameDeclarationColumnEnd") ? (int?)null : (unionDef.NameColumnEnd),
+            DeclarationSpan = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DeclarationSpan") ? default! : (unionDef.Span),
+            DeclaringFilePath = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+            DefiningFilePath = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DefiningFilePath") ? default! : (CurrentModulePath),
+            DefiningModule = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DefiningModule") ? default! : (definingModulePath),
+            Documentation = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.Documentation") ? default! : (unionDef.DocString),
+            DeprecationMessage = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.DeprecationMessage") ? default! : (NameResolver.GetDeprecationMessage(unionDef.Decorators)),
+            IsMustUse = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol.IsMustUse") ? default! : (NameResolver.HasMustUse(unionDef.Decorators))
         };
 
         foreach (var caseDef in unionDef.Cases)
@@ -919,12 +919,12 @@ internal class ModuleLoader
                 {
                     Name = field.Name,
                     Kind = SymbolKind.Variable,
-                    Type = ConvertTypeAnnotationToSemanticType(field.Type, typeParamNames),
-                    AccessLevel = AccessLevel.Public,
-                    DeclaringFilePath = CurrentModulePath,
-                    DeclarationSpan = field.Span,
-                    DeclarationLine = field.LineStart,
-                    DeclarationColumn = field.ColumnStart
+                    Type = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.Type") ? SemanticType.Unknown : (ConvertTypeAnnotationToSemanticType(field.Type, typeParamNames)),
+                    AccessLevel = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.AccessLevel") ? default! : (AccessLevel.Public),
+                    DeclaringFilePath = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+                    DeclarationSpan = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.DeclarationSpan") ? default! : (field.Span),
+                    DeclarationLine = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.DeclarationLine") ? (int?)null : (field.LineStart),
+                    DeclarationColumn = SxdPlant.Off("ExtractFullUnionSymbol:VariableSymbol.DeclarationColumn") ? (int?)null : (field.ColumnStart)
                 });
             }
 
@@ -933,20 +933,20 @@ internal class ModuleLoader
                 Name = caseDef.Name,
                 Kind = SymbolKind.Type,
                 TypeKind = TypeKind.Class,
-                IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
+                IsNameBacktickEscaped = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.IsNameBacktickEscaped") ? default! : (caseDef.IsNameBacktickEscaped),
+                AccessLevel = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.AccessLevel") ? default! : (AccessLevel.Public),
                 BaseType = unionSymbol,
-                TypeParameters = unionDef.TypeParameters.ToList(),
-                Fields = caseFields,
-                DeclaringFilePath = CurrentModulePath,
-                DefiningFilePath = CurrentModulePath,
-                DefiningModule = definingModulePath,
-                DeclarationSpan = caseDef.Span,
-                DeclarationLine = caseDef.LineStart,
-                DeclarationColumn = caseDef.ColumnStart,
-                NameDeclarationLine = caseDef.NameLineStart,
-                NameDeclarationColumn = caseDef.NameColumnStart,
-                NameDeclarationColumnEnd = caseDef.NameColumnEnd
+                TypeParameters = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.TypeParameters") ? new() : (unionDef.TypeParameters.ToList()),
+                Fields = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.Fields") ? new() : (caseFields),
+                DeclaringFilePath = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DeclaringFilePath") ? default! : (CurrentModulePath),
+                DefiningFilePath = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DefiningFilePath") ? default! : (CurrentModulePath),
+                DefiningModule = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DefiningModule") ? default! : (definingModulePath),
+                DeclarationSpan = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DeclarationSpan") ? default! : (caseDef.Span),
+                DeclarationLine = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DeclarationLine") ? (int?)null : (caseDef.LineStart),
+                DeclarationColumn = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.DeclarationColumn") ? (int?)null : (caseDef.ColumnStart),
+                NameDeclarationLine = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.NameDeclarationLine") ? (int?)null : (caseDef.NameLineStart),
+                NameDeclarationColumn = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.NameDeclarationColumn") ? (int?)null : (caseDef.NameColumnStart),
+                NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullUnionSymbol:TypeSymbol#2.NameDeclarationColumnEnd") ? (int?)null : (caseDef.NameColumnEnd)
             };
 
             unionSymbol.UnionCases.Add(caseSymbol);
@@ -983,51 +983,51 @@ internal class ModuleLoader
             Name = delegateDef.Name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Delegate,
-            AccessLevel = GetAccessLevel(delegateDef.Name, delegateDef.IsNameBacktickEscaped),
-            IsNameBacktickEscaped = delegateDef.IsNameBacktickEscaped,
-            TypeParameters = delegateDef.TypeParameters.ToList(),
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd,
-            DeclarationSpan = delegateDef.Span,
-            DeclaringFilePath = CurrentModulePath,
-            DefiningFilePath = CurrentModulePath,
-            DefiningModule = definingModulePath,
-            Documentation = delegateDef.DocString
+            AccessLevel = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.AccessLevel") ? default! : (GetAccessLevel(delegateDef.Name, delegateDef.IsNameBacktickEscaped)),
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.IsNameBacktickEscaped") ? default! : (delegateDef.IsNameBacktickEscaped),
+            TypeParameters = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.TypeParameters") ? new() : (delegateDef.TypeParameters.ToList()),
+            DeclarationLine = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DeclarationLine") ? (int?)null : (delegateDef.LineStart),
+            DeclarationColumn = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DeclarationColumn") ? (int?)null : (delegateDef.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.NameDeclarationLine") ? (int?)null : (delegateDef.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.NameDeclarationColumn") ? (int?)null : (delegateDef.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.NameDeclarationColumnEnd") ? (int?)null : (delegateDef.NameColumnEnd),
+            DeclarationSpan = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DeclarationSpan") ? default! : (delegateDef.Span),
+            DeclaringFilePath = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+            DefiningFilePath = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DefiningFilePath") ? default! : (CurrentModulePath),
+            DefiningModule = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.DefiningModule") ? default! : (definingModulePath),
+            Documentation = SxdPlant.Off("ExtractFullDelegateSymbol:TypeSymbol.Documentation") ? default! : (delegateDef.DocString)
         };
 
         var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
         {
             Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.IsNameBacktickEscaped") ? default! : (p.IsNameBacktickEscaped),
+            Type = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.Type") ? SemanticType.Unknown : (ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames)),
+            HasDefault = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.HasDefault") ? default! : (p.DefaultValue != null),
+            DefaultValue = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.DefaultValue") ? default! : (p.DefaultValue),
+            IsVariadic = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.IsVariadic") ? default! : (p.IsVariadic),
+            IsPositionalOnly = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.IsPositionalOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.PositionalOnly),
+            IsKeywordOnly = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.IsKeywordOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.KeywordOnly),
+            Modifier = SxdPlant.Off("ExtractFullDelegateSymbol:ParameterSymbol.Modifier") ? default! : (p.Modifier)
         }).ToList();
 
         delegateSymbol.Methods.Add(new FunctionSymbol
         {
             Name = "Invoke",
             Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            ReturnType = delegateDef.ReturnType != null
+            AccessLevel = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.AccessLevel") ? default! : (AccessLevel.Public),
+            Parameters = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.Parameters") ? new() : (parameters),
+            ReturnType = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.ReturnType") ? SemanticType.Unknown : (delegateDef.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(delegateDef.ReturnType, typeParamNames)
-                : SemanticType.Void,
-            IsAbstract = true,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = delegateDef.Span,
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd
+                : SemanticType.Void),
+            IsAbstract = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.IsAbstract") ? default! : (true),
+            DeclaringFilePath = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+            DeclarationSpan = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.DeclarationSpan") ? default! : (delegateDef.Span),
+            DeclarationLine = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.DeclarationLine") ? (int?)null : (delegateDef.LineStart),
+            DeclarationColumn = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.DeclarationColumn") ? (int?)null : (delegateDef.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.NameDeclarationLine") ? (int?)null : (delegateDef.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.NameDeclarationColumn") ? (int?)null : (delegateDef.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("ExtractFullDelegateSymbol:FunctionSymbol.NameDeclarationColumnEnd") ? (int?)null : (delegateDef.NameColumnEnd)
         });
 
         return delegateSymbol;
@@ -1093,20 +1093,20 @@ internal class ModuleLoader
         var parameters = method.Parameters.Select((p, index) => new ParameterSymbol
         {
             Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.IsNameBacktickEscaped") ? default! : (p.IsNameBacktickEscaped),
             // `self` denotes the declaring type, which the extractor knows because it is extracting
             // that type's body. Same rule and same shape as TypeChecker.Definitions' body check
             // (#1441); leaving it Unknown made every imported method's parameter vector differ from
             // the declaration's in its first slot.
-            Type = index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
+            Type = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.Type") ? SemanticType.Unknown : (index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
                 ? new UserDefinedType { Name = ownerTypeName }
-                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
+                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames)),
+            HasDefault = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.HasDefault") ? default! : (p.DefaultValue != null),
+            DefaultValue = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.DefaultValue") ? default! : (p.DefaultValue),
+            IsVariadic = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.IsVariadic") ? default! : (p.IsVariadic),
+            IsPositionalOnly = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.IsPositionalOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.PositionalOnly),
+            IsKeywordOnly = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.IsKeywordOnly") ? default! : (p.Kind == Parser.Ast.ParameterKind.KeywordOnly),
+            Modifier = SxdPlant.Off("ExtractMethodSymbol:ParameterSymbol.Modifier") ? default! : (p.Modifier)
         }).ToList();
 
         return new FunctionSymbol
@@ -1115,33 +1115,33 @@ internal class ModuleLoader
             Kind = SymbolKind.Function,
             // The escape is part of what the name denotes (#1325/#1328): a `def `class`` method
             // arriving unescaped emits the mangled spelling and the program is CS0103.
-            IsNameBacktickEscaped = method.IsNameBacktickEscaped,
-            Parameters = parameters,
-            ReturnType = method.ReturnType != null
+            IsNameBacktickEscaped = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsNameBacktickEscaped") ? default! : (method.IsNameBacktickEscaped),
+            Parameters = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.Parameters") ? new() : (parameters),
+            ReturnType = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.ReturnType") ? SemanticType.Unknown : (method.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(method.ReturnType, typeParamNames)
-                : SemanticType.Void,
-            IsStatic = classification.IsStatic,
-            IsAbstract = classification.IsAbstract,
-            IsVirtual = classification.IsVirtual,
-            IsOverride = classification.IsOverride,
-            TypeParameters = method.TypeParameters.ToList(),
-            AccessLevel = classification.Access,
+                : SemanticType.Void),
+            IsStatic = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsStatic") ? default! : (classification.IsStatic),
+            IsAbstract = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsAbstract") ? default! : (classification.IsAbstract),
+            IsVirtual = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsVirtual") ? default! : (classification.IsVirtual),
+            IsOverride = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsOverride") ? default! : (classification.IsOverride),
+            TypeParameters = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.TypeParameters") ? new() : (method.TypeParameters.ToList()),
+            AccessLevel = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.AccessLevel") ? default! : (classification.Access),
             // Classify already computed it; only the copy onto the symbol was missing, which left a
             // @private method indistinguishable from a convention-private one (#1441).
-            ExplicitAccessLevel = classification.ExplicitAccess,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = method.Span,
-            DeclarationLine = method.LineStart,
-            DeclarationColumn = method.ColumnStart,
-            NameDeclarationLine = method.NameLineStart,
-            NameDeclarationColumn = method.NameColumnStart,
-            NameDeclarationColumnEnd = method.NameColumnEnd,
+            ExplicitAccessLevel = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.ExplicitAccessLevel") ? default! : (classification.ExplicitAccess),
+            DeclaringFilePath = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.DeclaringFilePath") ? default! : (CurrentModulePath),
+            DeclarationSpan = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.DeclarationSpan") ? default! : (method.Span),
+            DeclarationLine = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.DeclarationLine") ? (int?)null : (method.LineStart),
+            DeclarationColumn = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.DeclarationColumn") ? (int?)null : (method.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.NameDeclarationLine") ? (int?)null : (method.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.NameDeclarationColumn") ? (int?)null : (method.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.NameDeclarationColumnEnd") ? (int?)null : (method.NameColumnEnd),
             // #1365 — see the module-level function arm; SignatureKey is what overload dedup
             // compares, so an imported overload set without it cannot tell two signatures apart.
-            SignatureKey = NameResolver.GetMethodSignatureKey(method),
-            Documentation = method.DocString,
-            DeprecationMessage = NameResolver.GetDeprecationMessage(method.Decorators),
-            IsMustUse = NameResolver.HasMustUse(method.Decorators)
+            SignatureKey = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.SignatureKey") ? default! : (NameResolver.GetMethodSignatureKey(method)),
+            Documentation = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.Documentation") ? default! : (method.DocString),
+            DeprecationMessage = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.DeprecationMessage") ? default! : (NameResolver.GetDeprecationMessage(method.Decorators)),
+            IsMustUse = SxdPlant.Off("ExtractMethodSymbol:FunctionSymbol.IsMustUse") ? default! : (NameResolver.HasMustUse(method.Decorators))
         };
     }
 
@@ -1351,11 +1351,11 @@ internal class ModuleLoader
                 var existing = properties[existingIndex];
                 var merged = existing with
                 {
-                    HasGetter = existing.HasGetter || hasGetter,
-                    HasSetter = existing.HasSetter || hasSetter,
-                    HasInit = existing.HasInit || hasInit,
-                    GetterAccess = hasGetter && !existing.HasGetter ? accessLevel : existing.GetterAccess,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : existing.SetterAccess,
+                    HasGetter = SxdPlant.Off("ExtractProperties:with.HasGetter") ? default! : (existing.HasGetter || hasGetter),
+                    HasSetter = SxdPlant.Off("ExtractProperties:with.HasSetter") ? default! : (existing.HasSetter || hasSetter),
+                    HasInit = SxdPlant.Off("ExtractProperties:with.HasInit") ? default! : (existing.HasInit || hasInit),
+                    GetterAccess = SxdPlant.Off("ExtractProperties:with.GetterAccess") ? default! : (hasGetter && !existing.HasGetter ? accessLevel : existing.GetterAccess),
+                    SetterAccess = SxdPlant.Off("ExtractProperties:with.SetterAccess") ? default! : (hasSetter || hasInit ? accessLevel : existing.SetterAccess),
                 };
                 properties[existingIndex] = merged;
             }
@@ -1365,19 +1365,19 @@ internal class ModuleLoader
                 properties.Add(new PropertySymbol
                 {
                     Name = propDef.Name,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    HasGetter = hasGetter,
-                    HasSetter = hasSetter,
-                    HasInit = hasInit,
-                    IsStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-                    ExplicitInterface = propDef.ExplicitInterface,
-                    Observers = propDef.Observers,
+                    IsNameBacktickEscaped = SxdPlant.Off("ExtractProperties:PropertySymbol.IsNameBacktickEscaped") ? default! : (propDef.IsNameBacktickEscaped),
+                    HasGetter = SxdPlant.Off("ExtractProperties:PropertySymbol.HasGetter") ? default! : (hasGetter),
+                    HasSetter = SxdPlant.Off("ExtractProperties:PropertySymbol.HasSetter") ? default! : (hasSetter),
+                    HasInit = SxdPlant.Off("ExtractProperties:PropertySymbol.HasInit") ? default! : (hasInit),
+                    IsStatic = SxdPlant.Off("ExtractProperties:PropertySymbol.IsStatic") ? default! : (propDef.Decorators.Any(d => d.Name == DecoratorNames.Static)),
+                    IsVirtual = SxdPlant.Off("ExtractProperties:PropertySymbol.IsVirtual") ? default! : (propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual)),
+                    IsAbstract = SxdPlant.Off("ExtractProperties:PropertySymbol.IsAbstract") ? default! : (isAbstract),
+                    IsOverride = SxdPlant.Off("ExtractProperties:PropertySymbol.IsOverride") ? default! : (propDef.Decorators.Any(d => d.Name == DecoratorNames.Override)),
+                    IsFinal = SxdPlant.Off("ExtractProperties:PropertySymbol.IsFinal") ? default! : (propDef.Decorators.Any(d => d.Name == DecoratorNames.Final)),
+                    GetterAccess = SxdPlant.Off("ExtractProperties:PropertySymbol.GetterAccess") ? default! : (hasGetter ? accessLevel : AccessLevel.Public),
+                    SetterAccess = SxdPlant.Off("ExtractProperties:PropertySymbol.SetterAccess") ? default! : (hasSetter || hasInit ? accessLevel : AccessLevel.Public),
+                    ExplicitInterface = SxdPlant.Off("ExtractProperties:PropertySymbol.ExplicitInterface") ? default! : (propDef.ExplicitInterface),
+                    Observers = SxdPlant.Off("ExtractProperties:PropertySymbol.Observers") ? System.Collections.Immutable.ImmutableArray<PropertyObserver>.Empty : (propDef.Observers),
                 });
             }
         }
@@ -1417,10 +1417,10 @@ internal class ModuleLoader
             {
                 var merged = existing with
                 {
-                    HasAdd = existing.HasAdd || hasAdd,
-                    HasRemove = existing.HasRemove || hasRemove,
-                    AddAccessLevel = hasAdd ? accessLevel : existing.AddAccessLevel,
-                    RemoveAccessLevel = hasRemove ? accessLevel : existing.RemoveAccessLevel,
+                    HasAdd = SxdPlant.Off("ExtractEvents:with.HasAdd") ? default! : (existing.HasAdd || hasAdd),
+                    HasRemove = SxdPlant.Off("ExtractEvents:with.HasRemove") ? default! : (existing.HasRemove || hasRemove),
+                    AddAccessLevel = SxdPlant.Off("ExtractEvents:with.AddAccessLevel") ? default! : (hasAdd ? accessLevel : existing.AddAccessLevel),
+                    RemoveAccessLevel = SxdPlant.Off("ExtractEvents:with.RemoveAccessLevel") ? default! : (hasRemove ? accessLevel : existing.RemoveAccessLevel),
                 };
                 events[events.IndexOf(existing)] = merged;
             }
@@ -1429,17 +1429,17 @@ internal class ModuleLoader
                 events.Add(new EventSymbol
                 {
                     Name = eventDef.Name,
-                    IsNameBacktickEscaped = eventDef.IsNameBacktickEscaped,
-                    HasAdd = hasAdd,
-                    HasRemove = hasRemove,
-                    IsStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    AccessLevel = accessLevel,
-                    AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-                    RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
+                    IsNameBacktickEscaped = SxdPlant.Off("ExtractEvents:EventSymbol.IsNameBacktickEscaped") ? default! : (eventDef.IsNameBacktickEscaped),
+                    HasAdd = SxdPlant.Off("ExtractEvents:EventSymbol.HasAdd") ? default! : (hasAdd),
+                    HasRemove = SxdPlant.Off("ExtractEvents:EventSymbol.HasRemove") ? default! : (hasRemove),
+                    IsStatic = SxdPlant.Off("ExtractEvents:EventSymbol.IsStatic") ? default! : (eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static)),
+                    IsVirtual = SxdPlant.Off("ExtractEvents:EventSymbol.IsVirtual") ? default! : (eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual)),
+                    IsAbstract = SxdPlant.Off("ExtractEvents:EventSymbol.IsAbstract") ? default! : (isAbstract),
+                    IsOverride = SxdPlant.Off("ExtractEvents:EventSymbol.IsOverride") ? default! : (eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override)),
+                    IsFinal = SxdPlant.Off("ExtractEvents:EventSymbol.IsFinal") ? default! : (eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final)),
+                    AccessLevel = SxdPlant.Off("ExtractEvents:EventSymbol.AccessLevel") ? default! : (accessLevel),
+                    AddAccessLevel = SxdPlant.Off("ExtractEvents:EventSymbol.AddAccessLevel") ? default! : (hasAdd ? accessLevel : AccessLevel.Public),
+                    RemoveAccessLevel = SxdPlant.Off("ExtractEvents:EventSymbol.RemoveAccessLevel") ? default! : (hasRemove ? accessLevel : AccessLevel.Public),
                 });
             }
         }
