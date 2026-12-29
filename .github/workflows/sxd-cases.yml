@@ -1,0 +1,47 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD cases
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "23f528c92d94b095ade0e1f71724b887b9093926", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Cases
+      run: |
+        t() { dotnet test src/Sharpy.Compiler.Tests --no-build --filter "$1" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$2.log" 2>&1 || true
+          sum="$(grep -aE '^ *(Passed|Failed|Total tests|Skipped):' "$RUNNER_TEMP/$2.log" | tr -s ' \n' ' ')"; bad="$(grep -aE '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | head -5 | tr '\n' ' ')"
+          echo "::notice title=SXD $2::$sum | $bad"; grep -aE -A12 '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | cut -c1-600 | head -60 || true; }
+        t "FullyQualifiedName~.EmittedCodeIdentityTests" new
+        n=""; for i in 1 2 3 4 5 6 7 8; do
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/p$i" SHARPY_EMIT_IDENTITY_FILTER='^((wrong|limits/probes)/r9[0-9][0-9]_|shapes/module-|registry/)'
+          [ $i = 1 ] || export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/p1" SHARPY_EMIT_IDENTITY_AA=1 SHARPY_EMIT_IDENTITY_PARTIAL=1
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/p$i.log" 2>&1 || tail -30 "$RUNNER_TEMP/p$i.log"
+          head -1 "$RUNNER_TEMP/p$i/summary.txt"; n="$n / $(head -1 "$RUNNER_TEMP/p$i/summary.txt" | cut -c15-) $(grep -a '^differs' "$RUNNER_TEMP/p$i/compare.txt" 2>/dev/null | head -5 | cut -c9-90 | tr '\n' ',')"
+          head -c 5000 "$RUNNER_TEMP/p$i/compare.txt" 2>/dev/null || true
+        done; echo "::notice title=SXD fresh::$n"; unset SHARPY_EMIT_IDENTITY_OUT SHARPY_EMIT_IDENTITY_FILTER SHARPY_EMIT_IDENTITY_BASE SHARPY_EMIT_IDENTITY_AA SHARPY_EMIT_IDENTITY_PARTIAL
+        git fetch -q --depth 1 https://github.com/antonsynd/sharpy 48330a1a601e6c9668b67dc6e01f82bb8d7a2bc9; git checkout -q 48330a1a601e6c9668b67dc6e01f82bb8d7a2bc9 -- src/Sharpy.Compiler.Tests/CodeGen/SemanticFacts.cs
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+        t "FullyQualifiedName~SymbolsThatReadAlike" old-facts
+        git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$GITHUB_SHA"; git show "$GITHUB_SHA:v1.cs" > src/Sharpy.Compiler.Tests/CodeGen/SemanticFacts.cs
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+        t "FullyQualifiedName~SymbolsThatReadAlike" first-repair
+        git checkout -q 23f528c92d94b095ade0e1f71724b887b9093926 -- src/Sharpy.Compiler.Tests/CodeGen/SemanticFacts.cs; git diff --stat HEAD
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+        t "FullyQualifiedName~SymbolsThatReadAlike" restored
