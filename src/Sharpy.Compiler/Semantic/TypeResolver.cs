@@ -765,9 +765,7 @@ internal class TypeResolver
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
         // PrimitiveCatalog holds every builtin name; `object` alone has no arm in ClrTypeToSemanticType.
-        var resolved = name == BuiltinNames.Object
-            ? SemanticType.Object
-            : PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
+        var resolved = PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
         type = resolved!;
         return resolved != null;
     }
