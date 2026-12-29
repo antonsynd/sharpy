@@ -45,7 +45,7 @@ internal static class IntegerConstantEvaluator
         switch (expr)
         {
             case IntegerLiteral intLit:
-                return TryParseIntegerLiteral(intLit.Value, out value);
+                return Shared.IntegerLiteralClassifier.TryParseMagnitude(intLit.Value, out value);
 
             case Identifier id when resolver != null:
                 {
@@ -124,64 +124,5 @@ internal static class IntegerConstantEvaluator
             return null;
 
         return TryGetConstantInteger(initializer, out var folded) ? folded : null;
-    }
-
-    private static bool TryParseIntegerLiteral(string raw, out BigInteger value)
-    {
-        value = BigInteger.Zero;
-        var text = raw.Replace("_", "", System.StringComparison.Ordinal);
-        if (text.Length == 0)
-            return false;
-
-        try
-        {
-            if (text.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase))
-            {
-                // Force a non-negative interpretation by prefixing "0" (BigInteger treats a
-                // leading hex digit >= 8 as a negative two's-complement value otherwise).
-                return BigInteger.TryParse(
-                    "0" + text[2..],
-                    System.Globalization.NumberStyles.HexNumber,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out value);
-            }
-            if (text.StartsWith("0o", System.StringComparison.OrdinalIgnoreCase))
-            {
-                value = ParseBase(text[2..], 8);
-                return true;
-            }
-            if (text.StartsWith("0b", System.StringComparison.OrdinalIgnoreCase))
-            {
-                value = ParseBase(text[2..], 2);
-                return true;
-            }
-
-            return BigInteger.TryParse(
-                text,
-                System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out value);
-        }
-        catch (System.FormatException)
-        {
-            return false;
-        }
-    }
-
-    // Only called for radix 2 and 8 (hex goes through BigInteger.TryParse above), so
-    // numeric digits suffice. Malformed digits throw FormatException, which the caller's
-    // try/catch converts to false — the lexer has already validated the literal, so this
-    // is pure defense.
-    private static BigInteger ParseBase(string digits, int radix)
-    {
-        var result = BigInteger.Zero;
-        foreach (var c in digits)
-        {
-            var digit = c >= '0' && c <= '9' ? c - '0' : -1;
-            if (digit < 0 || digit >= radix)
-                throw new System.FormatException($"Invalid digit '{c}' for base {radix}");
-            result = result * radix + digit;
-        }
-        return result;
     }
 }
