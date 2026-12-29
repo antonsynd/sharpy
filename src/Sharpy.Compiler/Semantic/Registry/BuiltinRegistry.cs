@@ -705,7 +705,7 @@ internal class BuiltinRegistry
         switch (typeName)
         {
             case BuiltinNames.Str:
-                DiscoverStringExtensionMethods(methods);
+                _ = methods;
                 operatorMethods = MakeDunderDict(DunderNames.Add, DunderNames.Mul, DunderNames.Eq, DunderNames.Ne);
                 protocolMethods = MakeDunderDict(DunderNames.Len, DunderNames.Iter, DunderNames.GetItem, DunderNames.Contains);
                 break;
