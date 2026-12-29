@@ -192,12 +192,7 @@ internal sealed class AsyncGuardedUseAnalyzer
         MemberAccess nested when StructuralType(nested.Object) is { } outer
             => TypeHierarchyService.FindNestedType(outer, nested.Member, _binding),
         IndexAccess constructed => StructuralType(constructed.Object),
-        _ when _info.IsTypeReference(receiver) => _info.GetExpressionType(receiver) switch
-        {
-            UserDefinedType { Symbol: { } symbol } => symbol,
-            GenericType { GenericDefinition: { } definition } => definition,
-            _ => null,
-        },
+        _ when _info.IsTypeReference(receiver) => TypeUtils.DeclarationOf(_info.GetExpressionType(receiver)),
         _ => null,
     };
 

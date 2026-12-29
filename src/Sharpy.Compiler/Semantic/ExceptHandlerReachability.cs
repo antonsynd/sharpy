@@ -250,12 +250,7 @@ internal static class ExceptHandlerReachability
 
     private static bool IsPythonBaseExceptionType(SemanticType type)
     {
-        var symbol = type switch
-        {
-            UserDefinedType { Symbol: { } s } => s,
-            GenericType { GenericDefinition: { } d } => d,
-            _ => null,
-        };
+        var symbol = TypeUtils.DeclarationOf(type);
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         for (var current = symbol; current != null && visited.Add(current); current = current.BaseType)
         {

@@ -764,7 +764,7 @@ internal partial class TypeChecker
                 return FormatOperandOfClr(clr);
         }
 
-        if (TypeInferenceService.OperatorReceiverSymbol(type) is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
+        if (TypeUtils.DeclarationOf(type) is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
         {
             // A base-typed hole holding a subclass that implements IFormattable is refused here
             // although the runtime would delegate — the hazard R-BY accepts; the dynamic spec is
@@ -870,7 +870,7 @@ internal partial class TypeChecker
         }
 
         // #1610: user-defined __getitem__(self, s: slice) protocol
-        if (TypeInferenceService.OperatorReceiverSymbol(viewType) is { } receiverSymbol
+        if (TypeUtils.DeclarationOf(viewType) is { } receiverSymbol
             && TypeInferenceService.OwnOverloads(receiverSymbol, DunderNames.GetItem) is { } getItemMethods)
         {
             var sliceOverload = getItemMethods.FirstOrDefault(m =>
