@@ -53,7 +53,7 @@ internal partial class ImportResolver
         {
             foreach (var (name, symbol) in sourceModule.ExportedSymbols)
             {
-                if (!name.StartsWith("_"))
+                if (IsExportedByImportAll(name))
                 {
                     moduleInfo.ExportedSymbols.Add(name, CreateReExportSymbol(symbol, fromImport));
                     _logger.LogDebug($"[ImportResolver]     Re-exporting (wildcard): {name}");
@@ -109,26 +109,15 @@ internal partial class ImportResolver
         var isNameBacktickEscaped = string.Equals(effectiveName, originalSymbol.Name, StringComparison.Ordinal)
             && originalSymbol.IsNameBacktickEscaped;
 
-        var result = originalSymbol switch
+        return originalSymbol switch
         {
-            FunctionSymbol func => func with
-            {
-                Name = effectiveName,
-                IsNameBacktickEscaped = isNameBacktickEscaped,
-                DeclarationLine = fromImport.LineStart,
-                DeclarationColumn = fromImport.ColumnStart,
-                IsReExport = true,
-                OriginalModule = fromImport.Module,
-                OriginSymbol = originalSymbol
-            },
             TypeSymbol type => CreateReExportedTypeSymbol(type, fromImport, effectiveName),
-            // Carry unless listed — the same shape as the function arm above (#1440). The hand-built
-            // initializer this replaces restated fourteen of the twenty-one VariableSymbol facts, and
-            // the seven it forgot (IsFinal, IsStatic, HasDefaultValue, Documentation,
-            // DeprecationMessage, DeclarationSpan, DeclaringFilePath) were each a user-visible defect
+            // Carry unless listed (#1440). The hand-built initializer this replaces restated fourteen of the
+            // twenty-one VariableSymbol facts, and the seven it forgot (IsFinal, IsStatic, HasDefaultValue,
+            // Documentation, DeprecationMessage, DeclarationSpan, DeclaringFilePath) were each a user-visible defect
             // on the from-import spelling alone: an imported @final field freely assignable, hover
             // with no docs, go-to-definition with nowhere to go.
-            VariableSymbol var => var with
+            FunctionSymbol or VariableSymbol => originalSymbol with
             {
                 Name = effectiveName,
                 IsNameBacktickEscaped = isNameBacktickEscaped,
@@ -140,8 +129,6 @@ internal partial class ImportResolver
             },
             _ => originalSymbol
         };
-
-        return result;
     }
 
     /// <summary>
@@ -206,8 +193,8 @@ internal partial class ImportResolver
             IsReExport = true,
             OriginalModule = fromImport.Module,
             DefiningModule = definingModule,
-            // The type the clone was made from, as the function and variable arms of
-            // CreateReExportSymbol record it: the import identity walks this chain to the declaring
+            // The type the clone was made from, as the function and variable arm of
+            // CreateReExportSymbol records it: the import identity walks this chain to the declaring
             // .spy file (DefiningIdentityOf), so a type imported through a re-exporter AND directly is
             // one import whichever module Phase 4 binds first. Without it the clone was its own root
             // and the identity fell back to the spelled `lib1.Box` — SPY0204 only when the importer
