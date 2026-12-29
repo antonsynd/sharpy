@@ -827,7 +827,6 @@ public record PropertySymbol
             IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
             GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
             SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-            ExplicitInterface = def.ExplicitInterface,
             Observers = def.Observers,
         };
     }
