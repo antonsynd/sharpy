@@ -1,0 +1,30 @@
+from lib import mk, late, var_, idt, over, `class`, Op, Color, Nam, Base, Der, Pt, Props, lev, calc, N, n2
+
+def use(o: Op) -> int:
+    return o(1, 2)
+def add(a: int, b: int) -> int:
+    return a + b
+def col(c: Color) -> str:
+    match c:
+        case Color.RED:
+            return "r"
+        case Color.GREEN:
+            return "g"
+        case _:
+            return "o"
+def main() -> None:
+    print(mk(1), mk(1, 3), mk(1, c="abcd"))
+    print(late(2), late(2, 3), late(2, b=4))
+    print(var_(1, 2, 3), idt(4), over(1), over("s"))
+    print(`class`(3), `class`(`if`=4))
+    print(use(add))
+    print(col(Color.RED), col(Color.`blue`), Nam.A.value)
+    d = Der()
+    print(d.vi(), d.ab(), d + 4, d)
+    p = Pt(3)
+    print(p.x, p.dbl, p.z)
+    q = Props()
+    print(q.a, q.b, q.c, Props.e, Props.size, q.w)
+    q.c = 5
+    i = Props.Inner[int](4)
+    print(i.v, lev, calc, N, n2)

@@ -1,0 +1,10 @@
+from lib import g, C, only
+import lib
+def main() -> None:
+    g()
+    c = C()
+    c.h()
+    c.pr()
+    c.f = 2
+    print(c.pv, lib.__q)
+    lib.only = 3

@@ -1,0 +1,11 @@
+class A:
+    def __len__(self) -> int:
+        return 1
+
+
+interface A:
+    def f(self) -> int: ...
+
+
+def main() -> None:
+    print(1)

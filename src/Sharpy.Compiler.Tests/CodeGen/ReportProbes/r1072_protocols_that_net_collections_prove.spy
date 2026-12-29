@@ -1,0 +1,60 @@
+from configparser import ConfigParser
+from system import Nullable
+from system.collections.generic import Queue, Stack, HashSet, ICollection, IReadOnlyList, SortedList, LinkedList, PriorityQueue
+from system.collections.concurrent import ConcurrentQueue
+from collections import deque, Counter, defaultdict, OrderedDict
+
+def a1(r: ICollection[int]) -> int:
+    return len(r)
+def a2(r: IReadOnlyList[int]) -> int:
+    return len(r)
+def a3(xs: IEnumerable[int]) -> bool:
+    return 2 in xs
+def a4(xs: IEnumerable[int]) -> int:
+    return len(xs)
+def a5(x: Nullable[str]) -> int:
+    return len(x)
+def main():
+    cp = ConfigParser()
+    cp["a"] = 1
+    b = b"ab"
+    b[0] = 1
+    q: Queue[int] = Queue[int]()
+    q.enqueue(1)
+    print(len(q))
+    print(1 in q)
+    s: Stack[str] = Stack[str]()
+    print(len(s), "a" in s)
+    h: HashSet[int] = HashSet[int]()
+    print(len(h), 1 in h, h[0])
+    sl: SortedList[str, int] = SortedList[str, int]()
+    sl["a"] = 1
+    print(sl["a"], len(sl), "a" in sl)
+    ll: LinkedList[int] = LinkedList[int]()
+    print(len(ll))
+    d = deque([1, 2, 3])
+    print(len(d), d[0], 1 in d)
+    for i in d:
+        print(i)
+    c = Counter("abc")
+    print(c["a"], len(c), "a" in c)
+    fd = frozendict({"a": 1})
+    fd["a"] = 2
+    cq: ConcurrentQueue[int] = ConcurrentQueue[int]()
+    print(len(cq))
+    for i in range(3):
+        print(i)
+    r = range(3)
+    print(len(r), 1 in r, r[0])
+    print(reversed(r))
+    print(reversed(d))
+    if d:
+        print("t")
+    if q:
+        print("t")
+    od = OrderedDict[str, int]()
+    od["a"] = 1
+    pq: PriorityQueue[int, int] = PriorityQueue[int, int]()
+    print(len(pq))
+    for z in pq:
+        print(z)

@@ -1,0 +1,10 @@
+from ..two import Two as Other
+from .leaf import four
+
+
+class Inside:
+    pass
+
+
+def inner() -> int:
+    return Other().y + four()

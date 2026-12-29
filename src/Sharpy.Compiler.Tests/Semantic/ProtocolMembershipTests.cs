@@ -115,4 +115,23 @@ public class ProtocolMembershipTests
             "the (table doesn't, CLR does) delta is EXACTLY the pinned rows — any other delta is an "
             + "unexamined widening the fall-through introduced");
     }
+
+    /// <summary>
+    /// A generic type that is known by its name alone is looked up in .NET, closed over the arguments' CLR types with
+    /// <c>object</c> for one that has none, and an argument the constraint refuses proves nothing.
+    /// </summary>
+    [Fact]
+    public void ATypeKnownByItsNameAlone_IsAskedInItsClosedForm()
+    {
+        var builtins = new BuiltinRegistry();
+        var membership = new ProtocolMembership(new SymbolTable(builtins), builtins, AssemblyVisibility.FrameworkOnly);
+        bool Has(string name, string dunder, params SemanticType[] arguments) =>
+            membership.Has(new GenericType { Name = name, TypeArguments = arguments.ToList() }, dunder);
+        var ofTheProgram = new UserDefinedType { Name = "E" };
+
+        Has("Queue", DunderNames.Len, SemanticType.Int).Should().BeTrue();
+        Has("Queue", DunderNames.GetItem, SemanticType.Int).Should().BeFalse();
+        Has("ConditionalWeakTable", DunderNames.Iter, ofTheProgram, ofTheProgram).Should().BeTrue("both parameters ask for a class");
+        Has("Nullable", DunderNames.Len, SemanticType.Str).Should().BeFalse("Nullable<string> cannot be made");
+    }
 }

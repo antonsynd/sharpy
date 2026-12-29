@@ -1,0 +1,10 @@
+def main():
+    xs: list[int] = [3, 1, 2]
+    print(list(xs.select[str](lambda x: str(x))))
+    print(list(xs.select(lambda x: x + 1)))
+    print(list(xs.take(2)))
+    a = xs.first_or_default(lambda x: x > 5)
+    print(a)
+    s: list[str] = ["a"]
+    b = s.first_or_default(lambda x: x == "b")
+    print(b is None)

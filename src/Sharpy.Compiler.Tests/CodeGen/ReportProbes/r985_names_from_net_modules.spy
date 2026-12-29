@@ -1,0 +1,8 @@
+from csv import QUOTE_ALL as q, QUOTE_NONE
+from string import digits as d
+from string import *
+from math import pi
+
+
+def main() -> None:
+    print(q, d, QUOTE_NONE, hexdigits, pi)

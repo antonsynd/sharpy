@@ -1,0 +1,8 @@
+import lib
+from lib import C, D
+def main() -> None:
+    d: D = lib.f
+    x: int = 5
+    y: int = 0
+    C().m(ref x, out y)
+    print(lib.f(2), C.f(1, 2), d(3), y)
