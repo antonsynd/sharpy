@@ -741,7 +741,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
         if (receiver is Identifier id && info.GetIdentifierSymbol(id) is TypeSymbol bound)
             return bound;
         var named = info.GetDenotedType(receiver) ?? (info.IsTypeReference(receiver) ? info.GetExpressionType(receiver) : null);
-        if (TypeUtils.DeclarationOf(named) is { } denoted)
+        if ((named as UserDefinedType)?.Symbol is { } denoted)
         {
             return denoted;
         }
