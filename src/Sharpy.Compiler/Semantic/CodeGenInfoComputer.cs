@@ -1082,7 +1082,7 @@ internal class CodeGenInfoComputer
     /// <summary>A dunder's mapped C# name, else the method speller's.</summary>
     private static string FunctionCSharpName(FunctionDef funcDef)
         => DunderNameMapping.ResolveCSharpName(funcDef.Name)
-            ?? NameCasing.ResolveMethod(funcDef.Name, funcDef.IsNameBacktickEscaped);
+            ?? NameCasing.ResolveMethod(funcDef.Name, false);
 
     private void ProcessFunctionDef(FunctionDef funcDef)
     {
