@@ -166,7 +166,7 @@ internal static class DataclassSynthesis
                 });
             }
 
-            var initSymbol = SynthesizedMethod(DunderNames.Init, SemanticType.Void, initParams, isOverride: false);
+            var initSymbol = SynthesizedMethod(DunderNames.Init, SemanticType.Void, initParams);
 
             classSymbol.Constructors.Add(initSymbol);
             classSymbol.ProtocolMethods[DunderNames.Init] = new List<FunctionSymbol> { initSymbol };
