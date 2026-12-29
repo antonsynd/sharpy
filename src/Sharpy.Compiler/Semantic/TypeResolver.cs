@@ -199,7 +199,6 @@ internal class TypeResolver
     /// </summary>
     private SemanticType? ResolveAliasBody(TypeAliasSymbol alias)
         => alias.TypeAnnotation != null ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
-            : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType)
             : null;
 
     /// <param name="position">
