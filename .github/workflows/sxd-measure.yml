@@ -1,0 +1,56 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+        - { key: "AA", trees: "base=b762794e2f428e6e3af519be0685548197bde884 again=b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "A1..C7", trees: "base=b762794e2f428e6e3af519be0685548197bde884 A1=d2c661eb62b160af4e48da50e078e1de21faa1a8 A4=cf00273b956efe3764156065649df9992a68820c A6=47e48b4b7c2338ad4095f1a53ea7769791a40ddf A2=933133f05939475a6722c2d0984c112c767ac1c0 A3=182f9a4a290d3a2416342dbce8366d1c0e2f16b5 A5=22a5bbef5acd4b194f04f512a0f5709f5c2ab9dc A7=cad5d1f09a13d05d9bc53f9c7af0268d9ad2ad96 C1=644d0ec4d92b0f91a356e3030e4bb84c70f0c2dc C2=fd6fabee37d4b92d231a501a8c524743d1c1aa03 C3=334230dba01eceed5b4bf389e439a3f74be592bd I1=930577cb2c550b417d049efcc956114601cf219f C5=07ee29a8e5018d327b524aa5f51d2de93737c955 Z1.3=34ee7f25e939c5a147b94d37b96bef2e15365d18 C6=f710c49d94a1b53551765edddae541cf02a8eee8 C7=9b026239e77dec50dee257def89928f749c422e9" }
+        - { key: "C8..B2", trees: "base=b762794e2f428e6e3af519be0685548197bde884 C7=9b026239e77dec50dee257def89928f749c422e9 C8=1ce027c1bc6e0b3852e7e53ea3ebc4e87c8810b0 C9=1e275d08149af605013bf83932cd8bce4ad573b6 C11=1faa396d43ce8a17f8b5bc20082d511b398cc9bd C12=70c11adc8bc7c7a7ae83925846471313a23f047d X12=7a2eb153fdc92ee15a00d982ee450e256e2305fb I2=2c2f7d369e4a30f1f0b38e891cffa80e117c6dea I3=b879586108410f25553c3af8bb96cc83f43c5009 B5=af3f9e06e80bceffa400519bb3b39c83f535c30e B6=6fc5927d95fe31a0de3655f55e30f418ae8e98a5 B8=1067cd14a6bffb16020293a4d7ba1466016e45e6 B9=e308cf9f6dbca3e058629f656b82fff8a767d570 B11=11cb0649281eda82d4a36ad824ab3507f61c5075 B12=b8e5b68313b3b76011127d88e4c661e9ffb101c6 B10=849c53c65a1d385b38a77bb8f7e69a692410724b B2=fba2194e2c28e3097042a2e9542aee7f38160861" }
+        - { key: "B13..D1", trees: "base=b762794e2f428e6e3af519be0685548197bde884 B2=fba2194e2c28e3097042a2e9542aee7f38160861 B13=41f46123eaad9edf86216d5ba704b053d665b964 B15=63061a66c05e91f61d31ba3e82a9a6599f2f5b98 B16=64cb58a761f8cd744da61d3494dbe400de27b443 Z1.6=40e978d28ecb61f06d337ea1fba00dd844e15ac1 B3=335b1d9d049d033d31f709356b320ae46be8dae9 E3=57fbbe7e99817be4065fc74be5f924fc78b03525 E4=d31bc42c432c51a1172db036037f103462e5d008 E5=3b8dcea5b91032d99385719b8c4b217ce5ab6ed1 E6=87aa4c09a68199c16fdd899aa181ca52c91a0a19 E7=1a2f4ed36252f5bc499392e1e650173f6dac01ed E9=3aabcf92939385d88c2fdbb7100d7efce8b06625 E12=9f8bc791be63ccdc4ed411568b886efcd0bb97db E13=3f3f6887510b30631f9627a34299aa85ae37b522 B4=6c993da46de3ca8bf369788c8f304b39ad1e2ef4 D1=55055d933234bb58443404a78abdd24dc891202a" }
+        - { key: "D2..D16", trees: "base=b762794e2f428e6e3af519be0685548197bde884 D1=55055d933234bb58443404a78abdd24dc891202a D2=3e1b2f1b5ea6225eeca3da6182f2d3f65e7f045e D4=e1eadaa5ad5d96cb36205385660e7ea447ea46a4 D5=4ebdfa32347cce82224bb1690419e8f5665491d1 D6=f9cdf530311ec1d8ee66afc12f64cf4261e57b04 D8=dd739190e7ec4f43c1f36efd55c9a168f9d6edf4 D9=be2fb579d85443bc9603090cbbf41134bb25dc4e D13=abf7a5d52ba2ab21ad13ceb5168246fa142a2cc2 D14=a56b5e879875606a5a88cd66e3ce0703b761f92f Z2=f5e876c06a0db0e19ed7480c7fc519f1d9bc21da E1=83a0b49ad16a6b179ba0b841494f9c0ffe50e479 E2=1fc6b8489770004c8d768b60b8d1bc1dd7ab66c5 X2=83a506f90f69f745f0154c9368b28a2102bff125 X3=ea7c06cc6f1a2c856d6f026786e70c110498f0d0 X4=69092f9e02171ef59cafd7925da2a36137fb7d7c D16=4f12b0713b48b31d8b497f63b43042f2353e3c02" }
+        - { key: "X6..H8", trees: "base=b762794e2f428e6e3af519be0685548197bde884 D16=4f12b0713b48b31d8b497f63b43042f2353e3c02 X6=ff0a94841d4f4d94df76f96dbc83bc9451f3af4a D15=ab0c8e68001296e61a5f89027f3763862fd195b1 X8=eb640db81b03b59b09a469d858cfa9deaf2153b1 D12=5e814c8c58998fe50e16067969d3ec41e6c2db0a G14=4edf5ac978a146d5c894f1a6d673f15c11e83e72 H1=b92201b9540ce740acc2c2a9180d366b1fea9708 B14=a46dba0fb468aa7f6f7f20a82831615f4de619a8 F14a=fabacd008dd6cd5aead2b39f425d37a9e2ebd321 H5=40416eb221d5f69efe4ac1fb44399997b490b735 H2=76ab2edf64581c15b954436f4d580dc9499e660f H3=9deedddbf65a114a9629a5d0caa1e9ebd65a5c47 H4=dacf047468909e5dd770d69844d6fbaf42d9bac8 H6=bef1e9ccbfc6dd3859e63b18186585feca8c7906 H7=53ff6dd5f758dca9e8dc71d1504000af702d0510 H8=1568625cdf448328c0b3267c90fbd32e4dc9d902" }
+        - { key: "H9..F4", trees: "base=b762794e2f428e6e3af519be0685548197bde884 H8=1568625cdf448328c0b3267c90fbd32e4dc9d902 H9=fb80a0df52682d9d3fe7de6bf3e38febfea5a8b3 H10=51da66e567286fe90f3bfe719385ad2bfab4cf76 H12=8681f5da04f9d5e52860e06aa855a4d684d408ba H13=4aab9aa381aeb4abc44ac5aa1a68b98dcd8cd183 H14=76c844fd989e79d74d67f6f06b3f3f53960fdf26 H15=c92810cf8552697a7b24ec0fd2f4974fd1e186d9 F9=4f59de45691ada34804081a0b1e34c774763ba72 F15=3fd45ce2e570df22b1bc796903204e391b446f80 F7=ec652b1534895c88c0d52cbd8f8bb7ad366684c5 F8=674a9e625625dbb04adf91a48f2e9ecc0d36504d F2=7fc9dc0e0bd33cada894cbbc53850d8320eee8a5 D17=8587e181d349728ba26800782381f5a190da0e8a F3=a889d9b4caa7b74afe832186fdb268dd55daddfa F1=54fd983385efc1f90115ca42004d3975b8376faf F4=7d141bea328baecafad09c2f1dcafc74aa471a70" }
+        - { key: "F10..G8", trees: "base=b762794e2f428e6e3af519be0685548197bde884 F4=7d141bea328baecafad09c2f1dcafc74aa471a70 F10=994f23d2466ff4caa80217ffa067b4bd0d89a77c F11=dca4fa114255e9500ca4a50863ad735d6ab57969 F12=07cc68d0bb900258240c95a7263b9e6e4667818e F5=5f95b1141569a538928a1d1fd72815aee19bc1b7 F6=f9860b452802fffeaeea3573484bd1732cfccb02 F13a=04d1e7fbbab05d32956c9efc06cc76812eee2b61 F13b=ccf6c602f58a12318c453282cbc0f087c66808a7 F16=634bc1883a0ce372fb0cac42bed96cb53a400e62 F18=b3e51d5bcc0ce1bb389f60e315e8ffe0a27e9426 G1=ba2827b3aae0220b187a2de6a28254df0ec75858 G2=da563490784a5546fdea5cf6a9c4c4706df92bbf G5=89ef4b39e99b78a987a99c561263a2c93fb1f8f1 G6=608592fc0c6a05c789302cd70e5334ff0d5133af G7=5bc7c004dda5a4d4407f80c241b39d3d2fe034ea G8=eef3e45f2fa7ee9ee4533828e5554a88ae8d589e" }
+        - { key: "G10..C7f", trees: "base=b762794e2f428e6e3af519be0685548197bde884 G8=eef3e45f2fa7ee9ee4533828e5554a88ae8d589e G10=1aa3e08fb06b0e230a087585c405d5230c6b3a3b G11=22da0b014e0637866c7e89f8cc65a19eed030eb4 G12=a4f95f202f1b067c20ae75ec59b2f9ef3227f956 G13=e4ab460527f86c637c5a603d2ce3fe2656ab16ce G15=67a851f1911a193e0db6f1c8682592499e428ce4 G17=a4c4841db929ad738db8d2d5ec1d812864326005 C10=c29fcdd6a29d7bb1822784e2443c3e1d6ed4e147 R1=4fb440366a4f5700a17b8e09b29a7f664b868d2f K=fd51e90553cae7bd54e1ecb5b737f3f05259142c K91=1f6198f34716b073e8042cfe8c9f80bbc98a73a2 C7f=a896a06504085b9c1fd904d07bc67891b070bb8c" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "b762794e2f428e6e3af519be0685548197bde884", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Depth
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py depth $KEYS -j 4 --work w --configs Release --k 300 --shapes '^(chain|block|decl|prompt)/|^(try|while|if|match|class|try\+while\+if)@'
+    - name: Allocation Release
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py alloc $KEYS -j 4 --work w --configs Release --fixtures base --take 0/1 --occ
