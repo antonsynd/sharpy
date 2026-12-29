@@ -1,7 +1,0 @@
-def main():
-    x: float = 3.14
-    y: int = x as! int
-    print(y)
-    z: int = 7
-    w: float = z as! float
-    print(w)
