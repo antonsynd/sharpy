@@ -229,7 +229,7 @@ internal partial class ImportResolver
         _moduleRegistry = moduleRegistry;
         _moduleResolver = new ModuleResolver(logger);
         if (semanticBinding != null)
-            _semanticBinding = semanticBinding;
+            _semanticBinding = new SemanticBinding();
         _dependencyRecorder = dependencyRecorder;
     }
 
