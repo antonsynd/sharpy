@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Collections.Frozen;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Parser.Ast;
@@ -955,18 +954,6 @@ internal class CodeGenInfoComputer
             or Validation.EmittableConstantKind.Comprehension;
     }
 
-    /// <summary>
-    /// The six comparison dunders whose C# operator carries a parameter-shape decision. Immutable
-    /// (<see cref="FrozenSet{T}"/>, the <c>KnownPythonCollectionVerbs</c> precedent) because a
-    /// mutable static in the compiler assembly is per-process state a warm build can carry across
-    /// compilations — <c>StaticStateConformanceTests</c> enumerates every static field and a
-    /// <c>HashSet</c> here is a listed failure, never an allowlist entry (#1719).
-    /// </summary>
-    private static readonly FrozenSet<string> ComparisonDunders = new HashSet<string>(StringComparer.Ordinal)
-    {
-        DunderNames.Eq, DunderNames.Ne, DunderNames.Lt, DunderNames.Le, DunderNames.Gt, DunderNames.Ge
-    }.ToFrozenSet(StringComparer.Ordinal);
-
     private void ProcessMethodDef(TypeSymbol typeSymbol, FunctionDef funcDef)
     {
         var methodSymbol = typeSymbol.Methods.FirstOrDefault(m => m.Name == funcDef.Name);
@@ -986,7 +973,7 @@ internal class CodeGenInfoComputer
 
     private static EqualityParameterShape? ComputeOperatorParameterShape(FunctionSymbol method)
     {
-        if (!ComparisonDunders.Contains(method.Name))
+        if (!Registry.OperatorRegistry.IsComparisonOperator(method.Name))
             return null;
 
         var otherParam = method.Parameters
