@@ -1,3 +1,0 @@
-Cannot assign type 'str' to variable of type 'float @10:9
-Cannot assign type 'str' to variable of type 'bool' @14:9
-Cannot assign type 'str' to variable of type 'int32' @5:5
