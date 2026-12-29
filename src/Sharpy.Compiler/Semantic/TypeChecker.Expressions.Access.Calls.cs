@@ -2746,9 +2746,7 @@ internal partial class TypeChecker
                 // (at least partial) bindings, so re-enter overload selection with the concrete
                 // expected type. Any additional bindings (e.g. U = bytes from a selected
                 // bytes(str) -> bytes overload) are folded back into the inferred types.
-                var inferredBindings = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-                for (int tpi = 0; tpi < funcSymbol.TypeParameters.Count && tpi < inferenceResult.InferredTypes.Count; tpi++)
-                    inferredBindings[funcSymbol.TypeParameters[tpi].Name] = inferenceResult.InferredTypes[tpi];
+                var inferredBindings = TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferenceResult.InferredTypes);
                 var additionalBindings = ResolvePendingOverloadSelections(inferredBindings, argTypes: null);
                 if (additionalBindings != null)
                 {
@@ -3771,13 +3769,9 @@ internal partial class TypeChecker
         if (typeParams.Count == 0 || typeParams.Count != typeArgs.Count)
             return UnwrittenTypeParameterBinding(typeSymbol);
 
-        var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < typeParams.Count; i++)
-            substitution[typeParams[i].Name] = typeArgs[i];
-
         var origin = $"{typeSymbol.Name}[{string.Join(", ", typeArgs.Select(a => a.GetDisplayName()))}]";
         return new TypeParameterBinding(
-            substitution,
+            TypeSubstitution.MapOf(typeParams, typeArgs),
             new HashSet<string>(typeParams.Select(tp => tp.Name), StringComparer.Ordinal),
             origin);
     }
@@ -3808,12 +3802,8 @@ internal partial class TypeChecker
     private static TypeParameterBinding InferredTypeParameterBinding(
         FunctionSymbol funcSymbol, IReadOnlyList<SemanticType> inferredTypes)
     {
-        var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < funcSymbol.TypeParameters.Count && i < inferredTypes.Count; i++)
-            substitution[funcSymbol.TypeParameters[i].Name] = inferredTypes[i];
-
         return new TypeParameterBinding(
-            substitution,
+            TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferredTypes),
             new HashSet<string>(funcSymbol.TypeParameters.Select(tp => tp.Name), StringComparer.Ordinal),
             Origin: null);
     }
@@ -4209,15 +4199,9 @@ internal partial class TypeChecker
 
         private static Dictionary<string, SemanticType>? WrittenBinding(
             IReadOnlyList<TypeParameterDef>? typeParameters, IReadOnlyList<SemanticType> typeArguments)
-        {
-            if (typeParameters == null || typeParameters.Count == 0 || typeParameters.Count != typeArguments.Count)
-                return null;
-
-            var binding = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < typeParameters.Count; i++)
-                binding[typeParameters[i].Name] = typeArguments[i];
-            return binding;
-        }
+            => typeParameters is { Count: > 0 } && typeParameters.Count == typeArguments.Count
+                ? TypeSubstitution.MapOf(typeParameters, typeArguments)
+                : null;
 
         /// <summary>The closed formal at a positional index, or null when the source has none there.</summary>
         public SemanticType? Positional(int argIdx)
