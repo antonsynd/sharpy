@@ -2619,7 +2619,7 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_enumMemberAccessLowerings, other._enumMemberAccessLowerings, other);
         MergeTable(_checkedAttributeArguments, other._checkedAttributeArguments, other);
         MergeTable(_moduleLayouts, other._moduleLayouts, other);
-        MergeTable(_fromImportBoundNames, other._fromImportBoundNames, other, SequenceValueComparer<FromImportBoundName>.Instance);
+        MergeTable(_fromImportBoundNames, other._fromImportBoundNames, other);
         MergeTable(_patternUnionCases, other._patternUnionCases, other);
         MergeTable(_unionCaseConstructions, other._unionCaseConstructions, other);
         MergeTable(_patternMemberAccessResolutions, other._patternMemberAccessResolutions, other);
