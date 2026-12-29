@@ -150,7 +150,7 @@ internal sealed class FunctionBlockBindings
 
     private void AddTarget(Expression target, string blockKind)
     {
-        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+        if (target is not StarExpression && InitializerCycleValidator.StoreTargetParts(target) is { } parts)
         {
             foreach (var part in parts)
                 AddTarget(part, blockKind);
