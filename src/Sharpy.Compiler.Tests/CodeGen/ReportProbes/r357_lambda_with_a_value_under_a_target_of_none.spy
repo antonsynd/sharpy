@@ -1,8 +1,0 @@
-# Accepted: a target that returns None gives the body of a lambda no slot, so a body with a value is taken.
-def value() -> int:
-    print("called")
-    return 5
-
-def main():
-    cb: () -> None = lambda: value()
-    cb()

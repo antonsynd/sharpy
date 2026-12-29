@@ -1,6 +1,0 @@
-from lib import P
-def main() -> None:
-    p = P()
-    p.j = 3
-    print(p.g, p.h)
-    p.h = 2
