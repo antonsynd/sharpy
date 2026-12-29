@@ -523,24 +523,18 @@ internal partial class NameResolver
         if (baseAnnot.IsNameBacktickEscaped)
             return null;
 
-        // Dotted base name: try the module-qualified path first, then the nested-type path
+        // Dotted base name: a module's export, or a nested type of an outer class
         // (e.g., `class Dog(Animal.Speakable)` where Animal is a class, not a module).
-        var moduleResult = LookupModuleQualifiedType(baseAnnot.Name);
-        if (moduleResult != null)
-            return moduleResult;
+        if (!baseAnnot.Name.Contains('.', StringComparison.Ordinal))
+            return null;
 
-        if (baseAnnot.Name.Contains('.', StringComparison.Ordinal))
+        var parts = baseAnnot.Name.Split('.');
+        return _symbolTable.Lookup(parts[0]) switch
         {
-            var parts = baseAnnot.Name.Split('.');
-            if (_symbolTable.Lookup(parts[0]) is TypeSymbol outerType)
-            {
-                var nested = ModuleSymbolExtensions.WalkNestedTypes(outerType, parts, startIndex: 1);
-                if (nested != null)
-                    return nested;
-            }
-        }
-
-        return null;
+            ModuleSymbol module => module.ResolveQualifiedType(parts, startIndex: 1),
+            TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 1),
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -749,18 +743,5 @@ internal partial class NameResolver
             return typeof(SharpyRT::Sharpy.Generators.SourceGenerator).IsAssignableFrom(symbol.ClrType);
 
         return symbol.Name == "SourceGenerator" && symbol.IsSourceGenerator;
-    }
-
-    private TypeSymbol? LookupModuleQualifiedType(string dottedName)
-    {
-        if (!dottedName.Contains('.', StringComparison.Ordinal))
-            return null;
-
-        var parts = dottedName.Split('.');
-
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedType(parts, startIndex: 1);
     }
 }
