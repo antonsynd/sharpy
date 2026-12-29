@@ -333,7 +333,6 @@ internal partial class NameResolver
             AccessLevel = AccessLevel.Public,
             Parameters = parameters,
             ReturnType = returnType,
-            IsAbstract = true,
             DeclaringFilePath = filePath,
             DeclarationSpan = def.Span,
             DeclarationLine = def.LineStart,
