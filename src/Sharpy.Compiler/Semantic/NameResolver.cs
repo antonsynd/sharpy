@@ -240,7 +240,7 @@ internal partial class NameResolver
             var current = queue.Dequeue();
             if (!visited.Add(current.Name))
             {
-                if (current.Name == startSymbol.Name)
+                if (ReferenceEquals(current, startSymbol))
                 {
                     AddError(startSymbol.TypeKind == TypeKind.Interface
                             ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
