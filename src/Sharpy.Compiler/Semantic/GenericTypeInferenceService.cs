@@ -570,7 +570,7 @@ internal class GenericTypeInferenceService
     /// Check if two types are compatible for unification purposes.
     /// </summary>
     private static bool TypesAreCompatible(SemanticType a, SemanticType b)
-        => a.Equals(b) || a.IsAssignableTo(b) || b.IsAssignableTo(a);
+        => a.Equals(b) || b.IsAssignableTo(a);
 
     /// <summary>
     /// Checks the WRITTEN type arguments of an explicit generic reference — <c>describe[Circle](c)</c> —
