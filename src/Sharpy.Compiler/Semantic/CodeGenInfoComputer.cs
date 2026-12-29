@@ -1385,7 +1385,7 @@ internal class CodeGenInfoComputer
                 $"System.IFormattable member '{DunderNames.Format}' synthesizes " +
                 "(ToString(string? format, IFormatProvider? formatProvider)). Keep one spelling of the " +
                 "format protocol: remove the member, or remove __format__.",
-                DiagnosticCodes.CodeGen.MemberNameCollision, position);
+                DiagnosticCodes.CodeGen.MemberNameCollision, null);
         }
     }
 
