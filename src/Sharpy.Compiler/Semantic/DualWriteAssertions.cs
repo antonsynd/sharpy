@@ -188,7 +188,7 @@ internal static class DualWriteAssertions
         // Reverse: SemanticBinding → Symbol (catches materialization failures)
         if (bindingType != SemanticType.Unknown && symbol.Type == SemanticType.Unknown)
         {
-            var subject = owner == null ? $"'{symbol.Name}'" : $"field '{owner.Name}.{symbol.Name}'";
+            var subject = owner == null ? $"'{symbol.Name}'" : $"'{owner.Name}.{symbol.Name}'";
             throw new InvalidOperationException(
                 $"SemanticBinding has Type '{bindingType.GetDisplayName()}' for {subject} but Symbol.Type is Unknown (materialization missed). " +
                 "This is a compiler bug - please report it.");
