@@ -831,25 +831,10 @@ internal class ClrTypeBridge
 
         try
         {
-            var allInterfaces = clrType.GetInterfaces()
-                .Where(IsPublicInterface)
-                .ToList();
-
-            // When both generic and non-generic forms share a stripped name (IEnumerable vs
-            // IEnumerable<T>), keep only the generic form — the non-generic form carries no
-            // additional information and would create an ambiguous duplicate reference.
-            var genericNames = new HashSet<string>(
-                allInterfaces
-                    .Where(i => i.IsGenericType)
-                    .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
-
-            foreach (var iface in allInterfaces)
+            foreach (var iface in PublicInterfacesOf(clrType))
             {
                 if (!iface.IsGenericType)
                 {
-                    if (genericNames.Contains(iface.Name))
-                        continue;
-
                     result.Add(new InterfaceReference
                     {
                         Definition = GetOrCreateClrDefinitionSymbol(iface)
@@ -929,10 +914,26 @@ internal class ClrTypeBridge
     /// <summary>
     /// Returns true when the interface (or its generic definition) is publicly visible.
     /// </summary>
-    internal static bool IsPublicInterface(Type iface)
+    private static bool IsPublicInterface(Type iface)
     {
         var def = iface.IsGenericType ? iface.GetGenericTypeDefinition() : iface;
         return def.IsVisible;
+    }
+
+    /// <summary>
+    /// The public interfaces of a CLR type. When both generic and non-generic forms share a stripped
+    /// name (IEnumerable vs IEnumerable&lt;T&gt;), only the generic form — the non-generic form
+    /// carries no additional information and would create an ambiguous duplicate reference.
+    /// </summary>
+    internal static List<Type> PublicInterfacesOf(Type clrType)
+    {
+        var interfaces = clrType.GetInterfaces().Where(IsPublicInterface).ToList();
+        var genericNames = new HashSet<string>(
+            interfaces
+                .Where(i => i.IsGenericType)
+                .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
+        interfaces.RemoveAll(i => !i.IsGenericType && genericNames.Contains(i.Name));
+        return interfaces;
     }
 
     /// <summary>
