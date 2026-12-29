@@ -375,12 +375,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving constant declaration: {constDecl.Name}");
 
-        if (_symbolTable.Lookup(constDecl.Name, searchParents: false) != null)
-        {
-            AddError($"Constant '{constDecl.Name}' is already defined",
-                constDecl.LineStart, constDecl.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: constDecl.Span);
+        if (RefuseRedefinition("Constant", constDecl.Name, constDecl))
             return;
-        }
 
         var varSymbol = new VariableSymbol
         {
@@ -558,13 +554,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving type alias declaration: {typeAlias.Name}");
 
-        // Check for redefinition
-        if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) != null)
-        {
-            AddError($"Type alias '{typeAlias.Name}' is already defined",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: typeAlias.Span);
+        if (RefuseRedefinition("Type alias", typeAlias.Name, typeAlias))
             return;
-        }
 
         // Validate that exactly one of Type or FunctionType is set
         if (typeAlias.Type == null && typeAlias.FunctionType == null)

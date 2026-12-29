@@ -127,17 +127,23 @@ internal partial class NameResolver
         }
     }
 
+    /// <summary>Refuses a declaration whose name this scope already holds (SPY0204). Returns whether it did.</summary>
+    private bool RefuseRedefinition(string kind, string name, Statement declaration)
+    {
+        if (_symbolTable.Lookup(name, searchParents: false) == null)
+            return false;
+
+        AddError($"{kind} '{name}' is already defined",
+            declaration.LineStart, declaration.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: declaration.Span);
+        return true;
+    }
+
     private void ResolveClassDeclaration(ClassDef classDef)
     {
         _logger.LogDebug($"Resolving class declaration: {classDef.Name}");
 
-        // Check for redefinition
-        if (_symbolTable.Lookup(classDef.Name, searchParents: false) != null)
-        {
-            AddError($"Class '{classDef.Name}' is already defined",
-                classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: classDef.Span);
+        if (RefuseRedefinition("Class", classDef.Name, classDef))
             return;
-        }
 
         // Check for @abstract decorator. Through the authority so `@[abstract]` — a CLR attribute
         // pass-through, not the decorator — cannot make the class symbol abstract (#1373).
@@ -190,12 +196,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving struct declaration: {structDef.Name}");
 
-        if (_symbolTable.Lookup(structDef.Name, searchParents: false) != null)
-        {
-            AddError($"Struct '{structDef.Name}' is already defined",
-                structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: structDef.Span);
+        if (RefuseRedefinition("Struct", structDef.Name, structDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -237,12 +239,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving interface declaration: {interfaceDef.Name}");
 
-        if (_symbolTable.Lookup(interfaceDef.Name, searchParents: false) != null)
-        {
-            AddError($"Interface '{interfaceDef.Name}' is already defined",
-                interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: interfaceDef.Span);
+        if (RefuseRedefinition("Interface", interfaceDef.Name, interfaceDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -287,12 +285,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving delegate declaration: {delegateDef.Name}");
 
-        if (_symbolTable.Lookup(delegateDef.Name, searchParents: false) != null)
-        {
-            AddError($"Delegate '{delegateDef.Name}' is already defined",
-                delegateDef.LineStart, delegateDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: delegateDef.Span);
+        if (RefuseRedefinition("Delegate", delegateDef.Name, delegateDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -349,12 +343,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving enum declaration: {enumDef.Name}");
 
-        if (_symbolTable.Lookup(enumDef.Name, searchParents: false) != null)
-        {
-            AddError($"Enum '{enumDef.Name}' is already defined",
-                enumDef.LineStart, enumDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: enumDef.Span);
+        if (RefuseRedefinition("Enum", enumDef.Name, enumDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -405,12 +395,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving union declaration: {unionDef.Name}");
 
-        if (_symbolTable.Lookup(unionDef.Name, searchParents: false) != null)
-        {
-            AddError($"Union '{unionDef.Name}' is already defined",
-                unionDef.LineStart, unionDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: unionDef.Span);
+        if (RefuseRedefinition("Union", unionDef.Name, unionDef))
             return;
-        }
 
         var unionSymbol = new TypeSymbol
         {
