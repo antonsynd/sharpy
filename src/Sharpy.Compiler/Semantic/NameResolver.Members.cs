@@ -63,7 +63,7 @@ internal partial class NameResolver
             return;
 
         // The name is free, or a builtin holds it (no source location): user code can shadow builtins, as in Python.
-        if (existingSymbol?.DeclarationLine == null)
+        if (existingSymbol == null)
         {
             _symbolTable.Define(funcSymbol);
             return;
