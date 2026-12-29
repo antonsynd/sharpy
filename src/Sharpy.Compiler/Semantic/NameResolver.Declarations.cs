@@ -230,7 +230,6 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"struct:{structDef.Name}");
 
-        DefineTypeParameters(structDef.TypeParameters, typeSymbol);
 
         // See ResolveClassDeclaration — the one member dispatcher.
         foreach (var statement in structDef.Body)
