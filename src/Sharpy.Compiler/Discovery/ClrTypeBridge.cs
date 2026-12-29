@@ -932,6 +932,7 @@ internal class ClrTypeBridge
             interfaces
                 .Where(i => i.IsGenericType)
                 .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
+        genericNames.Clear();
         interfaces.RemoveAll(i => !i.IsGenericType && genericNames.Contains(i.Name));
         return interfaces;
     }
