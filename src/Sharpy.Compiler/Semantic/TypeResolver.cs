@@ -1130,7 +1130,7 @@ internal class TypeResolver
             // The previous value is restored rather than cleared, so an expansion nested inside
             // another suppressed resolution does not re-enable the cache for its remainder.
             SemanticType? expanded;
-            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
+            using (ScopedValue.Push(ref _suppressAnnotationCache, _suppressAnnotationCache))
                 expanded = ResolveAliasBody(aliasSymbol);
             if (expanded == null)
                 return SemanticType.Unknown;
