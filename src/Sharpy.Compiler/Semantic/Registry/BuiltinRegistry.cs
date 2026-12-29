@@ -462,7 +462,7 @@ internal class BuiltinRegistry
         {
             Name = sharpyName,
             Kind = SymbolKind.Type,
-            TypeKind = ClrTypeBridge.KindOf(clrType),
+            TypeKind = TypeKind.Class,
             ClrType = clrType,
             TypeParameters = typeParams,
             AccessLevel = AccessLevel.Public,
