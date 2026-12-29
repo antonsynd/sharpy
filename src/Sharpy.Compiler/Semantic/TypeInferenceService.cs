@@ -1011,7 +1011,7 @@ internal class TypeInferenceService
     /// </summary>
     private static SemanticType? OperandAgainstNone(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual) || (left is VoidType) == (right is VoidType))
+        if ((left is VoidType) == (right is VoidType))
             return null;
 
         return left is VoidType ? right : left;
