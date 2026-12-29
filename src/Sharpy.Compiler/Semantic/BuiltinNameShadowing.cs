@@ -60,11 +60,6 @@ internal static class BuiltinNameShadowing
     /// enter the type namespace: class, struct, interface, enum, union, delegate.
     /// </summary>
     public static BuiltinShadowVerdict Classify(
-        SymbolTable symbolTable, string name, bool isNameBacktickEscaped, bool isTypeDeclaration) =>
-        Classify(symbolTable.BuiltinRegistry, name, isNameBacktickEscaped, isTypeDeclaration);
-
-    /// <inheritdoc cref="Classify(SymbolTable, string, bool, bool)"/>
-    public static BuiltinShadowVerdict Classify(
         Registry.BuiltinRegistry registry, string name, bool isNameBacktickEscaped,
         bool isTypeDeclaration)
     {
@@ -74,7 +69,7 @@ internal static class BuiltinNameShadowing
         if (isTypeDeclaration && registry.IsReservedBuiltinTypeName(name))
             return BuiltinShadowVerdict.Refused;
 
-        if (registry.IsTaggedUnionConstructor(name) || name == "None")
+        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
             return BuiltinShadowVerdict.Refused;
 
         return registry.IsReservedBuiltinName(name)
@@ -94,7 +89,7 @@ internal static class BuiltinNameShadowing
     /// </remarks>
     public static string RefusalMessage(string name)
     {
-        if (name is "Some" or "None" or "Ok" or "Err")
+        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
             return $"'{name}' is a builtin tagged-union constructor; rebinding this name would "
                 + $"shadow the builtin form. Use the bare form (e.g. '{name}(value)') instead. "
                 + $"To use this spelling for a user declaration, write it backtick-escaped: `{name}`";
@@ -112,7 +107,7 @@ internal static class BuiltinNameShadowing
     /// </summary>
     public static string ImportRefusalMessage(string name)
     {
-        if (name is "Some" or "None" or "Ok" or "Err")
+        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
             return $"'{name}' is a builtin tagged-union constructor; binding it to an import would shadow "
                 + $"the builtin form in this file. Import under another name, or write the alias "
                 + $"backtick-escaped: `{name}`";
@@ -142,16 +137,6 @@ internal static class BuiltinNameShadowing
         + $"'builtins.{name}' (add 'import builtins'), or import under another name to keep both.";
 
     /// <summary>
-    /// True when binding <paramref name="name"/> would displace a builtin, in either namespace.
-    /// The declaration-site classifier above answers a richer question (refuse vs warn vs allow);
-    /// this is the plain "does this name belong to a builtin" predicate that the import path needs,
-    /// stated here so both paths read the same registry rather than each keying off its own idea of
-    /// what a builtin is.
-    /// </summary>
-    public static bool ShadowsBuiltin(Registry.BuiltinRegistry registry, string name) =>
-        registry.IsReservedBuiltinName(name);
-
-    /// <summary>
     /// The registry's own binding for a name imported out of the synthetic <c>builtins</c> module —
     /// the symbol a bare spelling of that name binds, plus its overload set — or null when
     /// <paramref name="moduleInfo"/> is not that module or the name is not registered.
@@ -168,7 +153,7 @@ internal static class BuiltinNameShadowing
     /// to a program whose only sin was naming the builtin it wanted (#1322).</para>
     /// <para>Gated on module IDENTITY (a .NET module whose canonical name is <c>builtins</c>) — the
     /// same test the qualified-call path uses — so a user's own <c>builtins.spy</c> keeps ordinary
-    /// import semantics. Stated here, next to <see cref="ShadowsBuiltin"/>, because the two
+    /// import semantics. Stated here because the two
     /// from-import loops (single-file in <c>ImportResolver</c>, multi-file in
     /// <c>ProjectCompiler</c>) both have to apply it: binding is one of the parallel-site classes
     /// where covering one loop covers exactly the case that cannot arise (#1145).</para>

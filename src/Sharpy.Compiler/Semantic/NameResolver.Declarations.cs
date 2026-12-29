@@ -97,14 +97,19 @@ internal partial class NameResolver
         if (name is null)
             return;
 
-        if (BuiltinNameShadowing.Classify(_symbolTable, name, escaped, isTypeDeclaration: true)
+        RefuseReservedTypeName(name, escaped, line, column);
+    }
+
+    /// <summary>
+    /// Refuses a name that enters the type namespace and is reserved there (SPY0212). No span on purpose: a span
+    /// wins over line/column at every consumer, and the statement span would put the caret on <c>class</c> when the
+    /// offending token is the name after it.
+    /// </summary>
+    private void RefuseReservedTypeName(string name, bool escaped, int line, int column)
+    {
+        if (BuiltinNameShadowing.Classify(_symbolTable.BuiltinRegistry, name, escaped, isTypeDeclaration: true)
             == BuiltinShadowVerdict.Refused)
-        {
-            // No span on purpose: a span wins over line/column at every consumer, and the statement
-            // span would put the caret on `class` when the offending token is the name after it.
-            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column,
-                code: BuiltinNameShadowing.RefusalCode);
-        }
+            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column, code: BuiltinNameShadowing.RefusalCode);
     }
 
     /// <summary>Defines a type's own type parameters in its scope, so its member types and signatures resolve them.</summary>
@@ -426,14 +431,7 @@ internal partial class NameResolver
             // (Some/None/Ok/Err): the bare form means the builtin, so a user case that shadowed it
             // would make `case Some(v):` mean two things by position. The backtick escape is the
             // sanctioned way to keep the spelling and flows through untouched (#1856, R-S).
-            if (BuiltinNameShadowing.Classify(
-                    _symbolTable, caseDef.Name, caseDef.IsNameBacktickEscaped, isTypeDeclaration: true)
-                == BuiltinShadowVerdict.Refused)
-            {
-                AddError(BuiltinNameShadowing.RefusalMessage(caseDef.Name),
-                    caseDef.NameLineStart, caseDef.NameColumnStart,
-                    code: BuiltinNameShadowing.RefusalCode);
-            }
+            RefuseReservedTypeName(caseDef.Name, caseDef.IsNameBacktickEscaped, caseDef.NameLineStart, caseDef.NameColumnStart);
 
             // Fields resolved during type checking phase
             caseSymbols.Add((caseDef, DeclaredUnionCase(caseDef, unionDef, unionSymbol, _currentFilePath)));
