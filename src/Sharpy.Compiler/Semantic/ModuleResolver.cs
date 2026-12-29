@@ -243,7 +243,7 @@ internal class ModuleResolver
     /// Compute the canonical (fully-qualified) module name from a file path.
     /// For relative imports, computes the package path based on directory structure.
     /// </summary>
-    private string? ComputeCanonicalModuleName(string fullPath)
+    internal static string ComputeCanonicalModuleName(string fullPath)
     {
         // Normalize the path
         fullPath = Path.GetFullPath(fullPath);
