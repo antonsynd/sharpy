@@ -447,10 +447,13 @@ internal class TypeResolver
                 && (annotation.TypeArguments.Length > 0
                     || (annotation.TypeArguments.Length == 0 && !bareGenericFillsFromContext)))
             {
-                if (TryResolveClrArityGroup(importArityGroup, annotation.TypeArguments.Length, annotation, out var arityMember))
+                if (TrySelectArity(importArityGroup, annotation.TypeArguments.Length, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
                 else
+                {
+                    AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     refusedByArityGroup = true;
+                }
             }
 
             if (refusedByArityGroup)
@@ -937,8 +940,11 @@ internal class TypeResolver
         // GenericDefinition carries the right TypeParameters and delegate Invoke signature.
         if (typeSymbol?.ClrArityGroup is { } genericArityGroup)
         {
-            if (!TryResolveClrArityGroup(genericArityGroup, annotation.TypeArguments.Length, annotation, out var genericArityMember))
+            if (!TrySelectArity(genericArityGroup, annotation.TypeArguments.Length, annotation.Name, out var genericArityMember, out var refusal))
+            {
+                AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
+            }
             typeSymbol = genericArityMember;
         }
 
@@ -1177,20 +1183,19 @@ internal class TypeResolver
         };
     }
 
-    private bool TryResolveClrArityGroup(
-        IReadOnlyDictionary<int, TypeSymbol> arityGroup,
-        int requestedArity,
-        TypeAnnotation annotation,
-        out TypeSymbol resolved)
+    /// <summary>
+    /// The member of a CLR name group (<c>Action</c>, <c>Action[T]</c>, …) that takes <paramref name="arity"/>
+    /// arguments; false with the text of the refusal, which the caller reports in its own phase.
+    /// </summary>
+    internal static bool TrySelectArity(
+        IReadOnlyDictionary<int, TypeSymbol> group, int arity, string name, out TypeSymbol member, out string refusal)
     {
-        if (arityGroup.TryGetValue(requestedArity, out resolved!))
+        refusal = string.Empty;
+        if (group.TryGetValue(arity, out member!))
             return true;
 
-        var available = string.Join(", ", arityGroup.Keys.OrderBy(a => a));
-        AddError(
-            $"Type '{annotation.Name}' does not take {requestedArity} type argument(s) (available: {available})",
-            annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
-        resolved = null!;
+        var available = string.Join(", ", group.Keys.OrderBy(a => a));
+        refusal = $"Type '{name}' does not take {arity} type argument(s) (available: {available})";
         return false;
     }
 
