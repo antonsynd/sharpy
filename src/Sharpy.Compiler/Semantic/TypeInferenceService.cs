@@ -1580,7 +1580,7 @@ internal class TypeInferenceService
             && IterableElementDecider.ElementOf(
                 ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Reversed)) is { } reversedElement)
         {
-            return host.Substitute(reversedElement);
+            return reversedElement;
         }
 
         return null;
