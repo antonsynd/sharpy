@@ -443,7 +443,7 @@ internal class TypeResolver
             // is treated as non-generic and the arity-1 member (IComparable<T>) is never selected,
             // causing a false constraint-unsatisfied error.
             var refusedByArityGroup = false;
-            if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
+            if (typeSymbol?.ClrArityGroup is { } importArityGroup)
             {
                 if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
