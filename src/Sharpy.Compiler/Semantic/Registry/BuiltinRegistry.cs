@@ -538,7 +538,7 @@ internal class BuiltinRegistry
         if (typeSymbol.Interfaces.Count > 0)
             return;
 
-        foreach (var iface in ClrTypeBridge.PublicInterfacesOf(clrType))
+        foreach (var iface in clrType.GetInterfaces())
         {
             if (!iface.IsGenericType)
             {
