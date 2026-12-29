@@ -378,6 +378,16 @@ public class TypeUtilsTests
         Assert.True(taskType.IsAssignableTo(SemanticType.Object));
     }
 
+    /// <summary>A builtin type without its CLR type is no number here, whatever its name says; <c>PrimitiveCatalog</c> goes by the name.</summary>
+    [Fact]
+    public void IsNumeric_ABuiltinWithoutItsClrType_IsNotOne()
+    {
+        var bare = new BuiltinType { Name = "int32" };
+
+        Assert.False(TypeUtils.IsNumeric(bare));
+        Assert.True(Sharpy.Compiler.Semantic.Registry.PrimitiveCatalog.IsNumeric(bare));
+    }
+
     private static SemanticType GetBuiltinType(string name)
     {
         return name switch
