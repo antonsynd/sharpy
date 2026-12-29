@@ -720,10 +720,10 @@ internal class CodeGenInfoComputer
         if (!isInterface)
             ComputeSynthesizedInterfaces(typeSymbol, body);
 
-        ProcessTypeMembers(typeSymbol, body);
         // No enclosing-type seed for an interface: CS0542 is a class/struct rule, an interface member
         // may share its interface's name.
         DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: isInterface ? null : csharpName);
+        ProcessTypeMembers(typeSymbol, body);
     }
 
     private void ProcessEnumDef(EnumDef enumDef)
