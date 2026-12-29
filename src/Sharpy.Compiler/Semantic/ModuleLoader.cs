@@ -16,7 +16,7 @@ internal class ModuleLoader
     private readonly ICompilerLogger _logger;
     private readonly DiagnosticBag _diagnostics = new();
     private readonly ConcurrentDictionary<string, bool> _loadedModules = new();
-    private readonly Stack<ImportChainEntry> _importChain = new();
+    private readonly Stack<string> _importChain = new();
     private readonly object _importChainLock = new();
     private readonly ConcurrentDictionary<string, ModuleInfo> _moduleCache = new();
     private CancellationToken _cancellationToken;
@@ -101,12 +101,7 @@ internal class ModuleLoader
         // Push to import chain before loading
         lock (_importChainLock)
         {
-            _importChain.Push(new ImportChainEntry(
-                modulePath,
-                lineStart,
-                columnStart,
-                CurrentModulePath
-            ));
+            _importChain.Push(modulePath);
         }
 
         try
@@ -1137,12 +1132,6 @@ internal class ModuleLoader
     }
 
     /// <summary>
-    /// Convert a type annotation to a semantic type.
-    /// </summary>
-    internal SemanticType ConvertTypeAnnotationToSemanticType(TypeAnnotation? typeAnnotation)
-        => ConvertTypeAnnotationToSemanticType(typeAnnotation, typeParameterNames: null);
-
-    /// <summary>
     /// Convert a type annotation to a semantic type, resolving bare names that match one of
     /// <paramref name="typeParameterNames"/> to a <see cref="TypeParameterType"/> rather than a
     /// <see cref="UserDefinedType"/>. This mirrors <c>TypeResolver</c>'s <c>TypeParameterSymbol</c>
@@ -1152,7 +1141,7 @@ internal class ModuleLoader
     /// <c>UserDefinedType T</c>, not a type parameter — and reports SPY0237 (#1142).
     /// </summary>
     internal SemanticType ConvertTypeAnnotationToSemanticType(
-        TypeAnnotation? typeAnnotation, ISet<string>? typeParameterNames)
+        TypeAnnotation? typeAnnotation, ISet<string>? typeParameterNames = null)
     {
         if (typeAnnotation == null)
             return SemanticType.Unknown;
@@ -1476,8 +1465,7 @@ internal class ModuleLoader
             Module = module,
             ExportedSymbols = new ModuleExports(),
             CanonicalModuleName = canonicalModuleName,
-            IsStub = true,
-            StubSourcePath = CurrentModulePath
+            IsStub = true
         };
 
         foreach (var statement in module.Body)
@@ -1530,7 +1518,7 @@ internal class ModuleLoader
     {
         lock (_importChainLock)
         {
-            return _importChain.Any(e => e.ModulePath == modulePath);
+            return _importChain.Contains(modulePath);
         }
     }
 
@@ -1542,12 +1530,11 @@ internal class ModuleLoader
             chain.AppendLine("Circular import detected:");
 
             var entries = _importChain.Reverse().ToList();
-            var cycleStartIndex = entries.FindIndex(e => e.ModulePath == cycleStartModule);
+            var cycleStartIndex = entries.IndexOf(cycleStartModule);
 
             for (int i = cycleStartIndex; i < entries.Count; i++)
             {
-                var entry = entries[i];
-                chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(entry.ModulePath)}");
+                chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(entries[i])}");
             }
 
             chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(cycleStartModule)} (cycle)");

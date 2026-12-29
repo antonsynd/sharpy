@@ -3,16 +3,6 @@ using Sharpy.Compiler.Parser.Ast;
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
-/// Entry in the import chain for error reporting
-/// </summary>
-internal record ImportChainEntry(
-    string ModulePath,
-    int? LineStart,
-    int? ColumnStart,
-    string? ImportingModule
-);
-
-/// <summary>
 /// Information about a loaded module
 /// </summary>
 /// <remarks>
@@ -31,16 +21,6 @@ internal class ModuleInfo
     /// </summary>
     public ModuleExports ExportedSymbols { get; init; } = new();
 
-    /// <summary>
-    /// Exported types keyed by name — a read-only view of <see cref="ExportedSymbols"/>, kept
-    /// separate from the value-position lookup so an export (e.g. a static field) that shares a
-    /// name with a type does not shadow the type in annotation position. CPython's
-    /// <c>sqlite3.Row</c> is both a type and the <c>row_factory</c> value; Sharpy splits it into
-    /// the <c>Row</c> type and the <c>Row</c> factory field, which collide in the value view (the
-    /// field overwrites the type). <c>ResolveQualifiedType</c> consults this lookup first so both
-    /// uses coexist (#1092).
-    /// </summary>
-    public IReadOnlyDictionary<string, TypeSymbol> ExportedTypes => ExportedSymbols.Types;
     public Dictionary<string, List<FunctionSymbol>> FunctionOverloads { get; init; } = new();
 
     /// <summary>Exports a function, and files it with the overloads of its name.</summary>
@@ -93,10 +73,4 @@ internal class ModuleInfo
     /// — enough for type annotation resolution but not for runtime usage.
     /// </summary>
     public bool IsStub { get; init; } = false;
-
-    /// <summary>
-    /// The file path that triggered the circular import cycle that created this stub.
-    /// Only set when <see cref="IsStub"/> is true.
-    /// </summary>
-    public string? StubSourcePath { get; init; }
 }
