@@ -440,8 +440,9 @@ internal static class NameResolutionRosters
     /// the four checkers' type-parameter binders (4). 65 since the checker defines a type parameter in one place,
     /// <c>DefineTypeParameter</c>: it replaces the binders of the signature pre-pass, CheckFunction, CheckInterface,
     /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
-    /// it replaces the binders of the class, struct, interface, delegate and union declarations (5).</summary>
-    internal const int BinderSiteCensus = 61;
+    /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
+    /// a module function at one site, whether the name is free or a builtin's.</summary>
+    internal const int BinderSiteCensus = 60;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -674,7 +675,6 @@ internal static class NameResolutionRosters
         ("NameResolver.Declarations.cs:ResolveEnumDeclaration(typeSymbol)", BinderImage.Declaring(BindingKind.ModuleEnum)),
         ("NameResolver.Declarations.cs:ResolveUnionDeclaration(unionSymbol)", BinderImage.Declaring(BindingKind.ModuleUnion)),
         ("NameResolver.Members.cs:ResolveFunctionDeclaration(funcSymbol)", BinderImage.Declaring(BindingKind.ModuleDef)),
-        ("NameResolver.Members.cs:ResolveFunctionDeclaration(funcSymbol)#2", BinderImage.Declaring(BindingKind.ModuleDef)),
         ("NameResolver.Members.cs:TryDeclareMember(member)", BinderImage.Declaring(
             BindingKind.StaticField, BindingKind.StaticMethod, BindingKind.InstanceField, BindingKind.InstanceMethod, BindingKind.Constructor)),
         ("NameResolver.Members.cs:ResolveConstantDeclaration(varSymbol)", BinderImage.Declaring(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),

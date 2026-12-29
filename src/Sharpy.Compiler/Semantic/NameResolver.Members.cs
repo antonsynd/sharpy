@@ -58,65 +58,51 @@ internal partial class NameResolver
             AccessLevel.Public, _currentFilePath);
 
         var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
-        if (existingSymbol != null)
+
+        // If this function was already registered by the pre-pass, skip it
+        if (existingSymbol is FunctionSymbol && existingSymbol.DeclarationSpan == functionDef.Span)
+            return;
+
+        // The name is free, or a builtin holds it (no source location): user code can shadow builtins, as in Python.
+        if (existingSymbol?.DeclarationLine == null)
         {
-            // If this function was already registered by the pre-pass, skip it
-            if (existingSymbol is FunctionSymbol && existingSymbol.DeclarationSpan == functionDef.Span)
-            {
-                return;
-            }
+            _symbolTable.Define(funcSymbol);
+            return;
+        }
 
-            // Allow shadowing builtins (which have no source location)
-            // This matches Python behavior where user code can shadow builtins
-            bool isBuiltin = existingSymbol.DeclarationLine == null;
-            if (isBuiltin)
-            {
-                // Replace the builtin symbol with the user-defined function
-                _symbolTable.Define(funcSymbol);
-                return;
-            }
-
-            // Module-level function overloading by arity/signature:
-            // when the existing symbol is a user-defined function, allow additional
-            // overloads as long as they have distinct signatures.
-            if (existingSymbol is FunctionSymbol existingFunc)
-            {
-                // Reuse the existing overload list if one was already registered,
-                // otherwise seed a new list with the primary (first) symbol.
-                var overloads = _symbolTable.LookupFunctionOverloads(functionDef.Name)
-                    ?? new List<FunctionSymbol> { existingFunc };
-
-                // If this exact overload was already registered (e.g., by an earlier
-                // resolution pass over the same FunctionDef), skip re-registering it.
-                if (overloads.Any(o => o.DeclarationSpan == functionDef.Span))
-                {
-                    return;
-                }
-
-                bool isDuplicate = overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey);
-                if (isDuplicate)
-                {
-                    AddError($"Function '{functionDef.Name}' is already defined with the same signature",
-                        functionDef.LineStart, functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
-                    return;
-                }
-
-                overloads.Add(funcSymbol);
-                // The first overload remains the primary symbol in the symbol table;
-                // all overloads (including the primary) are tracked in the overload list.
-                _symbolTable.DefineFunctionOverloads(functionDef.Name, overloads);
-                _logger.LogDebug($"Registered module-level function overload: {functionDef.Name} (params: {functionDef.Parameters.Length})");
-                return;
-            }
-
-            // Existing symbol is not a function (e.g., variable, type) — genuine duplicate.
+        // Existing symbol is not a function (e.g., variable, type) — genuine duplicate.
+        if (existingSymbol is not FunctionSymbol existingFunc)
+        {
             AddError($"Function '{functionDef.Name}' is already defined",
                 functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
             return;
         }
 
-        _symbolTable.Define(funcSymbol);
+        // Module-level function overloading by arity/signature: a user-defined function holds the name,
+        // so allow additional overloads as long as they have distinct signatures.
+        // Reuse the existing overload list if one was already registered,
+        // otherwise seed a new list with the primary (first) symbol.
+        var overloads = _symbolTable.LookupFunctionOverloads(functionDef.Name)
+            ?? new List<FunctionSymbol> { existingFunc };
+
+        // If this exact overload was already registered (e.g., by an earlier
+        // resolution pass over the same FunctionDef), skip re-registering it.
+        if (overloads.Any(o => o.DeclarationSpan == functionDef.Span))
+            return;
+
+        if (overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey))
+        {
+            AddError($"Function '{functionDef.Name}' is already defined with the same signature",
+                functionDef.LineStart, functionDef.ColumnStart,
+                code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
+            return;
+        }
+
+        overloads.Add(funcSymbol);
+        // The first overload remains the primary symbol in the symbol table;
+        // all overloads (including the primary) are tracked in the overload list.
+        _symbolTable.DefineFunctionOverloads(functionDef.Name, overloads);
+        _logger.LogDebug($"Registered module-level function overload: {functionDef.Name} (params: {functionDef.Parameters.Length})");
     }
 
     private void ResolveMethodDeclaration(FunctionDef method, TypeSymbol owningType)
