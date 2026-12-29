@@ -139,8 +139,8 @@ internal partial class NameResolver
         var previousFilePath = _currentFilePath;
         try
         {
-            ForEachDefinition(_classDefs, ResolveClassInheritance, cancellationToken);
             ForEachDefinition(_structDefs, ResolveStructInheritance, cancellationToken);
+            ForEachDefinition(_classDefs, ResolveClassInheritance, cancellationToken);
             ForEachDefinition(_interfaceDefs, ResolveInterfaceInheritance, cancellationToken);
 
             DetectCircularInheritance();
