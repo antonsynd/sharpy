@@ -53,7 +53,7 @@ internal partial class ImportResolver
         {
             foreach (var (name, symbol) in sourceModule.ExportedSymbols)
             {
-                if (IsExportedByImportAll(name))
+                if (name.Length > 0)
                 {
                     moduleInfo.ExportedSymbols.Add(name, CreateReExportSymbol(symbol, fromImport));
                     _logger.LogDebug($"[ImportResolver]     Re-exporting (wildcard): {name}");
