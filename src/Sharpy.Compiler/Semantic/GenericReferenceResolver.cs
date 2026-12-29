@@ -505,10 +505,6 @@ internal partial class TypeChecker
             return true;
         }
 
-        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
-        foreach (var clrArg in resolution.TypeArguments)
-            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
-
         // Uncalled is meaningless for this kind, exactly as for a generic function reference (#1138):
         // the reference is a carrier for the type arguments of its call, not a value. Erroring here
         // keeps `g = lst.select[str]` a deliberate diagnostic instead of element access on a method
@@ -528,7 +524,7 @@ internal partial class TypeChecker
         // The vector that makes the call spellable also closes its signature, so the reference is
         // typed from the closed return type rather than left Unknown, and the value parameters (the
         // `this` receiver dropped) travel in the fact for the call site to check against (#1195).
-        resultType = RecordBclExtensionMethodFact(indexAccess, ownerType, typeArgs, loweredTypeArgs, resolution);
+        resultType = RecordBclExtensionMethodFact(indexAccess, ownerType, typeArgs, resolution);
         return true;
     }
 
@@ -547,9 +543,12 @@ internal partial class TypeChecker
         Expression key,
         SemanticType ownerType,
         IReadOnlyList<SemanticType> writtenTypeArgs,
-        IReadOnlyList<SemanticType> loweredTypeArgs,
         Discovery.ClrExtensionMethodResolver.Resolution resolution)
     {
+        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
+        foreach (var clrArg in resolution.TypeArguments)
+            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
+
         var closedParameters = resolution.ClosedMethod.GetParameters();
         var closedParameterTypes = new List<SemanticType>(Math.Max(0, closedParameters.Length - 1));
         for (int i = 1; i < closedParameters.Length; i++)
@@ -730,7 +729,7 @@ internal partial class TypeChecker
         // prematurely. CompleteStagedExtensionCall picks the right one by argument types.
         return new StagedExtensionCall(
             memberAccess, receiverType, allCandidates[0],
-            BuildPermissiveStagedExtensionSymbol(memberAccess.Member, allCandidates[0]))
+            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: true))
         {
             AlternateCandidates = allCandidates
         };
@@ -755,9 +754,14 @@ internal partial class TypeChecker
     /// <c>Unknown</c>, never <c>object</c>), which is what makes an unannotated lambda argument
     /// deferrable and what <c>SubstituteExpectedLambdaType</c> later fills in.
     /// </para>
+    ///
+    /// <para>
+    /// The <paramref name="permissive"/> form stands for several same-arity candidates: its parameters
+    /// and return type are <c>Unknown</c>, and it names no CLR method.
+    /// </para>
     /// </summary>
     private FunctionSymbol BuildStagedExtensionSymbol(
-        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial)
+        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial, bool permissive = false)
     {
         var clrParameters = partial.OpenMethod.GetParameters();
         var parameters = new List<ParameterSymbol>(partial.ParameterTypes.Count);
@@ -770,7 +774,7 @@ internal partial class TypeChecker
                 // live on the declaration, not on the constructed Type — read from the open
                 // method's own ParameterInfo, the same seam every other member-derived mapping
                 // uses (#1705).
-                Type = Discovery.ClrDeclaredNullability.Apply(
+                Type = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
                     _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ParameterTypes[i]),
                     Discovery.ClrDeclaredNullability.DescribeArgument(clrParameters[i + 1]))
             });
@@ -782,43 +786,14 @@ internal partial class TypeChecker
             Kind = SymbolKind.Function,
             AccessLevel = AccessLevel.Public,
             ClrMethodName = partial.ClrMethodName,
-            ClrMethod = partial.OpenMethod,
+            ClrMethod = permissive ? null : partial.OpenMethod,
             TypeParameters = partial.OpenTypeParameterNames
                 .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
                 .ToList(),
             Parameters = parameters,
-            ReturnType = Discovery.ClrDeclaredNullability.Apply(
+            ReturnType = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
                 _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ReturnType),
                 Discovery.ClrDeclaredNullability.DescribeReturn(partial.OpenMethod)),
-            IsStatic = false
-        };
-    }
-
-    private FunctionSymbol BuildPermissiveStagedExtensionSymbol(
-        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial)
-    {
-        var clrParameters = partial.OpenMethod.GetParameters();
-        var parameters = new List<ParameterSymbol>(partial.ParameterTypes.Count);
-        for (int i = 0; i < partial.ParameterTypes.Count; i++)
-        {
-            parameters.Add(new ParameterSymbol
-            {
-                Name = clrParameters[i + 1].Name ?? $"arg{i}",
-                Type = SemanticType.Unknown
-            });
-        }
-
-        return new FunctionSymbol
-        {
-            Name = memberName,
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            ClrMethodName = partial.ClrMethodName,
-            TypeParameters = partial.OpenTypeParameterNames
-                .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
-                .ToList(),
-            Parameters = parameters,
-            ReturnType = SemanticType.Unknown,
             IsStatic = false
         };
     }
@@ -914,12 +889,8 @@ internal partial class TypeChecker
             }
         }
 
-        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
-        foreach (var clrArg in resolution.TypeArguments)
-            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
-
         RecordBclExtensionMethodFact(
-            staged.Callee, staged.ReceiverType, Array.Empty<SemanticType>(), loweredTypeArgs, resolution);
+            staged.Callee, staged.ReceiverType, Array.Empty<SemanticType>(), resolution);
     }
 
     /// <summary>
