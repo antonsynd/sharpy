@@ -1847,7 +1847,7 @@ internal class CodeGenInfoComputer
                 case VariableDeclaration v when v.Name == memberName:
                 case FunctionDef f when f.Name == memberName:
                 // An explicit implementation of the same name is not the member (#2399).
-                case PropertyDef p when p.Name == memberName && p.ExplicitInterface == null:
+                case PropertyDef p when p.Name == memberName:
                 case EventDef e when e.Name == memberName:
                 case ClassDef c when c.Name == memberName:
                 case StructDef s when s.Name == memberName:
