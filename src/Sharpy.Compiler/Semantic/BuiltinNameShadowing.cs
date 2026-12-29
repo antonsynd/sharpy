@@ -69,9 +69,6 @@ internal static class BuiltinNameShadowing
         if (isTypeDeclaration && registry.IsReservedBuiltinTypeName(name))
             return BuiltinShadowVerdict.Refused;
 
-        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
-            return BuiltinShadowVerdict.Refused;
-
         return registry.IsReservedBuiltinName(name)
             ? BuiltinShadowVerdict.Warned
             : BuiltinShadowVerdict.Allowed;
