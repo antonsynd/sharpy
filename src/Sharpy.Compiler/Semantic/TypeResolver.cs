@@ -751,6 +751,8 @@ internal class TypeResolver
             return null;
 
         parts = dottedName.Split('.');
+        if (parts.Length != 2)
+            return null;
         return _symbolTable.Lookup(parts[0]) as ModuleSymbol;
     }
 
