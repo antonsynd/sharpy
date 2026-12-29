@@ -140,8 +140,8 @@ internal partial class NameResolver
         try
         {
             ForEachDefinition(_classDefs, ResolveClassInheritance, cancellationToken);
-            ForEachDefinition(_structDefs, ResolveStructInheritance, cancellationToken);
             ForEachDefinition(_interfaceDefs, ResolveInterfaceInheritance, cancellationToken);
+            ForEachDefinition(_structDefs, ResolveStructInheritance, cancellationToken);
 
             DetectCircularInheritance();
         }
