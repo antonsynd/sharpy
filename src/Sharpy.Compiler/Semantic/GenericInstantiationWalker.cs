@@ -409,9 +409,6 @@ internal static class GenericInstantiationWalker
         ImmutableArray<SemanticType> resolved, ImmutableArray<TypeAnnotation> annotations,
         TypeSymbol declaringSymbol, TypeResolver? typeResolver)
     {
-        if (!resolved.IsDefaultOrEmpty)
-            return resolved;
-
         if (annotations.IsDefaultOrEmpty)
             return Array.Empty<SemanticType>();
 
