@@ -328,7 +328,7 @@ internal partial class NameResolver
     internal static FunctionSymbol DelegateInvoke(
         DelegateDef def, List<ParameterSymbol> parameters, SemanticType returnType, string? filePath) => new()
         {
-            Name = "Invoke",
+            Name = def.Name,
             Kind = SymbolKind.Function,
             AccessLevel = AccessLevel.Public,
             Parameters = parameters,
