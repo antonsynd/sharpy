@@ -116,7 +116,7 @@ internal partial class ImportResolver
         {
             var targetName = importAlias.AsName ?? importAlias.Name;
             module.ExportedSymbols.Add(targetName, CreateErrorRecoverySymbol(
-                targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
+                targetName, fromImport.Module, fromImport.LineStart, fromImport.ColumnStart));
             _diagnostics.MarkAsRootCause(targetName);
         }
         return module;
