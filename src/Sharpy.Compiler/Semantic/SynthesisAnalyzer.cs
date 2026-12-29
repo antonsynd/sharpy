@@ -219,7 +219,7 @@ internal static class SynthesisAnalyzer
                 return;
             var isGenerator = StatementWalker.Any(func.Body, stmt => stmt is YieldStatement);
             var annotation = func.ReturnType ?? new TypeAnnotation { Name = "object" };
-            if (isGenerator || Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
+            if (Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
             {
                 var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
                 result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), dunder));
