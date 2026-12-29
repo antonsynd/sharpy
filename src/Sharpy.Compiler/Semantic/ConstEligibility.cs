@@ -799,24 +799,24 @@ internal sealed class ConstEligibility
 
     private static bool IsOperandTypeIndependentNativeOperator(
         Expression node, TrueDivisionRules.ConstantLookup? lookup = null) => node switch
-    {
-        // `/` is native only over a divisor that is a constant known non-zero — the checker's rule, read
-        // from the same predicate (#2517); any other divisor routes through the guarded Builtins.TrueDiv.
-        BinaryOp binary => binary.Operator == BinaryOperator.Divide
-            ? TrueDivisionRules.IsNonZeroConstantDivisor(binary.Right, lookup)
-            : binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
-            or BinaryOperator.Equal or BinaryOperator.NotEqual
-            or BinaryOperator.And or BinaryOperator.Or
-            or BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor
-            or BinaryOperator.LeftShift or BinaryOperator.RightShift,
-        UnaryOp unary => unary.Operator is UnaryOperator.Not or UnaryOperator.Minus
-            or UnaryOperator.Plus or UnaryOperator.BitwiseNot,
-        ConditionalExpression => true,
-        // A chain's ordering links lower by their operands' types (an ordinal string compare is a call), which this
-        // route cannot see.
-        ComparisonChain => false,
-        _ => true,
-    };
+        {
+            // `/` is native only over a divisor that is a constant known non-zero — the checker's rule, read
+            // from the same predicate (#2517); any other divisor routes through the guarded Builtins.TrueDiv.
+            BinaryOp binary => binary.Operator == BinaryOperator.Divide
+                ? TrueDivisionRules.IsNonZeroConstantDivisor(binary.Right, lookup)
+                : binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
+                or BinaryOperator.Equal or BinaryOperator.NotEqual
+                or BinaryOperator.And or BinaryOperator.Or
+                or BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor
+                or BinaryOperator.LeftShift or BinaryOperator.RightShift,
+            UnaryOp unary => unary.Operator is UnaryOperator.Not or UnaryOperator.Minus
+                or UnaryOperator.Plus or UnaryOperator.BitwiseNot,
+            ConditionalExpression => true,
+            // A chain's ordering links lower by their operands' types (an ordinal string compare is a call), which this
+            // route cannot see.
+            ComparisonChain => false,
+            _ => true,
+        };
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────
 
