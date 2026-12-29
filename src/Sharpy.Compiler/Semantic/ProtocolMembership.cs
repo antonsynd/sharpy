@@ -320,7 +320,6 @@ internal sealed class ProtocolMembership
             // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
             case DunderNames.Contains:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
                     || ImplementsGeneric(clrType, typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
