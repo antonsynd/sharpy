@@ -603,4 +603,64 @@ public class SemanticBindingMaterializationTests
     }
 
     #endregion
+
+    #region Which freeze closes which write
+
+    private static readonly TypeSymbol GatedType = new() { Name = "Gated", Kind = SymbolKind.Type, TypeKind = TypeKind.Class };
+    private static readonly VariableSymbol GatedVariable = new() { Name = "gated", Kind = SymbolKind.Variable };
+
+    /// <summary>Every write of a binding by its name, with the freeze that closes it.</summary>
+    private static readonly Dictionary<string, (string Freeze, Action<SemanticBinding> Write)> GatedWrites = new()
+    {
+        ["SetCodeGenInfo"] = ("CodeGenInfo", b => b.SetCodeGenInfo(GatedType, new CodeGenInfo { CSharpName = "Gated", OriginalName = "Gated" })),
+        ["MarkOverridesClrBaseMember"] = ("CodeGenInfo", b => b.MarkOverridesClrBaseMember(GatedType)),
+        ["MarkRequiresInstanceImpl"] = ("CodeGenInfo", b => b.MarkRequiresInstanceImpl(GatedType)),
+        ["SetForwardingConstructors"] = ("CodeGenInfo", b => b.SetForwardingConstructors(GatedType, [])),
+        ["SetSelfInterfaceBridges"] = ("CodeGenInfo", b => b.SetSelfInterfaceBridges(GatedType, [])),
+        ["SetSynthesizedInterfaces"] = ("CodeGenInfo", b => b.SetSynthesizedInterfaces(GatedType, [])),
+        ["SetCompileTimeConstant"] = ("CodeGenInfo", b => b.SetCompileTimeConstant(GatedVariable, true)),
+        ["SetVariableType"] = ("VariableTypes", b => b.SetVariableType(GatedVariable, SemanticType.Int)),
+        ["SetBaseType"] = ("Inheritance", b => b.SetBaseType(GatedType, GatedType)),
+        ["RemoveBaseType"] = ("Inheritance", b => b.RemoveBaseType(GatedType)),
+        ["SetBaseTypeReference"] = ("Inheritance", b => b.SetBaseTypeReference(GatedType, new BaseTypeReference { Definition = GatedType })),
+        ["AddInterface"] = ("Inheritance", b => b.AddInterface(GatedType, GatedType)),
+        ["MarkAsNetModule"] = ("NetModules", b => b.MarkAsNetModule("gated")),
+    };
+
+    private static readonly Dictionary<string, (Action<SemanticBinding> Close, string Operation, string Phase)> Freezes = new()
+    {
+        ["CodeGenInfo"] = (b => b.FreezeCodeGenInfo(), "set CodeGenInfo", "code generation info"),
+        ["VariableTypes"] = (b => b.FreezeVariableTypes(), "set variable type", "type checking"),
+        ["Inheritance"] = (b => b.FreezeInheritance(), "set inheritance data", "inheritance resolution"),
+        ["NetModules"] = (b => b.FreezeNetModules(), "mark .NET module", "import resolution"),
+    };
+
+    public static TheoryData<string> GatedWriteNames => new(GatedWrites.Keys);
+
+    /// <summary>One freeze closes a write and says so in full; the other three together leave it open.</summary>
+    [Theory]
+    [MemberData(nameof(GatedWriteNames))]
+    public void AWrite_IsClosedByItsOwnFreezeAlone(string name)
+    {
+        var (freeze, write) = GatedWrites[name];
+        var closed = new SemanticBinding();
+        Freezes[freeze].Close(closed);
+
+        var ex = Assert.Throws<PhaseViolationException>(() => write(closed));
+        (ex.Operation, ex.ExpectedPhase, ex.SymbolName?.ToLowerInvariant())
+            .Should().Be((Freezes[freeze].Operation, Freezes[freeze].Phase, "gated"));
+
+        var open = new SemanticBinding();
+        foreach (var (_, other) in Freezes.Where(f => f.Key != freeze))
+            other.Close(open);
+        open.Invoking(write).Should().NotThrow();
+    }
+
+    /// <summary>An open store never asks the symbol for its name: a null symbol is the dictionary's refusal.</summary>
+    [Fact]
+    public void AnOpenWrite_DoesNotReadTheSymbol() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            new SemanticBinding().SetCodeGenInfo(null!, new CodeGenInfo { CSharpName = "X", OriginalName = "X" }));
+
+    #endregion
 }
