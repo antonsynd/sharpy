@@ -468,17 +468,7 @@ internal partial class TypeChecker
                 if (ClrReflectionProvesMemberAbsent(ownerType, memberAccessObj.Member, out var suggestion)
                     && TryResolveTypeArguments(indexAccess.Index) != null)
                 {
-                    var message = $"Type '{ownerType.GetDisplayName()}' has no member '{memberAccessObj.Member}'";
-                    if (suggestion != null)
-                        message += $". Did you mean '{suggestion}'?";
-
-                    AddError(
-                        message,
-                        memberAccessObj.LineStart,
-                        memberAccessObj.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccessObj.Span,
-                        data: SuggestionData(suggestion));
+                    ReportAbsentMember(memberAccessObj, $"Type '{ownerType.GetDisplayName()}'", suggestion);
                     return true;
                 }
             }
@@ -730,18 +720,14 @@ internal partial class TypeChecker
                 receiverClrType, memberAccess.Member))
         {
             var extends = Discovery.ClrExtensionMethodResolver.ReceiverTypeNames(memberAccess.Member);
-            var message = $"Type '{receiverType.GetDisplayName()}' has no member '{memberAccess.Member}'";
-            if (extends.Count > 0)
-            {
-                // Naming what the member DOES extend is the whole steer: for `then_by` it says
-                // IOrderedEnumerable, which is what tells a reader to chain rather than slot.
-                message += $". '{memberAccess.Member}' is a .NET extension method on "
+            // Naming what the member DOES extend is the whole steer: for `then_by` it says
+            // IOrderedEnumerable, which is what tells a reader to chain rather than slot.
+            var remedy = extends.Count == 0
+                ? ""
+                : $". '{memberAccess.Member}' is a .NET extension method on "
                     + string.Join(" or ", extends.Select(n => $"'{n}'"))
                     + "; chain it onto an expression of that type";
-            }
-
-            AddError(message, memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember, span: memberAccess.Span);
+            ReportAbsentMember(memberAccess, $"Type '{receiverType.GetDisplayName()}'", suggestion: null, remedy);
             return null;
         }
 
@@ -1062,17 +1048,7 @@ internal partial class TypeChecker
             return false;
 
         var suggestion = Utilities.EditDistance.FindClosestMatch(memberAccess.Member, memberNames);
-        var message = $"Type '{qualifier.Name}' has no member '{memberAccess.Member}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-
-        AddError(
-            message,
-            memberAccess.LineStart,
-            memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span,
-            data: SuggestionData(suggestion));
+        ReportAbsentMember(memberAccess, $"Type '{qualifier.Name}'", suggestion);
         return true;
     }
 
