@@ -1,8 +1,0 @@
-@lru_cache
-def f(f: int) -> int:
-    print("calc")
-    return f
-
-def main():
-    print(f(1))
-    print(f(1))
