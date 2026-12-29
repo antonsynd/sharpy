@@ -1,0 +1,30 @@
+name: SXD holes t1
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  hole:
+    name: hole
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false, path: me }
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false, path: repo }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: |
+        cd repo
+        for kv in base=a896a06504085b9c1fd904d07bc67891b070bb8c A3.d8=f6db75e21185b9712cdbf6e4cf60282186618ca6 A3.d9=d8d53be2715f03fd73de240b9bb72abe009a94cb A3.d10=9c8328f95db54e1386feb885800daa361bd20c0d A3.d11=18b80b06cebc242f0944b4e68042746798c8a04d A3.d5=093108d68d82bad383d71f2081e6510fd38c62c6 A3.d7=888af4eebfad3eed6facae747a3c1a9478ec6552 A3.d12=548b1221a28548c19320b042861b094d6575a766 A3.2=bd9bcc5d5309b627736210293eac61687775b8a9 A3.3=5052749fc9fc1232cbad1dad3b79f506f775b099 A3.d1=3a57192e0c6c0969435c7f8b563b03c2d6a9d8c6 A3.d2=6a85da9a2b6bdbf6f82e54a89aea3bc5cb8fb873 A3.d3=a94ea681d7a0a3ad6b1815fb2a24b1f0551da6d1 A3.d4=efc00cce1b1473572f1422a9c87ab4452ff526f9 A3.d6=626378d6b3222b0c194fbde1fe79dd0575df6d6c; do
+          IFS='=' read -r k s <<< "$kv"
+          git clean -fdq src/Sharpy.Compiler.Tests -e bin -e obj
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s"
+          cp -r ../me/hole/. src/Sharpy.Compiler.Tests/
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q -p:TreatWarningsAsErrors=false > b.log 2>&1; then echo "::error title=SXD-HOLE $k::BUILD FAILED $(grep -a error b.log | head -2 | cut -c1-400 | tr '\n' ' ')"; continue; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~SemanticBindingMergeTests" --logger "console;verbosity=normal" > u.log 2>&1 < /dev/null || true
+          n="$(grep -aE '^ *(Total tests|Passed|Failed):' u.log | tr -s ' \n' ' ')"; f="$(grep -a '^  Failed ' u.log | sed 's/Sharpy.Compiler.Tests.Semantic.//' | cut -c10-180 | head -14 | tr '\n' ',')"
+          echo "::notice title=SXD-HOLE $k::$n | $f"; echo "RESULT $k $s | $n | $f"
+        done
