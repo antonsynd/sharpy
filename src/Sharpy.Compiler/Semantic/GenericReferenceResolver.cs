@@ -434,7 +434,7 @@ internal partial class TypeChecker
         SemanticType? receiverType, List<SemanticType> typeArgs, out SemanticType resultType)
     {
         resultType = SemanticType.Unknown;
-        if (!CheckGenericReferenceArity(calleeName, function.TypeParameters, typeArgs, indexAccess)
+        if (!CheckGenericReferenceArity(function.Name, function.TypeParameters, typeArgs, indexAccess)
             || !CheckGenericReferenceConstraints(function.TypeParameters, typeArgs, indexAccess))
             return false;
 
