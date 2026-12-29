@@ -166,17 +166,7 @@ internal static class DataclassSynthesis
                 });
             }
 
-            var initSymbol = new FunctionSymbol
-            {
-                Name = DunderNames.Init,
-                Kind = SymbolKind.Function,
-                ReturnType = SemanticType.Void,
-                Parameters = initParams,
-                DeclarationLine = classDef.LineStart,
-                DeclarationColumn = classDef.ColumnStart,
-                NameDeclarationLine = classDef.LineStart,
-                NameDeclarationColumn = classDef.ColumnStart,
-            };
+            var initSymbol = SynthesizedMethod(DunderNames.Init, SemanticType.Void, initParams, isOverride: false);
 
             classSymbol.Constructors.Add(initSymbol);
             classSymbol.ProtocolMethods[DunderNames.Init] = new List<FunctionSymbol> { initSymbol };
@@ -186,22 +176,11 @@ internal static class DataclassSynthesis
         // overridden, regardless of frozen.
         if (options.Eq && !explicitMethods.Contains(DunderNames.Eq))
         {
-            var eqSymbol = new FunctionSymbol
+            var eqSymbol = SynthesizedMethod(DunderNames.Eq, SemanticType.Bool, new List<ParameterSymbol>
             {
-                Name = DunderNames.Eq,
-                Kind = SymbolKind.Function,
-                ReturnType = SemanticType.Bool,
-                Parameters = new List<ParameterSymbol>
-                {
-                    SelfParameter(classSymbol),
-                    new() { Name = "other", Type = SemanticType.Object },
-                },
-                IsOverride = true,
-                DeclarationLine = classDef.LineStart,
-                DeclarationColumn = classDef.ColumnStart,
-                NameDeclarationLine = classDef.LineStart,
-                NameDeclarationColumn = classDef.ColumnStart,
-            };
+                SelfParameter(classSymbol),
+                new() { Name = "other", Type = SemanticType.Object },
+            });
 
             classSymbol.OperatorMethods[DunderNames.Eq] = new List<FunctionSymbol> { eqSymbol };
             classSymbol.Methods.Add(eqSymbol);
@@ -209,18 +188,8 @@ internal static class DataclassSynthesis
 
         if (options.Eq && !explicitMethods.Contains(DunderNames.Hash))
         {
-            var hashSymbol = new FunctionSymbol
-            {
-                Name = DunderNames.Hash,
-                Kind = SymbolKind.Function,
-                ReturnType = SemanticType.Int,
-                Parameters = new List<ParameterSymbol> { SelfParameter(classSymbol) },
-                IsOverride = true,
-                DeclarationLine = classDef.LineStart,
-                DeclarationColumn = classDef.ColumnStart,
-                NameDeclarationLine = classDef.LineStart,
-                NameDeclarationColumn = classDef.ColumnStart,
-            };
+            var hashSymbol = SynthesizedMethod(
+                DunderNames.Hash, SemanticType.Int, new List<ParameterSymbol> { SelfParameter(classSymbol) });
 
             classSymbol.ProtocolMethods[DunderNames.Hash] = new List<FunctionSymbol> { hashSymbol };
             classSymbol.Methods.Add(hashSymbol);
@@ -228,22 +197,27 @@ internal static class DataclassSynthesis
 
         if (options.Repr && !explicitMethods.Contains(DunderNames.Repr))
         {
-            var reprSymbol = new FunctionSymbol
+            var reprSymbol = SynthesizedMethod(
+                DunderNames.Repr, SemanticType.Str, new List<ParameterSymbol> { SelfParameter(classSymbol) });
+
+            classSymbol.ProtocolMethods[DunderNames.Repr] = new List<FunctionSymbol> { reprSymbol };
+            classSymbol.Methods.Add(reprSymbol);
+        }
+
+        // A synthesized member is declared where its class is.
+        FunctionSymbol SynthesizedMethod(
+            string name, SemanticType returnType, List<ParameterSymbol> parameters, bool isOverride = true) => new()
             {
-                Name = DunderNames.Repr,
+                Name = name,
                 Kind = SymbolKind.Function,
-                ReturnType = SemanticType.Str,
-                Parameters = new List<ParameterSymbol> { SelfParameter(classSymbol) },
-                IsOverride = true,
+                ReturnType = returnType,
+                Parameters = parameters,
+                IsOverride = isOverride,
                 DeclarationLine = classDef.LineStart,
                 DeclarationColumn = classDef.ColumnStart,
                 NameDeclarationLine = classDef.LineStart,
                 NameDeclarationColumn = classDef.ColumnStart,
             };
-
-            classSymbol.ProtocolMethods[DunderNames.Repr] = new List<FunctionSymbol> { reprSymbol };
-            classSymbol.Methods.Add(reprSymbol);
-        }
     }
 
     private static ParameterSymbol SelfParameter(TypeSymbol classSymbol) => new()
