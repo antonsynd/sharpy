@@ -738,7 +738,7 @@ internal class TypeResolver
     /// </para>
     /// </remarks>
     internal TypeSymbol? LookupModuleQualifiedType(string dottedName)
-        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 1);
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 0);
 
     /// <summary>
     /// The imported module the first segment of <paramref name="dottedName"/> names, or null when the name
