@@ -148,14 +148,13 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeBodyMembership.cs::TypeBodyMembership.DeclaredMemberName"] = "documented-by-design:Semantic/TypeBodyMembership.cs:DeclaredMemberName",
         // P78 review F2b (#2425 interim): the block-scoped bindings of one function body, and its top-level
         // declarations and nested defs. Each switch is deliberately partial — the statement kinds that open a
-        // block or bind, the target shapes that bind a name, the pattern kinds that capture — and the
+        // block or bind, the pattern kinds that capture — and the
         // scoping/later_module_read_*_2425 and read_past_block_of_later_module_variable_*_2425 fixtures (every
         // block kind, every top-level declaration form and a nested def, a tuple target, a capture, and each
         // read position the 91-cell generator found running) with their controls (a sibling's block, a nested
         // def's own block and declaration, a comprehension, a declaration before the read) are the net over
         // every arm.
         ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.Collect"] = "refusal-net:FileBasedIntegrationTests",
-        ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddTarget"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddCaptures"] = "refusal-net:FileBasedIntegrationTests",
         // plan-775c50 D6 (P77 T6): which uses of a Guarded value in an `async def` body take the ensure
         // arm. Each switch is deliberately partial — a scope kind, the two value spellings, the receiver
@@ -449,7 +448,6 @@ public class DispatchSiteInventoryTests
         // input names a module variable the synthesized main() declares `global`; partial by contract.
         ["Services/ReplSession.cs::ReplSession.PromptGlobalDeclaration"] = "documented-by-design:Services/ReplSession.cs:PromptGlobalDeclaration",
         ["Services/ReplSession.cs::ReplSession.CollectPromptStores"] = "documented-by-design:Services/ReplSession.cs:CollectPromptStores",
-        ["Services/ReplSession.cs::ReplSession.TargetNames"] = "documented-by-design:Services/ReplSession.cs:TargetNames",
         ["Shared/AssertRaisesForm.cs::AssertRaisesForm.NamesTheMarker"] = "walker-default-contract",
         ["Shared/AstHelper.cs::AstHelper.ExtractIndexComponentKey"] = "guarded-by:NarrowingKeyTotalityTests",
         ["Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals"] = "guarded-by:StructuralEqualityComparerTotalityTests",
