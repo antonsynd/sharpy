@@ -27,8 +27,7 @@ internal static class TypeUtils
     /// <see cref="PrimitiveCatalog.IsNumeric"/> also knows a type by its name.
     /// </summary>
     public static bool IsNumeric(SemanticType type)
-        => type is BuiltinType { ClrType: { } clrType }
-            && PrimitiveCatalog.GetByClrType(clrType) is { Kind: not PrimitiveCatalog.NumericKind.None };
+        => PrimitiveCatalog.IsNumeric(type);
 
     /// <summary>
     /// Check if a type is an integer type (non-floating point).
