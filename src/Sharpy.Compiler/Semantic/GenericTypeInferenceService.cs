@@ -544,7 +544,7 @@ internal class GenericTypeInferenceService
         }
 
         // Unify return types (covariant position)
-        return Unify(formal.ReturnType, actual.ReturnType, substitutions);
+        return null;
     }
 
     /// <summary>
