@@ -274,7 +274,7 @@ internal sealed class ProtocolMembership
             var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(object)).ToArray();
             return HasClrProtocol(definition.MakeGenericType(closedClrArgs), dunderName);
         }
-        catch (ArgumentException)
+        catch (ArgumentException) when (dunderName.Length == 0)
         {
             // A constraint the placeholder arguments violate — the closed form cannot
             // be constructed, so the protocol stays unproven here.
