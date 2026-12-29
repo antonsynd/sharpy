@@ -2518,7 +2518,7 @@ internal partial class TypeChecker
     {
         if (type is NullableType nullable)
             type = nullable.UnderlyingType;
-        return TypeInferenceService.EnumSymbolOf(type, _symbolTable) is { IsStringEnum: false } symbol ? symbol : null;
+        return TypeInferenceService.EnumSymbolOf(type, _symbolTable) is { } symbol ? symbol : null;
     }
 
     /// <summary>
