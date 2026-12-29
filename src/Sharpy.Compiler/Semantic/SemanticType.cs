@@ -1103,7 +1103,7 @@ public sealed record TypeParameterType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(TypeParameterType? other) => SameCanonicalKey(other);
+    public bool Equals(TypeParameterType? other) => ReferenceEquals(this, other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
