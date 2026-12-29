@@ -71,7 +71,7 @@ internal static class FunctoolsPartialHelper
     /// <returns>A new FunctionType with the fixed parameters removed, or null if the fix count exceeds the target's arity.</returns>
     public static FunctionType? ComputeResultTypeFromFunctionType(FunctionType targetType, int fixedPositionalCount)
     {
-        if (fixedPositionalCount > targetType.ParameterTypes.Count)
+        if (fixedPositionalCount >= targetType.ParameterTypes.Count)
         {
             return null;
         }
