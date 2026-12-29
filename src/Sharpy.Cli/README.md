@@ -48,6 +48,16 @@ sharpyc emit csharp <input.spy>   # Generated C# code
 - `--emit-cs-to <dir>` - Save generated C# code to directory, mirroring each source's path relative to the project directory (`pkg/lib.spy` → `<dir>/pkg/lib.cs`)
 - `-r, --reference <assembly>` / `-m, --module-path <path>` - As for `compile app.spyproj`: added to the project's own `<Reference>`/`<ModulePath>` items; a reference that resolves nowhere is SPY0305 and a missing directory an error, before anything is built
 - `--no-deps` - Write the assembly only, as for `build` and `compile`
+- `--server[=<pipe>]` - Compile through a running `sharpyc server` (see below)
+
+### Compile Server
+
+`sharpyc server [--pipe <name>] [--idle-timeout <seconds>]` keeps one compiler process warm; `build`, `run` and `project` compile through it with `--server[=<name>]`. The output, the diagnostics, the exit code and the files are those of a compile without it. The command compiles in its own process, and says so on stderr, when
+
+- no server answers on the pipe, or it stops during the compile;
+- the server is another build of `sharpyc`;
+- `--log-level`, `--log-file`, `--metrics-format` or `--metrics-output` is given: the server cannot carry them;
+- for `project`: the server is busy with another request for 2 seconds (`build` and `run` wait), or the project has `<PackageReference>` items, whose restore depends on the environment of the command.
 
 ### Options by Command
 

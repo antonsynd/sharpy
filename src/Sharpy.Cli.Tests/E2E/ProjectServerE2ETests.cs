@@ -1,0 +1,315 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Sharpy.Cli.Services;
+using Xunit;
+using static Sharpy.Cli.Tests.E2E.CompileServerE2ETests;
+
+namespace Sharpy.Cli.Tests.E2E;
+
+/// <summary>
+/// <c>sharpyc project --server</c> (antonsynd/sharpy-unity#24): the server answers as a fresh process
+/// does, whatever it compiled before, and whenever it cannot, the command compiles by itself.
+/// </summary>
+public sealed class ProjectServerE2ETests : IDisposable
+{
+    const string Project = """
+        <Project>
+            <PropertyGroup>
+                <RootNamespace>Probe</RootNamespace>
+                <OutputType>exe</OutputType>
+                <EntryPoint>main.spy</EntryPoint>
+            </PropertyGroup>
+            <ItemGroup>
+                <SourceFile Include="*.spy" />
+            </ItemGroup>
+        </Project>
+        """;
+
+    const string PlainMain = "from lib import value\n\ndef main():\n    print(value())\n";
+    const string GreeterMain = "from Tablegreeter import Greeter\n\ndef main():\n    print(Greeter().greet())\n";
+    const string Greeter = "class Greeter:\n    def greet(self) -> str:\n        return \"one\"\n";
+
+    readonly TempWorkspace _ws = new();
+    readonly string _pipe = "spy-pj-" + Guid.NewGuid().ToString("N")[..8];
+
+    public ProjectServerE2ETests()
+    {
+        _ws.WriteFile("app/app.spyproj", Project);
+        _ws.WriteFile("app/main.spy", PlainMain);
+        _ws.WriteFile("app/lib.spy", "def value() -> int:\n    return 1\n");
+    }
+
+    public void Dispose() => _ws.Dispose();
+
+    /// <summary>
+    /// One server, one change after another: a source, an option, a reference, the reference's file, the
+    /// directory. After each, the server's answer (exit code, both streams, every file written) is that of
+    /// a fresh process for the same command. The expected exit codes keep the comparison from being vacuous.
+    /// </summary>
+    [Fact]
+    public void ASequenceOfChanges_AnswersAsFreshProcesses()
+    {
+        var library = _ws.PathFor("lib/Tablegreeter.dll");
+        BuildLibrary(library, Greeter);
+
+        void Lib(string text) => _ws.WriteFile("app/lib.spy", text);
+        void Main(string text) => _ws.WriteFile("app/main.spy", text);
+        const string warns = "def value() -> int:\n    unused = 3\n    return 2\n";
+
+        var steps = new (string Name, Action Change, string Directory, string[] Args, int Exit)[]
+        {
+            ("first", () => { }, "app", new[] { "app.spyproj" }, 0),
+            ("same again", () => { }, "app", new[] { "app.spyproj" }, 0),
+            ("source changed, with a warning", () => Lib(warns), "app", new[] { "app.spyproj" }, 0),
+            ("--warn-as-error", () => { }, "app", new[] { "app.spyproj", "--warn-as-error" }, 1),
+            ("--nowarn", () => { }, "app", new[] { "app.spyproj", "--warn-as-error", "--nowarn", "SPY0451" }, 0),
+            ("no options again", () => { }, "app", new[] { "app.spyproj" }, 0),
+            ("source broken", () => Lib("def value() -> int:\n    a: int = \"x\"\n    b: int = \"y\"\n    return 2\n"), "app", new[] { "app.spyproj" }, 1),
+            ("--max-errors", () => { }, "app", new[] { "app.spyproj", "--max-errors", "1" }, 1),
+            ("--verbose", () => { }, "app", new[] { "app.spyproj", "--verbose" }, 1),
+            ("--verbose taken away", () => { }, "app", new[] { "app.spyproj" }, 1),
+            ("source mended, no deployment", () => Lib("def value() -> int:\n    return 3\n"), "app",
+                new[] { "app.spyproj", "--no-deps" }, 0),
+            ("Release, found in the directory", () => { }, "app", new[] { "-c", "Release" }, 0),
+            ("other directory, relative paths", () => { }, ".", new[] { "app/app.spyproj", "--clean" }, 0),
+            ("reference missing", () => Main(GreeterMain), "app", new[] { "app.spyproj" }, 1),
+            ("reference given", () => { }, "app", new[] { "app.spyproj", "-r", library }, 0),
+            ("reference found on a module path", () => { }, "app", new[] { "app.spyproj", "-r", "Tablegreeter", "-m", "../lib" }, 0),
+            ("reference taken away", () => { }, "app", new[] { "app.spyproj" }, 1),
+            ("reference rebuilt without the method", () => BuildLibrary(library, Greeter.Replace("greet", "hail")), "app",
+                new[] { "app.spyproj", "-r", library }, 1),
+            ("reference rebuilt with it", () => BuildLibrary(library, Greeter.Replace("one", "two")), "app",
+                new[] { "app.spyproj", "-r", library }, 0),
+            ("incremental", () => Main(PlainMain), "app", new[] { "app.spyproj", "--incremental" }, 0),
+            ("feature on", () => { }, "app", new[] { "app.spyproj", "--enable-feature", "defer" }, 0),
+            ("no such project", () => { }, "app", new[] { "none.spyproj" }, 1),
+        };
+
+        var failures = new List<string>();
+        WithServer(() =>
+        {
+            foreach (var (name, change, directory, args, exit) in steps)
+            {
+                change();
+                var command = args.Prepend("project").Append("--emit-cs-to").Append("cs").ToArray();
+                var served = Observe(directory, command.Append($"--server={_pipe}").ToArray());
+                var fresh = Observe(directory, command);
+
+                fresh.ExitCode.Should().Be(exit, $"[{name}] the fresh process\n{fresh.Text}");
+                served.Text.Should().NotContain("compiling in-process", $"[{name}] the server must serve it");
+                if (served.Text != fresh.Text)
+                    failures.Add($"[{name}]\n--- server\n{served.Text}\n--- fresh\n{fresh.Text}");
+            }
+        });
+
+        failures.Should().BeEmpty(string.Join("\n\n", failures));
+    }
+
+    /// <summary>Two projects compiled at the same time through one server: each gets its own answer, whoever compiles it.</summary>
+    [Fact]
+    public void TwoClientsAtOnce_EachGetsItsOwnAnswer()
+    {
+        _ws.WriteFile("other/app.spyproj", Project);
+        _ws.WriteFile("other/main.spy", PlainMain);
+        _ws.WriteFile("other/lib.spy", "def value() -> str:\n    return 1\n");
+
+        WithServer(() =>
+        {
+            var args = new[] { "project", "app.spyproj", $"--server={_pipe}" };
+            for (var round = 0; round < 3; round++)
+            {
+                var good = Task.Run(() => Exec(_ws.PathFor("app"), args));
+                var bad = Task.Run(() => Exec(_ws.PathFor("other"), args));
+                good.GetAwaiter().GetResult().ExitCode.Should().Be(0, good.Result.StdOut + good.Result.StdErr);
+                good.Result.StdErr.Should().NotContain("SPY");
+                bad.GetAwaiter().GetResult().ExitCode.Should().Be(1, bad.Result.StdOut + bad.Result.StdErr);
+                bad.Result.StdErr.Should().Contain("SPY0260").And.Contain(Path.Combine("other", "lib.spy"));
+            }
+        });
+    }
+
+    [Fact]
+    public void NoServer_CompilesInProcess()
+    {
+        var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", $"--server={_pipe}");
+
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain($"no compile server on pipe '{_pipe}'").And.Contain("compiling in-process");
+        Assemblies().Should().NotBeEmpty();
+    }
+
+    /// <summary>A server that serves somebody else is not waited for, and is not left a compile to do later.</summary>
+    [Fact]
+    public void ABusyServer_CompilesInProcess()
+    {
+        WithServer(() =>
+        {
+            using (var holder = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous))
+            {
+                holder.Connect(5000);
+                var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", $"--server={_pipe}");
+                result.ExitCode.Should().Be(0, result.StdErr);
+                result.StdErr.Should().Contain("compiling in-process");
+                Assemblies().Should().NotBeEmpty();
+            }
+
+            Send(new CompileServerRequest { Command = CompileServerProtocol.CommandProject, Input = _ws.PathFor("app/app.spyproj") })
+                .CompileOrdinal.Should().Be(1, "the server recovers, and has compiled nothing for the client that gave up");
+        });
+    }
+
+    /// <summary>
+    /// A server of another build does not know every field of the request and would drop it silently, so
+    /// it is never sent one, on any route. An older server's answer has no build id at all.
+    /// </summary>
+    [Theory]
+    [InlineData("project", "some-other-build")]
+    [InlineData("project", null)]
+    [InlineData("build", "some-other-build")]
+    [InlineData("run", null)]
+    public void AServerOfAnotherBuild_IsNotSentTheCompile(string command, string? buildId)
+    {
+        var received = FakeServer(buildId, out var result, command);
+
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain("another build of sharpyc").And.Contain("compiling in-process");
+        received.Should().Equal(CompileServerProtocol.CommandPing);
+    }
+
+    [Fact]
+    public void AServerThatDiesDuringTheCompile_CompilesInProcess()
+    {
+        var received = FakeServer(CompileServerProtocol.BuildId, out var result, "project");
+
+        received.Should().Equal(CompileServerProtocol.CommandPing, CompileServerProtocol.CommandProject);
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain("compiling in-process");
+        Assemblies().Should().NotBeEmpty();
+    }
+
+    /// <summary>Colour follows the client's console, request by request, not the console the server was started in.</summary>
+    [Fact]
+    public void Colour_IsTheClients()
+    {
+        _ws.WriteFile("app/lib.spy", "def value() -> str:\n    return 1\n");
+        WithServer(() =>
+        {
+            foreach (var colour in new[] { true, false, true })
+            {
+                var response = Send(new CompileServerRequest
+                {
+                    Command = CompileServerProtocol.CommandProject,
+                    Input = _ws.PathFor("app/app.spyproj"),
+                    Color = colour,
+                });
+                response.Stderr.Should().Contain("SPY0260");
+                response.Stderr.Contains('\x1b').Should().Be(colour);
+            }
+        });
+    }
+
+    /// <summary>A restore depends on the environment of the command, which the server does not have.</summary>
+    [Fact]
+    public void AProjectWithPackages_IsLeftToTheClient()
+    {
+        _ws.WriteFile("app/app.spyproj", Project.Replace("<SourceFile",
+            "<PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.3\" />\n        <SourceFile"));
+        WithServer(() =>
+        {
+            var request = new CompileServerRequest { Command = CompileServerProtocol.CommandProject, Input = _ws.PathFor("app/app.spyproj") };
+            Send(request).Error.Should().Contain("PackageReference");
+            _ws.WriteFile("app/app.spyproj", Project);
+            Send(request).Error.Should().BeNull("control: without packages the server compiles it");
+        });
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
+    void WithServer(Action body)
+    {
+        using var server = StartServer(_pipe);
+        try
+        {
+            WaitUntilListening(_pipe, server);
+            body();
+        }
+        finally
+        {
+            TryShutdown(_pipe);
+            StopServer(server);
+        }
+    }
+
+    CompileServerResponse Send(CompileServerRequest request)
+    {
+        CompileServerClient.TrySend(_pipe, request, out var response, out var reason).Should().BeTrue(reason);
+        return response!;
+    }
+
+    /// <summary>Answers a ping with <paramref name="buildId"/> and hangs up on anything else; returns the commands it got.</summary>
+    List<string> FakeServer(string? buildId, out ProcessResult result, string command)
+    {
+        var received = new List<string>();
+        using var pipe = new NamedPipeServerStream(_pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var serving = Task.Run(() =>
+        {
+            pipe.WaitForConnection();
+            var reader = new StreamReader(pipe);
+            var writer = new StreamWriter(pipe) { AutoFlush = true };
+            while (reader.ReadLine() is { } line)
+            {
+                var request = CompileServerProtocol.Deserialize<CompileServerRequest>(line)!;
+                received.Add(request.Command);
+                if (request.Command != CompileServerProtocol.CommandPing)
+                    break;
+                writer.WriteLine(CompileServerProtocol.Serialize(new CompileServerResponse { BuildId = buildId }));
+            }
+
+            pipe.Disconnect();
+        });
+
+        var input = command == "project" ? "app.spyproj" : "main.spy";
+        result = Exec(_ws.PathFor("app"), command, input, $"--server={_pipe}");
+        serving.Wait(TimeSpan.FromSeconds(30)).Should().BeTrue("the client must have connected");
+        return received;
+    }
+
+    void BuildLibrary(string path, string source)
+    {
+        var file = _ws.WriteFile("libsrc/tablegreeter.spy", source);
+        var built = Exec(_ws.Root, "compile", file, "-t", "library", "-o", path, "--no-deps");
+        built.ExitCode.Should().Be(0, built.StdOut + built.StdErr);
+    }
+
+    string[] Assemblies() => Directory.Exists(_ws.PathFor("app/bin"))
+        ? Directory.GetFiles(_ws.PathFor("app/bin"), "Probe.exe", SearchOption.AllDirectories)
+        : Array.Empty<string>();
+
+    /// <summary>
+    /// Runs the command from a clean tree and describes all it did. Left out: durations, the route's own
+    /// line, and the bytes of the assembly and of the incremental cache, which notes the assembly's hash:
+    /// they differ between two fresh processes too (the .pdb and the generated C# do not).
+    /// </summary>
+    (int ExitCode, string Text) Observe(string directory, string[] args)
+    {
+        foreach (var output in new[] { "app/bin", "app/obj", "app/cs", "cs" })
+        {
+            if (Directory.Exists(_ws.PathFor(output)))
+                Directory.Delete(_ws.PathFor(output), recursive: true);
+        }
+
+        var result = Exec(_ws.PathFor(directory), args);
+        var text = new StringBuilder($"exit {result.ExitCode}\n[out]\n{result.StdOut}\n[err]\n");
+        text.Append(Regex.Replace(result.StdErr, @"^sharpyc: compiled via server.*\n", "", RegexOptions.Multiline));
+        var normal = Regex.Replace(text.ToString(), @"\d+(\.\d+)?( ?ms|%| ?[KMG]?B\b)", "#");
+        var files = Directory.GetFiles(_ws.Root, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal)
+            .Select(f => Path.GetFileName(f) is "Probe.exe" or ".sharpy-cache"
+                ? Path.GetRelativePath(_ws.Root, f)
+                : $"{Path.GetRelativePath(_ws.Root, f)} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))[..12]}");
+        return (result.ExitCode, normal + "\n[files]\n" + string.Join("\n", files));
+    }
+}

@@ -128,17 +128,16 @@ internal sealed class CompileServer
                     await Console.Error.WriteLineAsync($"sharpyc server: dropped a connection after an error: {ex.Message}").ConfigureAwait(false);
                 }
 
-                // Reset the instance to accept the next client on the same socket.
-                if (pipe.IsConnected)
+                // Reset the instance to accept the next client on the same socket. Not only while
+                // IsConnected: a client that left while it was being answered makes the pipe Broken,
+                // which is not connected either, and the next wait throws unless it was disconnected.
+                try
                 {
-                    try
-                    {
-                        pipe.Disconnect();
-                    }
-                    catch (IOException)
-                    {
-                        // Already torn down by the peer; the next WaitForConnection re-arms it.
-                    }
+                    pipe.Disconnect();
+                }
+                catch (IOException)
+                {
+                    // Already torn down by the peer; the next WaitForConnection re-arms it.
                 }
             }
         }
@@ -223,6 +222,7 @@ internal sealed class CompileServer
                             ExitCode = 0,
                             Stdout = "pong",
                             CompileOrdinal = _compileCount,
+                            BuildId = CompileServerProtocol.BuildId,
                         }).ConfigureAwait(false);
                         break;
 
@@ -281,6 +281,7 @@ internal sealed class CompileServer
         var originalOut = Console.Out;
         var originalError = Console.Error;
         var originalCwd = Directory.GetCurrentDirectory();
+        var originalColor = CliHelpers.UseColor;
         var outBuffer = new StringWriter();
         var errBuffer = new StringWriter();
         var ordinal = Interlocked.Increment(ref _compileCount);
@@ -294,6 +295,8 @@ internal sealed class CompileServer
 
             Console.SetOut(outBuffer);
             Console.SetError(errBuffer);
+            CliHelpers.UseColor = request.Color ?? originalColor;
+            CliHelpers.ShowDiagnosticProvenance = request.Verbose;
 
             var (exitCode, metrics, usedAssemblyPaths) = RunCompile(request);
             _logger.LogInfo($"Compile #{ordinal} ({request.Command} {request.Input}) finished with exit code {exitCode}");
@@ -336,6 +339,8 @@ internal sealed class CompileServer
         {
             Console.SetOut(originalOut);
             Console.SetError(originalError);
+            CliHelpers.UseColor = originalColor;
+            CliHelpers.ShowDiagnosticProvenance = false;
             try
             {
                 Directory.SetCurrentDirectory(originalCwd);
@@ -362,8 +367,31 @@ internal sealed class CompileServer
 
         if (request.Command == CompileServerProtocol.CommandProject)
         {
-            var projectExit = ProjectCommand.CompileProjectForServer(
-                inputFile, request.Configuration, request.Incremental, NullLogger.Instance, out var projectMetrics);
+            // A restore runs `dotnet` in this process's environment (PATH, NUGET_PACKAGES, a proxy),
+            // which is not the client's: throwing makes it an Error reply, and the client compiles.
+            if (ProjectCommand.HasPackageReferences(inputFile, request.Configuration))
+            {
+                throw new NotSupportedException("a project with <PackageReference> items is restored in the command's own environment");
+            }
+
+            // Console.Out is this request's buffer by now, and the logger keeps the writer it finds.
+            var logLevel = request.Verbose ? CompilerLogLevel.Info : CompilerLogLevel.None;
+            var projectExit = ProjectCommand.CompileProject(
+                inputFile,
+                request.Configuration,
+                request.Clean,
+                request.Incremental,
+                string.IsNullOrEmpty(request.EmitCsTo) ? null : new DirectoryInfo(request.EmitCsTo),
+                CliHelpers.CreateLogger(logLevel, logFile: null),
+                out var projectMetrics,
+                logLevel,
+                warnAsError: request.WarnAsError,
+                nowarn: request.Nowarn,
+                maxErrors: request.MaxErrors,
+                features: request.Features,
+                references: request.References,
+                modulePaths: request.ModulePaths,
+                noDeps: request.NoDeps);
             return (projectExit, projectMetrics, null);
         }
 

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Sharpy.Cli.Services;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
@@ -27,6 +28,7 @@ internal static class ProjectCommand
         modPathOpt.Aliases.Add("-m");
         // The spelling `compile` has always used (#2313 cell 0, R-HF c).
         var noDepsOpt = new Option<bool>("--no-deps") { Description = "Skip copying runtime dependencies alongside the output" };
+        var serverOpt = new Option<string?>("--server") { Description = "Compile via a keep-alive 'sharpyc server' on the given pipe (default pipe if no name); falls back to in-process if none is running, it is busy or it is another build of sharpyc", Arity = ArgumentArity.ZeroOrOne };
 
         command.Arguments.Add(projFileArg);
         command.Options.Add(configOpt);
@@ -36,6 +38,7 @@ internal static class ProjectCommand
         command.Options.Add(refOpt);
         command.Options.Add(modPathOpt);
         command.Options.Add(noDepsOpt);
+        command.Options.Add(serverOpt);
 
         command.SetAction((parseResult) =>
         {
@@ -71,8 +74,12 @@ internal static class ProjectCommand
                 return CliHelpers.ExitCompileError;
             }
 
+            var serverPipe = parseResult.GetResult(serverOpt) is not null && CliHelpers.ServerRouteOrInProcess(parseResult, globals)
+                ? parseResult.GetValue(serverOpt) ?? CompileServerProtocol.DefaultPipeName
+                : null;
+
             var logger = CliHelpers.CreateLogger(logLevel, logFile);
-            return HandleProjectCommand(project, configuration, clean, incremental, emitCsTo, logger, logLevel, metricsFormat, metricsOutput, warnAsError, nowarn, maxErrors, features, reference, modulePath, noDeps);
+            return HandleProjectCommand(project, configuration, clean, incremental, emitCsTo, logger, logLevel, metricsFormat, metricsOutput, warnAsError, nowarn, maxErrors, features, reference, modulePath, noDeps, serverPipe, verbose: parseResult.GetValue(globals.Verbose));
         });
 
         root.Subcommands.Add(command);
@@ -94,7 +101,9 @@ internal static class ProjectCommand
         string[]? features = null,
         string[]? references = null,
         string[]? modulePaths = null,
-        bool noDeps = false)
+        bool noDeps = false,
+        string? serverPipe = null,
+        bool verbose = false)
     {
         FileInfo? resolvedProjectFile = projectFile;
 
@@ -114,14 +123,44 @@ internal static class ProjectCommand
             Console.WriteLine($"Building project: {Path.GetFileName(discoveredPath)}");
         }
 
-        return CompileProject(resolvedProjectFile, configuration, clean, incremental, emitCsTo, logger, logLevel, metricsFormat, metricsOutput, warnAsError, nowarn, maxErrors, features, references, modulePaths, noDeps);
+        // --server: a null result means that no usable server answered, and the project is compiled
+        // here, as for `build` (#1049). The server runs the same CompileProject.
+        if (serverPipe != null)
+        {
+            var request = new CompileServerRequest
+            {
+                Command = CompileServerProtocol.CommandProject,
+                Input = resolvedProjectFile.FullName,
+                Configuration = configuration,
+                Clean = clean,
+                Incremental = incremental,
+                EmitCsTo = emitCsTo?.FullName,
+                WarnAsError = warnAsError,
+                Nowarn = nowarn,
+                MaxErrors = maxErrors,
+                Features = features ?? Array.Empty<string>(),
+                References = references ?? Array.Empty<string>(),
+                ModulePaths = modulePaths ?? Array.Empty<string>(),
+                NoDeps = noDeps,
+                Verbose = verbose,
+                WorkingDirectory = Directory.GetCurrentDirectory(),
+            };
+            var serverExit = CompileServerClient.TryRun(
+                serverPipe, request, Console.Out, Console.Error, out _, verbose, CompileServerClient.ProjectBusyTimeoutMs);
+            if (serverExit.HasValue)
+            {
+                return serverExit.Value;
+            }
+        }
+
+        return CompileProject(resolvedProjectFile, configuration, clean, incremental, emitCsTo, logger, out _, logLevel, metricsFormat, metricsOutput, warnAsError, nowarn, maxErrors, features, references, modulePaths, noDeps);
     }
 
     /// <summary>
     /// Restores the project's <c>&lt;PackageReference&gt;</c> items, recording the versions NuGet chose;
     /// <c>false</c> after reporting the failure. With no packages it does nothing. The one restore path
-    /// for the interactive and the <c>--server</c> build, so both refuse before any work when there is
-    /// no <c>dotnet</c> to restore with (#2292) — the self-contained release archive carries none.
+    /// (the compile server leaves such projects to the client, <see cref="HasPackageReferences"/>); it
+    /// refuses before any work when there is no <c>dotnet</c> to restore with (#2292) — the self-contained release archive carries none.
     /// </summary>
     static bool RestorePackages(ProjectConfig projectConfig, ICompilerLogger logger)
     {
@@ -156,8 +195,30 @@ internal static class ProjectCommand
         return true;
     }
 
-    static int CompileProject(FileInfo projectFile, string configuration, bool clean, bool incremental, DirectoryInfo? emitCsTo, ICompilerLogger logger, CompilerLogLevel logLevel = CompilerLogLevel.None, string? metricsFormat = null, FileInfo? metricsOutput = null, bool warnAsError = false, string? nowarn = null, int? maxErrors = null, string[]? features = null, string[]? references = null, string[]? modulePaths = null, bool noDeps = false)
+    /// <summary>
+    /// Whether compiling the project would restore NuGet packages. A project that does not load has
+    /// none: <see cref="CompileProject"/> reports why it does not.
+    /// </summary>
+    internal static bool HasPackageReferences(FileInfo projectFile, string configuration)
     {
+        try
+        {
+            return ProjectFileParser.Load(projectFile.FullName, configuration).PackageReferences.Count > 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The whole of <c>sharpyc project</c> for a known file, in this process: the command runs it, and
+    /// so does the compile server (D2, #1049), which ships what it prints and the per-phase
+    /// <paramref name="metrics"/> back. One method, so that the two cannot differ.
+    /// </summary>
+    internal static int CompileProject(FileInfo projectFile, string configuration, bool clean, bool incremental, DirectoryInfo? emitCsTo, ICompilerLogger logger, out ProjectCompilationMetrics? metrics, CompilerLogLevel logLevel = CompilerLogLevel.None, string? metricsFormat = null, FileInfo? metricsOutput = null, bool warnAsError = false, string? nowarn = null, int? maxErrors = null, string[]? features = null, string[]? references = null, string[]? modulePaths = null, bool noDeps = false)
+    {
+        metrics = null;
         try
         {
             var projectConfig = ProjectFileParser.Load(projectFile.FullName, configuration);
@@ -216,6 +277,7 @@ internal static class ProjectCommand
             var compiler = new Sharpy.Compiler.Compiler(compilerOptions, logger);
 
             var result = compiler.CompileProject(projectConfig);
+            metrics = result.Metrics;
 
             if (emitCsTo != null && result.GeneratedCSharpFiles.Any())
             {
@@ -262,84 +324,6 @@ internal static class ProjectCommand
                 Console.Error.WriteLine(ex.StackTrace);
             }
             return 1;
-        }
-    }
-
-    /// <summary>
-    /// Compile a <c>.spyproj</c> for the keep-alive server (D2, #1049), writing progress/diagnostics
-    /// to the (captured) console and surfacing the per-phase <paramref name="metrics"/> the server
-    /// ships back so warm timings are reportable. A lean sibling of <see cref="CompileProject"/> —
-    /// no clean/emit-cs side effects — kept here so it stays in step with the option-building the
-    /// interactive path uses.
-    /// </summary>
-    internal static int CompileProjectForServer(
-        FileInfo projectFile,
-        string configuration,
-        bool incremental,
-        ICompilerLogger logger,
-        out ProjectCompilationMetrics? metrics)
-    {
-        metrics = null;
-        try
-        {
-            var projectConfig = ProjectFileParser.Load(projectFile.FullName, configuration);
-
-            if (!RestorePackages(projectConfig, logger))
-            {
-                return CliHelpers.ExitCompileError;
-            }
-
-            Console.WriteLine($"Project: {projectConfig.RootNamespace}");
-            Console.WriteLine($"Configuration: {projectConfig.Configuration}");
-            Console.WriteLine($"Source files: {projectConfig.SourceFiles.Count}");
-            if (incremental)
-            {
-                Console.WriteLine("Mode: Incremental");
-            }
-            Console.WriteLine();
-
-            // The server path has no --warn-as-error/--nowarn/--max-errors/--enable-feature to
-            // layer, so the project's own settings are the whole story.
-            var userReferences = projectConfig.References.ToList();
-            var defaultReferences = CliHelpers.GetDefaultReferences();
-            var compilerOptions = CompilerOptionsFactory.ForProject(
-                projectConfig,
-                defaultReferences: defaultReferences,
-                incremental: incremental);
-
-            DefaultReferences.ApplyTo(projectConfig, defaultReferences);
-
-            var compiler = new Sharpy.Compiler.Compiler(compilerOptions, logger);
-            var result = compiler.CompileProject(projectConfig);
-            metrics = result.Metrics;
-
-            var projectWarnings = result.Diagnostics.GetWarnings();
-            if (projectWarnings.Count > 0)
-            {
-                CliHelpers.RenderDiagnosticsFromFiles(projectWarnings, Console.Out, projectConfig.EntryPoint);
-            }
-
-            if (!result.Success)
-            {
-                Console.Error.WriteLine("Build FAILED.");
-                Console.Error.WriteLine();
-                var errors = result.Diagnostics.GetErrors();
-                CliHelpers.RenderDiagnosticsFromFiles(errors, Console.Error, projectConfig.EntryPoint);
-                return CliHelpers.MapFailureExitCode(errors);
-            }
-
-            // The server's `project` request deploys exactly as the in-process command does (#2313
-            // cell 0b, R-HF): the request carries no --no-deps, and the output runs in place.
-            CliHelpers.DeployOutput(result, defaultReferences, userReferences);
-
-            Console.WriteLine("Build succeeded.");
-            Console.WriteLine($"Output: {result.OutputAssemblyPath}");
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"Unexpected error: {ex.Message}");
-            return CliHelpers.ExitInternalError;
         }
     }
 

@@ -16,6 +16,12 @@ internal static class CompileServerClient
     private const int ConnectTimeoutMs = 500;
 
     /// <summary>
+    /// How long a <c>project</c> compile waits for a server that is serving somebody else. A whole
+    /// project can keep it busy for many seconds, in which this process could have compiled.
+    /// </summary>
+    internal const int ProjectBusyTimeoutMs = 2000;
+
+    /// <summary>
     /// Attempt the compile through a server on <paramref name="pipeName"/>. Returns the process exit
     /// code on success (having written the server's captured stdout/stderr to the console), or
     /// <c>null</c> if no usable server responded — signalling the caller to compile in-process. The
@@ -25,10 +31,10 @@ internal static class CompileServerClient
     /// </summary>
     public static int? TryRun(
         string pipeName, CompileServerRequest request, TextWriter stdout, TextWriter stderr,
-        out IReadOnlySet<string> usedAssemblyPaths, bool verbose = false)
+        out IReadOnlySet<string> usedAssemblyPaths, bool verbose = false, int busyTimeoutMs = Timeout.Infinite)
     {
         usedAssemblyPaths = new HashSet<string>();
-        if (!TrySend(pipeName, request, out var response, out var failureReason) || response == null)
+        if (!TrySend(pipeName, request, out var response, out var failureReason, busyTimeoutMs) || response == null)
         {
             stderr.WriteLine($"sharpyc: no compile server on pipe '{pipeName}' ({failureReason}); compiling in-process.");
             return null;
@@ -65,13 +71,17 @@ internal static class CompileServerClient
 
     /// <summary>
     /// Low-level send/receive. Returns false (with a human-readable <paramref name="failureReason"/>)
-    /// on any connection or protocol failure rather than throwing.
+    /// on any connection or protocol failure rather than throwing. A compile is sent only after the
+    /// server answered a ping, within <paramref name="busyTimeoutMs"/>, with this process's
+    /// <see cref="CompileServerProtocol.BuildId"/>: a client that gives up on a busy server has not
+    /// left a compile behind that would write the same files as its own.
     /// </summary>
     public static bool TrySend(
         string pipeName,
         CompileServerRequest request,
         out CompileServerResponse? response,
-        out string? failureReason)
+        out string? failureReason,
+        int busyTimeoutMs = Timeout.Infinite)
     {
         response = null;
         failureReason = null;
@@ -86,6 +96,37 @@ internal static class CompileServerClient
             // a closed pipe (ObjectDisposedException).
             using var writer = new StreamWriter(client, new UTF8Encoding(false), bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
             using var reader = new StreamReader(client, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
+
+            if (request.Command is CompileServerProtocol.CommandCompile or CompileServerProtocol.CommandProject)
+            {
+                writer.WriteLine(CompileServerProtocol.Serialize(
+                    new CompileServerRequest { Command = CompileServerProtocol.CommandPing }));
+                using var busy = new CancellationTokenSource(busyTimeoutMs);
+                string? pong;
+                try
+                {
+                    pong = reader.ReadLineAsync(busy.Token).AsTask().GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    failureReason = "the server is busy";
+                    return false;
+                }
+
+                if (pong == null)
+                {
+                    failureReason = "server closed the connection without responding";
+                    return false;
+                }
+
+                if (CompileServerProtocol.Deserialize<CompileServerResponse>(pong)?.BuildId != CompileServerProtocol.BuildId)
+                {
+                    failureReason = "the server is another build of sharpyc";
+                    return false;
+                }
+
+                request.Color ??= CliHelpers.UseColor;
+            }
 
             writer.WriteLine(CompileServerProtocol.Serialize(request));
 

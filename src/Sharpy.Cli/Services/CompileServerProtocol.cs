@@ -1,5 +1,7 @@
+extern alias SharpyRT;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Sharpy.Compiler;
 
 namespace Sharpy.Cli.Services;
 
@@ -23,6 +25,18 @@ internal static class CompileServerProtocol
     public const string CommandProject = "project";
     public const string CommandShutdown = "shutdown";
     public const string CommandPing = "ping";
+
+    /// <summary>
+    /// Which build of the compiler this process runs: the module ids of the loaded CLI, compiler and
+    /// Sharpy.Core. A server ignores request fields it does not know, so one of another build would
+    /// drop options silently and compile by other rules; the client compares this first
+    /// (<see cref="CompileServerClient.TrySend"/>). The ids are of the LOADED code, not of the files,
+    /// which an update may have replaced under a running server.
+    /// </summary>
+    public static readonly string BuildId = string.Join('-', new[]
+    {
+        typeof(CompileServerProtocol), typeof(CompilerApi), typeof(SharpyRT::Sharpy.Builtins),
+    }.Select(t => t.Module.ModuleVersionId.ToString("N")));
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -78,6 +92,24 @@ internal sealed class CompileServerRequest
 
     public bool Incremental { get; set; }
 
+    /// <summary><c>project --clean</c>.</summary>
+    public bool Clean { get; set; }
+
+    /// <summary><c>project --emit-cs-to</c>, as an absolute path.</summary>
+    public string? EmitCsTo { get; set; }
+
+    /// <summary><c>project --no-deps</c>. For <c>compile</c> the client deploys, not the server.</summary>
+    public bool NoDeps { get; set; }
+
+    /// <summary><c>project --verbose</c>: the compiler's log and the diagnostics' provenance are in the reply.</summary>
+    public bool Verbose { get; set; }
+
+    /// <summary>
+    /// Whether diagnostics are coloured. It depends on the client's console, which shows them, and not
+    /// on the server's. Null (a client that does not say) leaves it to the server.
+    /// </summary>
+    public bool? Color { get; set; }
+
     /// <summary>The client's current working directory, so the server resolves paths identically.</summary>
     public string? WorkingDirectory { get; set; }
 }
@@ -112,6 +144,9 @@ internal sealed class CompileServerResponse
     /// the produced binary before executing it, exactly as an in-process build would.
     /// </summary>
     public string[] UsedAssemblyPaths { get; set; } = Array.Empty<string>();
+
+    /// <summary>In the answer to a ping: the server's <see cref="CompileServerProtocol.BuildId"/>.</summary>
+    public string? BuildId { get; set; }
 
     /// <summary>Protocol-level error (malformed request, server fault) — distinct from a compile failure.</summary>
     public string? Error { get; set; }
