@@ -377,8 +377,7 @@ internal partial class NameResolver
                 continue;
             }
 
-            if (!TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs))
-                continue;
+            TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs);
 
             _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
             {
