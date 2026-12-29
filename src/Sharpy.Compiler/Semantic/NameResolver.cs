@@ -514,9 +514,6 @@ internal partial class NameResolver
             return ts;
         }
 
-        if (baseAnnot.IsNameBacktickEscaped)
-            return null;
-
         // Dotted base name: a module's export, or a nested type of an outer class
         // (e.g., `class Dog(Animal.Speakable)` where Animal is a class, not a module).
         if (!baseAnnot.Name.Contains('.', StringComparison.Ordinal))
