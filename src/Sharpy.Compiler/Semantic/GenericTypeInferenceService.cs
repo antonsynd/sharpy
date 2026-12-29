@@ -412,7 +412,8 @@ internal class GenericTypeInferenceService
                 continue;
             }
 
-            return UnifyInstantiatedArguments(formal, supertype, substitutions);
+            if (UnifyInstantiatedArguments(formal, supertype, substitutions) is null)
+                return null;
         }
 
         // CLR reflection fallback: the actual type's TypeSymbol may lack interface data
