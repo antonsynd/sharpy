@@ -28,7 +28,6 @@ internal partial class NameResolver
             Kind = SymbolKind.Function,
             IsNameBacktickEscaped = def.IsNameBacktickEscaped,
             AccessLevel = access,
-            ExplicitAccessLevel = members.ExplicitAccess,
             Parameters = parameters,
             ReturnType = returnType,
             TypeParameters = def.TypeParameters.ToList(),
