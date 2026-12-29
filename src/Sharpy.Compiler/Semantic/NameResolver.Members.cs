@@ -204,7 +204,6 @@ internal partial class NameResolver
             DeclarationLine = field.LineStart,
             DeclarationColumn = field.ColumnStart,
             NameDeclarationLine = field.NameLineStart,
-            NameDeclarationColumn = field.NameColumnStart,
             NameDeclarationColumnEnd = field.NameColumnEnd
         };
     }
