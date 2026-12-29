@@ -947,7 +947,7 @@ internal class BuiltinRegistry
     }
 
     private static Dictionary<string, List<FunctionSymbol>> MakeDunderDict(params string[] dunderNames)
-        => CachedModuleDiscovery.DunderStubs(dunderNames);
+        => CachedModuleDiscovery.DunderStubs(dunderNames.Skip(1));
 
     public TypeSymbol? GetType(string name) => _types.GetValueOrDefault(name);
 
