@@ -225,7 +225,7 @@ internal partial class TypeChecker
     /// resolution asks of its symbol.
     /// </summary>
     private SemanticType GetVariableTypeRaw(VariableSymbol symbol)
-        => TypeUtils.VariableTypeOrOwn(SemanticBinding, symbol);
+        => SemanticBinding.GetVariableType(symbol);
 
     /// <summary>
     /// D2's first read: an unannotated module-level or type-level value not yet checked is checked
