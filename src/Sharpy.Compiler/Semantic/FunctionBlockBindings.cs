@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic.Validation;
 
 namespace Sharpy.Compiler.Semantic;
 
@@ -45,7 +46,7 @@ internal sealed class FunctionBlockBindings
         if (_first == null)
         {
             _first = new Dictionary<string, (string, int)>(StringComparer.Ordinal);
-            Collect(_body, blockKind: null);
+            Collect(_body, TopLevel);
         }
 
         if (_first.TryGetValue(name, out var info))
@@ -65,33 +66,32 @@ internal sealed class FunctionBlockBindings
             _first!.TryAdd(name, (blockKind, line));
     }
 
-    // blockKind is null at the body's top level, where a binding is recorded as TopLevel.
-    private void Collect(ImmutableArray<Statement> statements, string? blockKind)
+    private void Collect(ImmutableArray<Statement> statements, string blockKind)
     {
         foreach (var statement in statements)
         {
             switch (statement)
             {
                 case VariableDeclaration declaration:
-                    Add(declaration.Name, blockKind ?? TopLevel, declaration.LineStart);
+                    Add(declaration.Name, blockKind, declaration.LineStart);
                     break;
 
                 case Assignment { IsLet: true } letStatement:
-                    AddTarget(letStatement.Target, blockKind ?? TopLevel);
+                    AddTarget(letStatement.Target, blockKind);
                     break;
 
                 // A nested def binds its name here; its body is its own scope and is not walked.
                 case FunctionDef nestedDef:
-                    Add(nestedDef.Name, blockKind ?? TopLevel, nestedDef.NameLineStart);
+                    Add(nestedDef.Name, blockKind, nestedDef.NameLineStart);
                     break;
 
                 case DecoratedStatement { Statement: FunctionDef decoratedDef }:
-                    Add(decoratedDef.Name, blockKind ?? TopLevel, decoratedDef.NameLineStart);
+                    Add(decoratedDef.Name, blockKind, decoratedDef.NameLineStart);
                     break;
 
                 // A local `type x = ...` binds x for the whole function in python too (P78 second review, finding 3).
                 case TypeAlias alias:
-                    Add(alias.Name, blockKind ?? TopLevel, alias.NameLineStart > 0 ? alias.NameLineStart : alias.LineStart);
+                    Add(alias.Name, blockKind, alias.NameLineStart > 0 ? alias.NameLineStart : alias.LineStart);
                     break;
 
                 case IfStatement ifStatement:
@@ -150,25 +150,14 @@ internal sealed class FunctionBlockBindings
 
     private void AddTarget(Expression target, string blockKind)
     {
-        switch (target)
+        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
         {
-            case Identifier id:
-                Add(id.Name, blockKind, id.LineStart);
-                break;
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    AddTarget(element, blockKind);
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    AddTarget(element, blockKind);
-                break;
-            case Parenthesized parenthesized:
-                AddTarget(parenthesized.Expression, blockKind);
-                break;
-            case StarExpression star:
-                AddTarget(star.Operand, blockKind);
-                break;
+            foreach (var part in parts)
+                AddTarget(part, blockKind);
+        }
+        else if (target is Identifier id)
+        {
+            Add(id.Name, blockKind, id.LineStart);
         }
     }
 
