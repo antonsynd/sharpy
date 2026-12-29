@@ -127,7 +127,7 @@ internal class TypeResolver
             ResolveInTypeParameterScope(
                 alias.TypeParameters,
                 count: alias.TypeParameters.Count,
-                resolve: () => ResolveAliasBody(alias) ?? SemanticType.Unknown,
+                resolve: () => SemanticType.Unknown,
                 boundArguments: Array.Empty<SemanticType>());
         }
     }
