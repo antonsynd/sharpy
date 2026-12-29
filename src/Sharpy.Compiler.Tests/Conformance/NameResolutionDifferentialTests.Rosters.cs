@@ -575,7 +575,7 @@ internal static class NameResolutionRosters
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, NoFlag), Roster.To(BindingKind.ModuleVar, BindingKind.ModuleLet)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsConstant"), Roster.To(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsStatic"), Roster.Out<BindingKind>(ExcludedAxis.NotAKind,
-            "only a module property sets it at Module (NameResolver.Members.cs ResolveModulePropertyDeclaration), and IsModuleProperty decides that kind")),
+            "only a module property sets it at Module (NameResolver.Members.cs DeclaredModuleProperty), and IsModuleProperty decides that kind")),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsModuleProperty"), Roster.To(BindingKind.ModuleProperty)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsParameter"), Roster.Out<BindingKind>(ExcludedAxis.NotAKind, NotInThisScope)),
 
