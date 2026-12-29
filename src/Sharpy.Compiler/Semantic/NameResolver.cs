@@ -508,7 +508,6 @@ internal partial class NameResolver
                 if (TypeResolver.TrySelectArity(baseArityGroup, baseAnnot.TypeArguments.Length, baseAnnot.Name,
                         out var baseArityMember, out var refusal))
                     return baseArityMember;
-                AddError(refusal, baseAnnot, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return null;
             }
             return ts;
