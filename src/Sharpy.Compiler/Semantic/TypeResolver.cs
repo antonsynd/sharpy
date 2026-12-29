@@ -118,8 +118,7 @@ internal class TypeResolver
     {
         using (ScopedValue.Push(ref _currentTypeContext, typeContext))
         using (ScopedValue.Push(ref _isStaticContext, isStaticContext))
-        using (ScopedValue.Push(ref _aliasesUnderJudgement,
-                   new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias }))
+        using (ScopedValue.Push(ref _aliasesUnderJudgement, _aliasesUnderJudgement))
         {
             // The alias's own parameters in scope and the cache off (ResolveInTypeParameterScope);
             // nothing is bound, so nothing is substituted. The position is ResolveAliasBody's: an
