@@ -450,27 +450,8 @@ internal partial class NameResolver
                     code: BuiltinNameShadowing.RefusalCode);
             }
 
-            var caseSymbol = new TypeSymbol
-            {
-                Name = caseDef.Name,
-                Kind = SymbolKind.Type,
-                TypeKind = TypeKind.Class,
-                IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
-                BaseType = unionSymbol,
-                TypeParameters = unionDef.TypeParameters.ToList(),
-                DefiningFilePath = _currentFilePath,
-                DeclaringFilePath = _currentFilePath,
-                DeclarationSpan = caseDef.Span,
-                DeclarationLine = caseDef.LineStart,
-                DeclarationColumn = caseDef.ColumnStart,
-                NameDeclarationLine = caseDef.NameLineStart,
-                NameDeclarationColumn = caseDef.NameColumnStart,
-                NameDeclarationColumnEnd = caseDef.NameColumnEnd
-            };
-
             // Fields resolved during type checking phase
-            caseSymbols.Add((caseDef, caseSymbol));
+            caseSymbols.Add((caseDef, DeclaredUnionCase(caseDef, unionDef, unionSymbol, _currentFilePath)));
         }
 
         // Register union body methods as symbols on the union type. Enter a scope
@@ -503,6 +484,29 @@ internal partial class NameResolver
 
         _symbolTable.Define(unionSymbol);
     }
+
+    /// <summary>The type of a union case: a class whose base is the union. Its <c>Fields</c> are the caller's: this pass
+    /// leaves them to the type checker, <c>ModuleLoader</c> adds the converted ones.</summary>
+    internal static TypeSymbol DeclaredUnionCase(
+        UnionCaseDef caseDef, UnionDef unionDef, TypeSymbol unionSymbol, string? filePath, string? definingModule = null) => new()
+        {
+            Name = caseDef.Name,
+            Kind = SymbolKind.Type,
+            TypeKind = TypeKind.Class,
+            IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
+            AccessLevel = AccessLevel.Public,
+            BaseType = unionSymbol,
+            TypeParameters = unionDef.TypeParameters.ToList(),
+            DefiningFilePath = filePath,
+            DeclaringFilePath = filePath,
+            DefiningModule = definingModule,
+            DeclarationSpan = caseDef.Span,
+            DeclarationLine = caseDef.LineStart,
+            DeclarationColumn = caseDef.ColumnStart,
+            NameDeclarationLine = caseDef.NameLineStart,
+            NameDeclarationColumn = caseDef.NameColumnStart,
+            NameDeclarationColumnEnd = caseDef.NameColumnEnd
+        };
 
     private void ResolveNestedTypeDeclaration(Statement statement, TypeSymbol enclosingType)
     {
