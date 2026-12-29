@@ -22,11 +22,59 @@ internal static class ModuleIdentifiers
     /// package's <c>pkg/sub/__init__.spy</c> → [Pkg, Sub] too — the package's module class lives
     /// INSIDE its own namespace. Empty for a root-level file or when either path is unknown
     /// (single-file compilation).
+    ///
+    /// <para>A file that is not below the root gets its absolute directories below
+    /// <see cref="OutsideTreeSegment"/> (#3000).</para>
     /// </summary>
     public static List<string> ModuleNamespaceSegments(string? sourceRoot, string? filePath)
-        => string.IsNullOrEmpty(sourceRoot) || string.IsNullOrEmpty(filePath)
-            ? new List<string>()
-            : SourceDirectories(sourceRoot, filePath).Select(NameMangler.ToNamespacePart).ToList();
+    {
+        if (string.IsNullOrEmpty(sourceRoot) || string.IsNullOrEmpty(filePath))
+            return new List<string>();
+        if (IsOutside(sourceRoot, filePath))
+            return OutsideNamespaceSegments(filePath);
+        return SourceDirectories(sourceRoot, filePath).Select(NameMangler.ToNamespacePart).ToList();
+    }
+
+    /// <summary>
+    /// The first namespace segment of a module outside the source root: a <c>-m</c> folder that shares
+    /// no parent with the entry file (#3000). <see cref="NameMangler.ToNamespacePart"/> drops leading
+    /// underscores, so no directory inside the root is spelled like it.
+    /// </summary>
+    private const string OutsideTreeSegment = "__Outside";
+
+    /// <summary>
+    /// Whether the file is not below the root: its relative path climbs (<c>..</c>), or there is none
+    /// (another drive on Windows).
+    /// </summary>
+    private static bool IsOutside(string sourceRoot, string filePath)
+    {
+        var relative = Path.GetRelativePath(sourceRoot, filePath);
+        return Path.IsPathRooted(relative) || relative.Split('/', '\\')[0] == "..";
+    }
+
+    /// <summary>
+    /// The namespace of an outside file's directory, spelled from its absolute path: that does not
+    /// depend on where the entry file lies, and two directories differ in it unless they mangle alike,
+    /// which SPY0526 refuses. The relative path gave one segment <c>_</c> for each <c>..</c>, and inside
+    /// a namespace <c>_</c> the discard <c>_ = x</c> names the namespace (CS0118 behind SPY0908).
+    ///
+    /// <para>An absolute path holds folders the user never thought of as packages, so a segment that
+    /// hides a name the emitted code reads — the discard, or the namespaces <c>Sharpy</c> and
+    /// <c>System</c> (CS0234 for a checkout below <c>~/sharpy/</c>) — gets a trailing underscore, which
+    /// no mangled directory has.</para>
+    /// </summary>
+    private static List<string> OutsideNamespaceSegments(string filePath)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(filePath)) ?? "";
+        var root = Path.GetPathRoot(directory) ?? "";
+        // The letter of a Windows drive tells C:\lib from D:\lib; the root of any other system has none.
+        var segments = new List<string> { OutsideTreeSegment + string.Concat(root.Where(char.IsLetterOrDigit)) };
+        segments.AddRange(directory[root.Length..]
+            .Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(NameMangler.ToNamespacePart)
+            .Select(segment => segment is "_" or "Sharpy" or "System" ? segment + "_" : segment));
+        return segments;
+    }
 
     /// <summary>
     /// <c>&lt;X&gt;</c>, the module-members class a stem names (Decision 28 (b), ruling X3): the

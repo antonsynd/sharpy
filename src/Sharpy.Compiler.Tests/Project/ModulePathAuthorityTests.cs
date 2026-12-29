@@ -66,6 +66,28 @@ public class ModulePathAuthorityTests
         => string.Join(".", ModuleIdentifiers.ModuleNamespaceSegments(Root, Path.Combine(Root, relativePath)))
             .Should().Be(expected);
 
+    /// <summary>
+    /// A file that is not below the source root (a <c>-m</c> folder that shares no parent with the
+    /// entry file) is named by its absolute directories below <c>__Outside</c> (#3000). Each <c>..</c>
+    /// of the relative path became a segment <c>_</c>, and inside a namespace of that name
+    /// <c>_ = x</c> is no discard. A folder that would hide the discard, <c>Sharpy</c> or <c>System</c>
+    /// gets a trailing underscore. No directory mangles to a name with a leading or trailing one, so
+    /// the last two rows, inside the root, cannot meet the others.
+    /// </summary>
+    [Theory]
+    [InlineData("/lib/pkg/things.spy", "__Outside.Lib.Pkg.Things")]
+    [InlineData("/lib/pkg/__init__.spy", "__Outside.Lib.Pkg")]
+    [InlineData("/things.spy", "__Outside.Things")]
+    [InlineData("/proj/things.spy", "__Outside.Proj.Things")]
+    [InlineData("/proj/src2/things.spy", "__Outside.Proj.Src2.Things")]
+    [InlineData("/lib/_/things.spy", "__Outside.Lib.__.Things")]
+    [InlineData("/System/sharpy/sharpy_lib/things.spy", "__Outside.System_.Sharpy_.SharpyLib.Things")]
+    [InlineData("/proj/src/../../lib/things.spy", "__Outside.Lib.Things")]
+    [InlineData("/proj/src/outside/lib/things.spy", "Outside.Lib.Things")]
+    [InlineData("/proj/src/__outside/lib/things.spy", "Outside.Lib.Things")]
+    public void Layout_OfAFileOutsideTheRoot_IsItsAbsolutePath(string file, string expected)
+        => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(Root, file)).Should().Be(expected);
+
     [Theory]
     [InlineData("pkg", "PkgModule")]
     [InlineData("my_pkg", "MyPkgModule")]
