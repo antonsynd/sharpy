@@ -217,7 +217,7 @@ internal class ModuleResolver
 
             if (File.Exists(initPath))
             {
-                return Resolved(initPath, "package ");
+                return Resolved(initPath, "");
             }
         }
 
