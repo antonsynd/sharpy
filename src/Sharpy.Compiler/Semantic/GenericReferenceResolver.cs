@@ -515,10 +515,7 @@ internal partial class TypeChecker
         {
             AddError(
                 $"an extension method reference must be called; '{memberAccess.Member}[...]' cannot be used as a value",
-                indexAccess.LineStart,
-                indexAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled,
-                span: indexAccess.Span);
+                indexAccess, code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled);
             return true;
         }
 
@@ -908,10 +905,7 @@ internal partial class TypeChecker
             $"Cannot determine the type arguments of extension method '{memberAccess.Member}[{written}]' " +
             "on this receiver. Write every type argument the method declares, or drop them and let them " +
             "be inferred from the arguments.",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferGenericType,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
     }
 
     /// <summary>
@@ -1055,10 +1049,7 @@ internal partial class TypeChecker
 
         AddError(
             $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
@@ -1090,10 +1081,7 @@ internal partial class TypeChecker
 
         AddError(
             result.ErrorMessage ?? "Type argument does not satisfy its constraint",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferGenericType,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
         return false;
     }
 
@@ -1117,10 +1105,7 @@ internal partial class TypeChecker
 
         AddError(
             $"Type '{typeSymbol.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
