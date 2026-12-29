@@ -1193,7 +1193,7 @@ internal class ModuleLoader
     {
         lock (_importChainLock)
         {
-            return _importChain.Contains(modulePath);
+            return _importChain.Count > 0 && _importChain.Peek() == modulePath;
         }
     }
 
