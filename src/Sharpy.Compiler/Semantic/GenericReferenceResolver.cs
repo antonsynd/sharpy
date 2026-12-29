@@ -676,7 +676,7 @@ internal partial class TypeChecker
                 : $". '{memberAccess.Member}' is a .NET extension method on "
                     + string.Join(" or ", extends.Select(n => $"'{n}'"))
                     + "; chain it onto an expression of that type";
-            ReportAbsentMember(memberAccess, $"Type '{receiverType.GetDisplayName()}'", suggestion: null, remedy);
+            ReportAbsentMember(memberAccess, $"Type '{(receiverType as GenericType)?.Name}'", suggestion: null, remedy);
             return null;
         }
 
