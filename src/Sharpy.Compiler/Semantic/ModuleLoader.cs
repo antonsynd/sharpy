@@ -422,21 +422,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(classDef.Body, TypeKind.Class);
 
-        var methods = new List<FunctionSymbol>();
-        var ctors = new List<FunctionSymbol>();
-        foreach (var stmt in classDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, classDef.TypeParameters,
-                    ownerKind: TypeKind.Class, ownerIsAbstract: isAbstract,
-                    ownerTypeName: classDef.Name);
-
-                methods.Add(methodSymbol);
-                if (method.Name == DunderNames.Init)
-                    ctors.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(classDef.Body, classDef.TypeParameters, TypeKind.Class, ownerIsAbstract: isAbstract, classDef.Name);
 
         // Extract properties and events so imported types carry them — without this,
         // TypeChecker.Utilities resolves event/property access by walking TypeSymbol.Events
@@ -471,7 +457,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = unresolvedInterfaces,
             Fields = fields,
             Methods = methods,
-            Constructors = ctors,
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
@@ -519,20 +505,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(structDef.Body, TypeKind.Struct);
 
-        var methods = new List<FunctionSymbol>();
-        var ctors = new List<FunctionSymbol>();
-        foreach (var stmt in structDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, structDef.TypeParameters,
-                    ownerKind: TypeKind.Struct, ownerIsAbstract: false,
-                    ownerTypeName: structDef.Name);
-                methods.Add(methodSymbol);
-                if (method.Name == DunderNames.Init)
-                    ctors.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(structDef.Body, structDef.TypeParameters, TypeKind.Struct, ownerIsAbstract: false, structDef.Name);
 
         var properties = ExtractProperties(structDef.Body, TypeKind.Struct, false);
         var events = ExtractEvents(structDef.Body, TypeKind.Struct, false);
@@ -558,7 +531,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = structDef.BaseClasses.ToList(),
             Fields = fields,
             Methods = methods,
-            Constructors = ctors,
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
@@ -580,17 +553,7 @@ internal class ModuleLoader
     {
         var accessLevel = GetAccessLevel(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped);
 
-        var methods = new List<FunctionSymbol>();
-        foreach (var stmt in interfaceDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, interfaceDef.TypeParameters,
-                    ownerKind: TypeKind.Interface, ownerIsAbstract: true,
-                    ownerTypeName: interfaceDef.Name);
-                methods.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(interfaceDef.Body, interfaceDef.TypeParameters, TypeKind.Interface, ownerIsAbstract: true, interfaceDef.Name);
 
         var properties = ExtractProperties(interfaceDef.Body, TypeKind.Interface, true);
         var events = ExtractEvents(interfaceDef.Body, TypeKind.Interface, true);
@@ -811,16 +774,8 @@ internal class ModuleLoader
             unionSymbol.UnionCases.Add(caseSymbol);
         }
 
-        foreach (var stmt in unionDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                unionSymbol.Methods.Add(ExtractMethodSymbol(
-                    method, unionDef.TypeParameters,
-                    ownerKind: TypeKind.Union, ownerIsAbstract: true,
-                    ownerTypeName: unionDef.Name));
-            }
-        }
+        unionSymbol.Methods.AddRange(
+            ExtractMethods(unionDef.Body, unionDef.TypeParameters, TypeKind.Union, ownerIsAbstract: true, unionDef.Name));
 
         return unionSymbol;
     }
@@ -899,6 +854,19 @@ internal class ModuleLoader
         return names;
     }
 
+    /// <summary>The methods of a type body, in its order.</summary>
+    private List<FunctionSymbol> ExtractMethods(ImmutableArray<Statement> body,
+        ImmutableArray<TypeParameterDef> typeParameters, TypeKind ownerKind, bool ownerIsAbstract, string ownerTypeName)
+    {
+        var methods = new List<FunctionSymbol>();
+        foreach (var stmt in body)
+        {
+            if (stmt is FunctionDef method)
+                methods.Add(ExtractMethodSymbol(method, typeParameters, ownerKind, ownerIsAbstract, ownerTypeName));
+        }
+        return methods;
+    }
+
     /// <summary>
     /// Extract method symbol with parameter and return type information.
     /// </summary>
@@ -907,14 +875,14 @@ internal class ModuleLoader
     /// pass types it <c>UserDefinedType { Name = _currentClass.Name }</c> when it checks the body
     /// (<c>TypeChecker.Definitions</c>); the extraction left it <c>Unknown</c>, which is the whole
     /// of the <c>FunctionSymbol.Parameters</c> divergence the mirror reported for every method role
-    /// (#1441). Null only where no owner exists.
+    /// (#1441).
     /// </param>
     internal FunctionSymbol ExtractMethodSymbol(
         FunctionDef method,
-        ImmutableArray<TypeParameterDef> enclosingTypeParameters = default,
-        TypeKind ownerKind = TypeKind.Class,
-        bool ownerIsAbstract = false,
-        string? ownerTypeName = null)
+        ImmutableArray<TypeParameterDef> enclosingTypeParameters,
+        TypeKind ownerKind,
+        bool ownerIsAbstract,
+        string ownerTypeName)
     {
         var classification = Shared.MemberClassification.Classify(method, ownerKind, ownerIsAbstract);
 
@@ -932,7 +900,7 @@ internal class ModuleLoader
         // (#1441); leaving it Unknown made every imported method's parameter vector differ from
         // the declaration's in its first slot.
         var parameters = method.Parameters.Select((p, index) => ParameterSymbol.CreateFrom(p,
-            index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
+            index == 0 && p.Name == PythonNames.Self
                 ? new UserDefinedType { Name = ownerTypeName }
                 : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames))).ToList();
 
