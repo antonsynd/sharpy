@@ -142,7 +142,7 @@ internal static class TypeBodyMembership
         // An explicit-interface property is not in the type's own namespace (R-JH, #2390).
         if (type.FindOwnProperty(name) is { } property)
             return Member(TypeBodyMemberKind.Property, isConstant: false, property.IsStatic,
-                NameCasing.ResolveMethod(name, property.IsNameBacktickEscaped), symbol: null, property.Type);
+                NameCasing.ResolveMethod(name, false), symbol: null, property.Type);
 
         foreach (var evt in type.Events)
         {
