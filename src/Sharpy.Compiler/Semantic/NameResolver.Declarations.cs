@@ -139,7 +139,7 @@ internal partial class NameResolver
             return false;
 
         AddError($"{kind} '{name}' is already defined", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
-        return true;
+        return false;
     }
 
     private void ResolveClassDeclaration(ClassDef classDef)
