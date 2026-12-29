@@ -377,16 +377,6 @@ internal enum ModuleResolutionKind
     ProjectSearchPath,
 
     /// <summary>
-    /// Found in the standard library (future feature)
-    /// </summary>
-    StandardLibrary,
-
-    /// <summary>
-    /// Found in an external package (future feature)
-    /// </summary>
-    ExternalPackage,
-
-    /// <summary>
     /// Found in the current working directory (fallback)
     /// </summary>
     CurrentWorkingDirectory
