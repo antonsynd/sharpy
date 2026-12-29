@@ -443,7 +443,7 @@ internal partial class NameResolver
         if (interfaceDef.BaseInterfaces.Length == 0)
             return;
 
-        ResolveInterfaceBases(interfaceDef.BaseInterfaces, interfaceDef, typeSymbol, notInterfacePrefix: "");
+        ResolveInterfaceBases(interfaceDef.BaseInterfaces, interfaceDef, typeSymbol, notInterfacePrefix: "Structs can only implement interfaces, ");
 
         // Propagate inherited methods from base interfaces
         PropagateInterfaceMethods(typeSymbol);
