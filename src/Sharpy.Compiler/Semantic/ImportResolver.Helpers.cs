@@ -81,25 +81,31 @@ internal partial class ImportResolver
     }
 
     /// <summary>
-    /// Creates an error recovery ModuleSymbol for a module that couldn't be loaded.
+    /// The module that an import answers with when it does not resolve or is refused. <see cref="ModuleInfo.IsErrorRecovery"/>
+    /// is the caller's: a refused from-import (typing, dataclasses, namedtuple, __future__) leaves it false.
     /// </summary>
-    /// <param name="moduleName">The module name that failed to resolve</param>
-    /// <param name="line">Declaration line for diagnostics</param>
-    /// <param name="column">Declaration column for diagnostics</param>
-    /// <returns>A ModuleSymbol marked as error recovery</returns>
-    private static ModuleSymbol CreateErrorRecoveryModule(string moduleName, int? line, int? column)
+    private static ModuleInfo ErrorRecoveryModule(string moduleName, bool isErrorRecovery) => new()
     {
-        return new ModuleSymbol
+        Path = $"<error-recovery:{moduleName}>",
+        IsErrorRecovery = isErrorRecovery
+    };
+
+    /// <summary>
+    /// <see cref="ErrorRecoveryModule(string, bool)"/> for a from-import: it exports a placeholder under each TARGET
+    /// name (the alias if present: ProjectCompiler Phase 4 falls back to the alias when the module exports nothing
+    /// under the imported name), and marks that name as a root cause, so that later "undefined identifier" errors
+    /// are suppressed. A star import names nothing.
+    /// </summary>
+    private ModuleInfo ErrorRecoveryModule(FromImportStatement fromImport, bool isErrorRecovery = false)
+    {
+        var module = ErrorRecoveryModule(fromImport.Module, isErrorRecovery);
+        foreach (var importAlias in fromImport.Names)
         {
-            Name = moduleName,
-            Kind = SymbolKind.Module,
-            FilePath = "<error-recovery>",
-            Exports = new ModuleExports(),
-            IsErrorRecovery = true,
-            DeclarationLine = line,
-            DeclarationColumn = column,
-            NameDeclarationLine = null,
-            NameDeclarationColumn = null
-        };
+            var targetName = importAlias.AsName ?? importAlias.Name;
+            module.ExportedSymbols.Add(targetName, CreateErrorRecoverySymbol(
+                targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
+            _diagnostics.MarkAsRootCause(targetName);
+        }
+        return module;
     }
 }
