@@ -194,7 +194,7 @@ internal partial class ImportResolver
         {
             if (fromImport.ImportAll)
             {
-                AddError(redirect.ModuleMessage, fromImport.LineStart, fromImport.ColumnStart,
+                AddError(redirect.MessageFor("*"), fromImport.LineStart, fromImport.ColumnStart,
                     code: redirect.Code, span: fromImport.Span);
             }
             else
