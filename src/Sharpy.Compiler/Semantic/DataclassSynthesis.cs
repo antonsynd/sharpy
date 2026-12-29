@@ -213,8 +213,6 @@ internal static class DataclassSynthesis
                 ReturnType = returnType,
                 Parameters = parameters,
                 IsOverride = isOverride,
-                DeclarationLine = classDef.LineStart,
-                DeclarationColumn = classDef.ColumnStart,
                 NameDeclarationLine = classDef.LineStart,
                 NameDeclarationColumn = classDef.ColumnStart,
             };
