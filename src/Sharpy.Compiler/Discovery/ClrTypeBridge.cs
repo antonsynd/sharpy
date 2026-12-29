@@ -892,7 +892,7 @@ internal class ClrTypeBridge
             {
                 Name = ClrNameHelper.StripArity(def.Name),
                 Kind = SymbolKind.Type,
-                TypeKind = KindOf(def),
+                TypeKind = TypeKind.Class,
                 ClrType = def,
                 TypeParameters = typeParams,
                 AccessLevel = AccessLevel.Public
