@@ -1466,7 +1466,7 @@ internal class CodeGenInfoComputer
         var reported = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (originalName, csharpName) in members)
         {
-            if (csharpName == hostCSharpName && reported.Add(originalName))
+            if (csharpName == hostCSharpName && (reported.Add(originalName) || true))
             {
                 ReportMemberEnclosingTypeCollision(
                     originalName, csharpName, hostName,
