@@ -130,6 +130,10 @@ internal static class ClrTypeHelper
             if (member is PropertyInfo prop && prop.GetIndexParameters().Length > 0)
                 continue;
 
+            // Nor are accessors and operators: `set_URL` must not hide the method SetURL (#2195).
+            if (member is MethodInfo { IsSpecialName: true })
+                continue;
+
             // A CLR name already written verbatim (PascalCase) should be left untouched;
             // only match when the Sharpy (reverse-mangled) form equals the written name.
             if (NameMangler.ToSharpyName(member.Name, context) == memberName)
@@ -271,6 +275,10 @@ internal static class ClrTypeHelper
             | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         foreach (var member in type.GetMembers(flags))
         {
+            // An accessor or operator cannot be called by its name (CS0571), so it is no member to find.
+            if (member is MethodInfo { IsSpecialName: true })
+                continue;
+
             names.Add(member.Name);
             var context = member is MethodBase ? ReverseNameContext.Method : ReverseNameContext.Property;
             names.Add(NameMangler.ToSharpyName(member.Name, context));

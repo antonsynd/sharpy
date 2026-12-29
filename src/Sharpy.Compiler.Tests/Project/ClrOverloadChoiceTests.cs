@@ -15,6 +15,10 @@ namespace Sharpy.Compiler.Tests.Project;
 /// parameters is a candidate, whichever is declared first. Each shape therefore stands in the library
 /// in both orders (<c>Two</c>/<c>Swapped</c>, <c>Results</c>/<c>ResultsSwapped</c>), and a program must
 /// print the same for both.</para>
+///
+/// <para>#2991, #2195: a property's accessors are CLR methods too (<c>set_parent</c>), and
+/// <c>SetParent</c> is spelled <c>set_parent</c> in Sharpy. C# lets nobody call an accessor by name, so it
+/// is no candidate. <c>Node</c> has each property beside a method that collides with its setter.</para>
 /// </summary>
 public class ClrOverloadChoiceTests : IDisposable
 {
@@ -63,6 +67,27 @@ namespace Ovl
     {
         public string Get<U>(U value) => ""got "" + value;
         public T Get<T>() => default(T);
+    }
+
+    public class Node
+    {
+        public Node parent { get; set; }
+        public void SetParent(Node p) { parent = p; }
+        public void SetParent(Node p, bool keep) { parent = keep ? parent : p; }
+
+        public bool Active { get; set; } = true;
+        public void SetActive(bool value) { Active = value; }
+
+        public string URL { get; set; } = """";
+        public void SetURL(string value) { URL = ""<"" + value + "">""; }
+
+        public static int Shared { get; set; }
+        public static void SetShared(int value) { Shared = value * 2; }
+
+        public string Tag { get; set; } = """";
+
+        public string Take(Node n) => ""node"";
+        public string Take(string s) => ""str"";
     }
 
     // Overloads that differ in the number of type parameters.
@@ -140,7 +165,7 @@ namespace Ovl
     private void Refuses(string call, string code, params string[] messageParts)
     {
         using var helper = Project(
-            "from ovl import Two, Swapped, Shapes, Results\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
+            "from ovl import Two, Swapped, Shapes, Results, Node\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
             + $"    x = {call}\n");
         var result = helper.Compile();
         result.Success.Should().BeFalse($"`{call}` is wrong");
@@ -249,4 +274,40 @@ namespace Ovl
     [Fact]
     public void ACallTwoOverloadsTakeEquallyWell_IsRefusedWithBothNamed()
         => Refuses("Shapes().tie[int](1, 1)", "SPY0601", "ambiguous", "Tie(Int32, Object)", "Tie(Object, Int32)");
+
+    [Fact]
+    public void None_ReachesTheMethodBesideAPropertyOfThatName()
+        => Prints(
+            "from ovl import Node\n\ndef main() -> None:\n"
+            + "    n = Node()\n"
+            + "    n.set_parent(Node())\n"
+            + "    print(n.parent is None)\n"
+            + "    n.set_parent(None, True)\n"
+            + "    print(n.parent is None)\n"
+            + "    n.set_parent(None)\n"
+            + "    print(n.parent is None)\n",
+            "False\nFalse\nTrue\n");
+
+    [Fact]
+    public void AMethodSpelledLikeASetter_IsTheOneCalled()
+        => Prints(
+            "from ovl import Node\n\ndef main() -> None:\n"
+            + "    n = Node()\n"
+            + "    n.set_active(False)\n"
+            + "    n.set_url(\"a\")\n"
+            + "    Node.set_shared(4)\n"
+            + "    print(n.active, n.url, Node.shared)\n",
+            "False <a> 8\n");
+
+    [Fact]
+    public void None_BetweenTwoRealMethods_IsStillAmbiguous()
+        => Refuses("Node().take(None)", "SPY0601", "ambiguous between 2 overloads", "Take(Node)", "Take(String)",
+            "casting argument 1 to one of: Node, str");
+
+    [Fact]
+    public void AnAccessorAlone_IsNoMethod()
+    {
+        Refuses("Node().get_tag()", "SPY0203", "get_tag");
+        Refuses("Node().set_tag(\"a\")", "SPY0203", "set_tag");
+    }
 }
