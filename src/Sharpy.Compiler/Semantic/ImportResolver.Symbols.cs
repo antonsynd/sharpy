@@ -121,7 +121,6 @@ internal partial class ImportResolver
             {
                 Name = effectiveName,
                 IsNameBacktickEscaped = isNameBacktickEscaped,
-                DeclarationLine = fromImport.LineStart,
                 DeclarationColumn = fromImport.ColumnStart,
                 IsReExport = true,
                 OriginalModule = fromImport.Module,
