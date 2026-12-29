@@ -108,7 +108,7 @@ internal partial class NameResolver
         _logger.LogDebug($"Resolving method declaration: {owningType.Name}.{method.Name}");
 
         var classification = Shared.MemberClassification.Classify(method, owningType.TypeKind, owningType.IsAbstract);
-        var funcSymbol = DeclaredFunction(method, DeclaredParameters(method.Parameters), SemanticType.Unknown,
+        var funcSymbol = DeclaredFunction(method, DeclaredParameters(method.Parameters), SemanticType.Void,
             classification.Access, _currentFilePath, classification);
 
         owningType.Methods.Add(funcSymbol);
