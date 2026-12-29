@@ -120,7 +120,6 @@ internal partial class ImportResolver
             FunctionSymbol or VariableSymbol => originalSymbol with
             {
                 Name = effectiveName,
-                IsNameBacktickEscaped = isNameBacktickEscaped,
                 DeclarationLine = fromImport.LineStart,
                 DeclarationColumn = fromImport.ColumnStart,
                 IsReExport = true,
