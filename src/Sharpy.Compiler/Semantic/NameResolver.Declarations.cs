@@ -313,7 +313,6 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
-        DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
         typeSymbol.Methods.Add(DelegateInvoke(
