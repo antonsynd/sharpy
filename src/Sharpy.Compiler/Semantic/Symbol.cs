@@ -953,7 +953,6 @@ public record ParameterSymbol
         Name = parameter.Name,
         IsNameBacktickEscaped = parameter.IsNameBacktickEscaped,
         Type = type,
-        HasDefault = parameter.DefaultValue != null,
         DefaultValue = parameter.DefaultValue,
         IsVariadic = parameter.IsVariadic,
         IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
