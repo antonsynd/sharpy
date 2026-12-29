@@ -281,7 +281,7 @@ internal partial class NameResolver
 
     /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
     private void AddError(string message, Node at, string code)
-        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
+        => AddError(message, at.LineStart, 0, code, at.Span);
 
     private void ResolveClassInheritance(ClassDef classDef, TypeSymbol typeSymbol)
     {
