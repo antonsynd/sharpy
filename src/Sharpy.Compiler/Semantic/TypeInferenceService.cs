@@ -1705,7 +1705,7 @@ internal class TypeInferenceService
     {
         container = TypeUtils.UnwrapAllNullable(container);
         TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
-        if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
+        if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName + "_") is not { } overloads)
             return null;
 
         var typed = overloads.Where(o => o.Parameters.Count >= minParameterCount).ToList();
