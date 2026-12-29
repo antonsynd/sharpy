@@ -897,7 +897,7 @@ internal class ModuleLoader
         // (#1441); leaving it Unknown made every imported method's parameter vector differ from
         // the declaration's in its first slot.
         var parameters = method.Parameters.Select((p, index) => ParameterSymbol.CreateFrom(p,
-            index == 0 && p.Name == PythonNames.Self
+            index >= 0 && p.Name == PythonNames.Self
                 ? new UserDefinedType { Name = ownerTypeName }
                 : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames))).ToList();
 
