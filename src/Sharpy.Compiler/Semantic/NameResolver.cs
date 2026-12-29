@@ -423,7 +423,9 @@ internal partial class NameResolver
     {
         foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder) in synthesized)
         {
-            var definition = ResolveSynthesizedInterfaceDefinition(interfaceName);
+            // The rule shared with the warm re-resolution in InheritanceResolver (#1746).
+            var definition = SynthesisAnalyzer.ResolveInterfaceDefinition(
+                interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
             if (definition == null)
                 continue;
 
@@ -435,14 +437,6 @@ internal partial class NameResolver
             });
         }
     }
-
-    /// <summary>
-    /// The definition symbol for a synthesized interface — <see cref="SynthesisAnalyzer.ResolveInterfaceDefinition"/>,
-    /// the rule shared with the warm re-resolution in <see cref="InheritanceResolver"/> (#1746).
-    /// </summary>
-    private TypeSymbol? ResolveSynthesizedInterfaceDefinition(string interfaceName)
-        => SynthesisAnalyzer.ResolveInterfaceDefinition(
-            interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
 
     private void ResolveInterfaceInheritance(InterfaceDef interfaceDef, TypeSymbol typeSymbol)
     {
