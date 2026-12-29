@@ -134,66 +134,44 @@ internal static class TypeBodyMembership
     {
         foreach (var field in type.Fields)
         {
-            if (field.Name != name)
-                continue;
-            bool typeLevel = field.IsStatic || field.IsConstant;
-            return new TypeBodyMember(
-                name, type.Name, TypeBodyMemberKind.Field, field.IsConstant, typeLevel,
-                ReachableThroughSelf: !typeLevel && reachableThroughSelf,
-                IsInherited: isInherited,
-                NameCasing.ResolveField(field.Name, field.IsNameBacktickEscaped),
-                field, field.Type);
+            if (field.Name == name)
+                return Member(TypeBodyMemberKind.Field, field.IsConstant, field.IsStatic || field.IsConstant,
+                    NameCasing.ResolveField(name, field.IsNameBacktickEscaped), field, field.Type);
         }
 
         // An explicit-interface property is not in the type's own namespace (R-JH, #2390).
         if (type.FindOwnProperty(name) is { } property)
-        {
-            return new TypeBodyMember(
-                name, type.Name, TypeBodyMemberKind.Property, IsConstant: false, property.IsStatic,
-                ReachableThroughSelf: !property.IsStatic && reachableThroughSelf,
-                IsInherited: isInherited,
-                NameCasing.ResolveMethod(property.Name, property.IsNameBacktickEscaped),
-                Symbol: null, property.Type);
-        }
+            return Member(TypeBodyMemberKind.Property, isConstant: false, property.IsStatic,
+                NameCasing.ResolveMethod(name, property.IsNameBacktickEscaped), symbol: null, property.Type);
 
         foreach (var evt in type.Events)
         {
-            if (evt.Name != name)
-                continue;
-            return new TypeBodyMember(
-                name, type.Name, TypeBodyMemberKind.Event, IsConstant: false, evt.IsStatic,
-                ReachableThroughSelf: !evt.IsStatic && reachableThroughSelf,
-                IsInherited: isInherited,
-                NameCasing.ResolveMethod(evt.Name, evt.IsNameBacktickEscaped),
-                Symbol: null, evt.Type);
+            if (evt.Name == name)
+                return Member(TypeBodyMemberKind.Event, isConstant: false, evt.IsStatic,
+                    NameCasing.ResolveMethod(name, evt.IsNameBacktickEscaped), symbol: null, evt.Type);
         }
 
         foreach (var method in type.Methods)
         {
-            if (method.Name != name)
-                continue;
-            return new TypeBodyMember(
-                name, type.Name, TypeBodyMemberKind.Method, IsConstant: false, method.IsStatic,
-                ReachableThroughSelf: !method.IsStatic && reachableThroughSelf,
-                IsInherited: isInherited,
-                DunderNameMapping.ResolveCSharpName(method.Name)
-                    ?? NameCasing.ResolveMethod(method.Name, method.IsNameBacktickEscaped),
-                method, FunctionType.FromParameters(method.Parameters, method.ReturnType));
+            if (method.Name == name)
+                return Member(TypeBodyMemberKind.Method, isConstant: false, method.IsStatic,
+                    DunderNameMapping.ResolveCSharpName(name) ?? NameCasing.ResolveMethod(name, method.IsNameBacktickEscaped),
+                    method, FunctionType.FromParameters(method.Parameters, method.ReturnType));
         }
 
         foreach (var nested in type.NestedTypes)
         {
-            if (nested.Name != name)
-                continue;
-            return new TypeBodyMember(
-                name, type.Name, TypeBodyMemberKind.NestedType, IsConstant: false, IsStatic: true,
-                ReachableThroughSelf: false,
-                IsInherited: isInherited,
-                nested.Name,
-                nested, new UserDefinedType { Name = nested.Name, Symbol = nested });
+            if (nested.Name == name)
+                return Member(TypeBodyMemberKind.NestedType, isConstant: false, typeLevel: true,
+                    name, nested, new UserDefinedType { Name = name, Symbol = nested });
         }
 
         return null;
+
+        TypeBodyMember Member(
+            TypeBodyMemberKind kind, bool isConstant, bool typeLevel, string csharpName, Symbol? symbol, SemanticType memberType)
+            => new(name, type.Name, kind, isConstant, typeLevel,
+                ReachableThroughSelf: !typeLevel && reachableThroughSelf, isInherited, csharpName, symbol, memberType);
     }
 
     /// <summary>
