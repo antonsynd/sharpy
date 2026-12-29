@@ -298,8 +298,7 @@ internal sealed class ProtocolMembership
             // the same surface. The generic ones are needed for CLR types like collections.Deque that
             // implement only the generic read-only interface; every dictionary interface extends one.
             case DunderNames.Len:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(ICollection<>))
+                return ImplementsGeneric(clrType, typeof(ICollection<>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
                     || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
 
