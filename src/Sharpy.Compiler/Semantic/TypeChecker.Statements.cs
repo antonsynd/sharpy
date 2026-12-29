@@ -2318,7 +2318,7 @@ internal partial class TypeChecker
             return;
         }
 
-        if (!Registry.PrimitiveCatalog.IsInteger(declaredType))
+        if (!Registry.PrimitiveCatalog.IsSharpyInteger(declaredType))
             return;
 
         if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, FoldedIntegerConstantOf))
