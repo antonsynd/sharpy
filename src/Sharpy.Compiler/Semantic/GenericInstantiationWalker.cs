@@ -55,67 +55,16 @@ internal static class GenericInstantiationWalker
     /// <param name="symbolTable">Symbol table used to resolve the type's definition symbol.</param>
     /// <param name="binding">Optional binding for in-progress (pre-materialization) inheritance data.</param>
     /// <param name="typeResolver">Optional resolver for source-declared interface type arguments.</param>
+    /// <remarks>Not inlined: it would widen IsGenericAssignableWithVariance and UnifyThroughSupertypes, which recurse.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static IEnumerable<InstantiatedSupertype> EnumerateSupertypes(
         GenericType type,
         SymbolTable symbolTable,
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
-    {
-        var definition = ResolveDefinition(type, symbolTable);
-        if (definition == null)
-            yield break;
-
-        var initialSubstitution = BuildSubstitution(definition.TypeParameters, type.TypeArguments);
-        if (initialSubstitution == null)
-            yield break;
-
-        var queue = new Queue<(TypeSymbol Symbol, Dictionary<string, SemanticType> Substitution)>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        queue.Enqueue((definition, initialSubstitution));
-        visited.Add(MakeKey(definition, type.TypeArguments));
-
-        while (queue.Count > 0)
-        {
-            var (symbol, substitution) = queue.Dequeue();
-
-            foreach (var interfaceRef in GetInterfaceReferences(symbol, binding))
-            {
-                var rawArguments = ResolveArguments(
-                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, symbol, typeResolver);
-                if (rawArguments == null)
-                    continue;
-
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
-
-                if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
-                    continue;
-
-                yield return new InstantiatedSupertype(interfaceRef.Definition, concreteArguments);
-
-                var nextSubstitution = BuildSubstitution(interfaceRef.Definition.TypeParameters, concreteArguments);
-                if (nextSubstitution != null)
-                    queue.Enqueue((interfaceRef.Definition, nextSubstitution));
-            }
-
-            // Walk the base class chain so types like `class MyList[T](list[T])`
-            // expose list (and list's interfaces) as instantiated supertypes.
-            var baseSupertype = InstantiateBaseType(symbol, substitution, binding, typeResolver);
-            if (baseSupertype == null)
-                continue;
-
-            if (!visited.Add(MakeKey(baseSupertype.Definition, baseSupertype.TypeArguments)))
-                continue;
-
-            yield return baseSupertype;
-
-            var baseSubstitution = BuildSubstitution(
-                baseSupertype.Definition.TypeParameters, baseSupertype.TypeArguments);
-            if (baseSubstitution != null)
-                queue.Enqueue((baseSupertype.Definition, baseSubstitution));
-        }
-    }
+        => ResolveDefinition(type, symbolTable) is { } definition
+            ? Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver)
+            : Array.Empty<InstantiatedSupertype>();
 
     /// <summary>
     /// Enumerates the BASE CLASS chain of <paramref name="symbol"/> instantiated at
@@ -221,15 +170,28 @@ internal static class GenericInstantiationWalker
         IReadOnlyList<SemanticType> typeArguments,
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
+        => Walk(symbol, typeArguments, interfacesOnly: true, binding, typeResolver);
+
+    /// <summary>
+    /// The one BFS over the interfaces and the base chain of <paramref name="start"/>. With
+    /// <paramref name="interfacesOnly"/> a base is walked and not yielded, and each entry carries its
+    /// route; without it bases are yielded and no route is computed.
+    /// </summary>
+    private static IEnumerable<InstantiatedSupertype> Walk(
+        TypeSymbol start,
+        IReadOnlyList<SemanticType> typeArguments,
+        bool interfacesOnly,
+        SemanticBinding? binding,
+        TypeResolver? typeResolver)
     {
-        var initialSubstitution = BuildSubstitution(symbol.TypeParameters, typeArguments);
+        var initialSubstitution = BuildSubstitution(start.TypeParameters, typeArguments);
         if (initialSubstitution == null)
             yield break;
 
         var queue = new Queue<(TypeSymbol Symbol, Dictionary<string, SemanticType> Substitution, string? PathPrefix)>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
-        queue.Enqueue((symbol, initialSubstitution, null));
-        visited.Add(MakeKey(symbol, typeArguments));
+        queue.Enqueue((start, initialSubstitution, null));
+        visited.Add(MakeKey(start, typeArguments));
 
         while (queue.Count > 0)
         {
@@ -242,26 +204,27 @@ internal static class GenericInstantiationWalker
                 if (rawArguments == null)
                     continue;
 
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
+                var concreteArguments = ApplyAll(rawArguments, substitution);
 
                 if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
                     continue;
 
-                yield return new InstantiatedSupertype(
-                    interfaceRef.Definition,
-                    concreteArguments,
-                    DescribePath(pathPrefix, interfaceRef.SynthesizedVia),
-                    current.ClrType != null);
+                yield return interfacesOnly
+                    ? new InstantiatedSupertype(
+                        interfaceRef.Definition,
+                        concreteArguments,
+                        DescribePath(pathPrefix, interfaceRef.SynthesizedVia),
+                        current.ClrType != null)
+                    : new InstantiatedSupertype(interfaceRef.Definition, concreteArguments);
 
                 var nextSubstitution = BuildSubstitution(interfaceRef.Definition.TypeParameters, concreteArguments);
                 if (nextSubstitution != null)
-                    queue.Enqueue((interfaceRef.Definition, nextSubstitution, $"via {interfaceRef.Definition.Name}"));
+                    queue.Enqueue((interfaceRef.Definition, nextSubstitution,
+                        interfacesOnly ? $"via {interfaceRef.Definition.Name}" : null));
             }
 
-            // Follow the base chain to reach interfaces implemented by ancestors, but do NOT yield
-            // the base class itself — this channel produces interfaces only.
+            // Walk the base class chain so types like `class MyList[T](list[T])` expose list (and
+            // list's interfaces), and so interfaces implemented by ancestors are reached.
             var baseSupertype = InstantiateBaseType(current, substitution, binding, typeResolver);
             if (baseSupertype == null)
                 continue;
@@ -269,11 +232,24 @@ internal static class GenericInstantiationWalker
             if (!visited.Add(MakeKey(baseSupertype.Definition, baseSupertype.TypeArguments)))
                 continue;
 
+            if (!interfacesOnly)
+                yield return baseSupertype;
+
             var baseSubstitution = BuildSubstitution(
                 baseSupertype.Definition.TypeParameters, baseSupertype.TypeArguments);
             if (baseSubstitution != null)
-                queue.Enqueue((baseSupertype.Definition, baseSubstitution, $"inherited from {baseSupertype.Definition.Name}"));
+                queue.Enqueue((baseSupertype.Definition, baseSubstitution,
+                    interfacesOnly ? $"inherited from {baseSupertype.Definition.Name}" : null));
         }
+    }
+
+    private static List<SemanticType> ApplyAll(
+        IReadOnlyList<SemanticType> arguments, Dictionary<string, SemanticType> substitution)
+    {
+        var result = new List<SemanticType>(arguments.Count);
+        foreach (var argument in arguments)
+            result.Add(TypeSubstitution.Apply(argument, substitution));
+        return result;
     }
 
     /// <summary>
@@ -368,12 +344,7 @@ internal static class GenericInstantiationWalker
         {
             var rawArguments = ResolveArguments(baseRef.ResolvedTypeArguments, baseRef.TypeArgAnnotations, symbol, typeResolver);
             if (rawArguments != null && rawArguments.Count > 0)
-            {
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
-                return new InstantiatedSupertype(baseSymbol, concreteArguments);
-            }
+                return new InstantiatedSupertype(baseSymbol, ApplyAll(rawArguments, substitution));
         }
 
         // No fallback. A generic base whose arguments we cannot read is UNKNOWN, not "the derived
