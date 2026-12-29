@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Logging;
@@ -116,13 +117,10 @@ internal class TypeResolver
     /// </summary>
     internal void JudgeTypeAliasTarget(TypeAliasSymbol alias, TypeSymbol? typeContext, bool isStaticContext)
     {
-        var previousContext = _currentTypeContext;
-        var previousStatic = _isStaticContext;
-        var previousJudgement = _aliasesUnderJudgement;
-        _currentTypeContext = typeContext;
-        _isStaticContext = isStaticContext;
-        _aliasesUnderJudgement = new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias };
-        try
+        using (ScopedValue.Push(ref _currentTypeContext, typeContext))
+        using (ScopedValue.Push(ref _isStaticContext, isStaticContext))
+        using (ScopedValue.Push(ref _aliasesUnderJudgement,
+                   new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias }))
         {
             // The alias's own parameters in scope and the cache off (ResolveInTypeParameterScope);
             // nothing is bound, so nothing is substituted. The position is ExpandTypeAlias's: an
@@ -134,12 +132,6 @@ internal class TypeResolver
                     ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
                     : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType) : SemanticType.Unknown,
                 boundArguments: Array.Empty<SemanticType>());
-        }
-        finally
-        {
-            _aliasesUnderJudgement = previousJudgement;
-            _isStaticContext = previousStatic;
-            _currentTypeContext = previousContext;
         }
     }
 
@@ -159,7 +151,7 @@ internal class TypeResolver
 
         // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
         // alias's declaring scope, or in the use's when the table never defined the alias.
-        using (UseNames(NameUse.Annotation))
+        using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
         {
             if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                 return ResolveTypeAnnotation(alias.TypeAnnotation, position);
@@ -182,7 +174,7 @@ internal class TypeResolver
             return SemanticType.Unknown;
         try
         {
-            using (UseNames(NameUse.Annotation))
+            using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
             {
                 if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                     return ExpandAlias(alias, typeArgs, isOptional);
@@ -200,32 +192,6 @@ internal class TypeResolver
         => typeArgs == null
             ? ExpandTypeAlias(alias, isOptional)
             : ExpandGenericTypeAlias(alias, typeArgs, isOptional);
-
-    /// <summary>
-    /// Sets what the bare names of the spelling being resolved are (<see cref="_nameUse"/>) until the returned token is
-    /// disposed, which restores the previous use. A struct, so a resolution on the hot path allocates nothing.
-    /// </summary>
-    private NameUseScope UseNames(NameUse use)
-    {
-        var token = new NameUseScope(this, _nameUse);
-        _nameUse = use;
-        return token;
-    }
-
-    /// <summary>The token <see cref="UseNames"/> returns.</summary>
-    private readonly struct NameUseScope : IDisposable
-    {
-        private readonly TypeResolver _resolver;
-        private readonly NameUse _previous;
-
-        public NameUseScope(TypeResolver resolver, NameUse previous)
-        {
-            _resolver = resolver;
-            _previous = previous;
-        }
-
-        public void Dispose() => _resolver._nameUse = _previous;
-    }
 
     /// <param name="position">
     /// Whether the annotation is a return slot, where <c>None</c> means void, or a value slot, where
@@ -257,11 +223,13 @@ internal class TypeResolver
     /// names are value reads (<see cref="NameUse.Value"/>): a class-body type or alias read from a body
     /// yields to an outer binding of its name, as python's R-Y reads it (lead rulings (d) and (i) on
     /// plan-777361 T5). An alias the spelling names still expands as an annotation.
+    /// Not inlined: the pushed scope would widen the frame of <c>CheckTry</c>, which recurses.
     /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public SemanticType ResolveEvaluatedType(
         TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
     {
-        using (UseNames(NameUse.Value))
+        using (ScopedValue.Push(ref _nameUse, NameUse.Value))
             return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
     }
 
@@ -644,7 +612,7 @@ internal class TypeResolver
     /// </summary>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
     {
-        using (UseNames(use))
+        using (ScopedValue.Push(ref _nameUse, use))
             return ResolveDottedTypeName(name, escaped, out _);
     }
 
@@ -1086,20 +1054,12 @@ internal class TypeResolver
         if (defaultAnnotation == null)
             return SemanticType.Unknown;
 
-        var wasSuppressed = _suppressDiagnostics;
-        _suppressDiagnostics = !reportDiagnostics;
-        try
-        {
+        using (ScopedValue.Push(ref _suppressDiagnostics, !reportDiagnostics))
             return ResolveInTypeParameterScope(
                 typeParameters,
                 count: index,
                 resolve: () => ResolveTypeAnnotation(defaultAnnotation, AnnotationPosition.Value),
                 boundArguments);
-        }
-        finally
-        {
-            _suppressDiagnostics = wasSuppressed;
-        }
     }
 
     /// <summary>
@@ -1137,7 +1097,6 @@ internal class TypeResolver
         IReadOnlyList<SemanticType> boundArguments)
     {
         _symbolTable.EnterScope("type-parameter-scope");
-        var wasSuppressed = _suppressAnnotationCache;
         try
         {
             for (int i = 0; i < count; i++)
@@ -1156,8 +1115,9 @@ internal class TypeResolver
                 });
             }
 
-            _suppressAnnotationCache = true;
-            var resolved = resolve();
+            SemanticType resolved;
+            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
+                resolved = resolve();
             if (resolved is UnknownType)
                 return resolved;
 
@@ -1166,7 +1126,6 @@ internal class TypeResolver
         }
         finally
         {
-            _suppressAnnotationCache = wasSuppressed;
             _symbolTable.ExitScope();
         }
     }
@@ -1205,10 +1164,8 @@ internal class TypeResolver
             // shared across all usages and would produce stale TypeParameterType results.
             // The previous value is restored rather than cleared, so an expansion nested inside
             // another suppressed resolution does not re-enable the cache for its remainder.
-            var wasSuppressed = _suppressAnnotationCache;
-            _suppressAnnotationCache = true;
             SemanticType expanded;
-            try
+            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
             {
                 if (aliasSymbol.TypeAnnotation != null)
                 {
@@ -1222,10 +1179,6 @@ internal class TypeResolver
                 {
                     return SemanticType.Unknown;
                 }
-            }
-            finally
-            {
-                _suppressAnnotationCache = wasSuppressed;
             }
 
             // Substitute TypeParameterType references with concrete types
