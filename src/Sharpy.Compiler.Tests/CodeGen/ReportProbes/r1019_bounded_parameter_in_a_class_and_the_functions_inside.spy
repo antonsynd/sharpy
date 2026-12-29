@@ -1,0 +1,34 @@
+interface IS:
+    def q(self) -> int: ...
+class Bx[T: IS]:
+    xs: list[T]
+    def __init__(self, xs: list[T]):
+        self.xs = xs
+    @virtual
+    def put(self, a: list[T], f: (T) -> T) -> list[T]:
+        return a + self.xs
+    def go(self, a: list[T]) -> list[T]:
+        def ident(t: T) -> T:
+            return t
+        g = lambda t: T: t
+        self.put(a, ident)
+        self.put([a[0]], g)
+        z = [ident, ident]
+        y = a if len(a) > 1 else self.xs
+        c = {1: a} | {2: self.xs}
+        return self.put(a, ident) + [self.xs[0]]
+def ff[T: IS](a: list[T], b: dict[str, list[T]]) -> list[T]:
+    def h(c: list[T]) -> list[T]:
+        return c + a
+    x = h(b["a"]) + a
+    b["c"] = x
+    k = (a, 1) == (x, 1)
+    return h(ff(a, b))
+class Dq[T](Bx[T]):
+    def __init__(self, xs: list[T]):
+        super().__init__(xs)
+    @override
+    def put(self, a: list[T], f: (T) -> T) -> list[T]:
+        return super().put(a, f)
+def main():
+    pass

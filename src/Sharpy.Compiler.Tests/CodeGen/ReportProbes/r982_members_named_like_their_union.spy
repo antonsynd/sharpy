@@ -1,0 +1,29 @@
+union Shape:
+    case A(x: int)
+    case B
+
+    def shape(self) -> int:
+        return 1
+
+    def shape(self, y: int) -> int:
+        return y
+
+
+union circle:
+    case C(x: int)
+    case D
+
+    def circle(self) -> int:
+        return 1
+
+
+union ToString:
+    case E(x: int)
+    case F
+
+    def __str__(self) -> str:
+        return "a"
+
+
+def main() -> None:
+    print(1)

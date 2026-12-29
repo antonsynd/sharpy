@@ -1,0 +1,26 @@
+class Bag:
+    _count: int = 3
+
+    def add(self, x: int) -> int:
+        return x
+
+    def add(self, y: int) -> int:
+        return y
+
+    @private
+    class Pocket:
+        x: int = 1
+
+    @private
+    enum Zip:
+        OPEN = 1
+
+    @private
+    struct Seam:
+        y: int
+
+def main():
+    print(Bag()._count)
+    print(Bag.Pocket().x)
+    print(Bag.Zip.OPEN)
+    print(Bag.Seam(1).y)

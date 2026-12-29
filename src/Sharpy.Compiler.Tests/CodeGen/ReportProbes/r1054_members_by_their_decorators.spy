@@ -1,0 +1,31 @@
+interface IMeasured:
+    def size(self) -> int: ...
+
+class Bag(IMeasured):
+    _count: int = 3
+    __hidden: int = 4
+
+    def __len__(self) -> int:
+        return self._count
+
+    def size(self) -> int:
+        return self._count
+
+    @virtual
+    def weigh(self) -> int:
+        return 1
+
+    def add(self, x: int) -> int:
+        return x
+
+    def add(self, x: str) -> int:
+        return 2
+
+class Sack(Bag):
+    @override
+    def weigh(self) -> int:
+        return 2
+
+def main():
+    b: Bag = Sack()
+    print(b.weigh(), len(b), b.size(), b.add(1), b.add("a"))

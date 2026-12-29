@@ -1,0 +1,26 @@
+class Vast(Mast):
+    pass
+
+class Last(Vast):
+    pass
+
+class Mast(Last):
+    pass
+
+class Tail(Last):
+    pass
+
+interface Walks(Runs):
+    def walk(self) -> int: ...
+
+interface Runs(Walks, Jumps):
+    def run(self) -> int: ...
+
+interface Jumps(Walks):
+    def jump(self) -> int: ...
+
+struct Legs(Runs):
+    count: int
+
+class Lost(Nowhere):
+    pass

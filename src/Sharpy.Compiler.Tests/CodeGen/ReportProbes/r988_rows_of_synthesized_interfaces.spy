@@ -1,0 +1,44 @@
+class Different:
+    def __iter__(self) -> Iterator[str]:
+        return iter(["a"])
+
+    def __next__(self) -> int:
+        raise StopIteration()
+
+
+class OnlyNext:
+    def __next__(self) -> int:
+        raise StopIteration()
+
+
+class Generated:
+    def __iter__(self) -> int:
+        yield 1
+
+
+class Both:
+    items: list[int] = [1, 2]
+
+    def __iter__(self) -> Iterator[int]:
+        return iter(self.items)
+
+    def __reversed__(self) -> Iterator[int]:
+        return iter(self.items)
+
+
+class Sized:
+    def __bool__(self) -> bool:
+        return True
+
+    def __len__(self) -> int:
+        return 1
+
+    def __format__(self, spec: str) -> str:
+        return spec
+
+    def __eq__(self, other: Sized) -> bool:
+        return True
+
+
+def main() -> None:
+    print(len(Sized()), [i for i in Both()], [i for i in Generated()])

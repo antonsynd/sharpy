@@ -1,0 +1,19 @@
+interface IArea:
+    property get area(self) -> int: ...
+    property name: str
+    event ch: H
+delegate H(a: int)
+class Sq(IArea):
+    property name: str = "n"
+    event ch: H
+    property get IArea.area(self) -> int:
+        return 4
+    property get area(self) -> str:
+        return "own"
+    property init _r: int = 1
+    @private
+    property set k: int
+    property get k: int = 1
+struct SS:
+    property _p: int = 1
+    event _e: H

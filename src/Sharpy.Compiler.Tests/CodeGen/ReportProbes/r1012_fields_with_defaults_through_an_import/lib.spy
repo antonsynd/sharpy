@@ -1,0 +1,9 @@
+@dataclass
+class P:
+    x: int
+    y: int = 2
+    @static
+    c: int = 9
+struct R:
+    a: int
+    _b: int = 3

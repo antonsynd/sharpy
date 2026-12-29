@@ -1,0 +1,9 @@
+z: int = 1
+z: int = 2
+LIMIT: int = 1
+LIMIT: int = 2
+w: int = 3
+
+
+def main() -> None:
+    print(z, LIMIT, w)

@@ -1,0 +1,10 @@
+interface `ISized`:
+    def weigh(self) -> int: ...
+
+class Bag:
+    def __len__(self) -> int:
+        return 3
+
+def main():
+    b = Bag()
+    print(len(b))

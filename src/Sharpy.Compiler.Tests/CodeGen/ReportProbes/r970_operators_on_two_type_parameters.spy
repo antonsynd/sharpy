@@ -1,0 +1,11 @@
+def f[T: IComparable[T], U](a: T, b: U) -> bool:
+    return a < b
+
+def h[T: IComparable[T], U](a: T, b: U) -> bool:
+    return b < a
+
+def e[T](a: T) -> bool:
+    return a == 1
+
+def main() -> None:
+    print(f(1, 2), h(1, 2), e(1))

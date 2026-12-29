@@ -1,0 +1,23 @@
+type Row[T] = list[T]
+type Pair[T] = tuple[T, T]
+type Callback[T] = (T) -> None
+type Unit = None
+type Number = int
+type Nest[T] = Pair[Row[T]]
+
+def show(x: int) -> Unit:
+    print(x)
+
+def take(f: Callback[int], o: Callback[int]?, n: Number?, k: Row[int], j: Row[str]):
+    f(k[0])
+    print(j[0].upper())
+    print(n is None)
+    print(o is None)
+
+def main():
+    p: Pair[int] = (1, 2)
+    print(p[0] + p[1])
+    q: Pair[str]? = Some(("a", "b"))
+    n: Nest[int] = ([1], [2])
+    print(n[1][0])
+    take(show, None(), Some(3), [1], ["a"])
