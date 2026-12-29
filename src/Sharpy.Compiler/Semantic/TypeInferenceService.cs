@@ -232,7 +232,12 @@ internal class TypeInferenceService
             // structural Equals() call.
             ?? (IsTupleEquality(op, left, right) ? SemanticType.Bool : null)
             ?? TryInferUserDefinedBinaryOp(op, left, right)
-            ?? TryInferClrBinaryOp(op, left, right)
+            ?? TryInferClrBinaryOp(op, left, right);
+    }
+
+    private SemanticType? Unused(BinaryOperator op, SemanticType left, SemanticType right)
+    {
+        return null
             // Operators with no native C# operator (currently only `@`, PEP 465 matrix
             // multiplication) dispatch to a named CLR instance method resolved from the dunder
             // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
