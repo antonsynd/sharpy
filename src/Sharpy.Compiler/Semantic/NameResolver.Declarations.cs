@@ -479,7 +479,6 @@ internal partial class NameResolver
             IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
             AccessLevel = AccessLevel.Public,
             BaseType = unionSymbol,
-            TypeParameters = unionDef.TypeParameters.ToList(),
             DefiningFilePath = filePath,
             DeclaringFilePath = filePath,
             DefiningModule = definingModule,
