@@ -320,7 +320,7 @@ internal partial class ImportResolver
         // so it is reported only once the name is bound: a refused import draws its SPY0204 alone, an idempotent
         // re-import (nothing newly bound) draws nothing — the first import already warned.
         ImportBindingDiagnostic? warning = null;
-        if (alias != null && !isRegistryOwnBinding)
+        if (alias != null && !isRegistryOwnBinding && registerName.Length == 0)
         {
             // The escape of the spelling that binds: the `as` name, or the plain spelling's first
             // segment (`import a.b` binds `a`; a from-import item is one segment).
