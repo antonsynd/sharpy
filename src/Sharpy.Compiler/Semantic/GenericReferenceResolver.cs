@@ -303,10 +303,9 @@ internal partial class TypeChecker
                         {
                             // #2242 (D6): this arm binds the member access WITHOUT CheckMemberAccess
                             // visiting it, so the module-member fact is recorded here too.
-                            if (BindGenericFunctionReference(
+                            BindGenericFunctionReference(
                                     indexAccess, memberAccessObj.Member, modFuncSymbol,
-                                    GenericReferenceKind.ModuleFunction, modType, typeArgs, out resultType))
-                                _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
+                                    GenericReferenceKind.ModuleFunction, modType, typeArgs, out resultType);
                             return true;
                         }
                     }
