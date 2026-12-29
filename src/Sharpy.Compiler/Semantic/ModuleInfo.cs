@@ -29,7 +29,7 @@ internal class ModuleInfo
         ExportedSymbols.Add(function.Name, function);
         if (!FunctionOverloads.TryGetValue(function.Name, out var overloads))
             FunctionOverloads[function.Name] = overloads = new List<FunctionSymbol>();
-        overloads.Add(function);
+        overloads.Insert(0, function);
     }
 
     public bool IsNetModule { get; init; } = false;
