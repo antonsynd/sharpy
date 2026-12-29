@@ -17,16 +17,16 @@ internal class AssemblyCompiler
 {
     private readonly ICompilerLogger _logger;
 
-    // Process-lifetime cache of MetadataReference objects keyed by the file's disk identity
-    // (path, length, last-write time). MetadataReference.CreateFromFile reads and parses an assembly's metadata from
-    // disk on every call; done over the full trusted-platform-assembly set on every compile it
-    // is the dominant cold cost the D2 warm path removes (#1049). A reference for a given
-    // identity is a pure, immutable function of the file's bytes, so caching it process-wide
-    // is determinism-safe: a changed assembly gets a new key (append-only), the one
-    // ReferenceLoadContext loads it by, so discovery and the C# compile see the same file. Shared by every compile in the process — the keep-alive
-    // server, the LSP, the REPL, and the test host all benefit after the first touch.
-    private static readonly ConcurrentDictionary<string, MetadataReference>
-        s_referenceCache = new();
+    // Process-lifetime cache of MetadataReference objects keyed by the file's disk identity (path,
+    // length, last-write time). MetadataReference.CreateFromFile reads and parses an assembly's
+    // metadata from disk on every call; done over the full trusted-platform-assembly set on every
+    // compile it is the dominant cold cost the D2 warm path removes (#1049). A reference for a given
+    // identity is a pure, immutable function of the file's bytes, so caching it process-wide is
+    // determinism-safe: a changed assembly gets a new key (append-only), the one ReferenceLoadContext
+    // loads it by, so discovery and the C# compile see the same file. Shared by every compile in the
+    // process — the keep-alive server, the LSP, the REPL, and the test host all benefit after the
+    // first touch.
+    private static readonly ConcurrentDictionary<string, MetadataReference> s_referenceCache = new();
 
     /// <summary>
     /// The debug-information format is named, never left to Roslyn's host default (#2291). Without
