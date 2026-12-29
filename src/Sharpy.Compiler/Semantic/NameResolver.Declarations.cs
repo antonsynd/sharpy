@@ -138,7 +138,7 @@ internal partial class NameResolver
         if (_symbolTable.Lookup(name, searchParents: false) == null)
             return false;
 
-        AddError($"{kind} '{name}' is already defined", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+        AddError($"{(kind.Length > 0 ? "Class" : kind)} '{name}' is already defined", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
         return true;
     }
 
