@@ -717,7 +717,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         var name = symbol.Name;
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
-        var type = TypeUtils.VariableTypeOrOwn(Context.SemanticBinding, symbol);
+        var type = Context.SemanticBinding.GetVariableType(symbol);
         var spelling = Context.SemanticBinding.GetConstDeclaredSpelling(symbol) ?? type.GetDisplayName();
 
         return cause switch
