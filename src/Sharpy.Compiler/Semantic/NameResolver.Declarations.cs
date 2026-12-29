@@ -185,9 +185,8 @@ internal partial class NameResolver
         _classDefs.Add((classDef, typeSymbol, _currentModulePath, _currentFilePath));
 
         // Enter class scope to resolve members
-        _symbolTable.EnterScope($"class:{classDef.Name}");
-
         DefineTypeParameters(classDef.TypeParameters, typeSymbol);
+        _symbolTable.EnterScope($"class:{classDef.Name}");
 
         // The one member dispatcher every type-body walk hands its statements to (P21g D2, #2360).
         foreach (var statement in classDef.Body)
