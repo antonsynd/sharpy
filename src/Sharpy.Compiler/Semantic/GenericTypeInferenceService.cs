@@ -241,7 +241,7 @@ internal class GenericTypeInferenceService
         // Case 1: Formal type is a type parameter
         if (formal is TypeParameterType typeParam)
         {
-            return UnifyTypeParameter(typeParam.Name, actual, substitutions, variance);
+            return UnifyTypeParameter(typeParam.Name, actual, substitutions, TypeParameterVariance.None);
         }
 
         // Case 2: Both are generic types (e.g., list[T] vs list[int])
