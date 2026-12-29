@@ -880,7 +880,7 @@ public record EventSymbol
                 HasAdd = recorded.HasAdd || hasAdd,
                 HasRemove = recorded.HasRemove || hasRemove,
                 AddAccessLevel = hasAdd ? accessLevel : recorded.AddAccessLevel,
-                RemoveAccessLevel = hasRemove ? accessLevel : recorded.RemoveAccessLevel,
+                RemoveAccessLevel = recorded.RemoveAccessLevel,
             };
         }
 
