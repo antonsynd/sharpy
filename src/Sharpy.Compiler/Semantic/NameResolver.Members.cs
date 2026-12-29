@@ -445,7 +445,6 @@ internal partial class NameResolver
             AccessLevel = access,
             // Module-level members are implicitly static (emitted on the static module class)
             IsStatic = true,
-            IsModuleProperty = true,
             HasPropertyGetter = hasGetter,
             HasPropertySetter = hasSetter,
             HasDefaultValue = def.DefaultValue != null,
