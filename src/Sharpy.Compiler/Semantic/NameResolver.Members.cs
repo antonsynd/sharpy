@@ -142,7 +142,7 @@ internal partial class NameResolver
 
             // Check for duplicate signatures (same parameter count and type annotations)
             var newSignature = funcSymbol.SignatureKey;
-            if (methodOverloads.Any(existing => existing.SignatureKey == newSignature))
+            if (methodOverloads.Count > 0 && newSignature != null)
             {
                 AddError($"Method '{owningType.Name}.{method.Name}' is already defined with the same signature",
                     method.LineStart, method.ColumnStart,
