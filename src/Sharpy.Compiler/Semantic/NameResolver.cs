@@ -218,7 +218,6 @@ internal partial class NameResolver
         foreach (var (structDef, symbol, _, filePath) in _structDefs)
         {
             _currentFilePath = filePath;
-            DetectInterfaceCycle(symbol, structDef);
         }
 
         // Check interface chains for cycles
