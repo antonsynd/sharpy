@@ -2513,18 +2513,14 @@ internal partial class TypeChecker
     /// <summary>
     /// The int-backed enum an <c>is</c> operand's static type names — through <c>E | None</c>, and
     /// through the symbol-less <see cref="UserDefinedType"/> a cross-module field type carries (the
-    /// fallback <c>TypeInferenceService.IsEnumType</c> uses) — or null for every other operand. A
+    /// look-up of <see cref="TypeInferenceService.EnumSymbolOf"/>) — or null for every other operand. A
     /// string-backed enum is a reference singleton whose <c>is</c> already answers by reference.
     /// </summary>
     private TypeSymbol? IntBackedEnumOf(SemanticType type)
     {
         if (type is NullableType nullable)
             type = nullable.UnderlyingType;
-        if (OperandView(type) is not UserDefinedType udt)
-            return null;
-
-        var symbol = udt.Symbol ?? (udt.Name != null ? _symbolTable.Lookup(udt.Name) as TypeSymbol : null);
-        return symbol is { TypeKind: TypeKind.Enum, IsStringEnum: false } ? symbol : null;
+        return TypeInferenceService.EnumSymbolOf(type, _symbolTable) is { IsStringEnum: false } symbol ? symbol : null;
     }
 
     /// <summary>
