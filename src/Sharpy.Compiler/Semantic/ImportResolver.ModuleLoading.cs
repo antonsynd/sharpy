@@ -387,6 +387,7 @@ internal partial class ImportResolver
                         AddError($"Cannot import private symbol '{symbolName}' from module '{fromImport.Module}'",
                             importAlias.LineStart, importAlias.ColumnStart, code: DiagnosticCodes.Semantic.AccessViolation,
                             span: importAlias.Span ?? fromImport.Span);
+                        continue;
                     }
 
                     // Populate re-export symbols for code generation
