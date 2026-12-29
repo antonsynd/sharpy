@@ -69,8 +69,8 @@ internal class ModuleInfo
 
     /// <summary>
     /// Indicates this is a stub module created during circular import deferral.
-    /// Stub modules contain only type declarations (class/struct/interface/enum names)
-    /// — enough for type annotation resolution but not for runtime usage.
+    /// Stub modules contain only type declarations, of every kind but an alias — enough for type
+    /// annotation resolution but not for runtime usage.
     /// </summary>
     public bool IsStub { get; init; } = false;
 }

@@ -539,7 +539,7 @@ internal partial class NameResolver
     /// <see cref="GenericInstantiationWalker"/> skips references it cannot read by design, and the
     /// emitter writes the base list from the annotation — so an unfilled reference reaches Roslyn
     /// as CS0305 through the SPY0908 net. The refusal wording is the arity authority's own
-    /// (<c>TypeResolver.ResolveTypeAnnotation</c>).
+    /// (<c>TypeResolver.ResolveGenericType</c>).
     ///
     /// <para>A trailing run of parameters that all carry defaults (#1245) is FILLED here rather
     /// than refused, so a base-list position means what an annotation position means (#1331):

@@ -805,7 +805,6 @@ public class SymbolTable : IGlobalSymbolTable
 
     /// <summary>
     /// Removes a symbol from the scope chain.
-    /// Used during incremental compilation to invalidate stale cached symbols.
     /// </summary>
     public bool Remove(string name)
     {

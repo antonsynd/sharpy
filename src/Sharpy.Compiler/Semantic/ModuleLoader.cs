@@ -226,10 +226,6 @@ internal class ModuleLoader
     }
 
     /// <summary>
-    /// Extract exported symbols from a statement.
-    /// All top-level symbols are added to ExportedSymbols, but visibility is enforced during import.
-    /// </summary>
-    /// <summary>
     /// The const-reference hook for <see cref="ConstEligibility.IsExportedConstCompileTime"/>: a
     /// name in an exported const's initializer resolves iff it names another export of the SAME
     /// module that is itself a compile-time constant. Extraction is in declaration order, so a
@@ -257,6 +253,10 @@ internal class ModuleLoader
         return new TrueDivisionRules.ConstantLookup(Const);
     }
 
+    /// <summary>
+    /// Extract exported symbols from a statement.
+    /// All top-level symbols are added to ExportedSymbols, but visibility is enforced during import.
+    /// </summary>
     internal void ExtractExportedSymbol(Statement statement, ModuleInfo moduleInfo)
     {
         switch (statement)
@@ -388,11 +388,8 @@ internal class ModuleLoader
                 // `from lib import Handle` reported SPY0202 for a name the module plainly declares
                 // (#1363). Built by the same factory NameResolver and the TypeChecker use, so the
                 // imported alias and the same-file one are the same construction.
-                //
-                // Note the qualified spelling `lib.Handle` still does NOT resolve: ModuleSymbol's
-                // ResolveQualifiedType requires a TypeSymbol for the final segment and an alias is
-                // not one (Shared/ModuleSymbolExtensions.cs:88-97). That is tracked separately
-                // (#1436); the export itself is the prerequisite for either spelling.
+                // The qualified spelling `lib.Handle` reads the same export
+                // (ModuleSymbolExtensions.ResolveQualifiedAlias, #1436).
                 moduleInfo.ExportedSymbols.Add(typeAlias.Name, TypeAliasSymbol.CreateFrom(typeAlias, CurrentModulePath));
                 break;
 
@@ -615,7 +612,8 @@ internal class ModuleLoader
     }
 
     /// <summary>
-    /// Extracts nested type declarations (class/struct/interface/enum inside a type body) into
+    /// Extracts the type declarations inside a type body (class, struct, interface, enum, union,
+    /// delegate; an alias goes into <see cref="TypeSymbol.NestedTypeAliases"/>) into
     /// <see cref="TypeSymbol.NestedTypes"/>, the same destination
     /// <c>NameResolver.ResolveNestedTypeDeclaration</c> fills for a same-file declaration (#1363).
     /// Without it an imported <c>Outer</c> arrived childless, so <c>Outer.Inner</c> — which
@@ -891,8 +889,7 @@ internal class ModuleLoader
         // ConvertTypeAnnotationToSemanticType turns `key: K` into a UserDefinedType named "K"
         // rather than a TypeParameterType, so cross-module inference has nothing to unify and
         // `genlib.Slot(1, "a")` reports SPY0237 where the from-import spelling infers (#1208).
-        // Module-level functions have threaded their own names since #1142 (:233); methods
-        // threaded NEITHER set until now.
+        // ExtractExportedSymbol does the same for a module-level function's own names (#1142).
         var typeParamNames = CollectTypeParameterNames(enclosingTypeParameters, method.TypeParameters);
 
         // `self` denotes the declaring type, which the extractor knows because it is extracting
@@ -926,8 +923,8 @@ internal class ModuleLoader
         if (typeAnnotation == null)
             return SemanticType.Unknown;
 
-        // A module qualifier is a lookup instruction, not part of the type's name — the rule
-        // TypeResolver.ResolveGenericType states at TypeResolver.cs:716-721, applied here so the
+        // A module qualifier is a lookup instruction, not part of the type's name — the rule that
+        // TypeResolver.ResolveGenericType applies (isModuleQualified), applied here so the
         // extraction reaches the same representation. Before it, an annotation written INSIDE an
         // extracted module kept its qualifier (`inner.Box[int]` where the resolver produces
         // `Box[int]`), and the two spellings of one program named two different types (#1448).
@@ -1151,7 +1148,7 @@ internal class ModuleLoader
         _deferredCycleModules.Keys.ToHashSet();
 
     /// <summary>
-    /// Create a stub ModuleInfo containing only type declarations (class/struct/interface/enum).
+    /// Create a stub ModuleInfo containing only type declarations, of every kind but an alias.
     /// Used when a circular import is detected — the stub provides enough information for
     /// type annotation resolution while deferring full module loading.
     /// </summary>

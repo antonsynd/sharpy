@@ -626,9 +626,9 @@ public class SemanticBinding
 
         // Same consumption point, same obligation (#1740): RequiresInstanceImpl is bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge — every
-        // ProjectCompiler compile (including a single-file `sharpyc run`, ProjectCompiler.Phases.cs
-        // :869) builds a fresh per-file SemanticBinding, so a mark RecordSuperDunderLoweringFact
-        // made there is lost unless it crosses here, exactly like _clrBaseOverrides.
+        // ProjectCompiler compile (including a single-file `sharpyc run`) builds a fresh per-file
+        // SemanticBinding, so a mark RecordSuperDunderLoweringFact made there is lost unless it
+        // crosses here, exactly like _clrBaseOverrides.
         AddMissing(_requiresInstanceImpl, other._requiresInstanceImpl);
 
         // Same consumption point, same obligation (#1408): the forwarders are bridged at

@@ -14,9 +14,9 @@ internal static class IntegerConstantEvaluator
     /// <summary>
     /// Extracts a constant integer value (as <see cref="BigInteger"/>) from an expression, handling
     /// underscores, <c>0x</c>/<c>0o</c>/<c>0b</c> prefixes, unary <c>+</c>/<c>-</c>, parentheses, and
-    /// <c>+</c>/<c>-</c>/<c>*</c> over constant-integer subtrees. Returns <c>false</c> for anything
-    /// else — a name, a call, a division (a zero divisor is a runtime trap, not a constant), or a
-    /// float.
+    /// <c>+</c>/<c>-</c>/<c>*</c>/<c>&lt;&lt;</c>/<c>&gt;&gt;</c> over constant-integer subtrees. Returns
+    /// <c>false</c> for anything else — a name, a call, a division (a zero divisor is a runtime trap,
+    /// not a constant), a shift by a negative count, or a float.
     /// <para>
     /// Arithmetic is exact <see cref="BigInteger"/>: this evaluator decides only <em>what the value
     /// is</em>, never whether it fits a type. Range decisions belong to the callers, which is what
@@ -104,14 +104,13 @@ internal static class IntegerConstantEvaluator
     }
 
     /// <summary>
-    /// The #1460 declaration-time fold gate, shared by the two sites that populate
-    /// <see cref="VariableSymbol.ConstantValue"/> — the TypeChecker's const-declaration arms and
-    /// ModuleLoader's export extraction — so the foldability rule cannot silently diverge between
-    /// the own-module and imported-module views of the same fact: the declared type must be a
-    /// signed or unsigned integer primitive AND the initializer must fold. Returns null otherwise.
-    /// Deliberately resolver-less: TypeChecker.TryFoldConstantValue threads its own resolver for
-    /// chained const references (#1601). This static entry point is kept for ModuleLoader (which
-    /// lacks a symbol table) and any context that needs a resolver-free fold.
+    /// The #1460 declaration-time fold gate of ModuleLoader's export extraction: the declared type
+    /// must be a signed or unsigned integer primitive AND the initializer must fold. Returns null
+    /// otherwise. Deliberately resolver-less, because ModuleLoader lacks a symbol table. It is NOT
+    /// shared with the own-module view of the same fact (<see cref="VariableSymbol.ConstantValue"/>):
+    /// TypeChecker.TryFoldConstantValue and <see cref="ConstEligibility"/> make the same type test and
+    /// fold with resolvers of their own, for chained const references (#1601), so a change of the rule
+    /// has to be made in all three.
     /// </summary>
     public static BigInteger? TryFoldConstDeclaration(SemanticType declaredType, Expression? initializer)
     {

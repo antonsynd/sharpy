@@ -830,9 +830,9 @@ internal partial class TypeChecker
     /// <summary>
     /// Classifies a bare type NAME operand (<c>isinstance(x, Dog)</c>, <c>isinstance(x, list)</c>,
     /// <c>isinstance(x, Box)</c>). Three outcomes: a primitive or non-generic type is a closed test;
-    /// an unparameterized builtin collection is a type-erased test against its protocol interface
-    /// (#912); a generic type name gets its vector filled from the subject's own static type, and is
-    /// rejected (SPY0345) when nothing determines it.
+    /// a generic type name, a builtin collection's included, gets its vector filled from the subject's
+    /// own static type; and it is rejected (SPY0345) when nothing determines it. No outcome erases
+    /// the type arguments (#1619, #1708).
     /// </summary>
     private void ClassifyBareTypeNameOperand(
         FunctionCall call, Expression operandNode, Identifier typeId, SemanticType? subjectType)
@@ -2627,7 +2627,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Closes a call of the generic <paramref name="callee"/> over the type arguments inference bound, on
     /// both routes that run it (a single candidate and a selected overload), and returns the closed
-    /// return type, finalized for the call. Three steps, in this order:
+    /// return type, finalized for the call (<see cref="FinalizeCallReturnType"/>). Before that, in this order:
     ///
     /// <para>The type arguments are recorded for codegen.</para>
     ///

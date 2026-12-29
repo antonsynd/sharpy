@@ -25,7 +25,7 @@ internal class BuiltinRegistry
     /// <summary>
     /// Cache of minimal interface TypeSymbols keyed by the open-generic (or non-generic) CLR
     /// interface definition, so all builtin types implementing the same interface share one
-    /// definition symbol. Filled by <see cref="ConcurrentDictionary{TKey,TValue}.GetOrAdd(TKey, Func{TKey,TValue})"/>
+    /// definition symbol. Filled by <c>ConcurrentDictionary.GetOrAdd</c>
     /// with a value that is a function of the key alone, so a fill after construction — none
     /// happens today — could neither race nor depend on which analysis asked first (#2250).
     /// </summary>
@@ -268,9 +268,8 @@ internal class BuiltinRegistry
         // Load builtin functions using reflection-based discovery
         LoadBuiltinFunctions();
 
-        // Generic builtins (reversed, sorted, min, max) are now auto-discovered via
-        // reflection instead of manual RegisterGenericBuiltin() calls. Type inference
-        // for their return types is handled by TypeChecker special cases.
+        // The generic builtins (reversed, sorted, min, max) are among them;
+        // BuiltinReturnTypeInference types their results.
 
         // Auto-discover and register public types from Sharpy.Core (exceptions, etc.)
         LoadBuiltinTypes();
@@ -360,7 +359,7 @@ internal class BuiltinRegistry
             // Skip generic functions whose name collides with a registered type constructor.
             // This specifically prevents CLR-discovered generic overloads like Builtins.List<T>(),
             // Builtins.Bool<T>(), Builtins.Int<T>() from shadowing the type constructors
-            // registered by RegisterTypeConstructor(). User-defined types cannot collide here
+            // registered by Register(). User-defined types cannot collide here
             // because _types only contains compiler-registered builtin type names.
             if (function.IsGeneric && _types.ContainsKey(function.Name))
                 continue;
@@ -668,8 +667,6 @@ internal class BuiltinRegistry
     }
 
     /// <summary>
-    /// Provides methods, operators, and protocols for types that cannot be discovered
-    /// <summary>
     /// Provides inline definitions for types whose methods, operators, or protocols cannot
     /// be discovered from Sharpy.Core via CLR reflection. Each case here is permanent by design:
     /// <list type="bullet">
@@ -688,9 +685,8 @@ internal class BuiltinRegistry
     /// <b>Iterator/IEnumerable/IEnumerator</b>: <c>Iterator</c> names its real CLR type
     /// (<c>Sharpy.Iterator&lt;T&gt;</c>) since #1346, so it carries a CLR interface list and its
     /// abstractness — the two things the old <c>typeof(object)</c> placeholder suppressed.
-    /// <c>IEnumerable</c>/<c>IEnumerator</c> are still registered against the NON-GENERIC
-    /// <c>System.Collections</c> forms with the generic ones supplied as a variance source, so
-    /// their type-parameter variance is read from the generic definition.
+    /// <c>IEnumerable</c>/<c>IEnumerator</c> name their generic definitions (#1765), and their
+    /// type-parameter variance is read from those.
     /// </description></item>
     /// <item><description>
     /// <b>int.parse / float.parse</b>: Live on separate utility classes (<c>IntParse</c>,
@@ -1029,7 +1025,7 @@ internal class BuiltinRegistry
     /// user symbol that merely spells the same name.
     /// </summary>
     /// <remarks>
-    /// Identity, not name — the same discipline <c>ConstructorReferenceOf</c> uses. Builtins are
+    /// Identity, not name. Builtins are
     /// seeded into the global scope, so <c>SymbolTable.Lookup("len")</c> answers with the registry's
     /// own <c>FunctionSymbol</c> when nothing shadows it and with the user's when something does.
     /// Only reference identity separates those two, and both the TypeChecker's callee classifier and

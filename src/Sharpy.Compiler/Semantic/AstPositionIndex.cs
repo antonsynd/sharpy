@@ -6,7 +6,7 @@ namespace Sharpy.Compiler.Semantic;
 /// <summary>
 /// Indexes AST nodes by their source position for efficient position-to-node lookup.
 /// Built eagerly during construction by walking the AST and collecting all nodes
-/// with non-empty <see cref="TextSpan"/>. Supports binary search for O(log n) lookups.
+/// with non-empty <see cref="TextSpan"/>, sorted by start.
 /// </summary>
 public sealed class AstPositionIndex
 {
@@ -45,7 +45,7 @@ public sealed class AstPositionIndex
         Node? best = null;
         int bestLength = int.MaxValue;
 
-        // Binary search to find the first node whose Start <= position
+        // Binary search to find the first node whose Start > position
         int lo = 0, hi = _nodes.Count - 1;
         int insertionPoint = _nodes.Count;
         while (lo <= hi)
