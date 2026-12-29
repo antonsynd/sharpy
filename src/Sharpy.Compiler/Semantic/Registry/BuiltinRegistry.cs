@@ -1053,10 +1053,10 @@ internal class BuiltinRegistry
     /// </summary>
     internal Symbol? BindingForSpelling(Symbol? bound, string name, bool escaped)
     {
-        if (bound == null || (escaped && IsBuiltinSymbol(bound)))
+        if (bound == null || (!escaped && bound.IsNameBacktickEscaped))
             return null;
 
-        return !escaped && bound.IsNameBacktickEscaped ? GetType(name) : bound;
+        return escaped && IsBuiltinSymbol(bound) ? GetType(name) : bound;
     }
 
     #region CLR Type Fallback
