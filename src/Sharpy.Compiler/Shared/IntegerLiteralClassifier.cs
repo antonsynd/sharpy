@@ -116,7 +116,7 @@ internal static class IntegerLiteralClassifier
         {
             // The "0" keeps a hex literal non-negative: BigInteger reads a leading digit >= 8 as a sign.
             if (cleaned.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-                magnitude = BigInteger.Parse("0" + cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                magnitude = BigInteger.Parse(cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
                 magnitude = ParseRadix(cleaned[2..], 8);
             else if (cleaned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
