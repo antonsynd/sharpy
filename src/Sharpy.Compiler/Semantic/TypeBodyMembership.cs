@@ -162,7 +162,7 @@ internal static class TypeBodyMembership
         foreach (var nested in type.NestedTypes)
         {
             if (nested.Name == name)
-                return Member(TypeBodyMemberKind.NestedType, isConstant: false, typeLevel: true,
+                return Member(TypeBodyMemberKind.NestedType, isConstant: false, typeLevel: false,
                     name, nested, new UserDefinedType { Name = name, Symbol = nested });
         }
 
