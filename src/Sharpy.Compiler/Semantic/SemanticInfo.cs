@@ -2687,7 +2687,7 @@ public class SemanticInfo : ISemanticQuery
     private static void MergeTable<TKey, TValue>(
         ConcurrentDictionary<TKey, TValue> table, ConcurrentDictionary<TKey, TValue> added, SemanticInfo source,
         IEqualityComparer<TValue>? comparer = null,
-        [CallerArgumentExpression(nameof(table))] string tableName = "")
+        string tableName = "table")
         where TKey : notnull
     {
         foreach (var entry in added)
