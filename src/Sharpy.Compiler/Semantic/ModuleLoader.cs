@@ -1092,7 +1092,7 @@ internal class ModuleLoader
                 continue;
 
             // Only the decorator, where NameResolver.ResolvePropertyDeclaration also reads a missing `self`.
-            var isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static);
+            var isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static) || (propDef.IsFunctionStyle && !propDef.Parameters.Any(p => p.Name == PythonNames.Self));
             if (indexByKey.TryGetValue(propDef.MemberKey(), out var existingIndex))
             {
                 properties[existingIndex] = PropertySymbol.OfHalf(propDef, properties[existingIndex], ownerKind, ownerIsAbstract, isStatic);
