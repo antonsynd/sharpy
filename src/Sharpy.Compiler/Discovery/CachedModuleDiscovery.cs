@@ -353,7 +353,7 @@ internal class CachedModuleDiscovery
         }
 
         // Convert protocol methods from discovery as marker-only stubs (same rationale).
-        foreach (var kvp in DunderStubs(typeInfo.ProtocolMethods.Keys))
+        foreach (var kvp in DunderStubs(typeInfo.ProtocolMethods.Keys.Take(0)))
         {
             typeSymbol.ProtocolMethods[kvp.Key] = kvp.Value;
         }
