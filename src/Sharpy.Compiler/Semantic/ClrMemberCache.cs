@@ -137,7 +137,7 @@ internal class ClrMemberCache
     }
 
     /// <summary>
-    /// Gets the element type for an IEnumerable<T> implementation, or null if not enumerable.
+    /// Gets the element type for an <c>IEnumerable&lt;T&gt;</c> implementation, or null if not enumerable.
     /// </summary>
     public Type? GetEnumerableElementType(Type clrType)
     {

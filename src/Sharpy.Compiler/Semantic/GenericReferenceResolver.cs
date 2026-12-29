@@ -405,7 +405,7 @@ internal partial class TypeChecker
             // shape the emitter used to re-derive with its own symbol-table walk (#1164): it records
             // the fact and then DECLINES, leaving the reference with exactly the type and diagnostics
             // it had before — the access itself is typed by the value-indexing path in
-            // CheckIndexAccessCore and the enclosing construction by CheckCall, both untouched.
+            // CheckIndexAccessCore and the enclosing construction by CheckFunctionCall, both untouched.
             // The one shape it HANDLES is a wrong-arity vector (#1192), which has no fact to record.
             if (RecordNestedGenericTypeRef(indexAccess, memberAccessObj))
                 return true;
@@ -569,7 +569,7 @@ internal partial class TypeChecker
     /// <summary>
     /// A no-type-args extension call whose receiver-determined type parameters are bound and whose
     /// remaining ones are waiting on the arguments (#1206). Held across the argument-checking seam by
-    /// <c>CheckCall</c>: opened by <see cref="TryBeginStagedExtensionCall"/> before the arguments are
+    /// <c>CheckFunctionCall</c>: opened by <see cref="TryBeginStagedExtensionCall"/> before the arguments are
     /// checked, closed by <see cref="CompleteStagedExtensionCall"/> after.
     /// </summary>
     private sealed record StagedExtensionCall(

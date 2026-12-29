@@ -78,7 +78,7 @@ internal class TypeResolver
     /// bridge's <c>_interfaceSymbolCache</c> is an INSTANCE field, so a per-resolution
     /// <c>new ClrTypeBridge()</c> defeated it and minted a fresh symbol at every annotation (#1864).
     /// Reference-equality and symbol-keyed consumers then agreed only because
-    /// <c>TypeHierarchyService.SameTypeSymbol</c> has a <c>ClrType</c> arm; sharing the instance
+    /// <see cref="TypeHierarchyService.IsSameType"/> has a <c>ClrType</c> arm; sharing the instance
     /// makes the agreement structural. The bridge is <c>[ThreadSafe]</c> (concurrent caches), and
     /// both owners are per-file, so the sharing adds no cross-file state.
     /// </summary>
@@ -598,7 +598,7 @@ internal class TypeResolver
     /// from here.
     /// </summary>
     /// <param name="isModuleQualified">True when the name resolved via the module-qualified arm to a
-    /// non-CLR export — the caller uses <see cref="TypeSymbol.Name"/> rather than the dotted spelling
+    /// non-CLR export — the caller uses <see cref="Symbol.Name"/> rather than the dotted spelling
     /// so a <c>Box[int]</c> instantiation's name matches (see <see cref="ResolveTypeAnnotation"/>).</param>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, out bool isModuleQualified)
     {
@@ -686,12 +686,6 @@ internal class TypeResolver
         return outerSymbol?.NestedTypeAliases.FirstOrDefault(a => a.Name == parts[^1]);
     }
 
-    /// <summary>
-    /// Resolves a dotted name like "argparse.Namespace" or "email.message.Message" where the
-    /// leading part(s) are imported modules and the final part is an exported type. Walks nested
-    /// <see cref="ModuleSymbol.Exports"/> dictionaries, applying a PascalCase fallback for .NET
-    /// modules (mirrors the module branch in TypeChecker.Expressions.Access.cs).
-    /// </summary>
     /// <summary>
     /// Recognizes a <c>builtins.</c>-qualified type spelling and yields the bare name it stands for
     /// (<c>builtins.int</c> → <c>int</c>), so it can be resolved by the ordinary builtin path.

@@ -154,8 +154,8 @@ internal static class SynthesisAnalyzer
         // unpeeled (#1832) — before this, a non-generator __reversed__ synthesized
         // IReverseEnumerable[Iterator[T]] (double-wrapped, c02). A non-generator, non-yield
         // __reversed__ returning something else (e.g. a bare `int`) is a plain method, not an
-        // iteration producer, and must stay a no-row shape — the SAME gate the __iter__ arm below
-        // already applies (isGenerator || isRecognizedProducer). Without it, `-> int: return
+        // iteration producer, and must stay a no-row shape — AddProducerRow's gate, the same for the
+        // __iter__ arm below. Without it, `-> int: return
         // self.items[0]` synthesized `IReverseEnumerable<int>` with `GetReverseEnumerator()`
         // returning an `int` where an `IEnumerator<int>` was declared (CS0029 behind SPY0908) the
         // moment ANY consumer (a slot, an explicit interface reference) named the interface, rather

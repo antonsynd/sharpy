@@ -17,9 +17,10 @@ namespace Sharpy.Compiler.Semantic;
 /// (#1662's shape): <c>(int,int)</c>, <c>(long,long)</c>, <c>(ulong,ulong)</c>, <c>(ulong,long)</c>,
 /// <c>(long,ulong)</c>, and the recorded type is the bound overload's return type.</para>
 ///
-/// <para><b>The rule</b> (plan-299c1b Decision 4), applied to the EFFECTIVE operand types — the
-/// constant-operand pre-step (<c>EffectiveOperandTypes</c>, §10.2.11) runs first, so
-/// <c>u64 ** 2</c> arrives here as <c>(uint64, uint64)</c>:</para>
+/// <para><b>The rule</b> (plan-299c1b Decision 4), applied to the operand types the caller passes. For
+/// <c>**</c> the constant-operand pre-step (<c>EffectiveOperandTypes</c>, §10.2.11) runs first, so
+/// <c>u64 ** 2</c> arrives here as <c>(uint64, uint64)</c>; the tag of <c>**=</c> is classified from the
+/// target's and the value's own types:</para>
 /// <list type="bullet">
 /// <item><c>(uint64, unsigned)</c> → <c>CheckedIntPow(ulong, ulong)</c> → <c>uint64</c>.</item>
 /// <item><c>(uint64, signed)</c> → <c>CheckedIntPow(ulong, long)</c> → <c>uint64</c> (the exponent
@@ -38,7 +39,7 @@ internal static class IntegerPowerRules
     internal readonly record struct Classification(OperatorLoweringKind Kind, SemanticType ResultType);
 
     /// <summary>
-    /// Classifies an integer <c>**</c> from its effective operand types. Returns <c>null</c> when
+    /// Classifies an integer <c>**</c> from its operand types. Returns <c>null</c> when
     /// either operand is not a primitive integer (float/decimal/user-defined pairs are classified
     /// by the caller).
     /// </summary>

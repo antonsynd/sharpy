@@ -22,7 +22,7 @@ namespace Sharpy.Compiler.Semantic;
 /// <c>list[str | None]</c> collides with <c>list[str]</c> the way C# says it does. Every other
 /// leaf keys as its <see cref="SemanticType.CanonicalKey"/>, which is already module-qualified
 /// for user types (two same-named classes from two modules are two C# types).
-/// <see cref="ClrSignatureKeyTotalityTests"/> anchors the leaf roster to the literal 20 and
+/// <c>ClrSignatureKeyTotalityTests</c> anchors the leaf roster to the literal 19 and
 /// exercises every erasing arm with a pair whose canonical keys differ.
 /// </summary>
 internal static class ClrSignatureKey
