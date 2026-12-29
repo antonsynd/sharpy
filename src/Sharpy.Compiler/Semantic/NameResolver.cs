@@ -354,44 +354,46 @@ internal partial class NameResolver
         AddSynthesizedInterfaces(typeSymbol, synthesized);
     }
 
+    /// <summary>Resolves a base list that admits interfaces only: a struct's or an interface's.</summary>
+    private void ResolveInterfaceBases(
+        ImmutableArray<TypeAnnotation> bases, Statement definition, TypeSymbol typeSymbol, string notInterfacePrefix)
+    {
+        foreach (var baseAnnot in bases)
+        {
+            var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
+            if (interfaceSymbol == null)
+            {
+                if (rawSymbol?.IsErrorRecovery != true)
+                {
+                    AddError($"Interface '{baseAnnot.Name}' not found",
+                        definition.LineStart, definition.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: definition.Span);
+                }
+
+                continue;
+            }
+
+            if (interfaceSymbol.TypeKind != TypeKind.Interface)
+            {
+                AddError($"{notInterfacePrefix}'{baseAnnot.Name}' is not an interface",
+                    definition.LineStart, definition.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: definition.Span);
+                continue;
+            }
+
+            if (!TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs))
+                continue;
+
+            _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
+            {
+                Definition = interfaceSymbol,
+                TypeArgAnnotations = interfaceTypeArgs,
+                SourceAnnotation = baseAnnot
+            });
+        }
+    }
+
     private void ResolveStructInheritance(StructDef structDef, TypeSymbol typeSymbol)
     {
-        if (structDef.BaseClasses.Length > 0)
-        {
-            // Structs can only implement interfaces
-            foreach (var baseAnnot in structDef.BaseClasses)
-            {
-                var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
-                if (interfaceSymbol == null)
-                {
-                    if (rawSymbol?.IsErrorRecovery == true)
-                    {
-                        continue;
-                    }
-
-                    AddError($"Interface '{baseAnnot.Name}' not found",
-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: structDef.Span);
-                    continue;
-                }
-
-                if (interfaceSymbol.TypeKind != TypeKind.Interface)
-                {
-                    AddError($"Structs can only implement interfaces, '{baseAnnot.Name}' is not an interface",
-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: structDef.Span);
-                    continue;
-                }
-
-                if (!TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs))
-                    continue;
-
-                _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
-                {
-                    Definition = interfaceSymbol,
-                    TypeArgAnnotations = interfaceTypeArgs,
-                    SourceAnnotation = baseAnnot
-                });
-            }
-        }
+        ResolveInterfaceBases(structDef.BaseClasses, structDef, typeSymbol, notInterfacePrefix: "Structs can only implement interfaces, ");
 
         var synthesized = SynthesisAnalyzer.ClassifyDundersFromAst(structDef.Body);
         AddSynthesizedInterfaces(typeSymbol, synthesized);
@@ -449,39 +451,7 @@ internal partial class NameResolver
         if (interfaceDef.BaseInterfaces.Length == 0)
             return;
 
-        // Interfaces can extend other interfaces
-        foreach (var baseAnnot in interfaceDef.BaseInterfaces)
-        {
-            var baseInterfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
-            if (baseInterfaceSymbol == null)
-            {
-                if (rawSymbol?.IsErrorRecovery == true)
-                {
-                    continue;
-                }
-
-                AddError($"Interface '{baseAnnot.Name}' not found",
-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: interfaceDef.Span);
-                continue;
-            }
-
-            if (baseInterfaceSymbol.TypeKind != TypeKind.Interface)
-            {
-                AddError($"'{baseAnnot.Name}' is not an interface",
-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: interfaceDef.Span);
-                continue;
-            }
-
-            if (!TryCompleteBaseReferenceArguments(baseAnnot, baseInterfaceSymbol, out var baseInterfaceTypeArgs))
-                continue;
-
-            _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
-            {
-                Definition = baseInterfaceSymbol,
-                TypeArgAnnotations = baseInterfaceTypeArgs,
-                SourceAnnotation = baseAnnot
-            });
-        }
+        ResolveInterfaceBases(interfaceDef.BaseInterfaces, interfaceDef, typeSymbol, notInterfacePrefix: "");
 
         // Propagate inherited methods from base interfaces
         PropagateInterfaceMethods(typeSymbol);
