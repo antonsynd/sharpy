@@ -1135,7 +1135,7 @@ internal class TypeInferenceService
         // A null Symbol (error recovery / undiscovered CLR type) conservatively returns
         // false: the comparison is excluded from the NoneCheck lowering and falls through
         // to the pre-existing diagnostics path, never to a silent null check.
-        return udt.Symbol?.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Delegate;
+        return udt.Symbol?.TypeKind is TypeKind.Class or TypeKind.Delegate;
     }
 
     /// <summary>
