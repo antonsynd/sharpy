@@ -275,7 +275,7 @@ internal class ModuleLoader
                 var funcSymbol = NameResolver.DeclaredFunction(functionDef, parameters,
                     functionDef.ReturnType != null
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
-                        : SemanticType.Void,
+                        : SemanticType.Unknown,
                     GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped), CurrentModulePath);
                 moduleInfo.AddFunction(funcSymbol);
                 break;
