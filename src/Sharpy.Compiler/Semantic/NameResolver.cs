@@ -421,8 +421,9 @@ internal partial class NameResolver
         TypeSymbol typeSymbol,
         List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder)> synthesized)
     {
-        foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder) in synthesized)
+        foreach (var (interfaceName, _, typeArgAnnotations, _) in synthesized)
         {
+            var triggeringDunder = interfaceName;
             // The rule shared with the warm re-resolution in InheritanceResolver (#1746).
             var definition = SynthesisAnalyzer.ResolveInterfaceDefinition(
                 interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
