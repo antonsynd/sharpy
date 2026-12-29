@@ -587,7 +587,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < typeParameters.Count && i < typeArgs.Count; i++)
         {
             if (CheckConstraints(
-                    typeParameters[i], typeArgs[i], typeParameters, ConstraintSubject.Written) is { } failure)
+                    typeParameters[i], typeArgs[i], typeParameters) is { } failure)
                 return failure;
         }
 
