@@ -1815,7 +1815,7 @@ internal class CodeGenInfoComputer
                     $"'{name}' compiles to '{csharpName}', which is this module's members class — the class " +
                     $"its functions, variables and constants are emitted into ('{layout.MembersClassName}'). " +
                     "Rename it.",
-                    DiagnosticCodes.CodeGen.FunctionModuleClassCollision, position);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
             }
             else if (isType && classSeeds.TryGetValue(csharpName, out var seed))
             {
