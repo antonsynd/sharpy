@@ -2015,9 +2015,8 @@ internal class TypeInferenceService
     /// </remarks>
     private static SemanticType InferPowerResultType(SemanticType left, SemanticType right)
     {
-        if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right))
-            return IntegerPowerRules.Classify(left, right)?.ResultType ?? ApplyIntegerFloor(left);
-        return IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double;
+        return IntegerPowerRules.Classify(left, right)?.ResultType
+            ?? (IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double);
     }
 
     /// <summary>

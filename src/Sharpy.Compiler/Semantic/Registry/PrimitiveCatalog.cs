@@ -158,8 +158,7 @@ public static class PrimitiveCatalog
     public static bool IsInteger(SemanticType type)
     {
         var info = GetPrimitiveInfo(type);
-        return info != null &&
-               (info.Kind == NumericKind.SignedInteger || info.Kind == NumericKind.UnsignedInteger);
+        return info != null && IsIntegerKind(info);
     }
 
     /// <summary>Returns true if the type is floating-point (float or double).</summary>
@@ -309,7 +308,7 @@ public static class PrimitiveCatalog
         // To decimal: only from an integer (C# allows int→decimal implicitly, but not float/double→
         // decimal — those require an explicit cast).
         if (to.Kind == NumericKind.Decimal)
-            return from.Kind is NumericKind.SignedInteger or NumericKind.UnsignedInteger
+            return IsIntegerKind(from)
                 ? WideningCost(from, to)
                 : NoImplicitConversion;
 
@@ -319,8 +318,7 @@ public static class PrimitiveCatalog
 
         // Integer to float/double: allowed by C# (precision may be lost for large values — the same
         // is true in Python, e.g. float(2**53 + 1) != 2**53 + 1, so this matches both).
-        if ((from.Kind is NumericKind.SignedInteger or NumericKind.UnsignedInteger) &&
-            to.Kind == NumericKind.FloatingPoint)
+        if (IsIntegerKind(from) && to.Kind == NumericKind.FloatingPoint)
             return WideningCost(from, to);
 
         // Float to double: allowed.
@@ -328,8 +326,7 @@ public static class PrimitiveCatalog
             return WideningCost(from, to);
 
         // Integer widening: allowed if the target is larger and signedness is compatible.
-        if ((from.Kind is NumericKind.SignedInteger or NumericKind.UnsignedInteger) &&
-            (to.Kind is NumericKind.SignedInteger or NumericKind.UnsignedInteger))
+        if (IsIntegerKind(from) && IsIntegerKind(to))
         {
             // Unsigned → signed requires an extra bit (byte→short, ushort→int, uint→long).
             if (!from.IsSigned && to.IsSigned)
@@ -367,11 +364,9 @@ public static class PrimitiveCatalog
             return true;
 
         // char <-> integer explicit conversions
-        if (from.ClrType == typeof(char) &&
-            (to.Kind == NumericKind.SignedInteger || to.Kind == NumericKind.UnsignedInteger))
+        if (from.ClrType == typeof(char) && IsIntegerKind(to))
             return true;
-        if (to.ClrType == typeof(char) &&
-            (from.Kind == NumericKind.SignedInteger || from.Kind == NumericKind.UnsignedInteger))
+        if (to.ClrType == typeof(char) && IsIntegerKind(from))
             return true;
 
         return CanImplicitlyConvert(from, to);
