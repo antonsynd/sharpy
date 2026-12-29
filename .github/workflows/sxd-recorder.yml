@@ -1,0 +1,118 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD recorder
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "b762794e2f428e6e3af519be0685548197bde884", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+         grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 17
+      matrix:
+        include:
+        - { key: "B5@af3f9e06e", sha: "af3f9e06e80bceffa400519bb3b39c83f535c30e", red: false }
+        - { key: "B6@6fc5927d9", sha: "6fc5927d95fe31a0de3655f55e30f418ae8e98a5", red: false }
+        - { key: "B8@1067cd14a", sha: "1067cd14a6bffb16020293a4d7ba1466016e45e6", red: false }
+        - { key: "B9@e308cf9f6", sha: "e308cf9f6dbca3e058629f656b82fff8a767d570", red: false }
+        - { key: "B11@11cb06492", sha: "11cb0649281eda82d4a36ad824ab3507f61c5075", red: false }
+        - { key: "B12@b8e5b6831", sha: "b8e5b68313b3b76011127d88e4c661e9ffb101c6", red: false }
+        - { key: "B10@849c53c65", sha: "849c53c65a1d385b38a77bb8f7e69a692410724b", red: false }
+        - { key: "B2@fba2194e2", sha: "fba2194e2c28e3097042a2e9542aee7f38160861", red: false }
+        - { key: "B13@41f46123e", sha: "41f46123eaad9edf86216d5ba704b053d665b964", red: false }
+        - { key: "B15@63061a66c", sha: "63061a66c05e91f61d31ba3e82a9a6599f2f5b98", red: false }
+        - { key: "B16@64cb58a76", sha: "64cb58a761f8cd744da61d3494dbe400de27b443", red: false }
+        - { key: "Z1.6@40e978d28", sha: "40e978d28ecb61f06d337ea1fba00dd844e15ac1", red: false }
+        - { key: "B3@335b1d9d0", sha: "335b1d9d049d033d31f709356b320ae46be8dae9", red: false }
+        - { key: "E3@57fbbe7e9", sha: "57fbbe7e99817be4065fc74be5f924fc78b03525", red: false }
+        - { key: "E4@d31bc42c4", sha: "d31bc42c432c51a1172db036037f103462e5d008", red: false }
+        - { key: "E5@3b8dcea5b", sha: "3b8dcea5b91032d99385719b8c4b217ce5ab6ed1", red: false }
+        - { key: "E6@87aa4c09a", sha: "87aa4c09a68199c16fdd899aa181ca52c91a0a19", red: false }
+        - { key: "E7@1a2f4ed36", sha: "1a2f4ed36252f5bc499392e1e650173f6dac01ed", red: false }
+        - { key: "E9@3aabcf929", sha: "3aabcf92939385d88c2fdbb7100d7efce8b06625", red: false }
+        - { key: "E12@9f8bc791b", sha: "9f8bc791be63ccdc4ed411568b886efcd0bb97db", red: false }
+        - { key: "E13@3f3f68875", sha: "3f3f6887510b30631f9627a34299aa85ae37b522", red: false }
+        - { key: "B4@6c993da46", sha: "6c993da46de3ca8bf369788c8f304b39ad1e2ef4", red: false }
+        - { key: "E9m2@ee33507a4", sha: "ee33507a43e5edc0e09d2078219a07fbfae4cd08", red: true }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "b762794e2f428e6e3af519be0685548197bde884" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SXD-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SXD-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SXD-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        if [ "${{ matrix.red }}" = true ]; then
+          [ -n "$id" ] && ! echo "$id" | grep -q 'differing=0 missing=0' && { echo "RED MUTANT SEEN"; exit 0; }
+          echo "::error title=SXD-RED ${{ matrix.key }}::the planted mutant is NOT seen: this run proves nothing"; exit 1
+        fi
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0'
+    - name: Source-scanning tests
+      if: "always() && !matrix.red"
+      run: |
+        rc=0
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "(FullyQualifiedName~.TruthinessConformanceTests|FullyQualifiedName~.AstConstructionCensusTests|FullyQualifiedName~.BestCommonTypeMatrixTests|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests|FullyQualifiedName~.CallTargetSeamConformanceTests|FullyQualifiedName~.ClrMemberFidelityMatrixTests|FullyQualifiedName~.ClrNullabilityConsumerTotalityTests|FullyQualifiedName~.CompilerOptionsSeamConformanceTests|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests|FullyQualifiedName~.DeclarationKindDispatchTotalityTests|FullyQualifiedName~.DeclarationStatementDispatchTests|FullyQualifiedName~.DecoratorCoverageTests|FullyQualifiedName~.DeliberatelyPermissiveRatchetTests|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests|FullyQualifiedName~.DiagnosticInterpolationScanTests|FullyQualifiedName~.DispatchSiteInventoryTests|FullyQualifiedName~.DispatchSiteScanTests|FullyQualifiedName~.DotnetLaunchSiteTotalityTests|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests|FullyQualifiedName~.ExceptHandlerReachabilityTests|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests|FullyQualifiedName~.FreshBindingSeamMatrixTests|FullyQualifiedName~.GlobalQualifiedNameConformanceTests|FullyQualifiedName~.ImportBindingSeamCensusTests|FullyQualifiedName~.InitializerDependencyDifferentialTests|FullyQualifiedName~.IrTotalityTests|FullyQualifiedName~.IrWrappedElementLookThroughTests|FullyQualifiedName~.LetPositionRefusalTests|FullyQualifiedName~.LiteralValueClassifierTests|FullyQualifiedName~.MasterRegistryImmutabilityTests|FullyQualifiedName~.MemberKindValidatorTotalityTests|FullyQualifiedName~.ModuleExportsMirrorConformanceTests|FullyQualifiedName~.N6StoreSeamInventoryTests|FullyQualifiedName~.NameResolutionDifferentialTests|FullyQualifiedName~.OperatorLoweringCorpusCensusTests|FullyQualifiedName~.ParameterDefaultConstantMatrixTests|FullyQualifiedName~.ProcessWideResolutionScanTests|FullyQualifiedName~.QualifiedBareSpellingConformanceTests|FullyQualifiedName~.ScopeKindRosterTests|FullyQualifiedName~.ScopeMeaningDifferentialTests|FullyQualifiedName~.SemanticDisplayKeyScanTests|FullyQualifiedName~.SourceGlobConformanceTests|FullyQualifiedName~.StaticInitializerOrderMatrixTests|FullyQualifiedName~.StoreSeamConformanceTests|FullyQualifiedName~.TypeDefinitionOwnSymbolMatrixTests|FullyQualifiedName~.ValidationPipelineTests|FullyQualifiedName~.ValidatorOrderUniquenessTests|FullyQualifiedName~.ValidatorOrderingPropertyTests|FullyQualifiedName~.WithItemReaderConformanceTests|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests|FullyQualifiedName~.Compiler.Tests.Semantic.TypeChecker|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.CorpusPinInventoryTests|FullyQualifiedName~.SourceGlobConformanceTests)&FullyQualifiedName!~.ScopeMeaningDifferentialTests&FullyQualifiedName!~.InitializerDependencyDifferentialTests" --logger "console;verbosity=normal" > "$RUNNER_TEMP/scans.log" 2>&1 || rc=$?
+        sum="$(grep -aE '^ *(Total tests|Passed|Failed|Skipped):' "$RUNNER_TEMP/scans.log" | tr -s ' \n' ' ')"
+        echo "::notice title=SXD-SCANS ${{ matrix.key }}::rc=$rc $sum"
+        if [ $rc != 0 ]; then
+          grep -a -A12 '\[FAIL\]\|^  Failed ' "$RUNNER_TEMP/scans.log" | head -c 20000
+          echo "::error title=SXD-SCANS ${{ matrix.key }}::$(grep -a '^  Failed ' "$RUNNER_TEMP/scans.log" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        fi
+        exit $rc
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }

@@ -1,9 +1,0 @@
-enum Tone:
-    A = "a"
-    B = "b"
-
-def f(a: Tone, b: Tone, c: Tone | None) -> None:
-    print(a is b, a is Tone.B, c is Tone.B)
-
-def main() -> None:
-    f(Tone.A, Tone.B, None)
