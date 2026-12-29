@@ -651,8 +651,6 @@ internal class CodeGenInfoComputer
 
         // An ALL_CAPS name keeps its spelling, a .NET module's constant (csv.QUOTE_ALL) included; any
         // other name becomes PascalCase, the generated C# field's (string.digits → Digits, math.pi → Pi).
-        if (NameFormDetector.IsConstantCaseName(name))
-            return NameCasing.ResolveConstant(name, escaped);
         return NameCasing.ResolveMethod(name, escaped);
     }
 
