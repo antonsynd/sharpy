@@ -528,7 +528,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = structDef.BaseClasses.ToList(),
             Fields = fields,
             Methods = methods,
-            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Str),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
