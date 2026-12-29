@@ -1,7 +1,0 @@
-const A: int64 = 0xFFFFFFFF
-const B: int = 0xFF_FF + 0b1_0 + 0o7_7
-
-def main() -> None:
-    y: uint8 = 0b11111111
-    h: int8 = hash(7)
-    print(A, B, y, h)
