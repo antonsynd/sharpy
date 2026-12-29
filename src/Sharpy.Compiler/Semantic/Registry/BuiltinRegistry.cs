@@ -723,7 +723,7 @@ internal class BuiltinRegistry
             case BuiltinNames.FrozenSet:
                 // Read-only set: __len__, __iter__, __contains__ — and NOT __getitem__, since a set
                 // is not subscriptable (this is where it differs from its frozendict sibling).
-                protocolMethods = MakeDunderDict(DunderNames.Len, DunderNames.Iter, DunderNames.Contains);
+                protocolMethods = MakeDunderDict(DunderNames.Len, DunderNames.Iter, DunderNames.Contains, DunderNames.GetItem);
                 break;
 
             case BuiltinNames.Iterator or BuiltinNames.IEnumerable or BuiltinNames.IEnumerator:
