@@ -799,7 +799,7 @@ public record PropertySymbol
         bool hasInit = def.Accessor == PropertyAccessor.Init;
 
         // The one access rule with the host axis (#1937) — a struct's `_p` is private, not protected.
-        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, TypeKind.Class, def.IsNameBacktickEscaped);
 
         if (recorded != null)
         {
