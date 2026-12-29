@@ -1,0 +1,27 @@
+name: SXD sweep t1
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  sweep:
+    name: sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false, path: me }
+    - uses: actions/checkout@v7
+      with: { ref: "d09d8a3deb8c185f6d18e08dcc8094b8898baade", persist-credentials: false, path: repo }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: cd repo && dotnet build src/Sharpy.Compiler.Tests --nologo -v q -p:TreatWarningsAsErrors=false
+    - run: |
+        cd repo
+        while read -r v; do
+          SXD="$v" dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~SemanticInfoMergeConformanceTests|FullyQualifiedName~SemanticBindingMaterializationTests" --logger "console;verbosity=normal" > u.log 2>&1 < /dev/null || true
+          n="$(grep -aE '^ *(Total tests|Passed|Failed):' u.log | tr -s ' \n' ' ')"; f="$(grep -a '^  Failed ' u.log | sed 's/Sharpy.Compiler.Tests.Semantic.//' | cut -c10-130 | head -4 | tr '\n' ',')"
+          echo "RESULT $v | $n | $f" | tee -a out.txt
+        done < ../me/vals.txt
+        a="$(grep -c 'Failed: [1-9]' out.txt || true)"; echo "::notice title=SXD-SWEEP::$a of $(wc -l < out.txt) red. green: $(grep -v 'Failed: [1-9]' out.txt | cut -d'|' -f1 | tr '\n' ' ')"

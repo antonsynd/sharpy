@@ -1,7 +1,0 @@
-def main() -> None:
-    print("{0}".format([1]))
-    print("{:>{}}".format("a"))
-    print("{:>{}}|{}".format(1, 3, 9))
-    print("{:d}{:{:{}}}".format("a", 1, 2, 3))
-    print("{:d}".format("a"))
-    print("{name}".format(name=1))
