@@ -303,7 +303,7 @@ internal partial class ProjectCompiler
                                 unit.FromImportBoundNames[fromImport] = boundNames;
                                 foreach (var (name, symbol) in symbolsToImport)
                                 {
-                                    if (SymbolTable.BuiltinRegistry.IsReservedBuiltinName(name))
+                                    if (SymbolTable.BuiltinRegistry.IsReservedBuiltinTypeName(name))
                                         SymbolTable.AmbiguousGlobImports[name] = fromImport.Module;
 
                                     var symbolToRegister = ResolveImportSymbol(symbol, name, sourceModuleScope);
