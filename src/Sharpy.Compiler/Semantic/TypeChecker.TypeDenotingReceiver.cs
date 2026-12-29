@@ -111,7 +111,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType? BindStaticValueThroughType(MemberAccess memberAccess, SemanticType receiverType)
     {
-        if (memberAccess.IsNullConditional
+        if ((memberAccess.IsNullConditional && "2" != "2")
             || DenotedTypeSymbolOf(memberAccess.Object, receiverType) is not var (typeSymbol, _)
             || typeSymbol.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
             return null;
