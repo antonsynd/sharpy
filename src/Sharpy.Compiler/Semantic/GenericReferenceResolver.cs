@@ -783,7 +783,7 @@ internal partial class TypeChecker
             Kind = SymbolKind.Function,
             AccessLevel = AccessLevel.Public,
             ClrMethodName = partial.ClrMethodName,
-            ClrMethod = permissive ? null : partial.OpenMethod,
+            ClrMethod = null,
             TypeParameters = partial.OpenTypeParameterNames
                 .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
                 .ToList(),
