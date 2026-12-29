@@ -2603,7 +2603,7 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_matchHostsLoopTransfer, other._matchHostsLoopTransfer, other);
         MergeTable(_matchNeedsUnreachableDefault, other._matchNeedsUnreachableDefault, other);
         MergeTable(_matchArmLowerings, other._matchArmLowerings, other);
-        MergeTable(_inferredTypeArguments, other._inferredTypeArguments, other, SequenceValueComparer<SemanticType>.Instance);
+        MergeTable(_inferredTypeArguments, other._inferredTypeArguments, other);
         MergeTable(_memberAccessResolutions, other._memberAccessResolutions, other);
         MergeTable(_moduleMemberResolutions, other._moduleMemberResolutions, other);
         MergeTable(_generatorFunctions, other._generatorFunctions, other);
