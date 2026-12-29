@@ -1095,7 +1095,7 @@ internal class ModuleLoader
             var isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static);
             if (indexByKey.TryGetValue(propDef.MemberKey(), out var existingIndex))
             {
-                properties[existingIndex] = PropertySymbol.OfHalf(propDef, properties[existingIndex], ownerKind, ownerIsAbstract, isStatic);
+                properties[existingIndex] = PropertySymbol.OfHalf(propDef, null, ownerKind, ownerIsAbstract, isStatic);
             }
             else
             {
