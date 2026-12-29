@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
 
@@ -106,22 +105,9 @@ internal static class InterfaceInstantiationGate
         if (reached.Count < 2)
             return;
 
-        var groups = new Dictionary<object, List<GenericInstantiationWalker.InstantiatedSupertype>>(
-            DefinitionIdentityComparer.Instance);
-
-        foreach (var entry in reached)
+        foreach (var group in reached.GroupBy(e => DefinitionIdentity(e.Definition)))
         {
-            var key = DefinitionIdentity(entry.Definition);
-            if (!groups.TryGetValue(key, out var list))
-            {
-                list = new List<GenericInstantiationWalker.InstantiatedSupertype>();
-                groups[key] = list;
-            }
-            list.Add(entry);
-        }
-
-        foreach (var entries in groups.Values)
-        {
+            var entries = group.ToList();
             if (entries.Count < 2)
                 continue;
 
@@ -169,17 +155,6 @@ internal static class InterfaceInstantiationGate
         return clr.IsGenericType && !clr.IsGenericTypeDefinition
             ? clr.GetGenericTypeDefinition()
             : clr;
-    }
-
-    private sealed class DefinitionIdentityComparer : IEqualityComparer<object>
-    {
-        internal static readonly DefinitionIdentityComparer Instance = new();
-
-        public new bool Equals(object? x, object? y)
-            => x is Type xt && y is Type yt ? xt == yt : ReferenceEquals(x, y);
-
-        public int GetHashCode(object obj)
-            => obj is Type t ? t.GetHashCode() : RuntimeHelpers.GetHashCode(obj);
     }
 
     /// <summary>
