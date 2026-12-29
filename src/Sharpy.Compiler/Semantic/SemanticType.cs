@@ -164,7 +164,7 @@ public abstract record SemanticType : ITypeInfo
             key = outer.Name + "." + key;
 
         // An empty module is a module without a name: it does not fall through to the file.
-        var origin = symbol.DefiningModule ?? symbol.DefiningFilePath;
+        var origin = string.IsNullOrEmpty(symbol.DefiningModule) ? symbol.DefiningFilePath : symbol.DefiningModule;
         return string.IsNullOrEmpty(origin) ? key : origin + "." + key;
     }
 
