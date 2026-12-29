@@ -17,7 +17,7 @@ internal static class SelfTypeAnalysis
     /// itself.
     /// </summary>
     public static bool ContainsNestedSelf(SemanticType? type)
-        => type is not SelfType && ContainsSelfAnywhere(type);
+        => ContainsSelfAnywhere(type);
 
     /// <summary>True when a <c>Self</c> appears anywhere in the type, including as the type itself.</summary>
     public static bool ContainsSelfAnywhere(SemanticType? type) => type switch
