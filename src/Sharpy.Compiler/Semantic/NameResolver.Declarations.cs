@@ -334,7 +334,6 @@ internal partial class NameResolver
             Parameters = parameters,
             ReturnType = returnType,
             IsAbstract = true,
-            DeclaringFilePath = filePath,
             DeclarationSpan = def.Span,
             DeclarationLine = def.LineStart,
             DeclarationColumn = def.ColumnStart,
