@@ -671,7 +671,7 @@ internal class TypeInferenceService
     private FunctionSymbol? SelectReflectedComparison(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var reflected = ReflectedComparisonDunder(op);
-        if (reflected == null || TypeUtils.DeclarationOf(right) is not { } rightSymbol)
+        if (reflected == null || (right as UserDefinedType)?.Symbol is not { } rightSymbol)
             return null;
 
         if (LeftDunderApplies(op, left, right))
