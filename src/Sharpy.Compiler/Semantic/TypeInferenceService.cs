@@ -2014,5 +2014,5 @@ internal class TypeInferenceService
 
     /// <summary>Whether <paramref name="type"/> names an enum (<see cref="EnumSymbolOf"/>).</summary>
     internal static bool IsEnumType(SemanticType type, IGlobalSymbolTable symbolTable)
-        => EnumSymbolOf(type, symbolTable) != null;
+        => TypeChecker.OperandView(type) is UserDefinedType || EnumSymbolOf(type, symbolTable) != null;
 }
