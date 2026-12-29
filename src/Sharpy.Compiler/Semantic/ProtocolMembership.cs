@@ -287,128 +287,83 @@ internal sealed class ProtocolMembership
     /// </summary>
     public bool HasClrProtocol(System.Type clrType, string dunderName)
     {
-        // Check for IEnumerable<T> or IEnumerable -> __iter__
-        if (dunderName == DunderNames.Iter)
+        switch (dunderName)
         {
-            if (typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType))
-                return true;
+            // IEnumerable<T>, IEnumerable, or the Sharpy.Iterator<T> base class
+            case DunderNames.Iter:
+                return typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType)
+                    || ClrTypeHelper.GetIteratorElementType(clrType) != null;
 
-            // Check for Sharpy.Iterator<T> base class
-            if (ClrTypeHelper.GetIteratorElementType(clrType) != null)
+            // A collection interface (mirrors what a `Count` property provides) or ISized, which exposes
+            // the same surface. The generic ones are needed for CLR types like collections.Deque that
+            // implement only the generic read-only interface; every dictionary interface extends one.
+            case DunderNames.Len:
+                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
+                    || ImplementsGeneric(clrType, typeof(ICollection<>), typeof(IReadOnlyCollection<>))
+                    || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
+
+            // A generic IEnumerable<T> — the type itself or an interface of it, and every generic
+            // dictionary is one — answers __contains__ through LINQ's Enumerable.Contains, which is
+            // exactly what the emitter's `right.Contains(left)` binds — acceptance and lowering are one
+            // decision (#1808). Without this arm a receiver TYPED as `IEnumerable[int]` iterated fine
+            // and then refused `in` with "missing __contains__", while the emitted C# would have
+            // compiled.
+            //
+            // The registry's protocol table only ADDS (#1860, R-AN): the table denies `__contains__`
+            // for `IEnumerable`/`Iterator`, but a negative table answer never denies what THIS arm
+            // proves — the GenericType arm in `Has` falls through to here on a negative answer instead
+            // of returning it early, so `2 in xs` on an `IEnumerable[int]`/`Iterator[int]` receiver
+            // reaches this arm and RUNS (LINQ's `Enumerable.Contains`, matching the emitted call).
+            //
+            // A public instance Contains(T) method proves __contains__ too — shared predicate with
+            // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
+            case DunderNames.Contains:
+                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
+                    || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                    || ImplementsGeneric(clrType, typeof(IEnumerable<>))
+                    || ClrTypeHelper.HasPublicContainsMethod(clrType);
+
+            // IList, a plain parameterized indexer (this[...]), or a dictionary interface. The indexer
+            // mirrors OverloadIndexBuilder.DiscoverTypeProtocols so CLR types that expose a C#
+            // indexer without implementing IList/IDictionary (e.g. collections.Counter, OrderedDict,
+            // ChainMap) are recognized as subscriptable.
+            case DunderNames.GetItem:
+                return typeof(System.Collections.IList).IsAssignableFrom(clrType)
+                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
+                    || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
+                    || ImplementsGeneric(clrType, typeof(IDictionary<,>), typeof(IReadOnlyDictionary<,>));
+
+            // As __getitem__. The setter check keeps read-only indexers and mappings
+            // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
+            case DunderNames.SetItem:
+                return typeof(System.Collections.IList).IsAssignableFrom(clrType)
+                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
+                    || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
+                    || ImplementsGeneric(clrType, typeof(IDictionary<,>));
+
+            // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
+            // interfaces, because an interface's GetInterfaces() never contains itself.
+            case DunderNames.Bool:
+                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible);
+            case DunderNames.Reversed:
+                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable);
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="clrType"/> implements a construction of <paramref name="open"/> or of
+    /// <paramref name="orOpen"/>; the type itself is not asked. Two in one call, because each call of
+    /// GetInterfaces makes a new array.
+    /// </summary>
+    private static bool ImplementsGeneric(Type clrType, Type open, Type? orOpen = null)
+    {
+        foreach (var i in clrType.GetInterfaces())
+        {
+            if (i.IsGenericType && i.GetGenericTypeDefinition() is var definition && (definition == open || definition == orOpen))
                 return true;
         }
-
-        // ICollection -> __len__, __contains__
-        if (dunderName is DunderNames.Len or DunderNames.Contains)
-        {
-            if (typeof(System.Collections.ICollection).IsAssignableFrom(clrType))
-                return true;
-        }
-
-        // Generic ICollection<T> / IReadOnlyCollection<T> -> __len__
-        // (mirrors what a `Count` property provides; ISized exposes the same surface).
-        // Needed for CLR types like collections.Deque that implement only the generic
-        // read-only collection interface, which is neither non-generic ICollection nor ISized.
-        if (dunderName == DunderNames.Len)
-        {
-            if (clrType.GetInterfaces().Any(i => i.IsGenericType
-                && (i.GetGenericTypeDefinition() == typeof(System.Collections.Generic.ICollection<>)
-                    || i.GetGenericTypeDefinition() == typeof(System.Collections.Generic.IReadOnlyCollection<>))))
-                return true;
-        }
-
-        // IList -> __getitem__, __setitem__
-        if (dunderName is DunderNames.GetItem or DunderNames.SetItem)
-        {
-            if (typeof(System.Collections.IList).IsAssignableFrom(clrType))
-                return true;
-        }
-
-        // Plain parameterized indexer (this[...]) -> __getitem__ (getter) / __setitem__ (setter).
-        // Mirrors OverloadIndexBuilder.DiscoverTypeProtocols so CLR types that expose a C#
-        // indexer without implementing IList/IDictionary (e.g. collections.Counter, OrderedDict,
-        // ChainMap) are recognized as subscriptable. The setter check keeps read-only indexers
-        // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
-        if (dunderName is DunderNames.GetItem or DunderNames.SetItem)
-        {
-            var indexers = clrType.GetProperties()
-                .Where(p => p.GetIndexParameters().Length > 0);
-            if (dunderName == DunderNames.GetItem && indexers.Any(p => p.GetGetMethod() != null))
-                return true;
-            if (dunderName == DunderNames.SetItem && indexers.Any(p => p.GetSetMethod() != null))
-                return true;
-        }
-
-        // IDictionary -> __getitem__, __setitem__, __contains__, __len__
-        if (dunderName is DunderNames.GetItem or DunderNames.SetItem or DunderNames.Contains or DunderNames.Len)
-        {
-            if (typeof(System.Collections.IDictionary).IsAssignableFrom(clrType))
-                return true;
-
-            // Also check generic IDictionary<,> (Sharpy's Dict<K,V> implements this but not the non-generic)
-            if (clrType.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(System.Collections.Generic.IDictionary<,>)))
-                return true;
-        }
-
-        // IReadOnlyDictionary<,> -> __getitem__, __contains__, __len__ (read-only mapping; no __setitem__)
-        if (dunderName is DunderNames.GetItem or DunderNames.Contains or DunderNames.Len)
-        {
-            if (clrType.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(System.Collections.Generic.IReadOnlyDictionary<,>)))
-                return true;
-        }
-
-        // A generic IEnumerable<T> answers __contains__ through LINQ's Enumerable.Contains, which is
-        // exactly what the emitter's `right.Contains(left)` binds — acceptance and lowering are one
-        // decision (#1808). Without this arm a receiver TYPED as `IEnumerable[int]` iterated fine
-        // and then refused `in` with "missing __contains__", while the emitted C# would have
-        // compiled.
-        //
-        // The registry's protocol table only ADDS (#1860, R-AN): the table denies `__contains__`
-        // for `IEnumerable`/`Iterator`, but a negative table answer never denies what THIS arm
-        // proves — the GenericType arm in `Has` falls through to here on a negative answer instead
-        // of returning it early, so `2 in xs` on an `IEnumerable[int]`/`Iterator[int]` receiver
-        // reaches this arm and RUNS (LINQ's `Enumerable.Contains`, matching the emitted call).
-        if (dunderName == DunderNames.Contains)
-        {
-            bool IsGenericEnumerable(Type t)
-                => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEnumerable<>);
-
-            if (IsGenericEnumerable(clrType) || clrType.GetInterfaces().Any(IsGenericEnumerable))
-                return true;
-        }
-
-        // A public instance Contains(T) method proves __contains__ — shared predicate with
-        // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
-        if (dunderName == DunderNames.Contains)
-        {
-            if (Discovery.ClrTypeHelper.HasPublicContainsMethod(clrType))
-                return true;
-        }
-
-        // #1808: Sharpy protocol interfaces — check both the type's own identity AND its
-        // implemented interfaces. The original GetInterfaces() missed interface-typed receivers
-        // because an interface's GetInterfaces() never contains itself. By checking FullName
-        // on the type itself too, ISized-typed receivers resolve correctly.
-        if (dunderName == DunderNames.Len)
-        {
-            if (HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized))
-                return true;
-        }
-
-        if (dunderName == DunderNames.Bool)
-        {
-            if (HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible))
-                return true;
-        }
-
-        if (dunderName == DunderNames.Reversed)
-        {
-            if (HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable))
-                return true;
-        }
-
         return false;
     }
 }
