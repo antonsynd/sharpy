@@ -318,7 +318,7 @@ internal class TypeInferenceService
             // Shift operators: result type = promoted left operand alone; the count (right)
             // must be an integer but does not widen the result (#1315).
             if (op is BinaryOperator.LeftShift or BinaryOperator.RightShift)
-                return InferNumericResultType(left, left);
+                return InferNumericResultType(left, right);
 
             // Bitwise operators (non-shift): promote both operands
             if (op is BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor)
