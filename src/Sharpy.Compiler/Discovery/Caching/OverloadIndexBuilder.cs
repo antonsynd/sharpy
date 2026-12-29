@@ -471,7 +471,7 @@ internal class OverloadIndexBuilder
     /// round-trip the declared spelling (1-char ambiguity: CLR E → e but CLR I → I, #1607).
     /// </summary>
     private static string? GetRecordedPythonName(IEnumerable<CustomAttributeData> attributes)
-        => FirstStringArgument(attributes, "Sharpy.SharpyFieldNameAttribute");
+        => FirstStringArgument(attributes, "Sharpy.SharpyFieldAttribute");
 
     /// <summary>
     /// The first constructor argument of the Core attribute named <paramref name="fullName"/>, or null. By full
