@@ -168,7 +168,7 @@ internal class TypeInferenceService
             return false;
 
         return EnumSymbolOf(TypeUtils.UnwrapAllNullable(left), _symbolTable) is { } leftEnum
-            && EnumSymbolOf(TypeUtils.UnwrapAllNullable(right), _symbolTable) is { } rightEnum
+            && EnumSymbolOf(right, _symbolTable) is { } rightEnum
             && !(leftEnum.IsStringEnum && rightEnum.IsStringEnum)
             && !TypeHierarchyService.IsSameEnumDeclaration(leftEnum, rightEnum);
     }
