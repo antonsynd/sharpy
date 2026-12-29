@@ -1168,8 +1168,8 @@ internal class CodeGenInfoComputer
         var prose = first.position is { } at ? $" (line {at.Line})" : "";
         ReportCollision(
             $"Name collision: {pair}{prose} both compile to '{csharpName}'. {steer}",
-            DiagnosticCodes.CodeGen.MemberNameCollision, position,
-            first.position is { } p
+            DiagnosticCodes.CodeGen.MemberNameCollision, first.position,
+            position is { } p
                 ? new[]
                 {
                     new DiagnosticRelatedLocation(
