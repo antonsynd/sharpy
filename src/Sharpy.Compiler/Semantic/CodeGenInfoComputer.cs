@@ -1075,7 +1075,7 @@ internal class CodeGenInfoComputer
     /// <c>Main</c> from here (CS0117 behind SPY0908, #2065).
     /// </summary>
     private string ModuleLevelFunctionCSharpName(FunctionDef funcDef)
-        => !_isEntryPoint && ModuleIdentifiers.IsEntryMain(funcDef)
+        => ModuleIdentifiers.IsEntryMain(funcDef)
             ? "MainFunc"
             : FunctionCSharpName(funcDef);
 
