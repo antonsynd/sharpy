@@ -661,35 +661,9 @@ internal class ModuleLoader
         var fields = new List<VariableSymbol>();
         foreach (var stmt in body)
         {
-            if (stmt is not VariableDeclaration varDecl)
-                continue;
-
-            // Classified by the declaring pass's own authority rather than by a restated formula
-            // (#1441): the local `Any(@static)`/`Any(@final)`/name-convention triple this replaces
-            // had no notion of @private, so an explicitly-private imported field read as public and
-            // the decorator that said so was not recorded at all.
-            var classification = Shared.MemberClassification.ClassifyField(varDecl, ownerKind);
-
-            fields.Add(new VariableSymbol
-            {
-                Name = varDecl.Name,
-                Kind = SymbolKind.Variable,
-                IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
-                Type = ConvertTypeAnnotationToSemanticType(varDecl.Type),
-                IsConstant = varDecl.IsConst,
-                IsStatic = classification.IsStatic,
-                IsFinal = classification.IsFinal,
-                HasDefaultValue = varDecl.InitialValue != null,
-                AccessLevel = classification.Access,
-                ExplicitAccessLevel = classification.ExplicitAccess,
-                DeclaringFilePath = CurrentModulePath,
-                DeclarationSpan = varDecl.Span,
-                DeclarationLine = varDecl.LineStart,
-                DeclarationColumn = varDecl.ColumnStart,
-                NameDeclarationLine = varDecl.NameLineStart,
-                NameDeclarationColumn = varDecl.NameColumnStart,
-                NameDeclarationColumnEnd = varDecl.NameColumnEnd
-            });
+            if (stmt is VariableDeclaration varDecl)
+                fields.Add(NameResolver.DeclaredField(
+                    varDecl, ownerKind, ConvertTypeAnnotationToSemanticType(varDecl.Type), CurrentModulePath));
         }
         return fields;
     }
