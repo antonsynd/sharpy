@@ -562,7 +562,7 @@ internal partial class NameResolver
             // private, not protected (CS0666), and the explicit decorator is read by the same
             // last-wins helper every other member kind uses.
             var (access, explicitAccess) = Shared.MemberClassification.ClassifyAccess(
-                declaration.Name, NestedTypeDecorators(statement), enclosingType.TypeKind,
+                declaration.Name, declaration.Decorators, enclosingType.TypeKind,
                 Shared.MemberClassification.IsTypeDeclarationNameBacktickEscaped(statement));
             nestedSymbol.AccessLevel = access;
             if (explicitAccess != null)
@@ -570,23 +570,4 @@ internal partial class NameResolver
             enclosingType.NestedTypes.Add(nestedSymbol);
         }
     }
-
-    private static System.Collections.Immutable.ImmutableArray<Decorator> NestedTypeDecorators(Statement statement)
-    {
-        // The seven type-declaring kinds' decorator lists. Delegate and alias carry no decorators
-        // (neither DelegateDef nor TypeAlias has a Decorators property — the classifier reflects
-        // that with an empty array), so they can bear no access modifier.
-        return statement switch
-        {
-            ClassDef c => c.Decorators,
-            StructDef s => s.Decorators,
-            InterfaceDef i => i.Decorators,
-            EnumDef e => e.Decorators,
-            UnionDef u => u.Decorators,
-            DelegateDef _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty,
-            TypeAlias _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty,
-            _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty
-        };
-    }
-
 }
