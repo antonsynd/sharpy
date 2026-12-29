@@ -24,13 +24,6 @@ internal enum ListBackingKind
     ClrArray,
 
     /// <summary>
-    /// A <c>list[T]</c> value narrowed/rebound to the non-generic <c>Sharpy.IList</c> surface, which
-    /// lacks <c>GetItemUnchecked</c>. Contract-only today (no narrowing site rebinds to <c>IList</c>);
-    /// the default <see cref="Unknown"/> already covers such values conservatively.
-    /// </summary>
-    NarrowedIList,
-
-    /// <summary>
     /// Backing not proven (interop returns, member/index accesses, unannotated inferred locals). The
     /// conservative default — the fast path never targets it, preserving #1052's "when in doubt,
     /// don't lower".
