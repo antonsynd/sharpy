@@ -84,8 +84,6 @@ internal static class FormatTemplateGrammar
                 }
 
                 // The outer field claims its index before the nested fields of its spec (Core's order).
-                if (!ResolveFieldIndex(fieldExpr, numbering, out var argumentIndex, out var keywordName))
-                    return false;
 
                 if (spec.IndexOf('{', StringComparison.Ordinal) >= 0)
                 {
@@ -95,6 +93,9 @@ internal static class FormatTemplateGrammar
                         return false;
                     spec = null;
                 }
+
+                if (!ResolveFieldIndex(fieldExpr, numbering, out var argumentIndex, out var keywordName))
+                    return false;
 
                 if (!nested)
                     holes.Add(new FormatTemplateHole(argumentIndex, conversion, spec, keywordName, fieldExpr));
