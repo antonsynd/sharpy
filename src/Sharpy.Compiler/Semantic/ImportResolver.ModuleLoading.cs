@@ -33,26 +33,10 @@ internal partial class ImportResolver
         foreach (var importAlias in importStmt.Names)
         {
             // Intercept 'import typing' / 'import dataclasses' — redirect to native Sharpy syntax
-            if (importAlias.Name == "typing")
+            if (NativeSyntaxRedirect(importAlias.Name) is { } redirect)
             {
-                AddError(
-                    Shared.TypingEquivalences.GenericModuleMessage,
-                    importAlias.LineStart, importAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypingModuleRedirect,
-                    span: importAlias.Span ?? importStmt.Span);
-
-                result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
-                continue;
-            }
-
-            if (importAlias.Name == "dataclasses")
-            {
-                AddError(
-                    Shared.DataclassesEquivalences.GenericModuleMessage,
-                    importAlias.LineStart, importAlias.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
-                    span: importAlias.Span ?? importStmt.Span);
-
+                AddError(redirect.ModuleMessage, importAlias.LineStart, importAlias.ColumnStart,
+                    code: redirect.Code, span: importAlias.Span ?? importStmt.Span);
                 result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                 continue;
             }
@@ -205,52 +189,20 @@ internal partial class ImportResolver
             return ErrorRecoveryModule(fromImport);
         }
 
-        // Intercept 'from typing import X' — redirect to native Sharpy syntax
-        if (fromImport.Module == "typing")
+        // Intercept 'from typing import X' / 'from dataclasses import X' — redirect to native Sharpy syntax
+        if (NativeSyntaxRedirect(fromImport.Module) is { } redirect)
         {
             if (fromImport.ImportAll)
             {
-                AddError(
-                    Shared.TypingEquivalences.GenericModuleMessage,
-                    fromImport.LineStart, fromImport.ColumnStart,
-                    code: DiagnosticCodes.Semantic.TypingModuleRedirect,
-                    span: fromImport.Span);
+                AddError(redirect.ModuleMessage, fromImport.LineStart, fromImport.ColumnStart,
+                    code: redirect.Code, span: fromImport.Span);
             }
             else
             {
                 foreach (var alias in fromImport.Names)
                 {
-                    AddError(
-                        Shared.TypingEquivalences.GetMessage(alias.Name),
-                        alias.LineStart, alias.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypingModuleRedirect,
-                        span: alias.Span ?? fromImport.Span);
-                }
-            }
-
-            return ErrorRecoveryModule(fromImport);
-        }
-
-        // Intercept 'from dataclasses import X' — redirect to native Sharpy syntax
-        if (fromImport.Module == "dataclasses")
-        {
-            if (fromImport.ImportAll)
-            {
-                AddError(
-                    Shared.DataclassesEquivalences.GenericModuleMessage,
-                    fromImport.LineStart, fromImport.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
-                    span: fromImport.Span);
-            }
-            else
-            {
-                foreach (var alias in fromImport.Names)
-                {
-                    AddError(
-                        Shared.DataclassesEquivalences.GetMessage(alias.Name),
-                        alias.LineStart, alias.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
-                        span: alias.Span ?? fromImport.Span);
+                    AddError(redirect.MessageFor(alias.Name), alias.LineStart, alias.ColumnStart,
+                        code: redirect.Code, span: alias.Span ?? fromImport.Span);
                 }
             }
 
