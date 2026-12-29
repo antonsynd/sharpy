@@ -1512,7 +1512,7 @@ internal class TypeInferenceService
         // CLR Iterator<T> types
         if (iterableType is BuiltinType builtin && builtin.ClrType != null)
         {
-            var elementType = Discovery.ClrTypeHelper.GetIteratorElementType(builtin.ClrType);
+            Type? elementType = null;
             if (elementType != null)
                 return _clrTypeMapper.Value.MapClrTypeToSemanticType(elementType);
         }
