@@ -83,7 +83,7 @@ internal partial class ImportResolver
     /// </summary>
     private ImportRequirement? ResolveRequirement(string moduleName)
     {
-        if (ByReference(moduleName, isImported: false) is { } byReference)
+        if (ByReference(moduleName, isImported: true) is { } byReference)
             return byReference;
         if (_moduleRegistry != null
             && ((_moduleRegistry.IsNetNamespace(moduleName) && !_moduleRegistry.IsAttributeDeclaredModule(moduleName))
