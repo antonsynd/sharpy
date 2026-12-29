@@ -46,14 +46,14 @@ internal static class BuiltinReturnTypeInference
     private static SemanticType? InferReversed(List<SemanticType> argTypes, TypeInferenceService typeInference)
     {
         var elementType = typeInference.InferReversedElementType(argTypes[0]);
-        if (elementType != null)
-            return new GenericType
-            {
-                Name = BuiltinNames.Iterator,
-                TypeArguments = new List<SemanticType> { elementType }
-            };
-        return null;
+        return elementType != null ? IteratorOf(elementType) : null;
     }
+
+    private static GenericType IteratorOf(SemanticType element) => new()
+    {
+        Name = BuiltinNames.Iterator,
+        TypeArguments = new List<SemanticType> { element }
+    };
 
     /// <summary>
     /// Types <c>iter(s)</c> on a string as <c>Iterator[str]</c>; answers nothing for every other
@@ -77,14 +77,7 @@ internal static class BuiltinReturnTypeInference
     /// </remarks>
     private static SemanticType? InferIter(List<SemanticType> argTypes)
     {
-        if (argTypes[0] != SemanticType.Str)
-            return null;
-
-        return new GenericType
-        {
-            Name = BuiltinNames.Iterator,
-            TypeArguments = new List<SemanticType> { SemanticType.Str }
-        };
+        return argTypes[0] == SemanticType.Str ? IteratorOf(SemanticType.Str) : null;
     }
 
     private static SemanticType? InferSorted(List<SemanticType> argTypes, TypeInferenceService typeInference)
@@ -215,14 +208,7 @@ internal static class BuiltinReturnTypeInference
         var elementType = typeInference.InferIterableElementType(argTypes[0]);
         if (elementType == null)
             return null;
-        return new GenericType
-        {
-            Name = BuiltinNames.Iterator,
-            TypeArguments = new List<SemanticType>
-            {
-                new TupleType { ElementTypes = new List<SemanticType> { BuiltinType.Int, elementType } }
-            }
-        };
+        return IteratorOf(new TupleType { ElementTypes = new List<SemanticType> { BuiltinType.Int, elementType } });
     }
 
     private static SemanticType? InferZip(List<SemanticType> argTypes, TypeInferenceService typeInference)
@@ -235,14 +221,7 @@ internal static class BuiltinReturnTypeInference
                 return null;
             elementTypes.Add(elem);
         }
-        return new GenericType
-        {
-            Name = BuiltinNames.Iterator,
-            TypeArguments = new List<SemanticType>
-            {
-                new TupleType { ElementTypes = elementTypes }
-            }
-        };
+        return IteratorOf(new TupleType { ElementTypes = elementTypes });
     }
 
     private static SemanticType? InferMap(List<SemanticType> argTypes)
@@ -256,23 +235,11 @@ internal static class BuiltinReturnTypeInference
         // a trailing positional `strict` bool are ignored, and a keyword `strict`
         // never appears in argTypes). Mirrors the >= 2 dispatch precedent used by zip.
         if (argTypes[0] is FunctionType funcType)
-        {
-            return new GenericType
-            {
-                Name = BuiltinNames.Iterator,
-                TypeArguments = new List<SemanticType> { funcType.ReturnType }
-            };
-        }
+            return IteratorOf(funcType.ReturnType);
 
         // Handle generic functions (e.g., str constructor passed as mapper)
         if (argTypes[0] is GenericFunctionType genFuncType && genFuncType.FunctionSymbol != null)
-        {
-            return new GenericType
-            {
-                Name = BuiltinNames.Iterator,
-                TypeArguments = new List<SemanticType> { genFuncType.FunctionSymbol.ReturnType }
-            };
-        }
+            return IteratorOf(genFuncType.FunctionSymbol.ReturnType);
 
         return null;
     }
