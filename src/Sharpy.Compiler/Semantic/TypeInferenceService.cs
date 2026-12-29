@@ -167,20 +167,10 @@ internal class TypeInferenceService
         if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
             return false;
 
-        return EnumSymbolOf(UnwrapNullable(left)) is { } leftEnum
-            && EnumSymbolOf(UnwrapNullable(right)) is { } rightEnum
+        return EnumSymbolOf(UnwrapNullable(left), _symbolTable) is { } leftEnum
+            && EnumSymbolOf(UnwrapNullable(right), _symbolTable) is { } rightEnum
             && !(leftEnum.IsStringEnum && rightEnum.IsStringEnum)
             && !TypeHierarchyService.IsSameEnumDeclaration(leftEnum, rightEnum);
-    }
-
-    /// <summary>The enum <paramref name="type"/> names, by the same two routes as <see cref="IsEnumType"/>, or null.</summary>
-    private TypeSymbol? EnumSymbolOf(SemanticType type)
-    {
-        if (TypeChecker.OperandView(type) is not UserDefinedType udt)
-            return null;
-
-        var symbol = udt.Symbol ?? (udt.Name != null ? _symbolTable.Lookup(udt.Name) as TypeSymbol : null);
-        return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
     }
 
     private SemanticType? InferBinaryOpTypeUncached(BinaryOperator op, SemanticType left, SemanticType right)
@@ -2211,30 +2201,20 @@ internal class TypeInferenceService
     #endregion
 
     /// <summary>
-    /// Checks whether a SemanticType represents an enum type.
-    /// Handles both fully-resolved types (Symbol.TypeKind == Enum) and partially-resolved
-    /// types from cross-module imports where Symbol may be null. In the latter case,
-    /// falls back to looking up the type name in the SymbolTable.
+    /// The enum <paramref name="type"/> names, or null. Handles both fully-resolved types and
+    /// partially-resolved ones: ModuleLoader creates a <see cref="UserDefinedType"/> without a Symbol
+    /// for the field types of imported classes, and its name is looked up in the SymbolTable.
     /// </summary>
-    internal static bool IsEnumType(SemanticType type, IGlobalSymbolTable symbolTable)
+    internal static TypeSymbol? EnumSymbolOf(SemanticType type, IGlobalSymbolTable symbolTable)
     {
-        if (type is not UserDefinedType udt)
-            return false;
+        if (TypeChecker.OperandView(type) is not UserDefinedType udt)
+            return null;
 
-        // Fast path: Symbol is already resolved with TypeKind
-        if (udt.Symbol is { TypeKind: TypeKind.Enum })
-            return true;
-
-        // Cross-module fallback: ModuleLoader creates UserDefinedType without Symbol
-        // for field types in imported classes. Look up the type name in the SymbolTable
-        // to resolve the actual TypeKind.
-        if (udt.Symbol == null && udt.Name != null)
-        {
-            var symbol = symbolTable.Lookup(udt.Name);
-            if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })
-                return true;
-        }
-
-        return false;
+        var symbol = udt.Symbol ?? (udt.Name != null ? symbolTable.Lookup(udt.Name) as TypeSymbol : null);
+        return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
     }
+
+    /// <summary>Whether <paramref name="type"/> names an enum (<see cref="EnumSymbolOf"/>).</summary>
+    internal static bool IsEnumType(SemanticType type, IGlobalSymbolTable symbolTable)
+        => EnumSymbolOf(type, symbolTable) != null;
 }
