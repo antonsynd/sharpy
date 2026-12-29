@@ -421,7 +421,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return ComputeFact(referenced);
 
-        return ConstInScope(id.Name, id.IsNameBacktickEscaped) is { } sym && IsImportedCompileTimeConstant(sym);
+        return ConstInScope(id.Name, id.IsNameBacktickEscaped) is not null;
     }
 
     /// <summary>
