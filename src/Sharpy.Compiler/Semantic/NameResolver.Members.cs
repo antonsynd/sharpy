@@ -99,7 +99,6 @@ internal partial class NameResolver
         overloads.Add(funcSymbol);
         // The first overload remains the primary symbol in the symbol table;
         // all overloads (including the primary) are tracked in the overload list.
-        _symbolTable.DefineFunctionOverloads(functionDef.Name, overloads);
         _logger.LogDebug($"Registered module-level function overload: {functionDef.Name} (params: {functionDef.Parameters.Length})");
     }
 
