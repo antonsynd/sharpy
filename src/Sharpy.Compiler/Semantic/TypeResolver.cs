@@ -1136,7 +1136,7 @@ internal class TypeResolver
                 return SemanticType.Unknown;
 
             // Substitute TypeParameterType references with concrete types
-            return TypeSubstitution.Apply(expanded, TypeSubstitution.MapOf(aliasSymbol.TypeParameters, typeArgs));
+            return TypeSubstitution.Apply(expanded, new Dictionary<string, SemanticType>());
         }
         finally
         {
