@@ -1188,7 +1188,7 @@ internal class TypeResolver
     /// <summary>SPY0202 for the name of <paramref name="annotation"/>, with the nearest visible type.</summary>
     private SemanticType ReportTypeNotFound(string noun, TypeAnnotation annotation)
     {
-        AddError($"{noun} '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
+        AddError($"{noun} '{annotation.Name}' not found",
             annotation, code: DiagnosticCodes.Semantic.UndefinedType);
         return SemanticType.Unknown;
     }
