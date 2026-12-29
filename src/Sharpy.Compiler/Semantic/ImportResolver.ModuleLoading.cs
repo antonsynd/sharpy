@@ -234,9 +234,6 @@ internal partial class ImportResolver
                 // This prevents cascading "undefined identifier" errors in TypeChecker
                 if (!fromImport.ImportAll && fromImport.Names.Length > 0)
                 {
-                    foreach (var importAlias in fromImport.Names)
-                        _logger.LogDebug($"[ImportResolver]   Created error recovery symbol: {importAlias.AsName ?? importAlias.Name}");
-
                     // Return the error recovery module so symbols get registered
                     return ErrorRecoveryModule(fromImport, isErrorRecovery: true);
                 }
