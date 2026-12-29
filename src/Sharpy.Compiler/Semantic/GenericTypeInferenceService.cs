@@ -142,9 +142,8 @@ internal class GenericTypeInferenceService
 
         foreach (var (formal, actual) in pairs)
         {
-            var unifyResult = Unify(formal, actual, substitutions);
-            if (!unifyResult.Success)
-                return unifyResult;
+            if (Unify(formal, actual, substitutions) is { } failure)
+                return failure;
         }
 
         // Check that all type parameters were inferred (or have defaults)
@@ -183,12 +182,8 @@ internal class GenericTypeInferenceService
         // Check constraints
         for (int i = 0; i < typeParams.Count; i++)
         {
-            var typeParam = typeParams[i];
-            var inferredType = inferredTypes[i];
-
-            var constraintResult = CheckConstraints(typeParam, inferredType, typeParams);
-            if (!constraintResult.Success)
-                return constraintResult;
+            if (CheckConstraints(typeParams[i], inferredTypes[i], typeParams) is { } failure)
+                return failure;
         }
 
         return InferenceResult.Succeeded(inferredTypes);
@@ -208,11 +203,8 @@ internal class GenericTypeInferenceService
 
         for (int i = 0; i < count; i++)
         {
-            var result = Unify(formalTypes[i], actualTypes[i], substitutions);
-            if (!result.Success)
-            {
+            if (Unify(formalTypes[i], actualTypes[i], substitutions) != null)
                 return null;
-            }
         }
 
         return substitutions;
@@ -231,14 +223,16 @@ internal class GenericTypeInferenceService
     }
 
     /// <summary>
-    /// Attempt to unify a formal type with an actual type, binding type parameters.
+    /// Attempt to unify a formal type with an actual type, binding type parameters. Answers the
+    /// failure, and null means that there is NONE: so do the methods it calls and the constraint
+    /// checks. <see cref="UnifyTypes"/> is the other way round and answers null FOR a failure.
     /// </summary>
     /// <param name="variance">
     /// Variance of the position being unified (from the enclosing generic definition's
     /// type parameter), used to resolve conflicting bindings when unifying through
     /// variance-annotated supertypes (#827). Defaults to invariant.
     /// </param>
-    private InferenceResult Unify(
+    private InferenceResult? Unify(
         SemanticType formal,
         SemanticType actual,
         Dictionary<string, SemanticType> substitutions,
@@ -289,35 +283,26 @@ internal class GenericTypeInferenceService
         // Case 8: Both are result types (e.g., Result[T, E] vs Result[int, str])
         if (formal is ResultType formalResult && actual is ResultType actualResult)
         {
-            var okResult = Unify(formalResult.OkType, actualResult.OkType, substitutions);
-            if (!okResult.Success)
-                return okResult;
-            return Unify(formalResult.ErrorType, actualResult.ErrorType, substitutions);
+            return Unify(formalResult.OkType, actualResult.OkType, substitutions)
+                ?? Unify(formalResult.ErrorType, actualResult.ErrorType, substitutions);
         }
 
-        // Case 9: No type parameters involved - types should match
-        // We're lenient here: the purpose of unification is to extract type parameter bindings,
-        // not to validate argument types (that's done by CheckFunctionCall). If concrete types
-        // don't match, we simply have no bindings to extract from this argument pair.
-        if (actual.IsAssignableTo(formal))
-        {
-            return InferenceResult.Succeeded(new List<SemanticType>());
-        }
-
-        // Concrete types don't match — still return success because type validation
-        // is the caller's responsibility. Returning failure here would abort inference
-        // prematurely and prevent binding type parameters from other arguments.
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        // Case 9: No type parameters involved, so no bindings to extract from this argument pair.
+        // No failure even where concrete types don't match: the purpose of unification is to extract
+        // type parameter bindings, not to validate argument types (that's done by CheckFunctionCall).
+        // Returning failure here would abort inference prematurely and prevent binding type parameters
+        // from other arguments.
+        return null;
     }
 
     /// <summary>
     /// Unify a type parameter with a concrete type.
     /// </summary>
-    private InferenceResult UnifyTypeParameter(
+    private InferenceResult? UnifyTypeParameter(
         string paramName,
         SemanticType actual,
         Dictionary<string, SemanticType> substitutions,
-        TypeParameterVariance variance = TypeParameterVariance.None)
+        TypeParameterVariance variance)
     {
         // A synthetic placeholder carries no type information, so it neither binds nor conflicts —
         // whether or not the parameter is already bound. The bound half matters for #1797's
@@ -325,7 +310,7 @@ internal class GenericTypeInferenceService
         // be skipped, not compared against `int32` and reported as a conflict.
         if (IsSyntheticTypeParameter(actual))
         {
-            return InferenceResult.Succeeded(new List<SemanticType>());
+            return null;
         }
 
         if (substitutions.TryGetValue(paramName, out var existing))
@@ -336,7 +321,7 @@ internal class GenericTypeInferenceService
             if (IsSyntheticTypeParameter(existing))
             {
                 substitutions[paramName] = actual;
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
             }
 
             // Already bound - check consistency
@@ -368,18 +353,18 @@ internal class GenericTypeInferenceService
             }
 
             // Already bound to compatible type - success
-            return InferenceResult.Succeeded(new List<SemanticType>());
+            return null;
         }
 
         // Bind the type parameter
         substitutions[paramName] = actual;
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return null;
     }
 
     /// <summary>
     /// Unify two generic types (e.g., list[T] with list[int]).
     /// </summary>
-    private InferenceResult UnifyGenericTypes(GenericType formal, GenericType actual, Dictionary<string, SemanticType> substitutions)
+    private InferenceResult? UnifyGenericTypes(GenericType formal, GenericType actual, Dictionary<string, SemanticType> substitutions)
     {
         // Names must match (e.g., both must be "list")
         if (formal.Name != actual.Name)
@@ -393,20 +378,17 @@ internal class GenericTypeInferenceService
         // Must have same number of type arguments
         if (formal.TypeArguments.Count != actual.TypeArguments.Count)
         {
-            return InferenceResult.Succeeded(new List<SemanticType>());
+            return null;
         }
 
         // Unify each type argument
         for (int i = 0; i < formal.TypeArguments.Count; i++)
         {
-            var result = Unify(formal.TypeArguments[i], actual.TypeArguments[i], substitutions);
-            if (!result.Success)
-            {
-                return result;
-            }
+            if (Unify(formal.TypeArguments[i], actual.TypeArguments[i], substitutions) is { } failure)
+                return failure;
         }
 
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return null;
     }
 
     /// <summary>
@@ -419,7 +401,7 @@ internal class GenericTypeInferenceService
     /// Recursion terminates because nested <see cref="Unify"/> calls always operate on
     /// strictly smaller formal types; the walker itself guards cycles with a visited set.
     /// </remarks>
-    private InferenceResult UnifyThroughSupertypes(GenericType formal, GenericType actual, Dictionary<string, SemanticType> substitutions)
+    private InferenceResult? UnifyThroughSupertypes(GenericType formal, GenericType actual, Dictionary<string, SemanticType> substitutions)
     {
         foreach (var supertype in GenericInstantiationWalker.EnumerateSupertypes(
                      actual, _symbolTable, SemanticBinding, _typeResolver))
@@ -435,20 +417,17 @@ internal class GenericTypeInferenceService
 
         // CLR reflection fallback: the actual type's TypeSymbol may lack interface data
         // (e.g., module-discovered types registered before interface population existed).
-        if (TryUnifyViaClrReflection(formal, actual, substitutions, out var clrResult))
-            return clrResult;
-
-        // No supertype match — different generic types; can't extract type parameter
+        // No match there either — different generic types; can't extract type parameter
         // bindings from this pair, but don't abort inference (other arguments may
         // provide bindings).
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return UnifyViaClrReflection(formal, actual, substitutions);
     }
 
     /// <summary>
     /// Unify the formal generic type's arguments against an instantiated supertype's
     /// arguments, threading per-position variance from the supertype definition.
     /// </summary>
-    private InferenceResult UnifyInstantiatedArguments(
+    private InferenceResult? UnifyInstantiatedArguments(
         GenericType formal,
         GenericInstantiationWalker.InstantiatedSupertype supertype,
         Dictionary<string, SemanticType> substitutions)
@@ -459,14 +438,11 @@ internal class GenericTypeInferenceService
                 ? supertype.Definition.TypeParameters[i].Variance
                 : TypeParameterVariance.None;
 
-            var result = Unify(formal.TypeArguments[i], supertype.TypeArguments[i], substitutions, variance);
-            if (!result.Success)
-            {
-                return result;
-            }
+            if (Unify(formal.TypeArguments[i], supertype.TypeArguments[i], substitutions, variance) is { } failure)
+                return failure;
         }
 
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return null;
     }
 
     /// <summary>
@@ -485,14 +461,9 @@ internal class GenericTypeInferenceService
     /// stops matching now.
     /// </para>
     /// </summary>
-    private bool TryUnifyViaClrReflection(
-        GenericType formal,
-        GenericType actual,
-        Dictionary<string, SemanticType> substitutions,
-        out InferenceResult result)
+    private InferenceResult? UnifyViaClrReflection(
+        GenericType formal, GenericType actual, Dictionary<string, SemanticType> substitutions)
     {
-        result = InferenceResult.Succeeded(new List<SemanticType>());
-
         var clrDefinition = _symbolTable.BuiltinRegistry.GetType(actual.Name)?.ClrType
             ?? actual.GenericDefinition?.ClrType
             ?? _symbolTable.LookupType(actual.Name)?.ClrType;
@@ -500,7 +471,7 @@ internal class GenericTypeInferenceService
         if (clrDefinition is not { IsGenericTypeDefinition: true }
             || clrDefinition.GetGenericArguments().Length != actual.TypeArguments.Count)
         {
-            return false;
+            return null;
         }
 
         // One closure walk for the whole compiler (#1145): Discovery owns the enumeration, exactly
@@ -529,19 +500,15 @@ internal class GenericTypeInferenceService
                     continue;
 
                 var variance = ClrTypeBridge.GetClrVariance(definitionArguments[i]);
-                var unifyResult = Unify(
-                    formal.TypeArguments[i], actual.TypeArguments[position], substitutions, variance);
-                if (!unifyResult.Success)
-                {
-                    result = unifyResult;
-                    return true;
-                }
+                if (Unify(formal.TypeArguments[i], actual.TypeArguments[position], substitutions, variance)
+                    is { } failure)
+                    return failure;
             }
 
-            return true;
+            return null;
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>
@@ -561,22 +528,19 @@ internal class GenericTypeInferenceService
     /// <summary>
     /// Unify two function types (e.g., (T) -> U with (str) -> int).
     /// </summary>
-    private InferenceResult UnifyFunctionTypes(FunctionType formal, FunctionType actual, Dictionary<string, SemanticType> substitutions)
+    private InferenceResult? UnifyFunctionTypes(FunctionType formal, FunctionType actual, Dictionary<string, SemanticType> substitutions)
     {
         // Must have same number of parameters
         if (formal.ParameterTypes.Count != actual.ParameterTypes.Count)
         {
-            return InferenceResult.Succeeded(new List<SemanticType>());
+            return null;
         }
 
         // Unify each parameter type (contravariant position)
         for (int i = 0; i < formal.ParameterTypes.Count; i++)
         {
-            var result = Unify(formal.ParameterTypes[i], actual.ParameterTypes[i], substitutions);
-            if (!result.Success)
-            {
-                return result;
-            }
+            if (Unify(formal.ParameterTypes[i], actual.ParameterTypes[i], substitutions) is { } failure)
+                return failure;
         }
 
         // Unify return types (covariant position)
@@ -586,40 +550,27 @@ internal class GenericTypeInferenceService
     /// <summary>
     /// Unify two tuple types.
     /// </summary>
-    private InferenceResult UnifyTupleTypes(TupleType formal, TupleType actual, Dictionary<string, SemanticType> substitutions)
+    private InferenceResult? UnifyTupleTypes(TupleType formal, TupleType actual, Dictionary<string, SemanticType> substitutions)
     {
         if (formal.ElementTypes.Count != actual.ElementTypes.Count)
         {
-            return InferenceResult.Succeeded(new List<SemanticType>());
+            return null;
         }
 
         for (int i = 0; i < formal.ElementTypes.Count; i++)
         {
-            var result = Unify(formal.ElementTypes[i], actual.ElementTypes[i], substitutions);
-            if (!result.Success)
-            {
-                return result;
-            }
+            if (Unify(formal.ElementTypes[i], actual.ElementTypes[i], substitutions) is { } failure)
+                return failure;
         }
 
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return null;
     }
 
     /// <summary>
     /// Check if two types are compatible for unification purposes.
     /// </summary>
-    private bool TypesAreCompatible(SemanticType a, SemanticType b)
-    {
-        // Exact match
-        if (a.Equals(b))
-            return true;
-
-        // One is assignable to the other
-        if (a.IsAssignableTo(b) || b.IsAssignableTo(a))
-            return true;
-
-        return false;
-    }
+    private static bool TypesAreCompatible(SemanticType a, SemanticType b)
+        => a.Equals(b) || a.IsAssignableTo(b) || b.IsAssignableTo(a);
 
     /// <summary>
     /// Checks the WRITTEN type arguments of an explicit generic reference — <c>describe[Circle](c)</c> —
@@ -635,10 +586,9 @@ internal class GenericTypeInferenceService
     {
         for (int i = 0; i < typeParameters.Count && i < typeArgs.Count; i++)
         {
-            var result = CheckConstraints(
-                typeParameters[i], typeArgs[i], typeParameters, ConstraintSubject.Written);
-            if (!result.Success)
-                return result;
+            if (CheckConstraints(
+                    typeParameters[i], typeArgs[i], typeParameters, ConstraintSubject.Written) is { } failure)
+                return failure;
         }
 
         return InferenceResult.Succeeded(new List<SemanticType>());
@@ -657,28 +607,24 @@ internal class GenericTypeInferenceService
     /// <summary>
     /// Check that a type satisfies all constraints on a type parameter.
     /// </summary>
-    private InferenceResult CheckConstraints(
+    private InferenceResult? CheckConstraints(
         TypeParameterDef typeParam, SemanticType type,
         IReadOnlyList<TypeParameterDef> declaringParameters,
         string subject = ConstraintSubject.Inferred)
     {
         foreach (var constraint in typeParam.Constraints)
         {
-            var result = CheckSingleConstraint(
-                typeParam.Name, type, constraint, declaringParameters, subject);
-            if (!result.Success)
-            {
-                return result;
-            }
+            if (CheckSingleConstraint(typeParam.Name, type, constraint, declaringParameters, subject) is { } failure)
+                return failure;
         }
 
-        return InferenceResult.Succeeded(new List<SemanticType>());
+        return null;
     }
 
     /// <summary>
     /// Check a single constraint.
     /// </summary>
-    private InferenceResult CheckSingleConstraint(
+    private InferenceResult? CheckSingleConstraint(
         string paramName, SemanticType inferredType, ConstraintClause constraint,
         IReadOnlyList<TypeParameterDef> declaringParameters, string subject)
     {
@@ -693,7 +639,7 @@ internal class GenericTypeInferenceService
                         $"Inferred type '{inferredType.GetDisplayName()}' for '{paramName}' is a value type, " +
                         $"but constraint requires a reference type (class)");
                 }
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
 
             // Handle "struct" constraint
             case Parser.Ast.StructConstraint:
@@ -704,17 +650,17 @@ internal class GenericTypeInferenceService
                         $"Inferred type '{inferredType.GetDisplayName()}' for '{paramName}' is a reference type, " +
                         $"but constraint requires a value type (struct)");
                 }
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
 
             // Handle "notnull" constraint
             case Parser.Ast.NotnullConstraint:
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
 
             // Handle "new()" constraint
             case Parser.Ast.NewConstraint:
                 // For now, accept all types for new() constraint
                 // A more complete implementation would check for default constructor
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
 
             // Handle interface/type constraint
             case Parser.Ast.TypeConstraint tc:
@@ -725,7 +671,7 @@ internal class GenericTypeInferenceService
                 // C# still carries the constraint and Roslyn remains the backstop.
                 var constraintType = ResolveConstraint(tc.Type, declaringParameters);
                 if (constraintType == null)
-                    return InferenceResult.Succeeded(new List<SemanticType>());
+                    return null;
 
                 if (!TypeSatisfiesConstraint(inferredType, constraintType))
                 {
@@ -734,11 +680,11 @@ internal class GenericTypeInferenceService
                         $"{subject} '{inferredType.GetDisplayName()}' does not satisfy constraint " +
                         $"'{constraintType.GetDisplayName()}' for type parameter '{paramName}'");
                 }
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
 
             default:
                 // Unknown constraint type - accept by default
-                return InferenceResult.Succeeded(new List<SemanticType>());
+                return null;
         }
     }
 
