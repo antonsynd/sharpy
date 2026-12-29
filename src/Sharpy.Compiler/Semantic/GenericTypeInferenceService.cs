@@ -799,7 +799,7 @@ internal class GenericTypeInferenceService
             return false;
         }
 
-        return SymbolSatisfiesConstraint(TypeUtils.DeclarationOf(type), constraintSymbol);
+        return SymbolSatisfiesConstraint(TypeUtils.DeclarationOf(constraint), constraintSymbol);
     }
 
     private bool SymbolSatisfiesConstraint(TypeSymbol? candidate, TypeSymbol constraintSymbol)
