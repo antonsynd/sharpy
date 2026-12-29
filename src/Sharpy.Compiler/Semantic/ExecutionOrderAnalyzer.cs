@@ -43,7 +43,7 @@ internal class ExecutionOrderAnalyzer
         {
             // @suppress wrapper (#1024): decorators are compile-time-only; the inner
             // assignment still participates in module-level execution ordering.
-            var stmt = statement.UnwrapDecorated();
+            var stmt = statement;
 
             if (stmt is VariableDeclaration varDecl && !constNames.Contains(varDecl.Name))
             {
