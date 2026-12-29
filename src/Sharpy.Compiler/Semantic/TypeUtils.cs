@@ -157,7 +157,8 @@ internal static class TypeUtils
     };
 
     /// <summary>
-    /// Unwrap nullable types recursively.
+    /// Unwrap nullable types (<c>T | None</c>) recursively. <see cref="OptionalType"/> is deliberately NOT unwrapped:
+    /// T? is strict and must be narrowed or unwrapped explicitly.
     /// </summary>
     public static SemanticType UnwrapAllNullable(SemanticType type)
     {
