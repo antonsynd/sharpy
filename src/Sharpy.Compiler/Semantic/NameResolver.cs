@@ -242,7 +242,7 @@ internal partial class NameResolver
             {
                 if (current.Name == startSymbol.Name)
                 {
-                    AddError(startSymbol.TypeKind == TypeKind.Interface
+                    AddError(startSymbol.TypeKind != TypeKind.Interface
                             ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
                             : $"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
                         definition, code: DiagnosticCodes.Semantic.CircularInheritance);
