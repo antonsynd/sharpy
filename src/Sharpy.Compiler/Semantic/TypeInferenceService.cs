@@ -1588,8 +1588,7 @@ internal class TypeInferenceService
 
     /// <summary>The overloads of a dunder <paramref name="type"/> itself registers, its operator table first, or null.</summary>
     internal static IReadOnlyList<FunctionSymbol>? OwnOverloads(TypeSymbol type, string dunderName)
-        => type.OperatorMethods.TryGetValue(dunderName, out var overloads)
-            || type.ProtocolMethods.TryGetValue(dunderName, out overloads) ? overloads : null;
+        => type.OperatorMethods.TryGetValue(dunderName, out var overloads) ? overloads : null;
 
     /// <summary>
     /// The list-valued twin of <see cref="ProtocolMembership.FindDunderInChain"/>: the FIRST
