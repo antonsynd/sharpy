@@ -3209,7 +3209,7 @@ internal partial class TypeChecker
     /// </summary>
     private void RecordTypeArgumentIdentifierSymbol(Identifier typeId, SemanticType resolved)
     {
-        var named = TypeUtils.DeclarationOf(resolved);
+        var named = (resolved as UserDefinedType)?.Symbol;
         if (named != null && ReferenceEquals(_symbolTable.Lookup(typeId.Name), named))
             _semanticInfo.SetIdentifierSymbol(typeId, named);
     }
