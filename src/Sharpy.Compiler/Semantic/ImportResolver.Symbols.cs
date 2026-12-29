@@ -127,7 +127,7 @@ internal partial class ImportResolver
                 OriginalModule = fromImport.Module,
                 OriginSymbol = originalSymbol
             },
-            _ => originalSymbol
+            _ => originalSymbol with { Name = effectiveName }
         };
     }
 
