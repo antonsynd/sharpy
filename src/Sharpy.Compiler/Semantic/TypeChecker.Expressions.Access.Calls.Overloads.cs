@@ -431,7 +431,7 @@ internal partial class TypeChecker
                     inferenceResult.ErrorMessage ?? "Type inference failed");
             }
 
-            var substitution = TypeSubstitution.MapOf(candidate.TypeParameters, inferenceResult.InferredTypes);
+            var substitution = new Dictionary<string, SemanticType>();
 
             var closedArguments = new List<BoundArgument>(arguments.Count);
             foreach (var bound in arguments)
