@@ -117,7 +117,7 @@ internal class TypeResolver
     internal void JudgeTypeAliasTarget(TypeAliasSymbol alias, TypeSymbol? typeContext, bool isStaticContext)
     {
         using (ScopedValue.Push(ref _currentTypeContext, typeContext))
-        using (ScopedValue.Push(ref _isStaticContext, isStaticContext))
+        using (ScopedValue.Push(ref _isStaticContext, _isStaticContext))
         using (ScopedValue.Push(ref _aliasesUnderJudgement,
                    new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias }))
         {
