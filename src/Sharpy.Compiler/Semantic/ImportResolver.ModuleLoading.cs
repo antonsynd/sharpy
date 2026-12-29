@@ -391,7 +391,7 @@ internal partial class ImportResolver
 
                     // Populate re-export symbols for code generation
                     var reExportSymbol = CreateReExportSymbol(symbol, fromImport, targetName);
-                    reExportedSymbols[targetName] = reExportSymbol;
+                    reExportedSymbols[symbolName] = reExportSymbol;
 
                     if (moduleInfo.IsStub)
                         _deferredCycleSymbols.Add(targetName);
