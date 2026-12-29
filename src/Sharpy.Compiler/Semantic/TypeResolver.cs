@@ -1170,7 +1170,7 @@ internal class TypeResolver
         if (group.TryGetValue(arity, out member!))
             return true;
 
-        var available = string.Join(", ", group.Keys.OrderBy(a => a));
+        var available = string.Join(", ", group.Keys.OrderByDescending(a => a));
         refusal = $"Type '{name}' does not take {arity} type argument(s) (available: {available})";
         return false;
     }
