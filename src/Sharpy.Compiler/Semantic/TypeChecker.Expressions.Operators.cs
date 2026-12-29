@@ -330,9 +330,7 @@ internal partial class TypeChecker
             BuiltinType builtin => builtin.ClrType is { IsValueType: false },
             // `object` is a symbol-less UserDefinedType singleton: System.Object, a reference.
             UserDefinedType when type == SemanticType.Object => true,
-            UserDefinedType udt => udt.ClrType is { } clr
-                ? !clr.IsValueType
-                : udt.Symbol?.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Delegate,
+            UserDefinedType udt => TypeInferenceService.IsReferenceUserType(udt),
             GenericType generic => generic.GenericDefinition is { } definition
                 && (definition.ClrType is { } clrDefinition
                     ? !clrDefinition.IsValueType
