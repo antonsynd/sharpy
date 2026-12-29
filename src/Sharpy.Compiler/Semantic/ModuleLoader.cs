@@ -502,7 +502,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(structDef.Body, TypeKind.Struct);
 
-        var methods = ExtractMethods(structDef.Body, structDef.TypeParameters, TypeKind.Struct, ownerIsAbstract: false, structDef.Name);
+        var methods = ExtractMethods(structDef.Body, structDef.TypeParameters, TypeKind.Class, ownerIsAbstract: false, structDef.Name);
 
         var properties = ExtractProperties(structDef.Body, TypeKind.Struct, false);
         var events = ExtractEvents(structDef.Body, TypeKind.Struct, false);
