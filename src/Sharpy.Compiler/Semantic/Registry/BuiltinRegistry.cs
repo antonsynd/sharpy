@@ -1220,18 +1220,11 @@ internal class BuiltinRegistry
             if (clrType == null)
                 return null;
 
-            var isDelegate = typeof(MulticastDelegate).IsAssignableFrom(clrType)
-                && clrType != typeof(Delegate) && clrType != typeof(MulticastDelegate);
-            var kind = clrType.IsInterface ? TypeKind.Interface
-                : clrType.IsEnum ? TypeKind.Enum
-                : clrType.IsValueType ? TypeKind.Struct
-                : isDelegate ? TypeKind.Delegate
-                : TypeKind.Class;
             var sym = new TypeSymbol
             {
                 Name = n,
                 Kind = SymbolKind.Type,
-                TypeKind = kind,
+                TypeKind = ClrTypeBridge.KindOf(clrType),
                 ClrType = clrType,
                 AccessLevel = AccessLevel.Public,
                 IsAbstract = clrType.IsAbstract && !clrType.IsInterface
@@ -1246,12 +1239,7 @@ internal class BuiltinRegistry
                 }
             }
 
-            if (isDelegate)
-            {
-                var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-                if (invoke != null)
-                    sym.Methods.Add(invoke);
-            }
+            ClrTypeBridge.AddDelegateInvoke(sym);
 
             return sym;
         }, (registryOwnsName, _clrFallbackVisibility));
