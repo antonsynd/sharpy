@@ -37,7 +37,7 @@ internal partial class ImportResolver
             {
                 AddError(redirect.ModuleMessage, importAlias.LineStart, importAlias.ColumnStart,
                     code: redirect.Code, span: importAlias.Span ?? importStmt.Span);
-                result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
+                result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: false));
                 continue;
             }
 
