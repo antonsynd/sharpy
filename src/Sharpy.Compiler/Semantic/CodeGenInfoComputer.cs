@@ -6,11 +6,8 @@ using Sharpy.Compiler.Parser.Ast;
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
-/// Computes CodeGenInfo for all symbols in a module.
-/// This class runs after type checking to populate CodeGenInfo on symbols.
-///
-/// The computation mirrors what RoslynEmitter currently does at emission time,
-/// but does it once during semantic analysis instead of dynamically during emission.
+/// Computes the <see cref="CodeGenInfo"/> of a module's symbols, once, after type checking; the
+/// emitter reads the result.
 /// </summary>
 internal class CodeGenInfoComputer
 {
@@ -34,9 +31,6 @@ internal class CodeGenInfoComputer
     // The module's own HasSweep (plan-775c50 D2): a Guarded value declared in any host, or an import of
     // a module that has a sweep. Recorded once, at the end of ComputeForModule.
     private bool _hasSweep;
-
-    // Module-level const analysis is now in ConstEligibility (#1791); this class reads the fact
-    // from SemanticBinding.GetCompileTimeConstant in ProcessModuleLevelConstant.
 
     public CodeGenInfoComputer(SymbolTable symbolTable, SemanticBinding? semanticBinding = null,
         DiagnosticBag? diagnostics = null, SemanticInfo? semanticInfo = null)
@@ -174,9 +168,8 @@ internal class CodeGenInfoComputer
     /// <summary>
     /// Marks every top-level type of the module as a namespace sibling of its members class and
     /// records the namespace it lives in (#2039, Decision 28 (a)) — the fact a cross-file reference
-    /// spells the type from. Only a type that already carries a <see cref="CodeGenInfo"/> is marked —
-    /// class, struct, interface and enum; union and delegate type symbols carry none until the
-    /// python-name channel (#2006, Decision 22) materializes one.
+    /// spells the type from. Only a type that already carries a <see cref="CodeGenInfo"/> is marked;
+    /// <see cref="SetDeclaredTypeNames"/>, which runs first, gives one to every kind the switch below names (#2006).
     /// </summary>
     private void MarkNamespaceSiblings(Module module, ModuleLayout? layout)
     {
@@ -385,8 +378,6 @@ internal class CodeGenInfoComputer
         return hasSweep;
     }
 
-    // Phase 1 moved const-eligibility analysis to ConstEligibility.cs.
-    // The ConstantPositionValidator calls ConstEligibility.LowersToConstantExpression directly.
     private void ProcessImport(ImportStatement import)
     {
         RecordImportRequirements(import);
@@ -1436,7 +1427,8 @@ internal class CodeGenInfoComputer
 
     /// <summary>
     /// Which kind of member a SPY0525 names when it is not an ordinary class/struct member — a union
-    /// case, a union case field, or a string-enum member; none of the three has an escape hatch.
+    /// case, a union case field, or a string-enum member. Only for the last does an escape change
+    /// the emitted name.
     /// </summary>
     private enum EnclosingCollisionMemberKind { None, Case, CaseField, EnumMember }
 
@@ -1868,9 +1860,4 @@ internal class CodeGenInfoComputer
         }
         return null;
     }
-
-    // Note: HasExecutionOrderIssues and ContainsRuntimeExpression methods were removed.
-    // The ExecutionOrderAnalyzer class now handles execution order detection
-    // (assignment-before-declaration, a repeated declaration, an assignment-only variable);
-    // what an initializer reads is not one of them (plan-775c50 D1, #2420).
 }

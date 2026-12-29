@@ -21,7 +21,7 @@ namespace Sharpy.Compiler.Semantic;
 /// (<see cref="TypeInferenceService.InferReversedElementType"/>,
 /// <see cref="TypeInferenceService.InferIterableElementType"/>) ask about an already-resolved
 /// <see cref="FunctionSymbol.ReturnType"/>. The roster is written once so the two entry points can
-/// never drift apart (<see cref="IterableElementDeciderConformanceTests"/> asserts they agree).</para>
+/// never drift apart (<c>IterableElementDeciderConformanceTests</c> asserts they agree).</para>
 /// </summary>
 internal static class IterableElementDecider
 {

@@ -11,7 +11,7 @@ namespace Sharpy.Compiler.Semantic;
 /// <summary>
 /// Resolves imports and loads symbols from imported modules (both .spy files and .NET assemblies).
 /// Delegates module loading/caching/symbol-extraction to <see cref="ModuleLoader"/>.
-/// Sub-partials: ModuleLoading, Symbols, Helpers
+/// Sub-partials: ModuleLoading, Symbols, Requirements, Helpers
 /// </summary>
 internal partial class ImportResolver
 {

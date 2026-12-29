@@ -511,7 +511,7 @@ internal class TypeInferenceService
     /// <summary>
     /// Every overload of <paramref name="dunderName"/> visible on <paramref name="typeSymbol"/> —
     /// its own and its base chain's, most-derived first. The ONE operator-dunder lookup: selection,
-    /// the operand slot (<see cref="ResolveOperatorOperandSlot"/>), the equality complement and the
+    /// the operand slot (<c>TypeChecker.CheckOperatorOperand</c>), the equality complement and the
     /// reflected arm all range over the same set, so an inherited dunder cannot be visible to one
     /// and invisible to another.
     /// <para>

@@ -3,7 +3,7 @@ using Sharpy.Compiler.Semantic.Registry;
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
-/// Materialization correctness assertions used by both Compiler and ProjectCompiler.
+/// Materialization correctness assertions used by <c>FileCompilationPipeline</c>, for a single file and for a project.
 /// These verify that after MaterializeXxx() calls, SemanticBinding entries are consistent
 /// with the corresponding Symbol properties. This catches bugs where materialization
 /// failed to copy data from SemanticBinding stores onto Symbol properties.
@@ -92,7 +92,7 @@ internal static class DualWriteAssertions
             // SetBaseTypeReference call in NameResolver fired nothing, which is the one mutation
             // this guard exists to catch. A base that DECLARES type parameters cannot have been
             // written without arguments: the base list is arity-validated at resolution time
-            // (ValidateBaseReferenceArity) and a bare generic base is refused outright (#1286).
+            // (NameResolver.TryCompleteBaseReferenceArguments) and a bare generic base is refused outright (#1286).
             // So for a source-declared class, "generic base present, no reference" is a drop.
             //
             // Scoped to symbols that came from source. A synthesized type (union/Optional/Result

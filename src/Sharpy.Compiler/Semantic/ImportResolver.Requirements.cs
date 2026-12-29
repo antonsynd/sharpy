@@ -16,7 +16,7 @@ namespace Sharpy.Compiler.Semantic;
 /// runs a, a.b. A namespace package (a directory with no <c>__init__</c>) runs nothing.</para>
 /// <para><b>Recorded.</b> Each such module, in that order, each once, that is a Sharpy source of this
 /// compilation, or a Sharpy module imported by reference whose discovered class carries a load entry
-/// (<see cref="ModuleRegistry.GetModuleLoadEntry"/>, read from <c>Sharpy.SharpyLoadEntryAttribute</c>
+/// (<see cref="Registry.ModuleRegistry.GetModuleLoadEntry"/>, read from <c>Sharpy.SharpyLoadEntryAttribute</c>
 /// alone: every regenerated Sharpy.Stdlib module, a referenced Sharpy library; plan-775c50 D10).
 /// <b>Not recorded:</b> a .NET module with no load entry (a plain .NET namespace, a hand-written C#
 /// module: it has no Sharpy body to run); a synthetic or unresolved module; a namespace-only package (no
