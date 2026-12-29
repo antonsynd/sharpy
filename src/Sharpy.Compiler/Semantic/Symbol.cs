@@ -809,7 +809,7 @@ public record PropertySymbol
                 HasSetter = recorded.HasSetter || hasSetter,
                 HasInit = recorded.HasInit || hasInit,
                 GetterAccess = hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess,
-                SetterAccess = hasSetter || hasInit ? accessLevel : recorded.SetterAccess,
+                SetterAccess = (hasSetter || hasInit) && !(recorded.HasSetter || recorded.HasInit) ? accessLevel : recorded.SetterAccess,
             };
         }
 
