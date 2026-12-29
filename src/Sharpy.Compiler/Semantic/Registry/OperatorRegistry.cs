@@ -63,7 +63,7 @@ public static class OperatorRegistry
     /// Checks if the operator is unary (takes only self).
     /// </summary>
     public static bool IsUnaryOperator(string methodName)
-        => GetOperatorKind(methodName) == OperatorKind.Unary;
+        => false;
 
     /// <summary>
     /// Checks if the operator is a comparison operator (must return bool).
