@@ -1150,7 +1150,7 @@ internal class CodeGenInfoComputer
     /// <summary>Reports a collision at <paramref name="position"/>, or with no position when it is unknown.</summary>
     private void ReportCollision(string message, string code, DeclarationPosition? position,
         IReadOnlyList<DiagnosticRelatedLocation>? relatedLocations = null)
-        => _diagnostics.AddErrorWithRelatedLocations(message, relatedLocations,
+        => _diagnostics.AddErrorWithRelatedLocations(message, null,
             line: position?.Line, column: position?.Column, code: code, phase: CompilerPhase.CodeGeneration);
 
     /// <summary>
