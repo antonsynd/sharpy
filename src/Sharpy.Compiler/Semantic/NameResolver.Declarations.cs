@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
@@ -106,6 +107,26 @@ internal partial class NameResolver
         }
     }
 
+    /// <summary>Defines a type's own type parameters in its scope, so its member types and signatures resolve them.</summary>
+    private void DefineTypeParameters(ImmutableArray<TypeParameterDef> typeParameters, TypeSymbol declaringType)
+    {
+        foreach (var typeParam in typeParameters)
+        {
+            _symbolTable.Define(new TypeParameterSymbol
+            {
+                Name = typeParam.Name,
+                Kind = SymbolKind.TypeParameter,
+                DeclaringType = declaringType,
+                Constraints = typeParam.Constraints,
+                Variance = typeParam.Variance,
+                DeclarationLine = typeParam.LineStart,
+                DeclarationColumn = typeParam.ColumnStart,
+                NameDeclarationLine = typeParam.LineStart,
+                NameDeclarationColumn = typeParam.ColumnStart
+            });
+        }
+    }
+
     private void ResolveClassDeclaration(ClassDef classDef)
     {
         _logger.LogDebug($"Resolving class declaration: {classDef.Name}");
@@ -156,23 +177,7 @@ internal partial class NameResolver
         // Enter class scope to resolve members
         _symbolTable.EnterScope($"class:{classDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in classDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(classDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher every type-body walk hands its statements to (P21g D2, #2360).
         foreach (var statement in classDef.Body)
@@ -219,23 +224,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"struct:{structDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in structDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(structDef.TypeParameters, typeSymbol);
 
         // See ResolveClassDeclaration — the one member dispatcher.
         foreach (var statement in structDef.Body)
@@ -282,23 +271,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in method signatures
-        foreach (var typeParam in interfaceDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(interfaceDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher (P21g D2, #2360). An interface's methods are validated there (no
         // implementation), and its non-const fields claim their names without becoming Fields — the
@@ -342,23 +315,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved
-        foreach (var typeParam in delegateDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
         var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
@@ -545,22 +502,7 @@ internal partial class NameResolver
         // so type parameters are resolvable in method signatures (mirrors classes).
         _symbolTable.EnterScope($"union:{unionDef.Name}");
 
-        foreach (var typeParam in unionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = unionSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(unionDef.TypeParameters, unionSymbol);
 
         // A case claims its name in the union body through the member seam like every member
         // (P21h D6, R-JI): a method of the case's name is a second meaning (SPY0204 at the method,
