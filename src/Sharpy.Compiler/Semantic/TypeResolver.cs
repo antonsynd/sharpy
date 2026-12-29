@@ -743,17 +743,20 @@ internal class TypeResolver
     /// </para>
     /// </remarks>
     internal TypeSymbol? LookupModuleQualifiedType(string dottedName)
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 1);
+
+    /// <summary>
+    /// The imported module the first segment of <paramref name="dottedName"/> names, or null when the name
+    /// has no dot or its first segment is no module.
+    /// </summary>
+    private ModuleSymbol? QualifyingModuleOf(string dottedName, out string[] parts)
     {
+        parts = Array.Empty<string>();
         if (!dottedName.Contains('.', StringComparison.Ordinal))
             return null;
 
-        var parts = dottedName.Split('.');
-
-        // The leading part must resolve to an imported module.
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedType(parts, startIndex: 1);
+        parts = dottedName.Split('.');
+        return _symbolTable.Lookup(parts[0]) as ModuleSymbol;
     }
 
     /// <summary>
@@ -762,17 +765,7 @@ internal class TypeResolver
     /// or the tail names no exported alias (#1436). Callers apply the same backtick-escape gate.
     /// </summary>
     internal TypeAliasSymbol? LookupModuleQualifiedAlias(string dottedName)
-    {
-        if (!dottedName.Contains('.', StringComparison.Ordinal))
-            return null;
-
-        var parts = dottedName.Split('.');
-
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedAlias(parts, startIndex: 1);
-    }
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 1);
 
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
