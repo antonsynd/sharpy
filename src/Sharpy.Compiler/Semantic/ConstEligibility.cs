@@ -376,7 +376,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return null;
 
-        if (!Registry.PrimitiveCatalog.IsInteger(TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol)))
+        if (Registry.PrimitiveCatalog.IsInteger(TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol)))
             return null;
 
         if (!_foldInProgress.Add(entry))
