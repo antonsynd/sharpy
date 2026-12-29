@@ -191,7 +191,6 @@ internal partial class NameResolver
         {
             Name = field.Name,
             Kind = SymbolKind.Variable,
-            IsNameBacktickEscaped = field.IsNameBacktickEscaped,
             Type = type,
             AccessLevel = classification.Access,
             ExplicitAccessLevel = classification.ExplicitAccess,
