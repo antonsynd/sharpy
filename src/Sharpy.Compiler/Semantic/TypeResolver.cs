@@ -1048,7 +1048,7 @@ internal class TypeResolver
         IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
     {
         for (int i = typeArgs.Count; i < typeParameters.Count && typeParameters[i].DefaultType != null; i++)
-            typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, typeArgs));
+            typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, Array.Empty<SemanticType>()));
 
         return typeArgs.Count == typeParameters.Count;
     }
