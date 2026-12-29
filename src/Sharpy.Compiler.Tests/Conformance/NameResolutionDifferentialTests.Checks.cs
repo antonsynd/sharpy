@@ -481,8 +481,9 @@ public partial class NameResolutionDifferentialTests
         // 41 and 31 since NameResolver declares a module variable and a module `let` (plan-777361 D1) and D2's type body re-registers a nested type.
         // 38, 5 and 28 since the type checkers and D2's pre-pass re-register a nested type through one entry
         // (EnterTypeBodyScope), where CheckClass, CheckStruct and CheckInterface each had their own.
-        (declaring, baseTyped, written, typeDefinitions).Should().Be((38, 5, 11, 5));
-        declaringRows.Should().Be(28, "the declared kinds on declaring rows, read against their phase and node");
+        // 37 and 27 since NameResolver defines a module function at one site.
+        (declaring, baseTyped, written, typeDefinitions).Should().Be((37, 5, 11, 5));
+        declaringRows.Should().Be(27, "the declared kinds on declaring rows, read against their phase and node");
     }
 
     // ------------------------------------------------------------------------------------------- //
