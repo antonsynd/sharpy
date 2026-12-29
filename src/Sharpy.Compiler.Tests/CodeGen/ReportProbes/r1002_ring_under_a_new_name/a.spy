@@ -1,8 +1,0 @@
-from b import B as Other
-
-
-class A:
-    v: int = 1
-
-    def m(self) -> int:
-        return Other().w
