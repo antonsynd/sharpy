@@ -372,7 +372,7 @@ internal partial class NameResolver
 
             if (interfaceSymbol.TypeKind != TypeKind.Interface)
             {
-                AddError($"{notInterfacePrefix}'{baseAnnot.Name}' is not an interface",
+                AddError($"'{baseAnnot.Name}' is not an interface",
                     definition, code: DiagnosticCodes.Semantic.InvalidInheritance);
                 continue;
             }
