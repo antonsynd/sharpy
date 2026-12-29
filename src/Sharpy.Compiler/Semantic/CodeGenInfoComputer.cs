@@ -1559,7 +1559,7 @@ internal class CodeGenInfoComputer
                 $"synthesized member '{className}' — the same name as its enclosing type (C# forbids this, " +
                 $"CS0542). Rename the enum (a string enum's class synthesizes the members " +
                 $"{string.Join(", ", StringEnumShape.SynthesizedMembers)}).",
-                DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
+                DiagnosticCodes.CodeGen.MemberNameCollision, position);
         }
     }
 
