@@ -155,6 +155,8 @@ internal static class TypeUtils
     /// </summary>
     public static SemanticType UnwrapAllNullable(SemanticType type)
     {
+        while (type is OptionalType optional)
+            type = optional.UnderlyingType;
         while (type is NullableType nullable)
             type = nullable.UnderlyingType;
         return type;
