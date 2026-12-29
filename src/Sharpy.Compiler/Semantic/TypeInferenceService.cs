@@ -328,27 +328,16 @@ internal class TypeInferenceService
         left = TypeChecker.OperandView(left);
         right = TypeChecker.OperandView(right);
 
-        // Shift operators: result type = promoted left operand alone; the count (right)
-        // must be an integer but does not widen the result (#1315).
-        if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right)
-            && op is BinaryOperator.LeftShift or BinaryOperator.RightShift)
-        {
-            return InferNumericResultType(left, left);
-        }
-
-        // Bitwise operators (non-shift): promote both operands
         if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right))
         {
-            var bitwiseResult = op switch
-            {
-                BinaryOperator.BitwiseAnd or
-                BinaryOperator.BitwiseOr or
-                BinaryOperator.BitwiseXor => InferNumericResultType(left, right),
-                _ => (SemanticType?)null
-            };
+            // Shift operators: result type = promoted left operand alone; the count (right)
+            // must be an integer but does not widen the result (#1315).
+            if (op is BinaryOperator.LeftShift or BinaryOperator.RightShift)
+                return InferNumericResultType(left, left);
 
-            if (bitwiseResult != null)
-                return bitwiseResult;
+            // Bitwise operators (non-shift): promote both operands
+            if (op is BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor)
+                return InferNumericResultType(left, right);
         }
 
         // Numeric types (includes integers for arithmetic operations)
@@ -383,12 +372,7 @@ internal class TypeInferenceService
                 // float32 (#2189), any other float => float64
                 BinaryOperator.Power => InferPowerResultType(left, right),
 
-                BinaryOperator.Equal or
-                BinaryOperator.NotEqual or
-                BinaryOperator.LessThan or
-                BinaryOperator.LessThanOrEqual or
-                BinaryOperator.GreaterThan or
-                BinaryOperator.GreaterThanOrEqual => InferNumericResultType(left, right) != null ? SemanticType.Bool : null,
+                _ when IsComparisonOperator(op) => InferNumericResultType(left, right) != null ? SemanticType.Bool : null,
 
                 _ => null
             };
@@ -400,9 +384,7 @@ internal class TypeInferenceService
             return op switch
             {
                 BinaryOperator.Add => SemanticType.Str,
-                BinaryOperator.Equal or BinaryOperator.NotEqual or
-                BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual or
-                BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual => SemanticType.Bool,
+                _ when IsComparisonOperator(op) => SemanticType.Bool,
                 _ => null
             };
         }
@@ -423,9 +405,7 @@ internal class TypeInferenceService
                 var result = op switch
                 {
                     BinaryOperator.Add => leftBytes,
-                    BinaryOperator.Equal or BinaryOperator.NotEqual
-                        or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-                        or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual => SemanticType.Bool,
+                    _ when IsComparisonOperator(op) => SemanticType.Bool,
                     _ => (SemanticType?)null
                 };
                 if (result != null)
@@ -524,14 +504,7 @@ internal class TypeInferenceService
             return SemanticType.Bool;
 
         // Comparison operators require IComparable constraint
-        if (op is BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-            or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
-        {
-            if (HasComparableConstraint(typeParam.Constraints))
-                return SemanticType.Bool;
-        }
-
-        return null;
+        return IsComparisonOperator(op) && HasComparableConstraint(typeParam.Constraints) ? SemanticType.Bool : null;
     }
 
     private static bool HasComparableConstraint(ImmutableArray<ConstraintClause> constraints)
