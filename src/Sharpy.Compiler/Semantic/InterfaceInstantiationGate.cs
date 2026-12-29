@@ -105,7 +105,7 @@ internal static class InterfaceInstantiationGate
         if (reached.Count < 2)
             return;
 
-        foreach (var group in reached.GroupBy(e => DefinitionIdentity(e.Definition)))
+        foreach (var group in reached.GroupBy(e => (object)e.Definition.Name))
         {
             var entries = group.ToList();
             if (entries.Count < 2)
