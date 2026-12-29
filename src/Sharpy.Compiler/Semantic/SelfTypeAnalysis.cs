@@ -29,7 +29,6 @@ internal static class SelfTypeAnalysis
         NullableType n => ContainsSelfAnywhere(n.UnderlyingType),
         OptionalType o => ContainsSelfAnywhere(o.UnderlyingType),
         ResultType r => ContainsSelfAnywhere(r.OkType) || ContainsSelfAnywhere(r.ErrorType),
-        FunctionType f => f.ParameterTypes.Any(ContainsSelfAnywhere) || ContainsSelfAnywhere(f.ReturnType),
         _ => false
     };
 }
