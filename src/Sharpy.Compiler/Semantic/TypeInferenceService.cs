@@ -1578,7 +1578,7 @@ internal class TypeInferenceService
         // arguments; InferIterableElementType (tried first, above) knows nothing about __reversed__.
         if (TypeChecker.TryGetGenericHostCore(type, _symbolTable) is { } host
             && IterableElementDecider.ElementOf(
-                ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Reversed)) is { } reversedElement)
+                host.Definition.Methods.FirstOrDefault(m => m.Name == DunderNames.Reversed)) is { } reversedElement)
         {
             return host.Substitute(reversedElement);
         }
