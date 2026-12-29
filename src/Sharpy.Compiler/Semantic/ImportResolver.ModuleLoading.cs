@@ -36,7 +36,7 @@ internal partial class ImportResolver
             if (NativeSyntaxRedirect(importAlias.Name) is { } redirect)
             {
                 AddError(redirect.ModuleMessage, importAlias.LineStart, importAlias.ColumnStart,
-                    code: redirect.Code, span: importAlias.Span ?? importStmt.Span);
+                    code: redirect.Code, span: importStmt.Span);
                 result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                 continue;
             }
