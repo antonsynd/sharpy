@@ -690,8 +690,7 @@ internal partial class TypeChecker
             else
             {
                 suggestedName = FindSuggestion(id.Name);
-                if (suggestedName != null)
-                    message += $". Did you mean '{suggestedName}'?";
+                message += Utilities.EditDistance.DidYouMean(suggestedName);
             }
 
             AddError(message, id, code: DiagnosticCodes.Semantic.UndefinedVariable,
