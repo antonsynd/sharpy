@@ -122,13 +122,17 @@ internal class CodeGenInfoComputer
             switch (stmt)
             {
                 case ClassDef classDef:
-                    ProcessClassDef(classDef);
+                    ProcessTypeDef(classDef.Name, NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
+                        classDef.Body);
                     break;
                 case StructDef structDef:
-                    ProcessStructDef(structDef);
+                    ProcessTypeDef(structDef.Name, NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
+                        structDef.Body);
                     break;
                 case InterfaceDef interfaceDef:
-                    ProcessInterfaceDef(interfaceDef);
+                    ProcessTypeDef(interfaceDef.Name,
+                        NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
+                        interfaceDef.Body, isInterface: true);
                     break;
                 case EnumDef enumDef:
                     ProcessEnumDef(enumDef);
@@ -738,62 +742,20 @@ internal class CodeGenInfoComputer
             : existing with { CSharpName = csharpName, OriginalName = originalName });
     }
 
-    private void ProcessClassDef(ClassDef classDef)
+    private void ProcessTypeDef(string name, string csharpName, ImmutableArray<Statement> body, bool isInterface = false)
     {
-        var typeSymbol = _symbolTable.Lookup(classDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
-                OriginalName = classDef.Name
-            });
+        if (_symbolTable.Lookup(name) is not TypeSymbol typeSymbol)
+            return;
 
-            ComputeSynthesizedInterfaces(typeSymbol, classDef.Body);
+        SetCodeGenInfo(typeSymbol, new CodeGenInfo { CSharpName = csharpName, OriginalName = name });
 
-            // Process class members
-            ProcessTypeMembers(typeSymbol, classDef.Body);
-            DetectMemberCollisions(typeSymbol, classDef.Body,
-                enclosingCSharpName: NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped));
-        }
-    }
+        if (!isInterface)
+            ComputeSynthesizedInterfaces(typeSymbol, body);
 
-    private void ProcessStructDef(StructDef structDef)
-    {
-        var typeSymbol = _symbolTable.Lookup(structDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
-                OriginalName = structDef.Name
-            });
-
-            ComputeSynthesizedInterfaces(typeSymbol, structDef.Body);
-
-            ProcessTypeMembers(typeSymbol, structDef.Body);
-            DetectMemberCollisions(typeSymbol, structDef.Body,
-                enclosingCSharpName: NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped));
-        }
-    }
-
-    private void ProcessInterfaceDef(InterfaceDef interfaceDef)
-    {
-        var typeSymbol = _symbolTable.Lookup(interfaceDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            // Interfaces preserve their exact name (which should already have I prefix)
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
-                OriginalName = interfaceDef.Name
-            });
-
-            ProcessTypeMembers(typeSymbol, interfaceDef.Body);
-            // No enclosing-type seed: CS0542 is a class/struct rule, an interface member may share
-            // its interface's name.
-            DetectMemberCollisions(typeSymbol, interfaceDef.Body, enclosingCSharpName: null);
-        }
+        ProcessTypeMembers(typeSymbol, body);
+        // No enclosing-type seed for an interface: CS0542 is a class/struct rule, an interface member
+        // may share its interface's name.
+        DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: isInterface ? null : csharpName);
     }
 
     private void ProcessEnumDef(EnumDef enumDef)
