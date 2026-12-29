@@ -1422,7 +1422,7 @@ internal class CodeGenInfoComputer
         ReportCollision(
             $"{noun} '{originalName}' would be emitted as '{csharpName}', the same name as its enclosing " +
             $"type '{enclosingOriginalName}' (C# forbids this, CS0542). {steer}",
-            DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
+            DiagnosticCodes.CodeGen.MemberNameCollision, position);
     }
 
     /// <summary>
