@@ -1604,7 +1604,7 @@ internal class CodeGenInfoComputer
                 // reference follows the declaration (#2037).
                 ReportNameCollision(
                     $"enum members '{member.Name}' and '{existing.originalName}'", csharpName, existing,
-                    "Rename one.", position);
+                    "Rename one, or backtick-escape the name you need to keep.", position);
             }
             else
             {
