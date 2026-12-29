@@ -1991,8 +1991,9 @@ internal partial class TypeChecker
     /// CLR-reflection fallback for <see cref="TryResolveGenericInstanceMethod"/> (#1136): materializes
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
     /// never eagerly discovered. Memoized per-compilation, including negative results, on everything the
-    /// answer depends on: the constructed receiver, the name and the number of type arguments; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
-    /// receiver when available so class-level type parameters are already closed.
+    /// answer depends on: the constructed receiver, the name and the number of type arguments;
+    /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed receiver when
+    /// available so class-level type parameters are already closed.
     /// </summary>
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
         TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount)

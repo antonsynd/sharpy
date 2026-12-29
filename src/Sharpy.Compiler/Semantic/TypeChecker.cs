@@ -219,7 +219,8 @@ internal partial class TypeChecker
     // type-argument reference like `lst.convert_all[str](...)` can only be resolved by reflecting the
     // owning ClrType. Keyed on (receiver's CLR type, Sharpy member name, number of type arguments): `of[int]`
     // and `of[int, str]` name different overloads (#3014). A null value memoizes a negative result so
-    // repeated misses do not re-reflect. TypeSymbol.Methods is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
+    // repeated misses do not re-reflect. TypeSymbol.Methods is left untouched. Lazily reflects on the
+    // constructed receiver so class-level type params are closed.
     private readonly Dictionary<(Type, string, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above

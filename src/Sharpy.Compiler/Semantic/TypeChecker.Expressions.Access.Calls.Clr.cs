@@ -1067,9 +1067,8 @@ internal partial class TypeChecker
             return returnTypes.Count == 1 ? returnTypes[0] : SemanticType.Unknown;
         }
 
-        CheckTypeParameterArguments(binding, reference.TypeArgs, args);
-
         var symbol = BuildBclGenericMethodSymbol(DefinitionOf(winner), memberName);
+        CheckArgumentsTheSeamLeavesOpen(binding, symbol, reference.TypeArgs, args);
         _semanticInfo.SetGenericReference(callee, reference with { TargetSymbol = symbol, SelectedOverload = symbol });
         RecordResolvedCallTarget(call, symbol);
         return ReturnTypeOf(symbol);
@@ -1184,20 +1183,29 @@ internal partial class TypeChecker
             .ToList();
 
     /// <summary>
-    /// The arguments bound to a formal that IS an open type parameter of the method (<c>T value</c>),
-    /// against the type argument written for it. The seam's own answer accepts every open formal.
+    /// The two formals of the chosen overload the seam's own answer accepts anything for, although the
+    /// written type arguments say what they take: one that IS an open type parameter (<c>T value</c>),
+    /// and a delegate given a function (<c>Action&lt;T&gt;</c> and a lambda with two parameters).
     /// </summary>
-    private void CheckTypeParameterArguments(
-        ClrCallBinding binding, IReadOnlyList<SemanticType> typeArgs, ClrCallArguments args)
+    private void CheckArgumentsTheSeamLeavesOpen(
+        ClrCallBinding binding, FunctionSymbol chosen, IReadOnlyList<SemanticType> typeArgs, ClrCallArguments args)
     {
         foreach (var argument in binding.Arguments)
         {
-            if (!argument.Formal.ClrType.IsGenericMethodParameter)
+            if (argument.Formal.IsParamsElement)
                 continue;
+
+            var expected = SubstituteTypeParameters(
+                chosen.Parameters[argument.ParameterIndex].Type, chosen.TypeParameters, typeArgs);
+            if (!argument.Formal.ClrType.IsGenericMethodParameter
+                && !(expected is FunctionType && argument.Type is FunctionType))
+            {
+                continue;
+            }
 
             CheckStoreAt(
                 argument.Keyword != null ? StorePosition.ArgumentKeyword : StorePosition.ArgumentPositional,
-                argument.Node, argument.Type, typeArgs[argument.Formal.ClrType.GenericParameterPosition],
+                argument.Node, argument.Type, expected,
                 argument.Node.LineStart, argument.Node.ColumnStart, argument.Node.Span ?? args.Call.Span,
                 slotName: argument.Keyword);
         }
