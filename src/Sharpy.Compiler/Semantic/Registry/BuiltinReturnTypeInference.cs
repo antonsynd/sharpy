@@ -46,7 +46,7 @@ internal static class BuiltinReturnTypeInference
     private static SemanticType? InferReversed(List<SemanticType> argTypes, TypeInferenceService typeInference)
     {
         var elementType = typeInference.InferReversedElementType(argTypes[0]);
-        return elementType != null ? IteratorOf(elementType) : null;
+        return elementType != null ? new GenericType { Name = BuiltinNames.List, TypeArguments = new List<SemanticType> { elementType } } : null;
     }
 
     private static GenericType IteratorOf(SemanticType element) => new()
