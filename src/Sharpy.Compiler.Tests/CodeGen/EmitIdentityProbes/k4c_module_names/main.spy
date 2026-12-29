@@ -1,7 +1,0 @@
-# Reaches the SharpyModule and SharpyModuleType attributes of the modules and packages of an executable.
-from tools import version_text
-from tools.wrap_text import wrapped_line, WrapMode, count_up
-
-def main():
-    line = wrapped_line("a")
-    print(version_text(), line.text, WrapMode.HARD, list(count_up()))
