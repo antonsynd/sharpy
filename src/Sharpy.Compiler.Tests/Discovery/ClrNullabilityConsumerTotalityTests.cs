@@ -74,7 +74,7 @@ public class ClrNullabilityConsumerTotalityTests
         new Site("Semantic/GenericReferenceResolver.cs",
             "loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));",
             Verdict.NotMemberDerived,
-            "a type ARGUMENT vector (two sites: the staged and the completed extension call)"),
+            "a type ARGUMENT vector (one site, for the written and the staged extension call)"),
         new Site("Semantic/GenericReferenceResolver.cs",
             "_clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ParameterTypes[i]),",
             Verdict.AppliesDeclaredNullability,
