@@ -208,7 +208,7 @@ internal static class BuiltinReturnTypeInference
         var elementType = typeInference.InferIterableElementType(argTypes[0]);
         if (elementType == null)
             return null;
-        return IteratorOf(new TupleType { ElementTypes = new List<SemanticType> { BuiltinType.Int, elementType } });
+        return IteratorOf(elementType);
     }
 
     private static SemanticType? InferZip(List<SemanticType> argTypes, TypeInferenceService typeInference)
