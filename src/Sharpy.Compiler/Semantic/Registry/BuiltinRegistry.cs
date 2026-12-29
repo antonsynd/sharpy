@@ -1132,7 +1132,6 @@ internal class BuiltinRegistry
                 }
             }
 
-            ClrTypeBridge.AddDelegateInvoke(sym);
 
             return sym;
         }, (registryOwnsName, _clrFallbackVisibility));
