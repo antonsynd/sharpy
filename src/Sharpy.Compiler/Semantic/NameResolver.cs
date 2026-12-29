@@ -280,8 +280,8 @@ internal partial class NameResolver
     }
 
     /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
-    private void AddError(string message, Node at, string code)
-        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
+    private void AddError(string message, Node at, string code, [System.Runtime.CompilerServices.CallerFilePath] string f = "", [System.Runtime.CompilerServices.CallerLineNumber] int l = 0)
+        => AddError(message + $" #T{System.IO.Path.GetFileNameWithoutExtension(f)}:{l}", at.LineStart, at.ColumnStart, code, at.Span);
 
     private void ResolveClassInheritance(ClassDef classDef, TypeSymbol typeSymbol)
     {
