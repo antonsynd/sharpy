@@ -425,6 +425,8 @@ internal class BuiltinRegistry
         // is generic without a generic definition, so only its row needs isGeneric here;
         // test_generate_stdlib_docs.py reads the flag on every row.
         var typeParams = ClrTypeBridge.ClrTypeParameterDefs(clrType);
+        if (clrType.IsGenericTypeDefinition)
+            typeParams = clrType.GetGenericArguments().Select(a => new TypeParameterDef { Name = a.Name, Variance = ClrTypeBridge.GetClrVariance(a) }).ToList();
         if (isGeneric && typeParams.Count == 0)
             typeParams.Add(new TypeParameterDef { Name = "T0" });
 
