@@ -320,8 +320,7 @@ internal class ModuleLoader
                     // than restating it, so the two can never disagree about one signature.
                     SignatureKey = NameResolver.GetMethodSignatureKey(functionDef),
                     Documentation = functionDef.DocString,
-                    DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators),
-                    IsMustUse = NameResolver.HasMustUse(functionDef.Decorators)
+                    DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators)
                 };
                 moduleInfo.ExportedSymbols.Add(functionDef.Name, funcSymbol);
 
