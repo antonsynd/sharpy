@@ -483,7 +483,7 @@ internal class TypeResolver
             {
                 // Try CLR type fallback for .NET interop types (Exception, etc.) — a bare-name
                 // claim, so an escaped spelling never reaches it.
-                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, arity: 0);
+                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, arity: 1);
                 if (clrTypeSymbol != null)
                 {
                     boundSymbol = clrTypeSymbol;
