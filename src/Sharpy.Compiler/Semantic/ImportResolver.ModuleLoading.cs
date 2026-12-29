@@ -238,7 +238,7 @@ internal partial class ImportResolver
                         _logger.LogDebug($"[ImportResolver]   Created error recovery symbol: {importAlias.AsName ?? importAlias.Name}");
 
                     // Return the error recovery module so symbols get registered
-                    return ErrorRecoveryModule(fromImport, isErrorRecovery: true);
+                    return ErrorRecoveryModule(fromImport);
                 }
 
                 return null;
