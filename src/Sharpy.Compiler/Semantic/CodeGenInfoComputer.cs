@@ -1455,7 +1455,7 @@ internal class CodeGenInfoComputer
             return;
 
         ReportMembersNamedLikeTheirType(
-            EnumerateMemberNames(nestedSymbol, nested.Body), hostName, nested.Name, nested.Body);
+            EnumerateMemberNames(nestedSymbol, nested.Body), nested.Name, nested.Name, nested.Body);
     }
 
     /// <summary>Reports SPY0525 once for each member whose emitted name is its host's, <paramref name="hostCSharpName"/>.</summary>
