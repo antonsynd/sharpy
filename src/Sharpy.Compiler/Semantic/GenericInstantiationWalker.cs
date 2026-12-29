@@ -348,7 +348,7 @@ internal static class GenericInstantiationWalker
         {
             var rawArguments = ResolveArguments(baseRef.ResolvedTypeArguments, baseRef.TypeArgAnnotations, symbol, typeResolver);
             if (rawArguments != null && rawArguments.Count > 0)
-                return new InstantiatedSupertype(baseSymbol, ApplyAll(rawArguments, substitution));
+                return new InstantiatedSupertype(baseSymbol, rawArguments);
         }
 
         // No fallback. A generic base whose arguments we cannot read is UNKNOWN, not "the derived
