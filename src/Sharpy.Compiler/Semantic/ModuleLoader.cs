@@ -1204,7 +1204,7 @@ internal class ModuleLoader
             var chain = new System.Text.StringBuilder();
             chain.AppendLine("Circular import detected:");
 
-            var entries = _importChain.Reverse().ToList();
+            var entries = _importChain.ToList();
             var cycleStartIndex = entries.IndexOf(cycleStartModule);
 
             for (int i = cycleStartIndex; i < entries.Count; i++)
