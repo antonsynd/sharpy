@@ -769,7 +769,6 @@ internal class ClrTypeBridge
     internal static TypeKind KindOf(Type clrType)
         => IsClrDelegateType(clrType) ? TypeKind.Delegate
             : clrType.IsInterface ? TypeKind.Interface
-            : clrType.IsEnum ? TypeKind.Enum
             : clrType.IsValueType ? TypeKind.Struct
             : TypeKind.Class;
 
