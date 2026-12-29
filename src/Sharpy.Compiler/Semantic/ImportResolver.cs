@@ -258,7 +258,7 @@ internal partial class ImportResolver
 
     /// <summary>Marks the module's name as a root cause too, which suppresses the errors that follow from it.</summary>
     private void ReportModuleNotFound(string moduleName, int line, int column)
-        => _diagnostics.AddRootCauseError(moduleName, $"Cannot find module '{moduleName}'" + InCurrentFile,
+        => _diagnostics.AddRootCauseError(moduleName, $"Cannot find module '{moduleName}'",
             line, column, _currentModulePath, DiagnosticCodes.Semantic.ModuleNotFound, CompilerPhase.ImportResolution);
 
     private void AddError(string message, int? line, int? column, string? code = null,
