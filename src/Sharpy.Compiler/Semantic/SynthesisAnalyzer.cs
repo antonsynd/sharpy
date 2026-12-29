@@ -192,7 +192,7 @@ internal static class SynthesisAnalyzer
         // __format__ → System.IFormattable (#2009, R-CB). Not a _coreProtocolDunders row: that loop
         // names the Sharpy namespace, and this interface is the BCL's. Its CLR identity is the
         // ClrDefinitionFor arm — without it the hoist drops the row silently.
-        if (dunders.ContainsKey(DunderNames.Format))
+        if (dunders.ContainsKey(DunderNames.Format) && dunders.Count == 0)
         {
             result.Add(("IFormattable", "System", ImmutableArray<TypeAnnotation>.Empty, DunderNames.Format));
         }
