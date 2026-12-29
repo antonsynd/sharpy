@@ -548,7 +548,7 @@ internal class ModuleRegistry
         foreach (var arg in args)
         {
             var mapped = bridge.MapClrTypeToSemanticType(arg);
-            builder.Add(mapped);
+            builder.Add(arg.IsGenericParameter ? SemanticType.Unknown : mapped);
         }
         return builder.MoveToImmutable();
     }
