@@ -767,7 +767,7 @@ internal class ClrTypeBridge
 
     /// <summary>The <see cref="TypeKind"/> of a CLR type.</summary>
     internal static TypeKind KindOf(Type clrType)
-        => IsClrDelegateType(clrType) ? TypeKind.Delegate
+        => typeof(Delegate).IsAssignableFrom(clrType) ? TypeKind.Delegate
             : clrType.IsInterface ? TypeKind.Interface
             : clrType.IsEnum ? TypeKind.Enum
             : clrType.IsValueType ? TypeKind.Struct
