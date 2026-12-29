@@ -186,7 +186,7 @@ internal partial class ImportResolver
                 }
             }
 
-            return ErrorRecoveryModule(fromImport);
+            return ErrorRecoveryModule(fromImport.Module, isErrorRecovery: false);
         }
 
         // Intercept 'from typing import X' / 'from dataclasses import X' — redirect to native Sharpy syntax
