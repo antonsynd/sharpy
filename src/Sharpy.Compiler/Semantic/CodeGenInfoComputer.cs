@@ -1188,33 +1188,36 @@ internal class CodeGenInfoComputer
             "bool protocol"),
     };
 
-    /// <summary>
-    /// The <c>(line N)</c> the collision messages append for the FIRST of the two declarations.
-    ///
-    /// <para>Kept alongside the structured related location rather than replaced by it: an editor
-    /// reads <see cref="CompilerDiagnostic.RelatedLocations"/>, but <c>DiagnosticRenderer</c> and
-    /// the <c>.error</c> fixture sidecars have no channel for a second position, and dropping the
-    /// prose would lose it for them entirely (#1388).</para>
-    /// </summary>
-    private static string FirstDeclarationProse(DeclarationPosition? position)
-        => position.HasValue ? $" (line {position.Value.Line})" : "";
+    /// <summary>Reports a collision at <paramref name="position"/>, or with no position when it is unknown.</summary>
+    private void ReportCollision(string message, string code, DeclarationPosition? position,
+        IReadOnlyList<DiagnosticRelatedLocation>? relatedLocations = null)
+        => _diagnostics.AddErrorWithRelatedLocations(message, relatedLocations,
+            line: position?.Line, column: position?.Column, code: code, phase: CompilerPhase.CodeGeneration);
 
     /// <summary>
-    /// The structured form of the same fact — what an editor turns into a clickable
-    /// "first declared here" beside the primary squiggle.
+    /// SPY0522 for two declarations that compile to one C# name, reported at the second.
+    ///
+    /// <para>The <c>(line N)</c> of the FIRST is kept alongside the structured related location (what an
+    /// editor turns into a clickable "first declared here" beside the primary squiggle) rather than
+    /// replaced by it: an editor reads <see cref="CompilerDiagnostic.RelatedLocations"/>, but
+    /// <c>DiagnosticRenderer</c> and the <c>.error</c> fixture sidecars have no channel for a second
+    /// position, and dropping the prose would lose it for them entirely (#1388).</para>
     /// </summary>
-    private IReadOnlyList<DiagnosticRelatedLocation>? FirstDeclarationRelatedLocations(
-        string originalName, DeclarationPosition? position)
-        => position.HasValue
-            ? new[]
-            {
-                new DiagnosticRelatedLocation(
-                    $"'{originalName}' is first declared here",
-                    position.Value.Line,
-                    position.Value.Column,
-                    _sourceFilePath)
-            }
-            : null;
+    private void ReportNameCollision(string pair, string csharpName,
+        (string originalName, DeclarationPosition? position) first, string steer, DeclarationPosition? position)
+    {
+        var prose = first.position is { } at ? $" (line {at.Line})" : "";
+        ReportCollision(
+            $"Name collision: {pair}{prose} both compile to '{csharpName}'. {steer}",
+            DiagnosticCodes.CodeGen.MemberNameCollision, position,
+            first.position is { } p
+                ? new[]
+                {
+                    new DiagnosticRelatedLocation(
+                        $"'{first.originalName}' is first declared here", p.Line, p.Column, _sourceFilePath)
+                }
+                : null);
+    }
 
     /// <summary>
     /// Every member a type contributes to the generated C# type's single member namespace, paired
@@ -1346,15 +1349,9 @@ internal class CodeGenInfoComputer
                 if (string.Equals(originalName, existing.originalName, StringComparison.Ordinal))
                     continue;
 
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: '{originalName}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to " +
-                    $"'{csharpName}'. Rename one, or backtick-escape the name you need to keep.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"'{originalName}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one, or backtick-escape the name you need to keep.", position);
             }
             else
             {
@@ -1386,14 +1383,11 @@ internal class CodeGenInfoComputer
                     && reported.Add(originalName))
                 {
                     var position = FindMemberPosition(body, originalName);
-                    _diagnostics.AddError(
+                    ReportCollision(
                         $"Name collision: '{originalName}' compiles to '{csharpName}', " +
                         $"which conflicts with a synthesized {surface.Description} member. " +
                         $"Rename the member to avoid the collision.",
-                        line: position?.Line,
-                        column: position?.Column,
-                        code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                        phase: CompilerPhase.CodeGeneration);
+                        DiagnosticCodes.CodeGen.MemberNameCollision, position);
                 }
             }
         }
@@ -1427,15 +1421,12 @@ internal class CodeGenInfoComputer
                 continue;
 
             var position = FindMemberPosition(body, originalName);
-            _diagnostics.AddError(
+            ReportCollision(
                 $"Name collision: '{originalName}' compiles to '{csharpName}', which conflicts with the " +
                 $"System.IFormattable member '{DunderNames.Format}' synthesizes " +
                 "(ToString(string? format, IFormatProvider? formatProvider)). Keep one spelling of the " +
                 "format protocol: remove the member, or remove __format__.",
-                line: position?.Line,
-                column: position?.Column,
-                code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                phase: CompilerPhase.CodeGeneration);
+                DiagnosticCodes.CodeGen.MemberNameCollision, position);
         }
     }
 
@@ -1469,13 +1460,10 @@ internal class CodeGenInfoComputer
             _ => ("Member", $"Rename the member, or backtick-escape the declaration AND every use (`{originalName}`, " +
                             $"v.`{originalName}`) to keep the Python spelling."),
         };
-        _diagnostics.AddError(
+        ReportCollision(
             $"{noun} '{originalName}' would be emitted as '{csharpName}', the same name as its enclosing " +
             $"type '{enclosingOriginalName}' (C# forbids this, CS0542). {steer}",
-            line: position?.Line,
-            column: position?.Column,
-            code: DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision,
-            phase: CompilerPhase.CodeGeneration);
+            DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
     }
 
     /// <summary>
@@ -1604,15 +1592,12 @@ internal class CodeGenInfoComputer
         if (StringEnumShape.SynthesizedMembers.Contains(className, StringComparer.Ordinal))
         {
             var position = DeclarationPosition.Of(enumDef);
-            _diagnostics.AddError(
+            ReportCollision(
                 $"String enum '{enumDef.Name}' would be emitted as the class '{className}', which declares the " +
                 $"synthesized member '{className}' — the same name as its enclosing type (C# forbids this, " +
                 $"CS0542). Rename the enum (a string enum's class synthesizes the members " +
                 $"{string.Join(", ", StringEnumShape.SynthesizedMembers)}).",
-                line: position?.Line,
-                column: position?.Column,
-                code: DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision,
-                phase: CompilerPhase.CodeGeneration);
+                DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
         }
     }
 
@@ -1679,16 +1664,13 @@ internal class CodeGenInfoComputer
             if (isStringEnum && StringEnumShape.SynthesizedMembers.Contains(csharpName, StringComparer.Ordinal))
             {
                 var escapeHelps = NameCasing.ResolveEnumMember(member.Name, isStringEnum: true, isBacktickEscaped: true) != csharpName;
-                _diagnostics.AddError(
+                ReportCollision(
                     $"Name collision: enum member '{member.Name}' compiles to '{csharpName}', which conflicts " +
                     $"with the member its string enum's class synthesizes. " +
                     (escapeHelps
                         ? $"Rename the member, or backtick-escape its declaration (`{member.Name}`) to keep the Python spelling."
                         : "Rename the member."),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
                 continue;
             }
 
@@ -1701,14 +1683,9 @@ internal class CodeGenInfoComputer
 
                 // The escape is the other fix: an escaped member compiles verbatim, and every
                 // reference follows the declaration (#2037).
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: enum members '{member.Name}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to '{csharpName}'. Rename one.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"enum members '{member.Name}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one.", position);
             }
             else
             {
@@ -1787,15 +1764,9 @@ internal class CodeGenInfoComputer
                 if (symbolName == existing.originalName)
                     continue;
 
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: '{symbolName}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to " +
-                    $"'{csharpName}'. Rename one, or backtick-escape the name you need to keep.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: stmtPos?.Line,
-                    column: stmtPos?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"'{symbolName}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one, or backtick-escape the name you need to keep.", stmtPos);
             }
             else
             {
@@ -1921,24 +1892,18 @@ internal class CodeGenInfoComputer
             var position = DeclarationPosition.Of(decl);
             if (csharpName == layout.MembersClassName)
             {
-                _diagnostics.AddError(
+                ReportCollision(
                     $"'{name}' compiles to '{csharpName}', which is this module's members class — the class " +
                     $"its functions, variables and constants are emitted into ('{layout.MembersClassName}'). " +
                     "Rename it.",
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.FunctionModuleClassCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.FunctionModuleClassCollision, position);
             }
             else if (isType && classSeeds.TryGetValue(csharpName, out var seed))
             {
-                _diagnostics.AddError(
+                ReportCollision(
                     $"Name collision: '{name}' compiles to '{csharpName}', which is {seed} this module emits " +
                     "in the same namespace. Rename it.",
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
             }
         }
     }
