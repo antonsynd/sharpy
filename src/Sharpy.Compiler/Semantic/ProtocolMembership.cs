@@ -300,8 +300,7 @@ internal sealed class ProtocolMembership
             case DunderNames.Len:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(ICollection<>))
-                    || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
-                    || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
+                    || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>));
 
             // A generic IEnumerable<T> — the type itself or an interface of it, and every generic
             // dictionary is one — answers __contains__ through LINQ's Enumerable.Contains, which is
