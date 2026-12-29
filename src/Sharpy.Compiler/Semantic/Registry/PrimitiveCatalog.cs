@@ -308,7 +308,7 @@ public static class PrimitiveCatalog
         // To decimal: only from an integer (C# allows int→decimal implicitly, but not float/double→
         // decimal — those require an explicit cast).
         if (to.Kind == NumericKind.Decimal)
-            return IsIntegerKind(from)
+            return from.Kind == NumericKind.UnsignedInteger
                 ? WideningCost(from, to)
                 : NoImplicitConversion;
 
