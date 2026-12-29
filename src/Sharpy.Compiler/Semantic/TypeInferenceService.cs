@@ -1014,7 +1014,7 @@ internal class TypeInferenceService
         if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual) || (left is VoidType) == (right is VoidType))
             return null;
 
-        return left is VoidType ? right : left;
+        return left is VoidType ? left : right;
     }
 
     /// <summary>
