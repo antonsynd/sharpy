@@ -171,7 +171,7 @@ internal class TypeResolver
             return SemanticType.Unknown;
         try
         {
-            using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
+            using (ScopedValue.Push(ref _nameUse, _nameUse))
             {
                 if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                     return ExpandAlias(alias, typeArgs, isOptional);
