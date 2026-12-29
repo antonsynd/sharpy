@@ -59,7 +59,7 @@ internal partial class ImportResolver
         {
             "typing" => (TypingEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
                 DiagnosticCodes.Semantic.TypingModuleRedirect),
-            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
+            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
                 DiagnosticCodes.Semantic.DataclassesModuleRedirect),
             _ => null
         };
