@@ -817,7 +817,7 @@ internal class ModuleLoader
         delegateSymbol.Methods.Add(NameResolver.DelegateInvoke(delegateDef, parameters,
             delegateDef.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(delegateDef.ReturnType, typeParamNames)
-                : SemanticType.Void,
+                : SemanticType.Unknown,
             CurrentModulePath));
 
         return delegateSymbol;
