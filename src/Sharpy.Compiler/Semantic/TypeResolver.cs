@@ -445,7 +445,7 @@ internal class TypeResolver
             var refusedByArityGroup = false;
             if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
             {
-                if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
+                if (TrySelectArity(importArityGroup, arity: 1, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
                 else
                 {
