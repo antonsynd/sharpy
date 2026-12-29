@@ -811,16 +811,7 @@ public sealed record FunctionType : SemanticType
         var effectiveParams = skipLeading > 0
             ? parameters.Skip(skipLeading).ToList()
             : (IReadOnlyList<ParameterSymbol>)parameters;
-
-        int? variadicIndex = null;
-        for (int i = 0; i < effectiveParams.Count; i++)
-        {
-            if (effectiveParams[i].IsVariadic)
-            {
-                variadicIndex = i;
-                break;
-            }
-        }
+        var variadicIndex = VariadicIndexOf(effectiveParams);
 
         return new FunctionType
         {
@@ -829,6 +820,20 @@ public sealed record FunctionType : SemanticType
             VariadicParameterIndex = variadicIndex,
             OptionalParameterCount = effectiveParams.Count(p => p.HasDefault && !p.IsVariadic)
         };
+    }
+
+    /// <summary>
+    /// The index of the first variadic parameter, or null if none. Every positional argument at or after it binds to
+    /// that parameter.
+    /// </summary>
+    internal static int? VariadicIndexOf(IReadOnlyList<ParameterSymbol> parameters)
+    {
+        for (int i = 0; i < parameters.Count; i++)
+        {
+            if (parameters[i].IsVariadic)
+                return i;
+        }
+        return null;
     }
 
     public override string CanonicalKey
