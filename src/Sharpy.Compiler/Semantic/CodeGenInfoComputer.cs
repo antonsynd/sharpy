@@ -1492,7 +1492,7 @@ internal class CodeGenInfoComputer
         // Methods only: the grammar admits nothing else beside the cases.
         ReportMembersNamedLikeTheirType(
             unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
-            unionName, unionDef.Name, unionDef.Body);
+            unionDef.Name, unionDef.Name, unionDef.Body);
         foreach (var caseDef in unionDef.Cases)
         {
             var caseName = NameMangler.Transform(caseDef.Name, NameContext.Type);
