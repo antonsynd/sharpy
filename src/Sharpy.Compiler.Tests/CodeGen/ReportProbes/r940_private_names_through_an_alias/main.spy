@@ -1,9 +1,0 @@
-from lib import _Hidden, _give, _count, use
-from lib import _Hidden as Shown, _give as shown
-from lib import __twice, __Pub__
-from lib import *
-import lib
-
-
-def main():
-    print(_Hidden().x, _give(), _count, use(), Shown().x, shown(), lib._give(), lib._Hidden().x, __twice(), __Pub__().x)

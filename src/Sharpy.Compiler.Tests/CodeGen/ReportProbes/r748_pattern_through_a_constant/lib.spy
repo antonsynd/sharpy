@@ -1,5 +1,0 @@
-enum Color:
-    RED = 1
-
-
-const LIMIT: int = 3
