@@ -12,30 +12,50 @@ internal partial class NameResolver
     private static List<ParameterSymbol> DeclaredParameters(ImmutableArray<Parameter> parameters)
         => parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown, p.IsLateBound)).ToList();
 
+    /// <summary>
+    /// The symbol of a declared function or method. Internal because <c>ModuleLoader</c> builds the imported function
+    /// with it: an imported symbol that lacks one of these facts is not the same symbol (#1365) — overload dedup compares
+    /// SignatureKey, hover reads Documentation, SPY0466 reads DeprecationMessage, SPY0480 reads IsMustUse, an importer's
+    /// inference reads TypeParameters (#1142), the emitter the escape (#1325/#1328), and ExplicitAccessLevel tells an
+    /// explicit <c>@private</c> from a private name (#1441). The two passes differ in the return type (name
+    /// resolution leaves it Unknown) and in the access of a module function. <paramref name="members"/> is a method's; a
+    /// module function has none.
+    /// </summary>
+    internal static FunctionSymbol DeclaredFunction(FunctionDef def, List<ParameterSymbol> parameters,
+        SemanticType returnType, AccessLevel access, string? filePath, MemberClassification.Result members = default)
+        => new()
+        {
+            Name = def.Name,
+            Kind = SymbolKind.Function,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            AccessLevel = access,
+            ExplicitAccessLevel = members.ExplicitAccess,
+            Parameters = parameters,
+            ReturnType = returnType,
+            TypeParameters = def.TypeParameters.ToList(),
+            IsStatic = members.IsStatic,
+            IsAbstract = members.IsAbstract,
+            IsVirtual = members.IsVirtual,
+            IsOverride = members.IsOverride,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd,
+            SignatureKey = GetMethodSignatureKey(def),
+            Documentation = def.DocString,
+            DeprecationMessage = GetDeprecationMessage(def.Decorators),
+            IsMustUse = HasMustUse(def.Decorators)
+        };
+
     private void ResolveFunctionDeclaration(FunctionDef functionDef)
     {
         _logger.LogDebug($"Resolving function declaration: {functionDef.Name}");
 
-        var funcSymbol = new FunctionSymbol
-        {
-            Name = functionDef.Name,
-            Kind = SymbolKind.Function,
-            IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            Parameters = DeclaredParameters(functionDef.Parameters),
-            TypeParameters = functionDef.TypeParameters.ToList(),
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = functionDef.Span,
-            DeclarationLine = functionDef.LineStart,
-            DeclarationColumn = functionDef.ColumnStart,
-            NameDeclarationLine = functionDef.NameLineStart,
-            NameDeclarationColumn = functionDef.NameColumnStart,
-            NameDeclarationColumnEnd = functionDef.NameColumnEnd,
-            SignatureKey = GetMethodSignatureKey(functionDef),
-            Documentation = functionDef.DocString,
-            DeprecationMessage = GetDeprecationMessage(functionDef.Decorators),
-            IsMustUse = HasMustUse(functionDef.Decorators)
-        };
+        var funcSymbol = DeclaredFunction(functionDef, DeclaredParameters(functionDef.Parameters), SemanticType.Unknown,
+            AccessLevel.Public, _currentFilePath);
 
         var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
         if (existingSymbol != null)
@@ -104,37 +124,8 @@ internal partial class NameResolver
         _logger.LogDebug($"Resolving method declaration: {owningType.Name}.{method.Name}");
 
         var classification = Shared.MemberClassification.Classify(method, owningType.TypeKind, owningType.IsAbstract);
-        var accessLevel = classification.Access;
-        bool isStatic = classification.IsStatic;
-        bool isAbstract = classification.IsAbstract;
-        bool isVirtual = classification.IsVirtual;
-        bool isOverride = classification.IsOverride;
-
-        var funcSymbol = new FunctionSymbol
-        {
-            Name = method.Name,
-            Kind = SymbolKind.Function,
-            IsNameBacktickEscaped = method.IsNameBacktickEscaped,
-            AccessLevel = accessLevel,
-            ExplicitAccessLevel = classification.ExplicitAccess,
-            Parameters = DeclaredParameters(method.Parameters),
-            TypeParameters = method.TypeParameters.ToList(),
-            IsStatic = isStatic,
-            IsAbstract = isAbstract,
-            IsVirtual = isVirtual,
-            IsOverride = isOverride,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = method.Span,
-            DeclarationLine = method.LineStart,
-            DeclarationColumn = method.ColumnStart,
-            NameDeclarationLine = method.NameLineStart,
-            NameDeclarationColumn = method.NameColumnStart,
-            NameDeclarationColumnEnd = method.NameColumnEnd,
-            SignatureKey = GetMethodSignatureKey(method),
-            Documentation = method.DocString,
-            DeprecationMessage = GetDeprecationMessage(method.Decorators),
-            IsMustUse = HasMustUse(method.Decorators)
-        };
+        var funcSymbol = DeclaredFunction(method, DeclaredParameters(method.Parameters), SemanticType.Unknown,
+            classification.Access, _currentFilePath, classification);
 
         owningType.Methods.Add(funcSymbol);
 
