@@ -182,7 +182,7 @@ internal partial class TypeChecker
                     Kind = SymbolKind.Function,
                     IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
                     AccessLevel = AccessLevel.Private,
-                    Parameters = functionDef.Parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown)).ToList(),
+                    Parameters = functionDef.Parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown, p.IsLateBound)).ToList(),
                     TypeParameters = functionDef.TypeParameters.ToList(),
                     DeclarationSpan = functionDef.Span,
                     DeclarationLine = functionDef.LineStart,
