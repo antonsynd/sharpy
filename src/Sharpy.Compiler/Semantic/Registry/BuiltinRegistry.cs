@@ -1117,7 +1117,7 @@ internal class BuiltinRegistry
             {
                 Name = n,
                 Kind = SymbolKind.Type,
-                TypeKind = ClrTypeBridge.KindOf(clrType),
+                TypeKind = TypeKind.Class,
                 ClrType = clrType,
                 AccessLevel = AccessLevel.Public,
                 IsAbstract = clrType.IsAbstract && !clrType.IsInterface
