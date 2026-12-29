@@ -3532,11 +3532,7 @@ internal partial class TypeChecker
                 // Add fields
                 foreach (var (fieldName, _, _, _, _) in subModuleFields)
                     if (ModuleRegistry.TryResolveNetType(subModuleName, fieldName) is { } fieldType)
-                    {
-                        var fieldSymbol = ModuleRegistry.CreateTypeSymbolFromClrType(fieldType);
-                        if (fieldSymbol != null)
-                            subModule.Exports.Add(fieldName, fieldSymbol);
-                    }
+                        subModule.Exports.Add(fieldName, ModuleRegistry.CreateTypeSymbolFromClrType(fieldType));
 
                 moduleSymbol.Exports.Add(memberAccess.Member, subModule);
                 _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
@@ -3576,16 +3572,13 @@ internal partial class TypeChecker
             if (clrType != null)
             {
                 var typeSymbol = ModuleRegistry.CreateTypeSymbolFromClrType(clrType);
-                if (typeSymbol != null)
-                {
-                    moduleSymbol.Exports.Add(memberAccess.Member, typeSymbol);
-                    _semanticInfo.MarkTypeReference(memberAccess);
-                    // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
-                    // reflected type (and registered as an export, so a later access hits the
-                    // Exports arm above and records the same symbol).
-                    _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, typeSymbol);
-                    return new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol };
-                }
+                moduleSymbol.Exports.Add(memberAccess.Member, typeSymbol);
+                _semanticInfo.MarkTypeReference(memberAccess);
+                // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
+                // reflected type (and registered as an export, so a later access hits the
+                // Exports arm above and records the same symbol).
+                _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, typeSymbol);
+                return new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol };
             }
         }
 
