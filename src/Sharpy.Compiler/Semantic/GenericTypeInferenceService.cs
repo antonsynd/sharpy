@@ -204,7 +204,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < count; i++)
         {
             if (Unify(formalTypes[i], actualTypes[i], substitutions) != null)
-                return null;
+                return substitutions;
         }
 
         return substitutions;
