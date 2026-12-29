@@ -64,7 +64,7 @@ public class BuiltinTypeNameComparisonScanTests
         // (pre-ruled). NOTE: the method-name key covers both IsAssignableTo overloads in this file.
         ["SemanticType.cs::IsAssignableTo"] =
             "alias hedge on the uint8/byte spelling pair + literal-string assignability",
-        // str/string and bool spelling reads (pre-ruled: TypeUtils.cs:66).
+        // str/string and bool spelling reads (pre-ruled).
         ["TypeUtils.cs::IsString"] = "str/string spelling hedge",
         ["TypeUtils.cs::IsBool"] = "bool spelling read; single-spelling type",
         // Discovery collapses generic params to object; the read undoes that collapse (#889).
