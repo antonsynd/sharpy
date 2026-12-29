@@ -201,23 +201,8 @@ internal sealed class ProtocolMembership
 
                 // Open generic definitions (typeof(HashSet<>)) fail IsAssignableFrom checks in
                 // HasClrProtocol. Construct the closed type and re-check (#1517 honest borders).
-                if (symTableType.ClrType is { IsGenericTypeDefinition: true } openDef
-                    && openDef.GetGenericArguments().Length == generic.TypeArguments.Count)
-                {
-                    try
-                    {
-                        var closedClrArgs = generic.TypeArguments
-                            .Select(ta => ta.ClrType ?? typeof(object))
-                            .ToArray();
-                        var closedClr = openDef.MakeGenericType(closedClrArgs);
-                        if (HasClrProtocol(closedClr, dunderName))
-                            return true;
-                    }
-                    catch (ArgumentException)
-                    {
-                        // Constraint violation — the closed form cannot be constructed here.
-                    }
-                }
+                if (ClosedFormHas(symTableType.ClrType, generic, dunderName))
+                    return true;
             }
 
             // The GenericDefinition path is null when the return type came through the overload
@@ -229,29 +214,12 @@ internal sealed class ProtocolMembership
             // null-caches per name — a negative protocol probe must not rescan each time (#2250).
             if (generic.ClrOriginTypeName is { Length: > 0 } || symTableType == null)
             {
-                var arity = generic.TypeArguments.Count;
                 var resolvedDef = generic.ClrOriginTypeName is { Length: > 0 } originName
                     ? _visibility.ResolveType(originName)
-                    : _visibility.ResolveGenericDefinitionByDisplayName(generic.Name, arity);
+                    : _visibility.ResolveGenericDefinitionByDisplayName(generic.Name, generic.TypeArguments.Count);
 
-                if (resolvedDef is { IsGenericTypeDefinition: true }
-                    && resolvedDef.GetGenericArguments().Length == arity)
-                {
-                    try
-                    {
-                        var closedClrArgs = generic.TypeArguments
-                            .Select(ta => ta.ClrType ?? typeof(object))
-                            .ToArray();
-                        var closedClr = resolvedDef.MakeGenericType(closedClrArgs);
-                        if (HasClrProtocol(closedClr, dunderName))
-                            return true;
-                    }
-                    catch (ArgumentException)
-                    {
-                        // A constraint the placeholder arguments violate — the closed form cannot
-                        // be constructed, so the protocol stays unproven here.
-                    }
-                }
+                if (ClosedFormHas(resolvedDef, generic, dunderName))
+                    return true;
             }
         }
 
@@ -289,6 +257,29 @@ internal sealed class ProtocolMembership
             return true;
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="definition"/>, closed over the arguments of <paramref name="generic"/>
+    /// (<c>object</c> for an argument without a CLR type), supports the protocol.
+    /// </summary>
+    private bool ClosedFormHas(Type? definition, GenericType generic, string dunderName)
+    {
+        if (definition is not { IsGenericTypeDefinition: true }
+            || definition.GetGenericArguments().Length != generic.TypeArguments.Count)
+            return false;
+
+        try
+        {
+            var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(object)).ToArray();
+            return HasClrProtocol(definition.MakeGenericType(closedClrArgs), dunderName);
+        }
+        catch (ArgumentException)
+        {
+            // A constraint the placeholder arguments violate — the closed form cannot
+            // be constructed, so the protocol stays unproven here.
+            return false;
+        }
     }
 
     /// <summary>
