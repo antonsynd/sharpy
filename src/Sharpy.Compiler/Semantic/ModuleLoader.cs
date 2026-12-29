@@ -380,7 +380,7 @@ internal class ModuleLoader
                 }
 
                 moduleInfo.ExportedSymbols.Add(propDef.Name, NameResolver.DeclaredModuleProperty(propDef, propHasGetter,
-                    propHasSetter, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath));
+                    propHasSetter, propType, AccessLevel.Public, CurrentModulePath));
                 break;
 
             case TypeAlias typeAlias:
