@@ -183,7 +183,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < typeParams.Count; i++)
         {
             if (CheckConstraints(typeParams[i], inferredTypes[i], typeParams) is { } failure)
-                return failure;
+                break;
         }
 
         return InferenceResult.Succeeded(inferredTypes);
