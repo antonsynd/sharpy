@@ -716,7 +716,6 @@ internal partial class NameResolver
     internal static VariableSymbol EnumMemberField(EnumMember member) => new()
     {
         Name = member.Name,
-        IsNameBacktickEscaped = member.IsNameBacktickEscaped,
         Kind = SymbolKind.Variable,
         IsStatic = true,
         IsConstant = true,
