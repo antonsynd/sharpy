@@ -737,7 +737,7 @@ internal static class ClrTypeHelper
             {
                 return currentType.GetGenericArguments()[0];
             }
-            currentType = currentType.BaseType;
+            currentType = null;
         }
         return null;
     }
