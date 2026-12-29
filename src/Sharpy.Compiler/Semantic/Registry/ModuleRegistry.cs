@@ -594,28 +594,13 @@ internal class ModuleRegistry
         if (lower == "system")
             return "System";
 
-        if (lower.StartsWith("system."))
-        {
-            var segments = lower.Split('.');
-            var result = new string[segments.Length];
-            for (int i = 0; i < segments.Length; i++)
-            {
-                result[i] = NameMangler.ToModuleIdentifier(segments[i], AcronymPolicy.IoOnly);
-            }
-            return string.Join(".", result);
-        }
+        var netNamespace = string.Join(".", Array.ConvertAll(
+            lower.Split('.'), static segment => NameMangler.ToModuleIdentifier(segment, AcronymPolicy.IoOnly)));
 
-        // For non-system/sharpy prefixes (e.g., NuGet packages), try PascalCase conversion and
-        // verify a VISIBLE assembly declares the namespace — this compilation's references or the
-        // framework set, never another compilation's load (#2250).
-        var parts = lower.Split('.');
-        var candidate = new string[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            candidate[i] = NameMangler.ToModuleIdentifier(parts[i], AcronymPolicy.IoOnly);
-        }
-        var candidateNs = string.Join(".", candidate);
-        return Visibility.NamespaceExists(candidateNs) ? candidateNs : null;
+        // Any other prefix (e.g. a NuGet package) must name a namespace that a VISIBLE assembly
+        // declares — this compilation's references or the framework set, never another
+        // compilation's load (#2250).
+        return lower.StartsWith("system.") || Visibility.NamespaceExists(netNamespace) ? netNamespace : null;
     }
 
     /// <summary>
