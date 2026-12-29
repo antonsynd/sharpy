@@ -178,7 +178,6 @@ internal class ModuleResolver
             {
                 FullPath = Path.GetFullPath(path),
                 ModuleName = moduleName,
-                CanonicalModuleName = ComputeCanonicalModuleName(path),
                 Kind = ModuleResolutionKind.RelativeToCurrentModule,
                 SearchPath = currentDir
             };
