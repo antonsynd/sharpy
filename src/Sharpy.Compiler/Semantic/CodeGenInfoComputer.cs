@@ -1808,7 +1808,7 @@ internal class CodeGenInfoComputer
             if (csharpName == null)
                 continue;
 
-            var position = DeclarationPosition.Of(decl);
+            var position = DeclarationPosition.From(decl.LineStart, decl.ColumnStart);
             if (csharpName == layout.MembersClassName)
             {
                 ReportCollision(
