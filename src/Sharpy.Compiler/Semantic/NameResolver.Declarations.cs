@@ -109,7 +109,7 @@ internal partial class NameResolver
     {
         if (BuiltinNameShadowing.Classify(_symbolTable.BuiltinRegistry, name, escaped, isTypeDeclaration: true)
             == BuiltinShadowVerdict.Refused)
-            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column, code: BuiltinNameShadowing.RefusalCode);
+            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column, code: BuiltinNameShadowing.RefusalCode, span: new Text.TextSpan(0, 1));
     }
 
     /// <summary>Defines a type's own type parameters in its scope, so its member types and signatures resolve them.</summary>
