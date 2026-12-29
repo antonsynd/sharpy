@@ -742,7 +742,7 @@ internal partial class TypeChecker
 
             // The CLR array backing applies to the outer sequence (#1292), not the element.
             if (param.IsVariadic)
-                _listBackingKinds[paramSymbol] = ListBackingKind.ClrArray;
+                _listBackingKinds[paramSymbol] = ListBackingKind.SharpyList;
             else if (paramType is GenericType { Name: BuiltinNames.List })
                 _listBackingKinds[paramSymbol] = ListBackingKind.SharpyList;
 
