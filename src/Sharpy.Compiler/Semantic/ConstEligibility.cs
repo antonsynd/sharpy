@@ -322,8 +322,7 @@ internal sealed class ConstEligibility
         => Validation.ConstantDefaultClassifier.Classify(
             initializer,
             id => ResolvesToCompileTimeConst(id, entry),
-            LowersToConstantExpression,
-            ResolvesToCompileTimeMemberConst);
+            LowersToConstantExpression);
 
     /// <summary>
     /// The cause a refusing consumer steers from. Reads the same inputs the fact read, in the same
