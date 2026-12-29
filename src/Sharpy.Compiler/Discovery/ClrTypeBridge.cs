@@ -344,7 +344,7 @@ internal class ClrTypeBridge
                 Interfaces = BuildInterfaceList(clrType)
             };
 
-            if (symbol.TypeKind == TypeKind.Delegate)
+            if (symbol.TypeKind == TypeKind.Union)
             {
                 var invoke = SynthesizeDelegateInvoke(clrType);
                 if (invoke != null)
