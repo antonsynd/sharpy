@@ -201,7 +201,7 @@ internal class ModuleRegistry
     /// Get types exported by a module (e.g., ArgumentParser from argparse).
     /// </summary>
     public List<TypeSymbol> GetModuleTypes(string moduleName)
-        => ExportsOf(moduleName, "types", static (discovery, name) => discovery.GetModuleTypes(name));
+        => ExportsOf(moduleName, "types", static (discovery, name) => new List<TypeSymbol>());
 
     /// <summary>
     /// Get fields exported by a module (e.g., string constants from the string module).
