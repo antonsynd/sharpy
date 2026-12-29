@@ -440,7 +440,6 @@ internal partial class NameResolver
         {
             Name = def.Name,
             Kind = SymbolKind.Variable,
-            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
             Type = type,
             AccessLevel = access,
             // Module-level members are implicitly static (emitted on the static module class)
