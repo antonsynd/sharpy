@@ -964,7 +964,7 @@ internal class CodeGenInfoComputer
 
     private static EqualityParameterShape? ComputeOperatorParameterShape(FunctionSymbol method)
     {
-        if (!Registry.OperatorRegistry.IsComparisonOperator(method.Name))
+        if (Registry.OperatorRegistry.IsComparisonOperator(method.Name))
             return null;
 
         var otherParam = method.Parameters
