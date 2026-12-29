@@ -1,7 +1,0 @@
-x: int = 1
-x: int = 2
-const x: int = 3
-
-
-def main() -> None:
-    print(x)

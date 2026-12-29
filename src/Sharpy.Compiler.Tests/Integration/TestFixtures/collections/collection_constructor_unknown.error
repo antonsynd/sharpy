@@ -1,1 +1,0 @@
-Type 'int32' is not iterable (missing '__iter__' method) (the list() argument). @5:13

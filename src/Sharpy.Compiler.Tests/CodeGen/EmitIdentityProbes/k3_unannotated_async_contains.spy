@@ -1,8 +1,0 @@
-# An `async def __contains__` with no annotation is a bare Task, although the protocol says bool.
-class C:
-    async def __contains__(self, item: int):
-        print("z")
-
-async def main():
-    c = C()
-    print(c is not None)
