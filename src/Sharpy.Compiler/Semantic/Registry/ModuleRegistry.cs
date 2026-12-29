@@ -417,9 +417,6 @@ internal class ModuleRegistry
         foreach (var clrType in Visibility.TypesInNamespace(netNamespace))
         {
             var typeSymbol = CreateTypeSymbolFromClrType(clrType);
-            if (typeSymbol == null)
-                continue;
-
             if (!byName.TryGetValue(typeSymbol.Name, out var group))
             {
                 group = new SortedDictionary<int, TypeSymbol>();
@@ -451,11 +448,8 @@ internal class ModuleRegistry
     /// <summary>
     /// Create a TypeSymbol from a CLR type.
     /// </summary>
-    public TypeSymbol? CreateTypeSymbolFromClrType(Type clrType)
+    public TypeSymbol CreateTypeSymbolFromClrType(Type clrType)
     {
-        if (clrType == null)
-            return null;
-
         var typeKind = ClrTypeBridge.KindOf(clrType);
         var typeName = ClrNameHelper.StripArity(clrType.Name);
 
@@ -481,15 +475,11 @@ internal class ModuleRegistry
         if (clrType.BaseType != null && clrType.BaseType != typeof(object))
         {
             baseTypeSymbol = CreateTypeSymbolFromClrType(clrType.BaseType);
-            if (baseTypeSymbol != null)
+            baseTypeRef = new BaseTypeReference
             {
-                var resolvedArgs = MapClrBaseTypeArguments(clrType.BaseType, typeParameters);
-                baseTypeRef = new BaseTypeReference
-                {
-                    Definition = baseTypeSymbol,
-                    ResolvedTypeArguments = resolvedArgs
-                };
-            }
+                Definition = baseTypeSymbol,
+                ResolvedTypeArguments = MapClrBaseTypeArguments(clrType.BaseType)
+            };
         }
 
         // Collect implemented interfaces (only directly implemented, not inherited)
@@ -499,11 +489,7 @@ internal class ModuleRegistry
             if (clrType.BaseType != null && clrType.BaseType.GetInterfaces().Contains(iface))
                 continue;
 
-            var ifaceSymbol = CreateTypeSymbolFromClrType(iface);
-            if (ifaceSymbol != null)
-            {
-                interfaces.Add(new InterfaceReference { Definition = ifaceSymbol });
-            }
+            interfaces.Add(new InterfaceReference { Definition = CreateTypeSymbolFromClrType(iface) });
         }
 
         // Collect constructors (as __init__ methods for Sharpy compatibility). Shared with
@@ -550,32 +536,19 @@ internal class ModuleRegistry
 
     /// <summary>
     /// Maps CLR base type generic arguments to SemanticType instances (#1287).
-    /// Type parameters of the declaring type become <see cref="TypeParameterType"/>;
-    /// concrete closed types are mapped through <see cref="ClrTypeBridge"/>.
     /// </summary>
-    private static ImmutableArray<SemanticType> MapClrBaseTypeArguments(
-        Type clrBaseType, List<TypeParameterDef> declaringTypeParams)
+    private static ImmutableArray<SemanticType> MapClrBaseTypeArguments(Type clrBaseType)
     {
         if (!clrBaseType.IsGenericType)
             return ImmutableArray<SemanticType>.Empty;
 
         var args = clrBaseType.GetGenericArguments();
-        if (args.Length == 0)
-            return ImmutableArray<SemanticType>.Empty;
-
         var bridge = new Discovery.ClrTypeBridge();
         var builder = ImmutableArray.CreateBuilder<SemanticType>(args.Length);
         foreach (var arg in args)
         {
-            if (arg.IsGenericParameter)
-            {
-                builder.Add(new TypeParameterType { Name = arg.Name });
-            }
-            else
-            {
-                var mapped = bridge.MapClrTypeToSemanticType(arg);
-                builder.Add(mapped ?? SemanticType.Unknown);
-            }
+            var mapped = bridge.MapClrTypeToSemanticType(arg);
+            builder.Add(mapped);
         }
         return builder.MoveToImmutable();
     }
