@@ -9,6 +9,13 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 internal static class TypeUtils
 {
+    /// <summary>The type <paramref name="binding"/> records for a variable, else the symbol's own when it records none.</summary>
+    public static SemanticType VariableTypeOrOwn(SemanticBinding binding, VariableSymbol symbol)
+    {
+        var type = binding.GetVariableType(symbol);
+        return type is UnknownType ? symbol.Type : type;
+    }
+
     /// <summary>
     /// Check if a type is numeric or Unknown (to avoid cascading errors).
     /// </summary>
