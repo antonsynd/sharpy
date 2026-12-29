@@ -1602,7 +1602,7 @@ internal class CodeGenInfoComputer
                 {
                     ReportMemberEnclosingTypeCollision(
                         field.Name, fieldName, caseDef.Name,
-                        DeclarationPosition.From(field.LineStart, field.ColumnStart, field.LineStart, field.ColumnStart),
+                        DeclarationPosition.From(field.LineStart, field.ColumnStart),
                         EnclosingCollisionMemberKind.CaseField);
                 }
             }
@@ -1641,8 +1641,7 @@ internal class CodeGenInfoComputer
 
         if (StringEnumShape.SynthesizedMembers.Contains(className, StringComparer.Ordinal))
         {
-            var position = DeclarationPosition.From(
-                enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.LineStart, enumDef.ColumnStart);
+            var position = DeclarationPosition.Of(enumDef);
             _diagnostics.AddError(
                 $"String enum '{enumDef.Name}' would be emitted as the class '{className}', which declares the " +
                 $"synthesized member '{className}' — the same name as its enclosing type (C# forbids this, " +
@@ -1780,72 +1779,31 @@ internal class CodeGenInfoComputer
 
         foreach (var stmt in module.Body)
         {
-            string? symbolName = null;
-            DeclarationPosition? stmtPos = null;
-
-            switch (stmt)
+            // The module-level kinds this switch enumerates are the kinds the module EXPORTS
+            // (ModuleLoader.ExtractExportedSymbol's arms; a `type` alias emits no C# member and is
+            // the one exclusion) — CodeGenInfoComputerTotalityTests derives them from that roster,
+            // so a kind the module exports cannot be missing here. A module property is a member of
+            // <X>, a union a namespace-sibling type; without the arms of the two `property CAP_P` beside
+            // `property cap_p` (or `def cap_p`, or `cap_q: int` beside `property CAP_Q`) and
+            // `union Shape` beside `class shape` reached C# as CS0102 / CS0101 behind SPY0908
+            // (P21i P6.5).
+            var symbolName = stmt switch
             {
-                case FunctionDef funcDef:
-                    symbolName = funcDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        funcDef.NameLineStart, funcDef.NameColumnStart, funcDef.LineStart, funcDef.ColumnStart);
-                    break;
-                case VariableDeclaration varDecl:
-                    symbolName = varDecl.Name;
-                    stmtPos = DeclarationPosition.From(
-                        varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.LineStart, varDecl.ColumnStart);
-                    break;
-                case ClassDef classDef:
-                    symbolName = classDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        classDef.NameLineStart, classDef.NameColumnStart, classDef.LineStart, classDef.ColumnStart);
-                    break;
-                case StructDef structDef:
-                    symbolName = structDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        structDef.NameLineStart, structDef.NameColumnStart, structDef.LineStart, structDef.ColumnStart);
-                    break;
-                case InterfaceDef interfaceDef:
-                    symbolName = interfaceDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        interfaceDef.NameLineStart, interfaceDef.NameColumnStart,
-                        interfaceDef.LineStart, interfaceDef.ColumnStart);
-                    break;
-                case EnumDef enumDef:
-                    symbolName = enumDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.LineStart, enumDef.ColumnStart);
-                    break;
-                case DelegateDef delegateDef:
-                    symbolName = delegateDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        delegateDef.NameLineStart, delegateDef.NameColumnStart,
-                        delegateDef.LineStart, delegateDef.ColumnStart);
-                    break;
-                // The module-level kinds this switch enumerates are the kinds the module EXPORTS
-                // (ModuleLoader.ExtractExportedSymbol's arms; a `type` alias emits no C# member and is
-                // the one exclusion) — CodeGenInfoComputerTotalityTests derives them from that roster,
-                // so a kind the module exports cannot be missing here. A module property is a member of
-                // <X>, a union a namespace-sibling type; without these two arms `property CAP_P` beside
-                // `property cap_p` (or `def cap_p`, or `cap_q: int` beside `property CAP_Q`) and
-                // `union Shape` beside `class shape` reached C# as CS0102 / CS0101 behind SPY0908
-                // (P21i P6.5).
-                case PropertyDef propertyDef:
-                    symbolName = propertyDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        propertyDef.NameLineStart, propertyDef.NameColumnStart,
-                        propertyDef.LineStart, propertyDef.ColumnStart);
-                    break;
-                case UnionDef unionDef:
-                    symbolName = unionDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.LineStart, unionDef.ColumnStart);
-                    break;
-            }
-
+                FunctionDef f => f.Name,
+                VariableDeclaration v => v.Name,
+                ClassDef c => c.Name,
+                StructDef st => st.Name,
+                InterfaceDef i => i.Name,
+                EnumDef e => e.Name,
+                DelegateDef d => d.Name,
+                PropertyDef p => p.Name,
+                UnionDef u => u.Name,
+                _ => null,
+            };
             if (symbolName == null)
                 continue;
 
+            var stmtPos = DeclarationPosition.Of(stmt);
             var symbol = _symbolTable.Lookup(symbolName);
             if (symbol == null)
                 continue;
@@ -1978,17 +1936,17 @@ internal class CodeGenInfoComputer
         foreach (var stmt in module.Body)
         {
             var decl = stmt.UnwrapDecorated();
-            var (name, isType, position) = decl switch
+            var (name, isType) = decl switch
             {
-                FunctionDef f => (f.Name, false, DeclarationPosition.From(f.NameLineStart, f.NameColumnStart, f.LineStart, f.ColumnStart)),
-                VariableDeclaration v => (v.Name, false, DeclarationPosition.From(v.NameLineStart, v.NameColumnStart, v.LineStart, v.ColumnStart)),
-                ClassDef c => (c.Name, true, DeclarationPosition.From(c.NameLineStart, c.NameColumnStart, c.LineStart, c.ColumnStart)),
-                StructDef st => (st.Name, true, DeclarationPosition.From(st.NameLineStart, st.NameColumnStart, st.LineStart, st.ColumnStart)),
-                InterfaceDef i => (i.Name, true, DeclarationPosition.From(i.NameLineStart, i.NameColumnStart, i.LineStart, i.ColumnStart)),
-                EnumDef e => (e.Name, true, DeclarationPosition.From(e.NameLineStart, e.NameColumnStart, e.LineStart, e.ColumnStart)),
-                UnionDef u => (u.Name, true, DeclarationPosition.From(u.NameLineStart, u.NameColumnStart, u.LineStart, u.ColumnStart)),
-                DelegateDef d => (d.Name, true, DeclarationPosition.From(d.NameLineStart, d.NameColumnStart, d.LineStart, d.ColumnStart)),
-                _ => (null, false, (DeclarationPosition?)null),
+                FunctionDef f => (f.Name, false),
+                VariableDeclaration v => (v.Name, false),
+                ClassDef c => (c.Name, true),
+                StructDef st => (st.Name, true),
+                InterfaceDef i => (i.Name, true),
+                EnumDef e => (e.Name, true),
+                UnionDef u => (u.Name, true),
+                DelegateDef d => (d.Name, true),
+                _ => ((string?)null, false),
             };
             if (name == null || _symbolTable.Lookup(name) is not { } symbol)
                 continue;
@@ -1998,6 +1956,7 @@ internal class CodeGenInfoComputer
             if (csharpName == null)
                 continue;
 
+            var position = DeclarationPosition.Of(decl);
             if (csharpName == layout.MembersClassName)
             {
                 _diagnostics.AddError(
@@ -2036,25 +1995,19 @@ internal class CodeGenInfoComputer
     {
         foreach (var stmt in body)
         {
-            switch (stmt.UnwrapDecorated())
+            var member = stmt.UnwrapDecorated();
+            switch (member)
             {
                 case VariableDeclaration v when v.Name == memberName:
-                    return DeclarationPosition.From(v.NameLineStart, v.NameColumnStart, v.LineStart, v.ColumnStart);
                 case FunctionDef f when f.Name == memberName:
-                    return DeclarationPosition.From(f.NameLineStart, f.NameColumnStart, f.LineStart, f.ColumnStart);
                 // An explicit implementation of the same name is not the member (#2399).
                 case PropertyDef p when p.Name == memberName && p.ExplicitInterface == null:
-                    return DeclarationPosition.From(p.NameLineStart, p.NameColumnStart, p.LineStart, p.ColumnStart);
                 case EventDef e when e.Name == memberName:
-                    return DeclarationPosition.From(e.NameLineStart, e.NameColumnStart, e.LineStart, e.ColumnStart);
                 case ClassDef c when c.Name == memberName:
-                    return DeclarationPosition.From(c.NameLineStart, c.NameColumnStart, c.LineStart, c.ColumnStart);
                 case StructDef s when s.Name == memberName:
-                    return DeclarationPosition.From(s.NameLineStart, s.NameColumnStart, s.LineStart, s.ColumnStart);
                 case EnumDef en when en.Name == memberName:
-                    return DeclarationPosition.From(en.NameLineStart, en.NameColumnStart, en.LineStart, en.ColumnStart);
                 case InterfaceDef i when i.Name == memberName:
-                    return DeclarationPosition.From(i.NameLineStart, i.NameColumnStart, i.LineStart, i.ColumnStart);
+                    return DeclarationPosition.Of(member);
             }
         }
         return null;
