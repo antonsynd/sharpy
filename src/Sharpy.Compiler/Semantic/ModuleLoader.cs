@@ -377,25 +377,8 @@ internal class ModuleLoader
                     break;
                 }
 
-                var propSymbol = new VariableSymbol
-                {
-                    Name = propDef.Name,
-                    Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    Type = propType,
-                    // Module-level members are implicitly static (emitted on the static module class)
-                    IsStatic = true,
-                    IsModuleProperty = true,
-                    HasDefaultValue = propDef.DefaultValue != null,
-                    AccessLevel = GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped),
-                    DeclarationLine = propDef.LineStart,
-                    DeclarationColumn = propDef.ColumnStart,
-                    NameDeclarationLine = propDef.NameLineStart,
-                    NameDeclarationColumn = propDef.NameColumnStart,
-                    NameDeclarationColumnEnd = propDef.NameColumnEnd,
-                    DeclarationSpan = propDef.Span,
-                    DeclaringFilePath = CurrentModulePath
-                };
+                var propSymbol = NameResolver.DeclaredModuleProperty(
+                    propDef, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath);
                 NameResolver.AddModulePropertyHalf(propSymbol, propDef);
                 moduleInfo.ExportedSymbols.Add(propDef.Name, propSymbol);
                 break;
