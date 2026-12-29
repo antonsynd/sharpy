@@ -228,7 +228,7 @@ public static class PrimitiveCatalog
             return GetByName("int");
         }
 
-        return WideningRank(left) >= WideningRank(right) ? left : right;
+        return IsIntegerKind(left) ? left : right;
     }
 
     /// <summary>Overload that accepts SemanticTypes directly.</summary>
