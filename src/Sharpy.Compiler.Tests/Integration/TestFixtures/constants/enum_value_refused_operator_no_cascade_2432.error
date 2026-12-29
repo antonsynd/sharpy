@@ -1,3 +1,0 @@
-SPY0222: Type 'Perm' does not support operator '|' with operand of type 'int32' @7:11
-!SPY0401
-!count 1
