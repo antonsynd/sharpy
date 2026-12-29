@@ -254,7 +254,7 @@ internal class ModuleResolver
             // Check if this directory is a package (has __init__.spy)
             if (File.Exists(initFile))
             {
-                packageParts.Insert(0, dirName);
+                packageParts.Add(dirName);
                 currentDir = Path.GetDirectoryName(currentDir);
             }
             else
