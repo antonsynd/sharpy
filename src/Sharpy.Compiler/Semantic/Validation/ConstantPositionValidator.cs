@@ -834,7 +834,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     /// <summary>Whether a <c>const</c> is of type <c>decimal</c>, by the type the analysis recorded for it.</summary>
     private bool IsDecimalConstant(VariableSymbol constant)
-        => TypeUtils.VariableTypeOrOwn(Context.SemanticBinding, constant) == SemanticType.Decimal;
+        => Context.SemanticBinding.GetVariableType(constant) == SemanticType.Decimal;
 
     /// <summary>
     /// The refusal text for one bracket-attribute argument, naming the constancy reason the analysis
