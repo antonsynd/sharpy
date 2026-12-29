@@ -68,19 +68,9 @@ internal static class FormatTemplateGrammar
                 if (ReadReplacementField(template, ref i) is not { } field)
                     return false;
 
-                string fieldExpr;
-                string? specText;
                 int colonPos = field.IndexOf(':', StringComparison.Ordinal);
-                if (colonPos >= 0)
-                {
-                    fieldExpr = field.Substring(0, colonPos);
-                    specText = field.Substring(colonPos + 1);
-                }
-                else
-                {
-                    fieldExpr = field;
-                    specText = null;
-                }
+                string fieldExpr = colonPos < 0 ? field : field.Substring(0, colonPos);
+                string? spec = colonPos < 0 ? "" : field.Substring(colonPos + 1);
 
                 char? conversion = null;
                 int bangPos = fieldExpr.IndexOf('!', StringComparison.Ordinal);
@@ -97,20 +87,11 @@ internal static class FormatTemplateGrammar
                 if (!ResolveFieldIndex(fieldExpr, numbering, out var argumentIndex, out var keywordName))
                     return false;
 
-                string? spec;
-                if (specText == null)
-                {
-                    spec = "";
-                }
-                else if (specText.IndexOf('{', StringComparison.Ordinal) < 0)
-                {
-                    spec = specText;
-                }
-                else
+                if (spec.IndexOf('{', StringComparison.Ordinal) >= 0)
                 {
                     // A nested spec is only known at runtime; its fields still claim indices. Core
                     // allows one nesting level from a template; a deeper one is its runtime error.
-                    if (nested || !SplitInto(specText, new List<FormatTemplateHole>(), numbering, nested: true))
+                    if (nested || !SplitInto(spec, new List<FormatTemplateHole>(), numbering, nested: true))
                         return false;
                     spec = null;
                 }
