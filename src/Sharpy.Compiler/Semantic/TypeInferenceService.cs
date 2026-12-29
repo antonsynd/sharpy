@@ -294,7 +294,7 @@ internal class TypeInferenceService
         // An assignable right decides: the result stays nullable/optional only when right can be empty
         // too. The pairs are not symmetric: a nullable left is not kept for an optional right.
         if (right.IsAssignableTo(payload))
-            return right is NullableType || (left is OptionalType && right is OptionalType) ? left : payload;
+            return right is NullableType or OptionalType ? left : payload;
 
         // Right may also be nullable/optional with compatible underlying type
         return PayloadOf(right)?.IsAssignableTo(payload) == true ? left : null;
