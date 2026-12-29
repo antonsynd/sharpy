@@ -35,7 +35,6 @@ internal partial class NameResolver
             IsStatic = members.IsStatic,
             IsAbstract = members.IsAbstract,
             IsVirtual = members.IsVirtual,
-            IsOverride = members.IsOverride,
             DeclaringFilePath = filePath,
             DeclarationSpan = def.Span,
             DeclarationLine = def.LineStart,
