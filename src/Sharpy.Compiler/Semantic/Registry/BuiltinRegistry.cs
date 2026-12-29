@@ -539,25 +539,10 @@ internal class BuiltinRegistry
         if (typeSymbol.Interfaces.Count > 0)
             return;
 
-        var allInterfaces = clrType.GetInterfaces()
-            .Where(ClrTypeBridge.IsPublicInterface)
-            .ToList();
-
-        // When both generic and non-generic forms share a stripped name (IEnumerable vs
-        // IEnumerable<T>), keep only the generic form — the non-generic form carries no
-        // additional information and would create an ambiguous duplicate reference.
-        var genericNames = new HashSet<string>(
-            allInterfaces
-                .Where(i => i.IsGenericType)
-                .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
-
-        foreach (var iface in allInterfaces)
+        foreach (var iface in ClrTypeBridge.PublicInterfacesOf(clrType))
         {
             if (!iface.IsGenericType)
             {
-                if (genericNames.Contains(iface.Name))
-                    continue;
-
                 typeSymbol.Interfaces.Add(new InterfaceReference
                 {
                     Definition = GetOrCreateInterfaceSymbol(iface)
