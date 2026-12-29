@@ -356,7 +356,7 @@ internal partial class NameResolver
         bool isStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
             || eventDef.IsFunctionStyle
             && !eventDef.Parameters.Any(p => string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        var eventSymbol = EventSymbol.OfHalf(eventDef, existingEvent, owningType.TypeKind, owningType.IsAbstract, isStatic);
+        var eventSymbol = EventSymbol.OfHalf(eventDef, null, owningType.TypeKind, owningType.IsAbstract, isStatic);
         if (existingEvent != null)
             owningType.Events[owningType.Events.IndexOf(existingEvent)] = eventSymbol;
         else
