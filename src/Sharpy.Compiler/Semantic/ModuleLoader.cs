@@ -379,27 +379,8 @@ internal class ModuleLoader
                     break;
                 }
 
-                moduleInfo.ExportedSymbols.Add(propDef.Name, new VariableSymbol
-                {
-                    Name = propDef.Name,
-                    Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    Type = propType,
-                    // Module-level members are implicitly static (emitted on the static module class)
-                    IsStatic = true,
-                    IsModuleProperty = true,
-                    HasPropertyGetter = propHasGetter,
-                    HasPropertySetter = propHasSetter,
-                    HasDefaultValue = propDef.DefaultValue != null,
-                    AccessLevel = GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped),
-                    DeclarationLine = propDef.LineStart,
-                    DeclarationColumn = propDef.ColumnStart,
-                    NameDeclarationLine = propDef.NameLineStart,
-                    NameDeclarationColumn = propDef.NameColumnStart,
-                    NameDeclarationColumnEnd = propDef.NameColumnEnd,
-                    DeclarationSpan = propDef.Span,
-                    DeclaringFilePath = CurrentModulePath
-                });
+                moduleInfo.ExportedSymbols.Add(propDef.Name, NameResolver.DeclaredModuleProperty(propDef, propHasGetter,
+                    propHasSetter, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath));
                 break;
 
             case TypeAlias typeAlias:
