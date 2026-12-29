@@ -959,25 +959,6 @@ internal partial class ProjectCompiler
                     rootNamespace: config.RootNamespace);
                 var typeChecker = typeCheckResult.TypeChecker;
 
-                if (typeCheckResult.Aborted)
-                {
-                    // End the Type Checking phase even on error for consistent metrics
-                    fileMetrics.EndPhase();
-                    LogPhaseEndEvent(fileMetrics, unit.FilePath, typeChecker.Diagnostics.ErrorCount);
-
-                    // Capture artifact counts even on error paths for better observability
-                    fileMetrics.SymbolCount = SymbolTable.GlobalScope.GetAllSymbols().Count();
-                    if (typeChecker.ValidatorTimes is Dictionary<string, TimeSpan> errorValidatorDict)
-                    {
-                        fileMetrics.SetValidatorTimes(errorValidatorDict);
-                    }
-                    fileMetrics.DiagnosticCount = unit.Diagnostics.GetAll().Count + typeChecker.Diagnostics.GetAll().Count;
-
-                    // Preserve all accumulated diagnostics from the type checker
-                    MergeWithPhase(_diagnostics, typeChecker.Diagnostics, CompilerPhase.TypeChecking, unit.FilePath);
-                    unit.Phase = CompilationPhase.Failed;
-                    continue;
-                }
                 fileMetrics.EndPhase();
                 LogPhaseEndEvent(fileMetrics, unit.FilePath, typeChecker.Diagnostics.ErrorCount);
 
