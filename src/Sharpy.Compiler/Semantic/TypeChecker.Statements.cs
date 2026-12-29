@@ -2311,7 +2311,6 @@ internal partial class TypeChecker
         if (initializer == null)
             return;
 
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(declaredType);
         if (Registry.PrimitiveCatalog.IsFloatingPoint(declaredType) || Registry.PrimitiveCatalog.IsDecimal(declaredType))
         {
             // The `/` divisor rule reads a float/decimal const's value (#2517).
@@ -2319,8 +2318,7 @@ internal partial class TypeChecker
             return;
         }
 
-        if (info?.Kind is not (Registry.PrimitiveCatalog.NumericKind.SignedInteger
-                or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger))
+        if (!Registry.PrimitiveCatalog.IsInteger(declaredType))
             return;
 
         if (IntegerConstantEvaluator.TryGetConstantInteger(initializer, out var folded, FoldedIntegerConstantOf))
