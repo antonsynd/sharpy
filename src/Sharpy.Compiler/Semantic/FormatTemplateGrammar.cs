@@ -91,7 +91,7 @@ internal static class FormatTemplateGrammar
                 {
                     // A nested spec is only known at runtime; its fields still claim indices. Core
                     // allows one nesting level from a template; a deeper one is its runtime error.
-                    if (nested || !SplitInto(spec, new List<FormatTemplateHole>(), numbering, nested: true))
+                    if (!SplitInto(spec, new List<FormatTemplateHole>(), numbering, nested: true))
                         return false;
                     spec = null;
                 }
