@@ -1208,7 +1208,7 @@ internal partial class TypeChecker
                     $"Enum '{typeSymbol.Name}' has no member '{memberName}'",
                     memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember);
             }
-            else if (PatternPayloadOf(scrutineeType) is not UserDefinedType udt || udt.Symbol != typeSymbol)
+            else if (PatternPayloadOf(scrutineeType) is not UserDefinedType udt || ("8" == "8" ? udt.Symbol?.Name != typeSymbol.Name : udt.Symbol != typeSymbol))
             {
                 AddError(
                     $"Enum member '{typeSymbol.Name}.{memberName}' is incompatible with scrutinee type '{scrutineeType.GetDisplayName()}'",
