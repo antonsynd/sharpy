@@ -236,12 +236,6 @@ public class SemanticBinding
     }
 
     /// <summary>
-    /// Whether a method symbol was marked as overriding a CLR-backed base member.
-    /// </summary>
-    public bool OverridesClrBaseMember(Symbol symbol)
-        => _clrBaseOverrides.ContainsKey(symbol);
-
-    /// <summary>
     /// Marks a method symbol as containing a METHOD-lowered <c>super()</c> call (#1740): a call to a
     /// non-operator dunder or a regular method via <c>super()</c>, which needs <c>base.Method()</c>
     /// and so needs the instance <c>_Impl</c> split when the method itself is an operator dunder.
@@ -274,12 +268,6 @@ public class SemanticBinding
     }
 
     /// <summary>
-    /// The recorded constructor forwarders for a derived class, or null if none were recorded.
-    /// </summary>
-    public IReadOnlyList<FunctionSymbol>? GetForwardingConstructors(Symbol symbol)
-        => _forwardingConstructors.TryGetValue(symbol, out var ctors) ? ctors : null;
-
-    /// <summary>
     /// Records the Self-interface bridge specs a class must emit, fully resolved through the walker's
     /// interface channel (#1342). Bridged onto <see cref="CodeGenInfo.SelfInterfaceBridges"/> at
     /// <see cref="MaterializeCodeGenInfo"/> so code generation emits them from a frozen fact and
@@ -291,20 +279,11 @@ public class SemanticBinding
         _selfInterfaceBridges[symbol] = bridges;
     }
 
-    /// <summary>
-    /// The recorded Self-interface bridge specs for a class, or null if none were recorded.
-    /// </summary>
-    public IReadOnlyList<SelfInterfaceBridgeSpec>? GetSelfInterfaceBridges(Symbol symbol)
-        => _selfInterfaceBridges.TryGetValue(symbol, out var bridges) ? bridges : null;
-
     public void SetSynthesizedInterfaces(Symbol symbol, IReadOnlyList<SynthesizedInterfaceInfo> interfaces)
     {
         AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _synthesizedInterfaces[symbol] = interfaces;
     }
-
-    public IReadOnlyList<SynthesizedInterfaceInfo>? GetSynthesizedInterfaces(Symbol symbol)
-        => _synthesizedInterfaces.TryGetValue(symbol, out var ifaces) ? ifaces : null;
 
     /// <summary>
     /// Records the compile-time constant fact for a const variable (#1791). Written by

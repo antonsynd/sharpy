@@ -332,7 +332,6 @@ internal partial class TypeChecker
     private int _errorRecoveryMarkCount;
 
     // Configuration
-    public bool ContinueAfterError { get; set; } = true;
     public int MaxErrors { get; set; } = 100;
     private bool _maxErrorsReported = false;
 
