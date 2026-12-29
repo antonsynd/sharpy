@@ -216,7 +216,7 @@ internal partial class TypeChecker
         return memberType;
     }
 
-    private static bool IsNestedUnderGeneric(TypeSymbol type) => StaticStorageFacts.IsGenericHost(type.DeclaringType);
+    private static bool IsNestedUnderGeneric(TypeSymbol type) => StaticStorageFacts.IsGenericHost(type);
 
     /// <summary>
     /// Whether <paramref name="receiver"/> DENOTES a type rather than holding a value. The ONE
