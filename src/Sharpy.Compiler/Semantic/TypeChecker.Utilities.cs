@@ -2095,7 +2095,7 @@ internal partial class TypeChecker
         bool substituteNamedUserTypes = false)
     {
         return typeParams.Count == typeArgs.Count
-            ? TypeSubstitution.Apply(type, TypeSubstitution.MapOf(typeParams, typeArgs), substituteNamedUserTypes)
+            ? TypeSubstitution.Apply(type, new Dictionary<string, SemanticType>(), substituteNamedUserTypes)
             : type;
     }
 
