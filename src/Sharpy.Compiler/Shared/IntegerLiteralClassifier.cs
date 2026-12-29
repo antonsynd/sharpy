@@ -120,7 +120,7 @@ internal static class IntegerLiteralClassifier
             else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
                 magnitude = ParseRadix(cleaned[2..], 8);
             else if (cleaned.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
-                magnitude = ParseRadix(cleaned[2..], 2);
+                magnitude = ParseRadix(cleaned[2..], 8);
             else
                 magnitude = BigInteger.Parse(cleaned, CultureInfo.InvariantCulture);
             return true;
