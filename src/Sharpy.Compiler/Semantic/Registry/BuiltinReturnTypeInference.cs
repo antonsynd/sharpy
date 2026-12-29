@@ -221,6 +221,7 @@ internal static class BuiltinReturnTypeInference
                 return null;
             elementTypes.Add(elem);
         }
+        elementTypes.Reverse();
         return IteratorOf(new TupleType { ElementTypes = elementTypes });
     }
 
