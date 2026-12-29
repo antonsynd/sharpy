@@ -211,7 +211,7 @@ internal partial class ImportResolver
 
         _diagnostics.AddError(
             $"Module '{moduleName}' resolves to '{resolvedPath}', which is not a source of this project; "
-            + "list it as a <SpyFile> in the .spyproj, or remove the import" + InCurrentFile,
+            + "list it as a <SpyFile> in the .spyproj, or remove the import",
             span, line, column, _currentModulePath,
             DiagnosticCodes.Semantic.ImportOutsideCompilation, CompilerPhase.ImportResolution);
     }
