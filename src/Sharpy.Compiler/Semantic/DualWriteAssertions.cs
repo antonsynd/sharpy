@@ -152,29 +152,7 @@ internal static class DualWriteAssertions
             if (symbol.IsReExport)
                 continue;
 
-            // Forward: Symbol → SemanticBinding
-            if (symbol.Type != SemanticType.Unknown)
-            {
-                var bindingType = semanticBinding.GetVariableType(symbol);
-                if (bindingType == SemanticType.Unknown)
-                {
-                    throw new InvalidOperationException(
-                        $"VariableSymbol '{symbol.Name}' has Type '{symbol.Type.GetDisplayName()}' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). " +
-                        "This is a compiler bug - please report it.");
-                }
-            }
-
-            // Reverse: SemanticBinding → Symbol (catches materialization failures)
-            var sbType = semanticBinding.GetVariableType(symbol);
-            if (sbType != SemanticType.Unknown)
-            {
-                if (symbol.Type == SemanticType.Unknown)
-                {
-                    throw new InvalidOperationException(
-                        $"SemanticBinding has Type '{sbType.GetDisplayName()}' for '{symbol.Name}' but Symbol.Type is Unknown (materialization missed). " +
-                        "This is a compiler bug - please report it.");
-                }
-            }
+            AssertVariableTypeMaterialized(semanticBinding, symbol, owner: null);
         }
 
         // Also check fields on locally-defined type symbols
@@ -186,31 +164,34 @@ internal static class DualWriteAssertions
                 continue;
 
             foreach (var field in typeSymbol.Fields)
-            {
-                // Forward: Symbol → SemanticBinding
-                if (field.Type != SemanticType.Unknown)
-                {
-                    var bindingType = semanticBinding.GetVariableType(field);
-                    if (bindingType == SemanticType.Unknown)
-                    {
-                        throw new InvalidOperationException(
-                            $"Field '{typeSymbol.Name}.{field.Name}' has Type '{field.Type.GetDisplayName()}' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). " +
-                            "This is a compiler bug - please report it.");
-                    }
-                }
+                AssertVariableTypeMaterialized(semanticBinding, field, typeSymbol);
+        }
+    }
 
-                // Reverse: SemanticBinding → Symbol (catches materialization failures)
-                var sbFieldType = semanticBinding.GetVariableType(field);
-                if (sbFieldType != SemanticType.Unknown)
-                {
-                    if (field.Type == SemanticType.Unknown)
-                    {
-                        throw new InvalidOperationException(
-                            $"SemanticBinding has Type '{sbFieldType.GetDisplayName()}' for field '{typeSymbol.Name}.{field.Name}' but Symbol.Type is Unknown (materialization missed). " +
-                            "This is a compiler bug - please report it.");
-                    }
-                }
-            }
+    /// <summary>
+    /// Verify that <paramref name="symbol"/> and the binding both hold its type or both hold none.
+    /// <paramref name="owner"/> is the type whose field it is, null for a module-level variable.
+    /// </summary>
+    private static void AssertVariableTypeMaterialized(SemanticBinding semanticBinding, VariableSymbol symbol, TypeSymbol? owner)
+    {
+        var bindingType = semanticBinding.GetVariableType(symbol);
+
+        // Forward: Symbol → SemanticBinding
+        if (symbol.Type != SemanticType.Unknown && bindingType == SemanticType.Unknown)
+        {
+            var subject = owner == null ? $"VariableSymbol '{symbol.Name}'" : $"Field '{owner.Name}.{symbol.Name}'";
+            throw new InvalidOperationException(
+                $"{subject} has Type '{symbol.Type.GetDisplayName()}' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). " +
+                "This is a compiler bug - please report it.");
+        }
+
+        // Reverse: SemanticBinding → Symbol (catches materialization failures)
+        if (bindingType != SemanticType.Unknown && symbol.Type == SemanticType.Unknown)
+        {
+            var subject = owner == null ? $"'{symbol.Name}'" : $"field '{owner.Name}.{symbol.Name}'";
+            throw new InvalidOperationException(
+                $"SemanticBinding has Type '{bindingType.GetDisplayName()}' for {subject} but Symbol.Type is Unknown (materialization missed). " +
+                "This is a compiler bug - please report it.");
         }
     }
 }
