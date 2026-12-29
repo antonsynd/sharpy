@@ -58,9 +58,9 @@ internal partial class ImportResolver
         => moduleName switch
         {
             "typing" => (TypingEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
-                DiagnosticCodes.Semantic.TypingModuleRedirect),
-            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
                 DiagnosticCodes.Semantic.DataclassesModuleRedirect),
+            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
+                DiagnosticCodes.Semantic.TypingModuleRedirect),
             _ => null
         };
 
