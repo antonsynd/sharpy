@@ -1822,7 +1822,7 @@ internal class CodeGenInfoComputer
                 ReportCollision(
                     $"Name collision: '{name}' compiles to '{csharpName}', which is {seed} this module emits " +
                     "in the same namespace. Rename it.",
-                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, null);
             }
         }
     }
