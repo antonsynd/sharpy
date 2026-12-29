@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Sharpy.Cli.Commands;
@@ -22,6 +23,8 @@ namespace Sharpy.Cli.Services;
 /// </summary>
 internal sealed class CompileServer
 {
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+
     private readonly string _pipeName;
     private readonly TimeSpan _idleTimeout;
     private readonly ICompilerLogger _logger;
@@ -92,9 +95,10 @@ internal sealed class CompileServer
                 PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SocketException
+            or ArgumentException or PlatformNotSupportedException)
         {
-            // The pipe name is already in use (another server) or otherwise unopenable.
+            // The pipe name is already in use (another server), impossible, or otherwise unopenable.
             await Console.Error.WriteLineAsync($"sharpyc server: cannot open pipe '{_pipeName}': {ex.Message}").ConfigureAwait(false);
             return 1;
         }
@@ -170,10 +174,10 @@ internal sealed class CompileServer
             string? line;
             try
             {
-                // A client that stays connected and says nothing is dropped after the idle timeout:
-                // it would keep out everybody else, and the server running, for ever.
+                // A client that stays connected and says nothing is dropped: it would keep out everybody
+                // else, and the server running, for ever. sharpyc sends its request at once.
                 using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-                idleCts.CancelAfter(_idleTimeout);
+                idleCts.CancelAfter(RequestTimeout);
                 line = await reader.ReadLineAsync(idleCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -385,8 +389,6 @@ internal sealed class CompileServer
 
         if (request.Command == CompileServerProtocol.CommandProject)
         {
-            using var held = ProjectLock.TryTake(inputFile.FullName);
-
             // A restore runs `dotnet` in this process's environment (PATH, NUGET_PACKAGES, a proxy),
             // which is not the client's: throwing makes it an Error reply, and the client compiles.
             if (ProjectCommand.HasPackageReferences(inputFile, request.Configuration))

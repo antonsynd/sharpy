@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -150,50 +151,108 @@ public sealed class ProjectServerE2ETests : IDisposable
     }
 
     /// <summary>
-    /// A stopped client leaves its compile running in the server. The same command run again, with a
-    /// server or without, waits for it: both would write the same files.
+    /// A stopped client leaves its compile running in the server. The same command run again, through
+    /// the server or not, waits, and reads the sources only then: the last compile has the newest.
     /// </summary>
     [Theory]
-    [InlineData("--server=")]
-    [InlineData("--no-deps")]
-    public async Task AProjectTheServerStillCompiles_IsWaitedFor(string option)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASecondCompileOfTheProject_WaitsAndReadsTheNewestSources(bool server)
     {
         var project = _ws.PathFor("app/app.spyproj");
-        if (option == "--server=")
-            option += _pipe;
-        Task<ProcessResult> command;
-        using (ProjectLock.TryTake(project))
+        using var process = server ? StartServer(_pipe) : null;
+        try
         {
-            command = Task.Run(() => Exec(_ws.Root, "project", project, option));
-            (await Task.WhenAny(command, Task.Delay(5000))).Should().NotBe(command, "the project is still being compiled");
-            Assemblies().Should().BeEmpty();
-        }
+            if (process != null)
+                WaitUntilListening(_pipe, process);
 
-        var result = await command;
-        result.ExitCode.Should().Be(0, result.StdErr);
-        result.StdErr.Should().Contain("waiting for it to finish");
-        Assemblies().Should().NotBeEmpty();
-    }
-
-    /// <summary>The server holds the lock of the project while it compiles it, and not after.</summary>
-    [Fact]
-    public void TheServer_LocksTheProjectItCompiles()
-    {
-        var project = _ws.PathFor("app/app.spyproj");
-        WithServer(() =>
-        {
-            var compile = Task.Run(() => Send(new CompileServerRequest { Command = CompileServerProtocol.CommandProject, Input = project }));
-            var held = false;
-            while (!compile.IsCompleted && !held)
+            ProjectLock.TryTake(project, TimeSpan.Zero, out var held).Should().BeTrue();
+            var command = Task.Run(() => server
+                ? Exec(_ws.Root, "project", project, $"--server={_pipe}")
+                : Exec(_ws.Root, "project", project));
+            using (held)
             {
-                held = ProjectLock.IsHeld(project);
-                Thread.Sleep(5);
+                (await Task.WhenAny(command, Task.Delay(5000))).Should().NotBe(command, "the project is still being compiled");
+                Assemblies().Should().BeEmpty();
+                _ws.WriteFile("app/lib.spy", "def value() -> str:\n    return 1\n");
             }
 
-            compile.GetAwaiter().GetResult().ExitCode.Should().Be(0);
-            held.Should().BeTrue();
-            ProjectLock.IsHeld(project).Should().BeFalse("the compile is over");
-        });
+            var result = await command;
+            result.StdErr.Should().Contain("SPY0260", "the sources are those of the end of the wait")
+                .And.NotContain("compiling in-process");
+            result.ExitCode.Should().Be(1);
+        }
+        finally
+        {
+            TryShutdown(_pipe);
+            if (process != null)
+                StopServer(process);
+        }
+    }
+
+    /// <summary>The wait has a limit, and a home that takes no lock keeps nobody waiting.</summary>
+    [Fact]
+    public void TheProjectLock_GivesUpAtItsLimit_AndIsDoneWithoutWhereItCannotBeMade()
+    {
+        var project = _ws.PathFor("app/app.spyproj");
+        ProjectLock.TryTake(project, TimeSpan.Zero, out var held).Should().BeTrue();
+        using (held)
+        {
+            held.Should().NotBeNull();
+            ProjectLock.TryTake(project, TimeSpan.FromMilliseconds(200), out var second).Should().BeFalse();
+            second.Should().BeNull();
+        }
+
+        // A home that is a file: no directory can be made in it.
+        var psi = new ProcessStartInfo("dotnet") { WorkingDirectory = _ws.PathFor("app"), RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { Path.Combine(AppContext.BaseDirectory, "sharpyc.dll"), "project", "app.spyproj" })
+            psi.ArgumentList.Add(argument);
+        if (OperatingSystem.IsWindows())
+            return; // The home does not come from the environment there.
+        var home = Directory.CreateDirectory(_ws.PathFor("home/.sharpy")).Parent!.FullName;
+        File.WriteAllText(Path.Combine(home, ".sharpy", "locks"), "in the way");
+        psi.Environment["HOME"] = home;
+        using var process = Process.Start(psi)!;
+        process.WaitForExit(60_000).Should().BeTrue("it must not wait for a lock nobody has");
+        process.ExitCode.Should().Be(0);
+    }
+
+    /// <summary>
+    /// A connection that the system refuses, as a sandbox does (here: a socket without permissions): the
+    /// command compiles by itself, and a server says that it cannot open its pipe.
+    /// </summary>
+    [Fact]
+    public void ARefusedSocket_EndsNothingWithAStackTrace()
+    {
+        if (OperatingSystem.IsWindows())
+            return; // No socket behind the pipe.
+
+        var path = Path.Combine(Path.GetTempPath(), _pipe);
+        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        socket.Bind(new UnixDomainSocketEndPoint(path));
+        socket.Listen();
+        try
+        {
+            File.SetUnixFileMode(path, UnixFileMode.None);
+            var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", $"--server={path}");
+            result.ExitCode.Should().Be(0, result.StdErr);
+            result.StdErr.Should().Contain("compiling in-process");
+
+            var server = Exec(_ws.Root, "server", "--pipe", path, "--idle-timeout", "1");
+            server.ExitCode.Should().Be(1, server.StdErr);
+            server.StdErr.Should().Contain("cannot open pipe").And.NotContain("Unhandled exception");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        foreach (var impossible in new[] { "no/such", _ws.PathFor("no/such") })
+        {
+            var server = Exec(_ws.Root, "server", "--pipe", impossible, "--idle-timeout", "1");
+            server.ExitCode.Should().Be(1, server.StdErr);
+            server.StdErr.Should().Contain("cannot open pipe").And.NotContain("Unhandled exception");
+        }
     }
 
     /// <summary>On Unix a name with a slash that is no full path is no pipe name; it ended the command with a stack trace.</summary>
@@ -364,20 +423,23 @@ public sealed class ProjectServerE2ETests : IDisposable
         });
     }
 
-    /// <summary>A client that connects and says nothing does not keep the server from its idle timeout.</summary>
+    /// <summary>A client that connects and says nothing keeps neither the others out nor the server running.</summary>
     [Fact]
-    public void ASilentClient_DoesNotKeepTheServerRunning()
+    public void ASilentClient_IsDropped()
     {
-        using var server = StartServer(_pipe, idleTimeout: 3);
+        using var server = StartServer(_pipe, idleTimeout: 0);
         try
         {
             WaitUntilListening(_pipe, server);
             using var silent = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
             silent.Connect(2000);
-            server.WaitForExit(30_000).Should().BeTrue("it drops the client after 3 s, and stops after 3 more");
+            var result = Exec(_ws.PathFor("app"), "build", "main.spy", $"--server={_pipe}");
+            result.ExitCode.Should().Be(0, result.StdErr);
+            result.StdErr.Should().NotContain("compiling in-process");
         }
         finally
         {
+            TryShutdown(_pipe);
             StopServer(server);
         }
     }

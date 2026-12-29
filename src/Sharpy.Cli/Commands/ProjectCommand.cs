@@ -131,17 +131,6 @@ internal static class ProjectCommand
             Console.WriteLine($"Building project: {Path.GetFileName(discoveredPath)}");
         }
 
-        // Also without --server: the command that was stopped may have had it.
-        if (ProjectLock.IsHeld(resolvedProjectFile.FullName))
-        {
-            Console.Error.WriteLine("sharpyc: a compile server is still compiling this project; waiting for it to finish.");
-            do
-            {
-                Thread.Sleep(100);
-            }
-            while (ProjectLock.IsHeld(resolvedProjectFile.FullName));
-        }
-
         // --server: a null result means that no usable server answered, and the project is compiled
         // here, as for `build` (#1049). The server runs the same CompileProject.
         if (serverPipe != null)
@@ -239,6 +228,13 @@ internal static class ProjectCommand
     internal static int CompileProject(FileInfo projectFile, string configuration, bool clean, bool incremental, DirectoryInfo? emitCsTo, ICompilerLogger logger, out ProjectCompilationMetrics? metrics, CompilerLogLevel logLevel = CompilerLogLevel.None, string? metricsFormat = null, FileInfo? metricsOutput = null, bool warnAsError = false, string? nowarn = null, int? maxErrors = null, string[]? features = null, string[]? references = null, string[]? modulePaths = null, bool noDeps = false)
     {
         metrics = null;
+        if (!ProjectLock.TryTake(projectFile.FullName, ProjectLock.Limit, out var held))
+        {
+            Console.Error.WriteLine($"Error: another sharpyc has been compiling this project for {ProjectLock.Limit.TotalMinutes:F0} minutes; not compiling beside it. Stop it, or the 'sharpyc server' that does it.");
+            return CliHelpers.ExitCompileError;
+        }
+
+        using var _ = held;
         try
         {
             var projectConfig = ProjectFileParser.Load(projectFile.FullName, configuration);

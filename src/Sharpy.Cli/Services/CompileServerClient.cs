@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
@@ -181,13 +182,9 @@ internal static class CompileServerClient
             failureReason = $"unparseable response: {ex.Message}";
             return false;
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SocketException)
         {
-            failureReason = ex.Message;
-            return false;
-        }
-        catch (UnauthorizedAccessException ex)
-        {
+            // SocketException: the system refuses the connection, as a sandbox does.
             failureReason = ex.Message;
             return false;
         }
