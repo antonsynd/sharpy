@@ -273,7 +273,6 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
 
-        DefineTypeParameters(interfaceDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher (P21g D2, #2360). An interface's methods are validated there (no
         // implementation), and its non-const fields claim their names without becoming Fields — the
