@@ -1,0 +1,7 @@
+from pack.inner import Deep
+
+VERSION: int = 1
+
+
+def hello() -> str:
+    return "h"
