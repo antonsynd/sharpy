@@ -770,7 +770,7 @@ internal class GenericTypeInferenceService
         if (type is BuiltinType)
             return true;
 
-        var constraintSymbol = ConstraintSymbolOf(constraint);
+        var constraintSymbol = TypeUtils.DeclarationOf(constraint);
         if (constraintSymbol == null)
             return true; // a constraint with no declaration behind it proves nothing
 
@@ -790,7 +790,7 @@ internal class GenericTypeInferenceService
             {
                 if (own is Parser.Ast.TypeConstraint ownConstraint
                     && ResolveConstraint(ownConstraint.Type, ownScope) is { } ownResolved
-                    && SymbolSatisfiesConstraint(ConstraintSymbolOf(ownResolved), constraintSymbol))
+                    && SymbolSatisfiesConstraint(TypeUtils.DeclarationOf(ownResolved), constraintSymbol))
                 {
                     return true;
                 }
@@ -799,20 +799,8 @@ internal class GenericTypeInferenceService
             return false;
         }
 
-        return SymbolSatisfiesConstraint(ConstraintSymbolOf(type), constraintSymbol);
+        return SymbolSatisfiesConstraint(TypeUtils.DeclarationOf(type), constraintSymbol);
     }
-
-    /// <summary>
-    /// The declaration a type names, for constraint comparison: a class/struct/interface reference names
-    /// its symbol, and a constructed generic names its definition (<c>Comparable[Money]</c> is a
-    /// <c>Comparable</c>).
-    /// </summary>
-    private static TypeSymbol? ConstraintSymbolOf(SemanticType type) => type switch
-    {
-        UserDefinedType { Symbol: { } symbol } => symbol,
-        GenericType { GenericDefinition: { } definition } => definition,
-        _ => null
-    };
 
     private bool SymbolSatisfiesConstraint(TypeSymbol? candidate, TypeSymbol constraintSymbol)
     {

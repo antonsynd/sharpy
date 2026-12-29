@@ -145,6 +145,18 @@ internal static class TypeUtils
     }
 
     /// <summary>
+    /// The declaration a type names: a reference to a declared type (class, struct, interface, enum, union, delegate)
+    /// its symbol, a constructed generic its definition (<c>Comparable[Money]</c> names <c>Comparable</c>). Null for
+    /// every other type (a builtin, an Optional, a tuple, Self) and for a type whose symbol is not known.
+    /// </summary>
+    internal static TypeSymbol? DeclarationOf(SemanticType? type) => type switch
+    {
+        UserDefinedType udt => udt.Symbol,
+        GenericType gt => gt.GenericDefinition,
+        _ => null
+    };
+
+    /// <summary>
     /// Unwrap nullable types recursively.
     /// </summary>
     public static SemanticType UnwrapAllNullable(SemanticType type)

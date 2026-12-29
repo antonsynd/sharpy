@@ -509,18 +509,6 @@ internal class TypeInferenceService
     }
 
     /// <summary>
-    /// The type symbol an operator dunder is looked up ON, for an operand type. Null when the
-    /// operand is not a user-declared type (a builtin, an Optional, a tuple — those resolve on
-    /// their own paths).
-    /// </summary>
-    internal static TypeSymbol? OperatorReceiverSymbol(SemanticType type) => type switch
-    {
-        UserDefinedType udt => udt.Symbol,
-        GenericType gt => gt.GenericDefinition,
-        _ => null
-    };
-
-    /// <summary>
     /// Every overload of <paramref name="dunderName"/> visible on <paramref name="typeSymbol"/> —
     /// its own and its base chain's, most-derived first. The ONE operator-dunder lookup: selection,
     /// the operand slot (<see cref="ResolveOperatorOperandSlot"/>), the equality complement and the
@@ -568,7 +556,7 @@ internal class TypeInferenceService
         if (dunderName == null)
             return null;
 
-        TypeSymbol? typeSymbol = OperatorReceiverSymbol(left);
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(left);
 
         if (typeSymbol != null)
         {
@@ -683,7 +671,7 @@ internal class TypeInferenceService
     private FunctionSymbol? SelectReflectedComparison(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var reflected = ReflectedComparisonDunder(op);
-        if (reflected == null || OperatorReceiverSymbol(right) is not { } rightSymbol)
+        if (reflected == null || TypeUtils.DeclarationOf(right) is not { } rightSymbol)
             return null;
 
         if (LeftDunderApplies(op, left, right))
@@ -699,7 +687,7 @@ internal class TypeInferenceService
     private bool LeftDunderApplies(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var dunder = BinaryOperatorToDunder(op);
-        if (dunder == null || OperatorReceiverSymbol(left) is not { } leftSymbol)
+        if (dunder == null || TypeUtils.DeclarationOf(left) is not { } leftSymbol)
             return false;
 
         var methods = CollectOperatorOverloads(leftSymbol, dunder);
@@ -1055,7 +1043,7 @@ internal class TypeInferenceService
         // `object` — is python3's dispatch, and the #1079 null check yields to it (#1719, plan-499995
         // Design Decision 6). `T?` (Optional) does not admit a bare None and neither does a
         // class-typed parameter, so those keep the null check.
-        if (OperatorReceiverSymbol(TypeChecker.OperandView(other)) is { } receiver
+        if (TypeUtils.DeclarationOf(TypeChecker.OperandView(other)) is { } receiver
             && HasEqualityDunderAdmittingNone(receiver))
             return false;
 
@@ -1280,12 +1268,7 @@ internal class TypeInferenceService
         if (dunderName == null)
             return null;
 
-        TypeSymbol? typeSymbol = operand switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(operand);
 
         if (typeSymbol != null &&
             typeSymbol.OperatorMethods.TryGetValue(dunderName, out var methods))
@@ -1694,12 +1677,7 @@ internal class TypeInferenceService
         }
 
         // User-defined types with __getitem__
-        TypeSymbol? typeSymbol = container switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
 
         if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.GetItem) is { } getItemMethods)
         {
@@ -1727,12 +1705,7 @@ internal class TypeInferenceService
         SemanticType container, string dunderName, int minParameterCount)
     {
         container = UnwrapNullable(container);
-        TypeSymbol? typeSymbol = container switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
         if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
 
