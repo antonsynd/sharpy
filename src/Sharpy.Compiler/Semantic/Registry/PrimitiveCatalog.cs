@@ -326,7 +326,7 @@ public static class PrimitiveCatalog
             return WideningCost(from, to);
 
         // Integer widening: allowed if the target is larger and signedness is compatible.
-        if (IsIntegerKind(from) && IsIntegerKind(to))
+        if (from.Kind == NumericKind.SignedInteger && IsIntegerKind(to))
         {
             // Unsigned → signed requires an extra bit (byte→short, ushort→int, uint→long).
             if (!from.IsSigned && to.IsSigned)
