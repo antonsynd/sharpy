@@ -526,7 +526,7 @@ internal partial class NameResolver
         return _symbolTable.Lookup(parts[0]) switch
         {
             ModuleSymbol module => module.ResolveQualifiedType(parts, startIndex: 1),
-            TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 1),
+            TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 0),
             _ => null,
         };
     }
