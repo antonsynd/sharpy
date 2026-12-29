@@ -1065,7 +1065,7 @@ internal class TypeInferenceService
     /// </summary>
     internal bool IsClrReferenceNoneEquality(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (OperandAgainstNone(op, left, right) is not { } other)
+        if (left is VoidType || OperandAgainstNone(op, left, right) is not { } other)
             return false;
 
         if (other is NullableType nullable)
