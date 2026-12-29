@@ -443,17 +443,7 @@ internal static class GenericInstantiationWalker
     private static Dictionary<string, SemanticType>? BuildSubstitution(
         IReadOnlyList<TypeParameterDef> typeParameters,
         IReadOnlyList<SemanticType> typeArguments)
-    {
-        if (typeParameters.Count != typeArguments.Count)
-            return null;
-
-        var map = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < typeParameters.Count; i++)
-        {
-            map[typeParameters[i].Name] = typeArguments[i];
-        }
-        return map;
-    }
+        => typeParameters.Count == typeArguments.Count ? TypeSubstitution.MapOf(typeParameters, typeArguments) : null;
 
     /// <summary>
     /// Returns the direct interface references for a symbol, preferring in-progress

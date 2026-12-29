@@ -1,3 +1,5 @@
+using Sharpy.Compiler.Parser.Ast;
+
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
@@ -6,6 +8,20 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 internal static class TypeSubstitution
 {
+    /// <summary>
+    /// The map from type parameter names to the type arguments in the same places, over the shorter of the two lists:
+    /// a caller that must refuse unequal counts compares them first.
+    /// </summary>
+    internal static Dictionary<string, SemanticType> MapOf(
+        IReadOnlyList<TypeParameterDef> typeParameters, IReadOnlyList<SemanticType> typeArguments)
+    {
+        var count = Math.Min(typeParameters.Count, typeArguments.Count);
+        var map = new Dictionary<string, SemanticType>(count, StringComparer.Ordinal);
+        for (int i = 0; i < count; i++)
+            map[typeParameters[i].Name] = typeArguments[i];
+        return map;
+    }
+
     /// <summary>
     /// Applies type parameter substitutions to a semantic type, recursively handling
     /// all composite type forms.
