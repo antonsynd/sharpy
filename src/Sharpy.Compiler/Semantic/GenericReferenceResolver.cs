@@ -713,7 +713,7 @@ internal partial class TypeChecker
         {
             return new StagedExtensionCall(
                 memberAccess, receiverType, partial,
-                BuildStagedExtensionSymbol(memberAccess.Member, partial));
+                BuildStagedExtensionSymbol(memberAccess.Member, partial, permissive: true));
         }
 
         var allCandidates = Discovery.ClrExtensionMethodResolver.TryResolveAllFromReceiver(
