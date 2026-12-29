@@ -298,12 +298,7 @@ internal class CachedModuleDiscovery
             DefiningModule = definingModule
         };
 
-        if (typeKind == TypeKind.Delegate && clrType != null)
-        {
-            var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-            if (invoke != null)
-                sym.Methods.Add(invoke);
-        }
+        ClrTypeBridge.AddDelegateInvoke(sym);
 
         return sym;
     }

@@ -485,14 +485,7 @@ internal class ModuleRegistry
         if (clrType == null)
             return null;
 
-        var isDelegate = typeof(MulticastDelegate).IsAssignableFrom(clrType)
-            && clrType != typeof(Delegate) && clrType != typeof(MulticastDelegate);
-        var typeKind = clrType.IsInterface ? TypeKind.Interface
-                     : clrType.IsEnum ? TypeKind.Enum
-                     : clrType.IsValueType ? TypeKind.Struct
-                     : isDelegate ? TypeKind.Delegate
-                     : TypeKind.Class;
-
+        var typeKind = ClrTypeBridge.KindOf(clrType);
         var typeName = ClrNameHelper.StripArity(clrType.Name);
 
         // Build TypeParameterDefs from CLR generic arguments
@@ -579,12 +572,7 @@ internal class ModuleRegistry
             Fields = enumFields
         };
 
-        if (isDelegate)
-        {
-            var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-            if (invoke != null)
-                typeSymbol.Methods.Add(invoke);
-        }
+        ClrTypeBridge.AddDelegateInvoke(typeSymbol);
 
         return typeSymbol;
     }
