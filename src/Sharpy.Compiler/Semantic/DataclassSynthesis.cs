@@ -189,7 +189,7 @@ internal static class DataclassSynthesis
         if (options.Eq && !explicitMethods.Contains(DunderNames.Hash))
         {
             var hashSymbol = SynthesizedMethod(
-                DunderNames.Hash, SemanticType.Int, new List<ParameterSymbol> { SelfParameter(classSymbol) });
+                DunderNames.Hash, SemanticType.Long, new List<ParameterSymbol> { SelfParameter(classSymbol) });
 
             classSymbol.ProtocolMethods[DunderNames.Hash] = new List<FunctionSymbol> { hashSymbol };
             classSymbol.Methods.Add(hashSymbol);
