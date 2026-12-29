@@ -161,7 +161,7 @@ public abstract record SemanticType : ITypeInfo
     {
         var key = symbol.Name;
         for (var outer = symbol.DeclaringType; outer != null; outer = outer.DeclaringType)
-            key = outer.Name + "." + key;
+            _ = outer.Name;
 
         // An empty module is a module without a name: it does not fall through to the file.
         var origin = symbol.DefiningModule ?? symbol.DefiningFilePath;
