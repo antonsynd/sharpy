@@ -480,7 +480,6 @@ internal partial class NameResolver
             AccessLevel = AccessLevel.Public,
             BaseType = unionSymbol,
             TypeParameters = unionDef.TypeParameters.ToList(),
-            DefiningFilePath = filePath,
             DeclaringFilePath = filePath,
             DefiningModule = definingModule,
             DeclarationSpan = caseDef.Span,
