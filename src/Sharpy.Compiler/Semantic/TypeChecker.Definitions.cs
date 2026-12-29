@@ -182,7 +182,7 @@ internal partial class TypeChecker
                     Kind = SymbolKind.Function,
                     IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
                     AccessLevel = AccessLevel.Private,
-                    Parameters = functionDef.Parameters.Select(p => DeclaredParameter(p, SemanticType.Unknown)).ToList(),
+                    Parameters = functionDef.Parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown)).ToList(),
                     TypeParameters = functionDef.TypeParameters.ToList(),
                     DeclarationSpan = functionDef.Span,
                     DeclarationLine = functionDef.LineStart,
@@ -1613,25 +1613,11 @@ internal partial class TypeChecker
                     span: param.Span);
             }
 
-            resolved.Add(DeclaredParameter(param, paramType));
+            resolved.Add(ParameterSymbol.CreateFrom(param, paramType));
         }
 
         return resolved;
     }
-
-    /// <summary>The symbol of a declared parameter, with its type.</summary>
-    private static ParameterSymbol DeclaredParameter(Parameter param, SemanticType type) => new()
-    {
-        Name = param.Name,
-        IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-        Type = type,
-        HasDefault = param.DefaultValue != null,
-        DefaultValue = param.DefaultValue,
-        IsVariadic = param.IsVariadic,
-        IsPositionalOnly = param.Kind == ParameterKind.PositionalOnly,
-        IsKeywordOnly = param.Kind == ParameterKind.KeywordOnly,
-        Modifier = param.Modifier
-    };
 
     /// <summary>
     /// Resolves event types from their type annotations in the AST.
