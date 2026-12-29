@@ -1211,9 +1211,7 @@ internal partial class TypeChecker
             var interfaceType = InstantiatedTypeOf(iface);
 
             // interface type-parameter name -> the argument the base clause composed for it.
-            var typeParamMap = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < interfaceDef.TypeParameters.Count && i < iface.TypeArguments.Count; i++)
-                typeParamMap[interfaceDef.TypeParameters[i].Name] = iface.TypeArguments[i];
+            var typeParamMap = TypeSubstitution.MapOf(interfaceDef.TypeParameters, iface.TypeArguments);
 
             SemanticType ResolveBridgeType(SemanticType t) =>
                 t is SelfType ? interfaceType : TypeSubstitution.Apply(t, typeParamMap);
