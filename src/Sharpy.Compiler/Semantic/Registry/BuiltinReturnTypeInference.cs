@@ -235,7 +235,7 @@ internal static class BuiltinReturnTypeInference
         // a trailing positional `strict` bool are ignored, and a keyword `strict`
         // never appears in argTypes). Mirrors the >= 2 dispatch precedent used by zip.
         if (argTypes[0] is FunctionType funcType)
-            return IteratorOf(funcType.ReturnType);
+            return IteratorOf(funcType);
 
         // Handle generic functions (e.g., str constructor passed as mapper)
         if (argTypes[0] is GenericFunctionType genFuncType && genFuncType.FunctionSymbol != null)
