@@ -205,6 +205,30 @@ public partial class EmittedCodeIdentityTests
         SemanticFacts.IsAnswered(new Dictionary<FunctionDef, string>(ReferenceEqualityComparer.Instance) { [one] = "other" }, named).Should().BeFalse();
     }
 
+    /// <summary>
+    /// An import under another name makes several symbols that read alike, and a store that goes by a symbol's hash holds
+    /// them in another order in every process. The import that made each tells them apart, whichever store comes first.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SymbolsThatReadAlike_AreNamedByTheProgram_NotByTheirHash(bool asMembers)
+    {
+        string Once()
+        {
+            var copies = Enumerable.Range(0, 6).Select(_ => new VariableSymbol { Name = "Again", DeclaringFilePath = "lib.spy", DeclarationLine = 1, DeclarationColumn = 1 }).ToList();
+            var bound = copies.Select(c => asMembers
+                ? new TypeSymbol { Name = "Host", DeclaringFilePath = "lib.spy", DeclarationLine = 1, Fields = [c] } : (Symbol)c);
+            var binding = new SemanticBinding();
+            for (var i = 0; i < copies.Count; i++)
+                binding.SetVariableType(copies[i], i % 2 == 0 ? SemanticType.Int : SemanticType.Str);
+            binding.SetReExportedSymbols(new FromImportStatement { Module = "lib", LineStart = 1 }, bound.Select((s, i) => (Name: $"name{i}", s)).ToDictionary(s => s.Name, s => s.s));
+            return SemanticFacts.OfObject(binding, t => t).Text;
+        }
+
+        Enumerable.Range(0, 20).Select(_ => Once()).Distinct().Should().ContainSingle();
+    }
+
     [Fact]
     public void ACompilationThatFails_StillHasItsFacts()
     {

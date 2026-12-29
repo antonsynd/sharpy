@@ -1,0 +1,7 @@
+from low import Pub as _Hidden, give as _give, COUNT as _count
+from low import _own
+from low import give as __twice, Pub as __Pub__
+
+
+def use() -> int:
+    return _give() + _Hidden().x + _count
