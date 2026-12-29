@@ -206,7 +206,7 @@ internal partial class ImportResolver
                 }
             }
 
-            return ErrorRecoveryModule(fromImport);
+            return ErrorRecoveryModule(fromImport.Module, isErrorRecovery: false);
         }
 
         // First, try to resolve as .NET assembly module
