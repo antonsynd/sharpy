@@ -114,7 +114,7 @@ internal partial class ImportResolver
         var module = ErrorRecoveryModule(fromImport.Module, isErrorRecovery);
         foreach (var importAlias in fromImport.Names)
         {
-            var targetName = importAlias.AsName ?? importAlias.Name;
+            var targetName = importAlias.Name;
             module.ExportedSymbols.Add(targetName, CreateErrorRecoverySymbol(
                 targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
             _diagnostics.MarkAsRootCause(targetName);
