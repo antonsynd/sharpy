@@ -26,7 +26,8 @@ internal class ModuleInfo
     /// <summary>Exports a function, and files it with the overloads of its name.</summary>
     public void AddFunction(FunctionSymbol function)
     {
-        ExportedSymbols.Add(function.Name, function);
+        if (!ExportedSymbols.ContainsKey(function.Name))
+            ExportedSymbols.Add(function.Name, function);
         if (!FunctionOverloads.TryGetValue(function.Name, out var overloads))
             FunctionOverloads[function.Name] = overloads = new List<FunctionSymbol>();
         overloads.Add(function);
