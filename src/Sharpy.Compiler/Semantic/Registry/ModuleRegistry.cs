@@ -219,7 +219,7 @@ internal class ModuleRegistry
         try
         {
             var result = read(_discovery, moduleName);
-            if (result.Count > 0)
+            if (result.Count > 0 && what != "fields")
                 RecordModuleUsage(moduleName);
             return result;
         }
