@@ -108,7 +108,7 @@ internal static class IterableElementDecider
     /// </summary>
     public static SemanticType? ElementOf(FunctionSymbol? method)
     {
-        if (method == null || !(method.IsGenerator || IsRecognizedProducerType(method.ReturnType)))
+        if (method == null)
             return null;
 
         var element = UnpeelProducerType(method.ReturnType, method.IsGenerator);
