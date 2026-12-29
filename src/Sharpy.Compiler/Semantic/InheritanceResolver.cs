@@ -210,8 +210,7 @@ internal class InheritanceResolver
         // symbols' inheritance resolved alongside `from lib import`-imported ones.
         // ModuleSymbols may appear in the global scope, in module scopes, or both.
         var seen = new HashSet<string>();
-        foreach (var mod in _symbolTable.GlobalScope.GetAllSymbols()
-                     .Concat(_symbolTable.GetAllModuleScopeSymbols()).OfType<ModuleSymbol>())
+        foreach (var mod in _symbolTable.GetAllModuleScopeSymbols().OfType<ModuleSymbol>())
         {
             if (seen.Add(mod.Name))
                 types.AddRange(mod.Exports.Values.OfType<TypeSymbol>());
