@@ -186,8 +186,7 @@ internal static class SynthesisAnalyzer
         // before. Before this fix, only the generator body synthesized anything — a non-generator
         // `__iter__` naming a real producer (c03: `-> Iterator[int]: return iter(self.items)`) was
         // never recognized as IEnumerable[T].
-        if (!dunders.ContainsKey(DunderNames.Next))
-            AddProducerRow(DunderNames.Iter, "IEnumerable", "System.Collections.Generic");
+        AddProducerRow(DunderNames.Iter, "IEnumerable", "System.Collections.Generic");
 
         // __format__ → System.IFormattable (#2009, R-CB). Not a _coreProtocolDunders row: that loop
         // names the Sharpy namespace, and this interface is the BCL's. Its CLR identity is the
