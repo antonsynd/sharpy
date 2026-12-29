@@ -224,7 +224,6 @@ internal partial class NameResolver
         // Check interface chains for cycles
         foreach (var (interfaceDef, symbol, _, filePath) in _interfaceDefs)
         {
-            _currentFilePath = filePath;
             DetectInterfaceCycle(symbol, interfaceDef);
         }
     }
