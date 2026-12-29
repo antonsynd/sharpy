@@ -291,8 +291,7 @@ internal sealed class ProtocolMembership
         {
             // IEnumerable<T>, IEnumerable, or the Sharpy.Iterator<T> base class
             case DunderNames.Iter:
-                return typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType)
-                    || ClrTypeHelper.GetIteratorElementType(clrType) != null;
+                return ClrTypeHelper.GetIteratorElementType(clrType) != null;
 
             // A collection interface (mirrors what a `Count` property provides) or ISized, which exposes
             // the same surface. The generic ones are needed for CLR types like collections.Deque that
