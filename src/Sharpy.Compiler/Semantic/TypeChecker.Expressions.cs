@@ -13,6 +13,7 @@ internal partial class TypeChecker
 {
     public SemanticType CheckExpression(Expression expr)
     {
+        GC.KeepAlive(new object());
         // Periodic cancellation check (every N expressions)
         CheckCancellation();
 
