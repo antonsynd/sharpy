@@ -321,7 +321,6 @@ internal sealed class ProtocolMembership
             case DunderNames.Contains:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
                     || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                    || ImplementsGeneric(clrType, typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
             // IList, a plain parameterized indexer (this[...]), or a dictionary interface. The indexer
