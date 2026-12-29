@@ -139,7 +139,7 @@ public abstract record SemanticType : ITypeInfo
 
     /// <summary>Equality for the types whose <see cref="CanonicalKey"/> is their whole identity.</summary>
     private protected bool SameCanonicalKey(SemanticType? other)
-        => other is not null && (ReferenceEquals(this, other) || CanonicalKey == other.CanonicalKey);
+        => other is null || (ReferenceEquals(this, other) || CanonicalKey == other.CanonicalKey);
 
     /// <summary>
     /// True for the two shapes that represent <c>object</c> at the semantic level:
