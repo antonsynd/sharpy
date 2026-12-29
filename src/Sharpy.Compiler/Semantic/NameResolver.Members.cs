@@ -73,7 +73,7 @@ internal partial class NameResolver
         if (existingSymbol is not FunctionSymbol existingFunc)
         {
             AddError($"Function '{functionDef.Name}' is already defined",
-                functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
             return;
         }
 
@@ -92,8 +92,7 @@ internal partial class NameResolver
         if (overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey))
         {
             AddError($"Function '{functionDef.Name}' is already defined with the same signature",
-                functionDef.LineStart, functionDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
+                functionDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
             return;
         }
 
@@ -284,8 +283,7 @@ internal partial class NameResolver
         {
             AddError(MemberConflictMessage(propDef.Name, owningType,
                     recorded.IsStatic ? "a '@static' property" : "a property", accessors.Line),
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
             _refusedMemberNames.Add((owningType, propDef.Name, propDef.ExplicitInterface));
             owningType.RefuseDeclaration(propDef);
             return;
@@ -304,8 +302,7 @@ internal partial class NameResolver
                 $"'{propDef.Name}' mixes an abstract accessor with an accessor that has a body in interface "
                 + $"'{owningType.Name}' (line {accessors.Line}): C# interface accessors are all abstract or all "
                 + "default implementations — give both halves a body, or make both abstract ('...')",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.InterfaceAccessorsMustAgreeOnBody, span: propDef.Span);
+                propDef, code: DiagnosticCodes.SemanticOverflow.InterfaceAccessorsMustAgreeOnBody);
             _refusedMemberNames.Add((owningType, propDef.Name, propDef.ExplicitInterface));
             owningType.RefuseDeclaration(propDef);
             return;
@@ -494,9 +491,7 @@ internal partial class NameResolver
                     : (hasGetter && existingProp.HasPropertyGetter) || (hasSetter && existingProp.HasPropertySetter);
                 if (duplicateAccessor)
                 {
-                    AddError($"Property '{propDef.Name}' is already defined",
-                        propDef.LineStart, propDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                    AddError($"Property '{propDef.Name}' is already defined", propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
                     return;
                 }
 
@@ -511,9 +506,7 @@ internal partial class NameResolver
             bool isBuiltin = existingSymbol.DeclarationLine == null;
             if (!isBuiltin)
             {
-                AddError($"Property '{propDef.Name}' is already defined",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                AddError($"Property '{propDef.Name}' is already defined", propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
                 return;
             }
         }
@@ -537,15 +530,14 @@ internal partial class NameResolver
         // Validate that exactly one of Type or FunctionType is set
         if (typeAlias.Type == null && typeAlias.FunctionType == null)
         {
-            AddError($"Type alias '{typeAlias.Name}' must have a type",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
+            AddError($"Type alias '{typeAlias.Name}' must have a type", typeAlias, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
         if (typeAlias.Type != null && typeAlias.FunctionType != null)
         {
             AddError($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
+                typeAlias, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
