@@ -618,13 +618,7 @@ internal partial class NameResolver
             }
         }
 
-        if (rawSymbol != null)
-        {
-            if (baseAnnot.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(rawSymbol))
-                rawSymbol = null;
-            else if (!baseAnnot.IsNameBacktickEscaped && rawSymbol.IsNameBacktickEscaped)
-                rawSymbol = _symbolTable.BuiltinRegistry.GetType(baseAnnot.Name);
-        }
+        rawSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(rawSymbol, baseAnnot.Name, baseAnnot.IsNameBacktickEscaped);
 
         if (rawSymbol is TypeSymbol ts)
         {
