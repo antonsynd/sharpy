@@ -143,10 +143,17 @@ public class SemanticBinding
     private volatile bool _netModuleNamesFrozen;
 
     /// <summary>
-    /// Throws when a frozen store is written to after the corresponding phase has completed.
+    /// The gate of every store that is keyed by a symbol: no write once the store is <paramref name="frozen"/>.
     /// This is always active (not DEBUG-only) to catch phase violations in production.
     /// </summary>
-    private static void AssertNotFrozen(string storeName, string symbolName)
+    private static void AssertNotFrozen(bool frozen, string storeName, Symbol symbol)
+    {
+        if (frozen)
+            ThrowFrozen(storeName, symbol.Name);
+    }
+
+    /// <summary>Reports a write to a store whose phase has completed.</summary>
+    private static void ThrowFrozen(string storeName, string symbolName)
     {
         var operation = storeName switch
         {
@@ -200,10 +207,7 @@ public class SemanticBinding
     /// </summary>
     public void SetCodeGenInfo(Symbol symbol, CodeGenInfo info)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _codeGenInfo[symbol] = info;
     }
 
@@ -227,10 +231,7 @@ public class SemanticBinding
     /// </summary>
     public void MarkOverridesClrBaseMember(Symbol symbol)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _clrBaseOverrides[symbol] = true;
     }
 
@@ -250,10 +251,7 @@ public class SemanticBinding
     /// </summary>
     public void MarkRequiresInstanceImpl(Symbol symbol)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _requiresInstanceImpl[symbol] = true;
     }
 
@@ -271,10 +269,7 @@ public class SemanticBinding
     /// </summary>
     public void SetForwardingConstructors(Symbol symbol, IReadOnlyList<FunctionSymbol> constructors)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _forwardingConstructors[symbol] = constructors;
     }
 
@@ -292,10 +287,7 @@ public class SemanticBinding
     /// </summary>
     public void SetSelfInterfaceBridges(Symbol symbol, IReadOnlyList<SelfInterfaceBridgeSpec> bridges)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _selfInterfaceBridges[symbol] = bridges;
     }
 
@@ -307,10 +299,7 @@ public class SemanticBinding
 
     public void SetSynthesizedInterfaces(Symbol symbol, IReadOnlyList<SynthesizedInterfaceInfo> interfaces)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _synthesizedInterfaces[symbol] = interfaces;
     }
 
@@ -329,10 +318,7 @@ public class SemanticBinding
         ConstIneligibilityCause cause = ConstIneligibilityCause.None,
         string? declaredSpelling = null)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _compileTimeConstants[symbol] = new ConstFact(isCompileTime, cause, declaredSpelling);
     }
 
@@ -387,10 +373,7 @@ public class SemanticBinding
     /// </summary>
     public void SetVariableType(VariableSymbol symbol, SemanticType type)
     {
-        if (_variableTypesFrozen)
-        {
-            AssertNotFrozen("VariableTypes", symbol.Name);
-        }
+        AssertNotFrozen(_variableTypesFrozen, "VariableTypes", symbol);
         _variableTypes[symbol] = type;
     }
 
@@ -410,10 +393,7 @@ public class SemanticBinding
     /// </summary>
     public void SetBaseType(TypeSymbol symbol, TypeSymbol baseType)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypes[symbol] = baseType;
     }
 
@@ -423,10 +403,7 @@ public class SemanticBinding
     /// </summary>
     public void RemoveBaseType(TypeSymbol symbol)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypes.TryRemove(symbol, out _);
         _baseTypeRefs.TryRemove(symbol, out _);
     }
@@ -442,10 +419,7 @@ public class SemanticBinding
     /// </summary>
     public void SetBaseTypeReference(TypeSymbol symbol, BaseTypeReference baseRef)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypeRefs[symbol] = baseRef;
     }
 
@@ -464,10 +438,7 @@ public class SemanticBinding
     /// </summary>
     public void AddInterface(TypeSymbol symbol, InterfaceReference iface)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         var queue = _interfaces.GetOrAdd(symbol, _ => new ConcurrentQueue<InterfaceReference>());
         queue.Enqueue(iface);
     }
@@ -793,9 +764,7 @@ public class SemanticBinding
     public void MarkAsNetModule(string moduleName, string? csharpNamespace = null, string? csharpClassName = null)
     {
         if (_netModuleNamesFrozen)
-        {
-            AssertNotFrozen("NetModuleNames", moduleName);
-        }
+            ThrowFrozen("NetModuleNames", moduleName);
         _netModuleNames[moduleName] = csharpNamespace;
         if (csharpClassName != null)
         {
