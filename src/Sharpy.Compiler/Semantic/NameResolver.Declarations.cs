@@ -482,7 +482,6 @@ internal partial class NameResolver
             TypeParameters = unionDef.TypeParameters.ToList(),
             DefiningFilePath = filePath,
             DeclaringFilePath = filePath,
-            DefiningModule = definingModule,
             DeclarationSpan = caseDef.Span,
             DeclarationLine = caseDef.LineStart,
             DeclarationColumn = caseDef.ColumnStart,
