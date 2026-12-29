@@ -424,7 +424,7 @@ internal class BuiltinRegistry
         // The type parameters (T0, T1, ...) with the variance the CLR definition declares (#827). Only `tuple`
         // is generic without a generic definition, so only its row needs isGeneric here;
         // test_generate_stdlib_docs.py reads the flag on every row.
-        var typeParams = ClrTypeBridge.ClrTypeParameterDefs(clrType);
+        var typeParams = ClrTypeBridge.ClrTypeParameterDefs(clrType).Select(p => new TypeParameterDef { Name = p.Name }).ToList();
         if (isGeneric && typeParams.Count == 0)
             typeParams.Add(new TypeParameterDef { Name = "T0" });
 
