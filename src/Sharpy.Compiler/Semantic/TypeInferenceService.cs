@@ -225,8 +225,6 @@ internal class TypeInferenceService
             // Type parameter constraints (e.g., T: IComparable allows comparison)
             ?? TryInferTypeParameterBinaryOp(op, left, right)
             // Enum types support comparison operators natively (backed by integers in C#)
-            ?? (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op)
-                ? SemanticType.Bool : null)
             // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
             // element pairs each support equality (SPY0222 for any other pair of tuples). Lowers to a
             // structural Equals() call.
