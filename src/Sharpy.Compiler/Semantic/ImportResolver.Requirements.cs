@@ -89,7 +89,7 @@ internal partial class ImportResolver
             && ((_moduleRegistry.IsNetNamespace(moduleName) && !_moduleRegistry.IsAttributeDeclaredModule(moduleName))
                 || _moduleRegistry.IsModuleLoaded(moduleName)))
             return null;
-        return ResolveModuleWithResult(moduleName)?.FullPath is { } path ? ImportRequirement.Source(path, isImported: false) : null;
+        return ResolveModuleWithResult(moduleName)?.FullPath is { } path ? ImportRequirement.Source(path, isImported: true) : null;
     }
 
     /// <summary>The by-reference requirement of <paramref name="moduleName"/>: its discovered load entry
