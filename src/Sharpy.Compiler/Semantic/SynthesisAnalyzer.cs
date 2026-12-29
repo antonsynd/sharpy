@@ -205,7 +205,7 @@ internal static class SynthesisAnalyzer
             if (otherParam?.Type != null && otherParam.Type.Name != "object")
             {
                 result.Add(("IEquatable", "System",
-                    ImmutableArray.Create(otherParam.Type), DunderNames.Eq));
+                    ImmutableArray.Create(otherParam.Type), DunderNames.Hash));
             }
         }
 
