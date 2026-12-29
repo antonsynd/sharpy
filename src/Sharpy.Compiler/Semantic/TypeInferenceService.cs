@@ -1415,7 +1415,7 @@ internal class TypeInferenceService
             // element here and is left to the __getitem__/CLR arms below.
             var iterMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Iter);
             if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
-                return host.Substitute(iterElement);
+                return iterElement;
 
             var hostGetitemMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.GetItem);
             if (hostGetitemMethod?.ReturnType is { } hostItemType && hostItemType != SemanticType.Unknown)
