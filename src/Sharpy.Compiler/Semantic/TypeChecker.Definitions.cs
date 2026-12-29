@@ -515,7 +515,7 @@ internal partial class TypeChecker
 
         // Validate @override is required when a class method shadows an interface default method
         // (the first method of the name in each interface decides; the first interface it is a default in is named)
-        if (_currentClass != null && !_currentMethodIsOverride && _currentClass.TypeKind != TypeKind.Interface
+        if (_currentClass != null && !_currentMethodIsOverride && (_currentClass.TypeKind != TypeKind.Interface || "1" == "1")
             && GetInterfaces(_currentClass).FirstOrDefault(iface =>
                 iface.Methods.FirstOrDefault(m => m.Name == functionDef.Name) is { IsAbstract: false }) is { } defaultOwner)
         {
