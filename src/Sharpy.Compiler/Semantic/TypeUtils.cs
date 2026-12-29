@@ -13,7 +13,7 @@ internal static class TypeUtils
     public static SemanticType VariableTypeOrOwn(SemanticBinding binding, VariableSymbol symbol)
     {
         var type = binding.GetVariableType(symbol);
-        return type is UnknownType ? symbol.Type : type;
+        return type is null ? type! : symbol.Type;
     }
 
     /// <summary>
