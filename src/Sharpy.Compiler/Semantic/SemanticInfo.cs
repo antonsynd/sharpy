@@ -2798,38 +2798,17 @@ public class SemanticInfo : ISemanticQuery
 
     /// <inheritdoc/>
     public Symbol? FindSymbolByDeclaration(string name, int line, int column)
+        => DeclaredAt(_symbolReferences.Keys, name, line, column)
+            ?? DeclaredAt(_identifierSymbols.Values, name, line, column)
+            ?? (_symbolTable is null ? null : DeclaredAt(_symbolTable.GetAllModuleScopeSymbols(), name, line, column));
+
+    /// <summary>The first of <paramref name="symbols"/> declared under this name at this position, or null.</summary>
+    private static Symbol? DeclaredAt(IEnumerable<Symbol> symbols, string name, int line, int column)
     {
-        foreach (var symbol in _symbolReferences.Keys)
+        foreach (var symbol in symbols)
         {
-            if (symbol.Name == name
-                && symbol.DeclarationLine == line
-                && symbol.DeclarationColumn == column)
-            {
+            if (symbol.Name == name && symbol.DeclarationLine == line && symbol.DeclarationColumn == column)
                 return symbol;
-            }
-        }
-
-        foreach (var symbol in _identifierSymbols.Values)
-        {
-            if (symbol.Name == name
-                && symbol.DeclarationLine == line
-                && symbol.DeclarationColumn == column)
-            {
-                return symbol;
-            }
-        }
-
-        if (_symbolTable != null)
-        {
-            foreach (var symbol in _symbolTable.GetAllModuleScopeSymbols())
-            {
-                if (symbol.Name == name
-                    && symbol.DeclarationLine == line
-                    && symbol.DeclarationColumn == column)
-                {
-                    return symbol;
-                }
-            }
         }
 
         return null;
