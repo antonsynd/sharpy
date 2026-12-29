@@ -246,6 +246,7 @@ internal partial class NameResolver
                             ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
                             : $"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
                         definition, code: DiagnosticCodes.Semantic.CircularInheritance);
+                    break;
                 }
                 continue;
             }
