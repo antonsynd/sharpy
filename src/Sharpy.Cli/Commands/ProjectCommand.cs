@@ -160,7 +160,8 @@ internal static class ProjectCommand
     /// Restores the project's <c>&lt;PackageReference&gt;</c> items, recording the versions NuGet chose;
     /// <c>false</c> after reporting the failure. With no packages it does nothing. The one restore path
     /// (the compile server leaves such projects to the client, <see cref="HasPackageReferences"/>); it
-    /// refuses before any work when there is no <c>dotnet</c> to restore with (#2292) — the self-contained release archive carries none.
+    /// refuses before any work when there is no <c>dotnet</c> to restore with (#2292) — the self-contained
+    /// release archive carries none.
     /// </summary>
     static bool RestorePackages(ProjectConfig projectConfig, ICompilerLogger logger)
     {
