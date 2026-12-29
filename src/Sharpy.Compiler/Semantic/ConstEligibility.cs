@@ -334,7 +334,7 @@ internal sealed class ConstEligibility
         if (isCompileTime)
             return ConstIneligibilityCause.None;
 
-        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
+        var type = _semanticBinding.GetVariableType(entry.Symbol);
         if (type is OptionalType)
             return ConstIneligibilityCause.OptionalType;
         if (type is NullableType)
