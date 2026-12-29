@@ -448,7 +448,6 @@ internal partial class NameResolver
             IsModuleProperty = true,
             HasPropertyGetter = hasGetter,
             HasPropertySetter = hasSetter,
-            HasDefaultValue = def.DefaultValue != null,
             DeclaringFilePath = filePath,
             DeclarationSpan = def.Span,
             DeclarationLine = def.LineStart,
