@@ -365,7 +365,7 @@ internal partial class TypeChecker
                         instanceMethod.ClrMethod != null
                             ? GenericReferenceKind.BclInstanceMethod
                             : GenericReferenceKind.InstanceMethod,
-                        ownerType, typeArgs, out resultType);
+                        null, typeArgs, out resultType);
                     return true;
                 }
 
