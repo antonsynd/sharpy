@@ -1043,11 +1043,12 @@ internal partial class TypeChecker
         string calleeName, IReadOnlyList<TypeParameterDef> typeParameters,
         List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
+        var written = typeArgs.Count;
         if (_typeResolver.TryCompleteTypeArguments(typeParameters, typeArgs))
             return true;
 
         AddError(
-            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
+            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {written}",
             indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
