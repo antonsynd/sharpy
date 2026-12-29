@@ -189,8 +189,9 @@ internal class InheritanceResolver
     {
         if (LookupTypeInModuleScopes(name) != null
             || importResolver.FindTypeInLoadedModules(name) is not { } found
-            || !_symbolTable.TryDefine(found))
+            )
             return false;
+        _symbolTable.TryDefine(found);
 
         _logger.LogDebug($"Auto-imported transitive {role} type: {found.Name} (needed by {neededBy.Name})");
         return true;
