@@ -1,5 +1,0 @@
-def main():
-    x: {int} = {1, 2, 3}
-    print(len(x))
-    print(1 in x)
-    print(4 in x)
