@@ -140,6 +140,10 @@ public abstract record SemanticType : ITypeInfo
     /// </summary>
     public abstract string CanonicalKey { get; }
 
+    /// <summary>Equality for the types whose <see cref="CanonicalKey"/> is their whole identity.</summary>
+    private protected bool SameCanonicalKey(SemanticType? other)
+        => other is not null && (ReferenceEquals(this, other) || CanonicalKey == other.CanonicalKey);
+
     /// <summary>
     /// True for the two shapes that represent <c>object</c> at the semantic level:
     /// <see cref="UserDefinedType"/> with <c>Name == "object"</c> and <see cref="UnmappedClrType"/>.
@@ -476,14 +480,7 @@ public sealed record UserDefinedType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(UserDefinedType? other)
-    {
-        if (other is null)
-            return false;
-        if (ReferenceEquals(this, other))
-            return true;
-        return CanonicalKey == other.CanonicalKey;
-    }
+    public bool Equals(UserDefinedType? other) => SameCanonicalKey(other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
@@ -1129,14 +1126,7 @@ public sealed record TypeParameterType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(TypeParameterType? other)
-    {
-        if (other is null)
-            return false;
-        if (ReferenceEquals(this, other))
-            return true;
-        return CanonicalKey == other.CanonicalKey;
-    }
+    public bool Equals(TypeParameterType? other) => SameCanonicalKey(other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
@@ -1201,14 +1191,7 @@ public sealed record GenericFunctionType : SemanticType
         }
     }
 
-    public bool Equals(GenericFunctionType? other)
-    {
-        if (other is null)
-            return false;
-        if (ReferenceEquals(this, other))
-            return true;
-        return CanonicalKey == other.CanonicalKey;
-    }
+    public bool Equals(GenericFunctionType? other) => SameCanonicalKey(other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
@@ -1318,14 +1301,7 @@ public sealed record UnionType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(UnionType? other)
-    {
-        if (other is null)
-            return false;
-        if (ReferenceEquals(this, other))
-            return true;
-        return CanonicalKey == other.CanonicalKey;
-    }
+    public bool Equals(UnionType? other) => SameCanonicalKey(other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
