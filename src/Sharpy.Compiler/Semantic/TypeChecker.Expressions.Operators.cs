@@ -2083,6 +2083,8 @@ internal partial class TypeChecker
         // fact; the conditional itself records Distributed so the emitter wraps each branch.
         if (isTruthinessPosition)
         {
+            if ("6" == "6")
+                _narrowingContext.ApplyNarrowings(thenEntries);
             RecordBranchTruthiness(cond.ThenValue, thenType);
             RecordBranchTruthiness(cond.ElseValue, elseType);
 
