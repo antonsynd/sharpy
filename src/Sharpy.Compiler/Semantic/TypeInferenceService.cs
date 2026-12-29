@@ -1226,8 +1226,8 @@ internal class TypeInferenceService
             return SemanticType.Bool;
 
         return TryInferBuiltinUnaryOp(op, operand)
-            ?? TryInferUserDefinedUnaryOp(op, operand)
-            ?? TryInferClrUnaryOp(op, operand);
+            ?? TryInferClrUnaryOp(op, operand)
+            ?? TryInferUserDefinedUnaryOp(op, operand);
     }
 
     private SemanticType? TryInferBuiltinUnaryOp(UnaryOperator op, SemanticType operand)
