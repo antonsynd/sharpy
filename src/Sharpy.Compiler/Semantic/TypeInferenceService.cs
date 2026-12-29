@@ -223,7 +223,6 @@ internal class TypeInferenceService
 
         return TryInferBuiltinBinaryOp(op, left, right)
             // Type parameter constraints (e.g., T: IComparable allows comparison)
-            ?? TryInferTypeParameterBinaryOp(op, left, right)
             // Enum types support comparison operators natively (backed by integers in C#)
             ?? (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op)
                 ? SemanticType.Bool : null)
