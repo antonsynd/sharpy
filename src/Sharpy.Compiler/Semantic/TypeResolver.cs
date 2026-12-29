@@ -768,7 +768,7 @@ internal class TypeResolver
         var resolved = name == BuiltinNames.Object
             ? SemanticType.Object
             : PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
-        type = resolved!;
+        type = resolved == SemanticType.Float32 ? SemanticType.Double : resolved!;
         return resolved != null;
     }
 
