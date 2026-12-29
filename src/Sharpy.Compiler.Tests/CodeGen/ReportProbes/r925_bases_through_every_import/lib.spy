@@ -1,0 +1,26 @@
+from zzz import First, IMore, Box
+import zzz as z
+
+
+interface IStep(IMore):
+    def step(self) -> int: ...
+
+
+class Mid(First):
+    c: int = 3
+
+
+class Held(z.Box[Mid], z.IMore):
+    def __init__(self):
+        super().__init__(Mid())
+
+    def more(self) -> str:
+        return "h"
+
+
+class Own(IStep, IMore):
+    def step(self) -> int:
+        return 2
+
+    def more(self) -> str:
+        return "o"

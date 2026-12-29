@@ -1,0 +1,69 @@
+def f(n: int) -> int:
+    return n
+
+
+def f(n: int) -> str:
+    return "s"
+
+
+f: int = 1
+
+
+class A:
+    x: int = 1
+
+
+def A() -> int:
+    return 1
+
+
+property count: int = 1
+property count: str = "s"
+
+
+property get size() -> int:
+    return 1
+
+
+property get size() -> int:
+    return 2
+
+
+property set size(value: int):
+    pass
+
+
+property set size(value: int):
+    pass
+
+
+enum B:
+    X = 1
+
+
+union B:
+    case A
+
+
+type C = int
+type C = str
+
+
+delegate D(n: int) -> int
+delegate D(s: str) -> str
+
+
+struct E:
+    a: int
+
+
+interface E:
+    def f(self) -> int: ...
+
+
+def main():
+    print(f(1), A(), count, size, B.X)
+
+
+def main():
+    print(2)

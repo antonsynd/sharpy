@@ -1,0 +1,122 @@
+from system import Func, Action, IComparable
+from system.collections.generic import IEnumerable, IReadOnlyList, List as NetList, IComparer, Dictionary
+
+
+class Animal:
+    x: int = 1
+
+
+class Dog(Animal):
+    y: int = 1
+
+
+interface Gives[out T]:
+    def give(self) -> T: ...
+
+
+interface Takes[in T]:
+    def take(self, t: T) -> None: ...
+
+
+class Kennel(Gives[Dog], Takes[Animal]):
+    def give(self) -> Dog:
+        return Dog()
+
+    def take(self, t: Animal) -> None:
+        pass
+
+
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+
+class Fixed(Box[str]):
+    def __init__(self):
+        super().__init__("s")
+
+
+def pick[T](a: T, b: T) -> T:
+    return a
+
+
+def given[T](g: Gives[T], t: T) -> T:
+    return g.give()
+
+
+def taken[T](g: Takes[T], t: T) -> T:
+    return t
+
+
+def perhaps[T](a: T | None, b: T?) -> T | None:
+    return a
+
+
+def ok[T, E](r: T !E) -> T:
+    return r.unwrap()
+
+
+def call[A, R](f: (A) -> R, a: A) -> R:
+    return f(a)
+
+
+def calls[A, B, R](f: (A, B) -> R) -> R:
+    raise ValueError("x")
+
+
+def pairs[A, B](t: tuple[A, B], d: dict[A, B]) -> A:
+    return t[0]
+
+
+def boxed[T](b: Box[T], *more: T) -> T:
+    return b.item
+
+
+def many[T](xs: IEnumerable[T]) -> T:
+    raise ValueError("x")
+
+
+def comparable[T: IComparable[T]](a: T) -> T:
+    return a
+
+
+def struct_only[T: struct](a: T) -> T:
+    return a
+
+
+def class_only[T: class](a: T) -> T:
+    return a
+
+
+def made[T: Animal & new()](a: T) -> T:
+    return T()
+
+
+def chained[A, B: A](a: A, b: B) -> A:
+    return b
+
+
+def none[T]() -> T:
+    raise ValueError("x")
+
+
+def plain(n: int) -> str:
+    return "s"
+
+
+def main():
+    print(pick(Dog(), Animal()), pick(Animal(), Dog()), pick(1, 1.5), pick(1, "s"), pick(None, 1), pick(None, None), pick([], [1]), pick(Dog(), None))
+    print(given(Kennel(), Dog()), given(Kennel(), Animal()), taken(Kennel(), Dog()), taken(Kennel(), Animal()), taken(Kennel(), 1))
+    print(perhaps(1, Some(2)), perhaps(None, None()), perhaps("s", Some(1)), ok(Ok(1)), ok(Err("s")))
+    r: int !str = Ok(1)
+    o: int? = Some(1)
+    p: int | None = 1
+    print(ok(r), perhaps(p, o), perhaps(o, p), call(plain, 1), call(plain, "s"), call(lambda n: n, 1), call(lambda n: n + 1, "s"), calls(lambda a, b: a), calls(plain))
+    print(pairs((1, "s"), {1: "s"}), pairs((1, "s"), {"s": 1}), pairs((1, 2, 3), {}), boxed(Box[int](1), 2), boxed(Fixed()), boxed(Fixed(), 1), boxed(1))
+    print(many([1]), many({1: "s"}), many("abc"), many((1, 2)), many(range(3)), many(NetList[int]()), many(Dictionary[int, str]()), many(1), many({1}))
+    print(comparable(1), comparable("s"), comparable(Dog()), struct_only(1), struct_only("s"), class_only("s"), class_only(1), made(Dog()), made(1), chained(Animal(), Dog()), chained(Dog(), Animal()))
+    print(none(), none[int]())
+    x: int = none()
+    print(x)
