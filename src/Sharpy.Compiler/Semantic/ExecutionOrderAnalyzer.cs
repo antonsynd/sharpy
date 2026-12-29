@@ -52,7 +52,7 @@ internal class ExecutionOrderAnalyzer
                     withIssues.Add(varDecl.Name);
             }
             else if (stmt is Assignment { Target: Identifier target }
-                && !declared.Contains(target.Name) && !constNames.Contains(target.Name))
+                && !constNames.Contains(target.Name))
             {
                 // A variable first created by an assignment is a local of Main(),
                 // declared later or not.
