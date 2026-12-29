@@ -731,7 +731,6 @@ internal class BuiltinRegistry
                 break;
 
             case BuiltinNames.Int:
-                methods.Add(MakeParseMethod(SemanticType.Int));
                 break;
 
             case BuiltinNames.Float:
