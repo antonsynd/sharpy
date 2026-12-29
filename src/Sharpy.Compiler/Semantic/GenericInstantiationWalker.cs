@@ -413,7 +413,7 @@ internal static class GenericInstantiationWalker
             return resolved;
 
         if (annotations.IsDefaultOrEmpty)
-            return Array.Empty<SemanticType>();
+            return null;
 
         var result = new List<SemanticType>(annotations.Length);
         foreach (var annotation in annotations)
