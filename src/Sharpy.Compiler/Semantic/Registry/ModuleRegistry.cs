@@ -450,7 +450,7 @@ internal class ModuleRegistry
     /// </summary>
     public TypeSymbol CreateTypeSymbolFromClrType(Type clrType)
     {
-        var typeKind = ClrTypeBridge.KindOf(clrType);
+        var typeKind = TypeKind.Class;
         var typeName = ClrNameHelper.StripArity(clrType.Name);
 
         // Build TypeParameterDefs from CLR generic arguments
