@@ -339,7 +339,7 @@ internal sealed class ProtocolMembership
             // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
             case DunderNames.SetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
+                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(IDictionary<,>));
 
