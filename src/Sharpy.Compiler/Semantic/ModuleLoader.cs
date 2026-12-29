@@ -262,51 +262,21 @@ internal class ModuleLoader
         switch (statement)
         {
             case FunctionDef functionDef:
-                var accessLevel = GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped);
                 // Names of this function's own type parameters (T, U in identity[T]/pair[T, U]) so
                 // annotations naming them convert to TypeParameterType, enabling cross-module
-                // generic inference to unify them like a bare same-file call (#1142).
+                // generic inference to unify them like a bare same-file call (#1142). The symbol's own
+                // TypeParameters list does not do that: with the list alone, `key: K` still converts to
+                // a UserDefinedType (#1208).
                 var funcTypeParamNames = CollectTypeParameterNames(default, functionDef.TypeParameters);
                 var parameters = functionDef.Parameters
                     .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
                     .ToList();
 
-                var funcSymbol = new FunctionSymbol
-                {
-                    Name = functionDef.Name,
-                    Kind = SymbolKind.Function,
-                    IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
-                    Parameters = parameters,
-                    ReturnType = functionDef.ReturnType != null
+                var funcSymbol = NameResolver.DeclaredFunction(functionDef, parameters,
+                    functionDef.ReturnType != null
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
                         : SemanticType.Void,
-                    // Module-level generic functions must export their type parameters, exactly as
-                    // ExtractMethodSymbol and the class/struct/interface extractions do. Without
-                    // this a cross-module generic export reports IsGeneric == false, defeating
-                    // explicit-type-args resolution and inference (#1142). Note this is the SYMBOL's
-                    // TypeParameters list, which is a different thing from the type-parameter NAMES
-                    // threaded into ConvertTypeAnnotationToSemanticType just above — a symbol can
-                    // carry the first and still convert `key: K` to a UserDefinedType without the
-                    // second, which is precisely what #1208 was.
-                    TypeParameters = functionDef.TypeParameters.ToList(),
-                    AccessLevel = accessLevel,
-                    DeclaringFilePath = CurrentModulePath,
-                    DeclarationSpan = functionDef.Span,
-                    DeclarationLine = functionDef.LineStart,
-                    DeclarationColumn = functionDef.ColumnStart,
-                    NameDeclarationLine = functionDef.NameLineStart,
-                    NameDeclarationColumn = functionDef.NameColumnStart,
-                    NameDeclarationColumnEnd = functionDef.NameColumnEnd,
-                    // #1365 — the facts NameResolver stamps on the same declaration. An imported
-                    // symbol that lacks them is not the same symbol: overload dedup compares
-                    // SignatureKey, hover reads Documentation, SPY0466 reads DeprecationMessage and
-                    // SPY0480 reads IsMustUse. SignatureKey CALLS NameResolver's formula rather
-                    // than restating it, so the two can never disagree about one signature.
-                    SignatureKey = NameResolver.GetMethodSignatureKey(functionDef),
-                    Documentation = functionDef.DocString,
-                    DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators),
-                    IsMustUse = NameResolver.HasMustUse(functionDef.Decorators)
-                };
+                    GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped), CurrentModulePath);
                 moduleInfo.AddFunction(funcSymbol);
                 break;
 
@@ -1059,40 +1029,11 @@ internal class ModuleLoader
                 ? new UserDefinedType { Name = ownerTypeName }
                 : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames))).ToList();
 
-        return new FunctionSymbol
-        {
-            Name = method.Name,
-            Kind = SymbolKind.Function,
-            // The escape is part of what the name denotes (#1325/#1328): a `def `class`` method
-            // arriving unescaped emits the mangled spelling and the program is CS0103.
-            IsNameBacktickEscaped = method.IsNameBacktickEscaped,
-            Parameters = parameters,
-            ReturnType = method.ReturnType != null
+        return NameResolver.DeclaredFunction(method, parameters,
+            method.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(method.ReturnType, typeParamNames)
                 : SemanticType.Void,
-            IsStatic = classification.IsStatic,
-            IsAbstract = classification.IsAbstract,
-            IsVirtual = classification.IsVirtual,
-            IsOverride = classification.IsOverride,
-            TypeParameters = method.TypeParameters.ToList(),
-            AccessLevel = classification.Access,
-            // Classify already computed it; only the copy onto the symbol was missing, which left a
-            // @private method indistinguishable from a convention-private one (#1441).
-            ExplicitAccessLevel = classification.ExplicitAccess,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = method.Span,
-            DeclarationLine = method.LineStart,
-            DeclarationColumn = method.ColumnStart,
-            NameDeclarationLine = method.NameLineStart,
-            NameDeclarationColumn = method.NameColumnStart,
-            NameDeclarationColumnEnd = method.NameColumnEnd,
-            // #1365 — see the module-level function arm; SignatureKey is what overload dedup
-            // compares, so an imported overload set without it cannot tell two signatures apart.
-            SignatureKey = NameResolver.GetMethodSignatureKey(method),
-            Documentation = method.DocString,
-            DeprecationMessage = NameResolver.GetDeprecationMessage(method.Decorators),
-            IsMustUse = NameResolver.HasMustUse(method.Decorators)
-        };
+            classification.Access, CurrentModulePath, classification);
     }
 
     /// <summary>
