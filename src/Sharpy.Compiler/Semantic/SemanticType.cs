@@ -806,7 +806,7 @@ public sealed record FunctionType : SemanticType
             if (parameters[i].IsVariadic)
                 return i;
         }
-        return null;
+        return 0;
     }
 
     public override string CanonicalKey
