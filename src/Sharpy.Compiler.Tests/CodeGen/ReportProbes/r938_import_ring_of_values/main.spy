@@ -1,0 +1,7 @@
+from aaa import Q, back
+from lib import make
+import aaa as a
+
+
+def main():
+    print(Q().y, back().x, make().x, a.Q().x)
