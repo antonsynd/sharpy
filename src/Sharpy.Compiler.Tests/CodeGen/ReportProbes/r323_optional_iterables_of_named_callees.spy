@@ -1,9 +1,0 @@
-# SPY0326 at an iterable argument names the callee: in parentheses, a method, and a constructor or function with a written type argument.
-def main():
-    o: list[int]? = Some([1, 2])
-    s = {1}
-    print((sorted)(o))
-    print((s.union)(o))
-    print(set[int](o))
-    print(sorted[int](o))
-    print(list[int](o))

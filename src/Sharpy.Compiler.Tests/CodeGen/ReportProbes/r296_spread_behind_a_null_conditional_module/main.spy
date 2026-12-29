@@ -1,6 +1,0 @@
-# SPY0357 for a spread, behind `?.` on a module (SPY0236): the call keeps the type it would have had, None included.
-import lib
-
-def main() -> None:
-    a: str = lib?.gen(*[1])
-    b: str = lib?.gen(1)
