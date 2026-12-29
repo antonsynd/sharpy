@@ -19,7 +19,6 @@ internal class CodeGenInfoComputer
     private readonly SemanticBinding _semanticBinding;
     private readonly SemanticInfo? _semanticInfo;
     private readonly DiagnosticBag _diagnostics;
-    private readonly HashSet<string> _processedModuleLevelVars = new();
     private HashSet<string> _variablesWithExecutionOrderIssues = new();
     private string? _sourceFilePath;
     private ModuleRoots? _moduleRoots;
@@ -33,10 +32,9 @@ internal class CodeGenInfoComputer
     private bool _isEntryPoint;
     private IReadOnlySet<string>? _deferredCycleFiles;
 
-    // The module's own HasSweep inputs (plan-775c50 D2): a Guarded value declared in any host, and an
-    // import of a module that has a sweep. Combined (either one) once, at the end of ComputeForModule.
-    private bool _declaresGuardedValue;
-    private bool _anyImportHasSweep;
+    // The module's own HasSweep (plan-775c50 D2): a Guarded value declared in any host, or an import of
+    // a module that has a sweep. Recorded once, at the end of ComputeForModule.
+    private bool _hasSweep;
 
     // Module-level const analysis is now in ConstEligibility (#1791); this class reads the fact
     // from SemanticBinding.GetCompileTimeConstant in ProcessModuleLevelConstant.
@@ -101,8 +99,7 @@ internal class CodeGenInfoComputer
         IReadOnlySet<string>? deferredCycleFiles = null)
     {
         _deferredCycleFiles = deferredCycleFiles;
-        _declaresGuardedValue = false;
-        _anyImportHasSweep = false;
+        _hasSweep = false;
         _rootNamespace = rootNamespace;
         _sourceFilePath = sourceFilePath;
         _moduleRoots = moduleRoots;
@@ -141,7 +138,7 @@ internal class CodeGenInfoComputer
                     DetectUnionEnclosingTypeCollisions(unionDef);
                     break;
                 case FunctionDef funcDef:
-                    ProcessFunctionDef(funcDef, isModuleLevel: true);
+                    ProcessFunctionDef(funcDef);
                     break;
             }
         }
@@ -165,7 +162,7 @@ internal class CodeGenInfoComputer
         // (plan-775c50 D2): every importer reads it through ImportedStaticFacts.ImportedSweep. A module with
         // no file identity (the LSP single-document analysis) is never imported and records nothing.
         if (!string.IsNullOrEmpty(_sourceFilePath))
-            ImportFacts.SetModuleHasSweep(_sourceFilePath, _declaresGuardedValue || _anyImportHasSweep);
+            ImportFacts.SetModuleHasSweep(_sourceFilePath, _hasSweep);
 
         // Fourth pass: name every local of every function-like scope. Runs last so that a chain
         // whose head is a module-level variable (write-through from a function) inherits the
@@ -314,7 +311,7 @@ internal class CodeGenInfoComputer
     private StaticStorage? NoteStorage(StaticStorage? storage)
     {
         if (storage == StaticStorage.Guarded)
-            _declaresGuardedValue = true;
+            _hasSweep = true;
         return storage;
     }
 
@@ -351,7 +348,6 @@ internal class CodeGenInfoComputer
                     ? null
                     : NoteStorage(StaticStorageFacts.Classify(varDecl.InitialValue != null, isCSharpConst: false)),
             });
-            _processedModuleLevelVars.Add(varDecl.Name);
         }
     }
 
@@ -386,8 +382,7 @@ internal class CodeGenInfoComputer
     private bool NoteImportedSweep(string? importedFilePath)
     {
         var hasSweep = ImportedStaticFacts.ImportedSweep(ImportFacts, importedFilePath, _deferredCycleFiles);
-        if (hasSweep)
-            _anyImportHasSweep = true;
+        _hasSweep |= hasSweep;
         return hasSweep;
     }
 
@@ -446,16 +441,15 @@ internal class CodeGenInfoComputer
             // A Sharpy module imported by reference (D10): its discovered load entry's CLR class and flag.
             if (requirement.LoadEntry is { } entry)
             {
-                if (entry.HasSweep)
-                    _anyImportHasSweep = true;
+                _hasSweep |= entry.HasSweep;
                 requirements.Add(ModuleLayout.ByReference(entry.MembersClassFullName, entry.HasSweep));
                 continue;
             }
-            if (ImportedModuleLayout(requirement.FilePath, null, null, isNetModule: false) is not { } layout)
+            if (requirement.FilePath is not { } path
+                || ImportedModuleLayout(path, null, null, isNetModule: false) is not { } layout)
                 continue;
-            var hasSweep = ImportedStaticFacts.RequiredSweep(facts, requirement, _deferredCycleFiles);
-            if (hasSweep)
-                _anyImportHasSweep = true;
+            var hasSweep = ImportedStaticFacts.RequiredSweep(facts, path, requirement.IsImported, _deferredCycleFiles);
+            _hasSweep |= hasSweep;
             requirements.Add(layout with { HasSweep = hasSweep });
         }
         _semanticInfo.SetImportRequirements(statement, requirements);
@@ -1102,8 +1096,8 @@ internal class CodeGenInfoComputer
     /// emitter used to apply this rename at the declaration only, while every reference read
     /// <c>Main</c> from here (CS0117 behind SPY0908, #2065).
     /// </summary>
-    private string ModuleLevelFunctionCSharpName(FunctionDef funcDef, bool isModuleLevel)
-        => isModuleLevel && !_isEntryPoint && ModuleIdentifiers.IsEntryMain(funcDef)
+    private string ModuleLevelFunctionCSharpName(FunctionDef funcDef)
+        => !_isEntryPoint && ModuleIdentifiers.IsEntryMain(funcDef)
             ? "MainFunc"
             : FunctionCSharpName(funcDef);
 
@@ -1112,7 +1106,7 @@ internal class CodeGenInfoComputer
         => DunderNameMapping.ResolveCSharpName(funcDef.Name)
             ?? NameCasing.ResolveMethod(funcDef.Name, funcDef.IsNameBacktickEscaped);
 
-    private void ProcessFunctionDef(FunctionDef funcDef, bool isModuleLevel)
+    private void ProcessFunctionDef(FunctionDef funcDef)
     {
         // For overloaded module-level functions, the symbol table only holds the
         // first overload, so resolve the specific symbol by declaration line.
@@ -1124,9 +1118,9 @@ internal class CodeGenInfoComputer
         {
             SetCodeGenInfo(funcSymbol, new CodeGenInfo
             {
-                CSharpName = ModuleLevelFunctionCSharpName(funcDef, isModuleLevel),
+                CSharpName = ModuleLevelFunctionCSharpName(funcDef),
                 OriginalName = funcDef.Name,
-                IsModuleLevel = isModuleLevel
+                IsModuleLevel = true
             });
         }
     }
