@@ -439,8 +439,9 @@ internal static class NameResolutionRosters
     /// and type-parameter binders replace CheckClass's, CheckStruct's and CheckInterface's nested-type binders (3) and
     /// the four checkers' type-parameter binders (4). 65 since the checker defines a type parameter in one place,
     /// <c>DefineTypeParameter</c>: it replaces the binders of the signature pre-pass, CheckFunction, CheckInterface,
-    /// CheckDelegate and <c>EnterTypeBodyScope</c> (5).</summary>
-    internal const int BinderSiteCensus = 65;
+    /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
+    /// it replaces the binders of the class, struct, interface, delegate and union declarations (5).</summary>
+    internal const int BinderSiteCensus = 61;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -704,12 +705,8 @@ internal static class NameResolutionRosters
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 
-        // Excluded: type parameters (9)
-        ("NameResolver.Declarations.cs:ResolveClassDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveStructDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveInterfaceDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveDelegateDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveUnionDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
+        // Excluded: type parameters (5)
+        ("NameResolver.Declarations.cs:DefineTypeParameters(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeResolver.cs:ResolveInTypeParameterScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeResolver.cs:ExpandGenericTypeAlias(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("GenericTypeInferenceService.cs:PushConstraintScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
