@@ -1178,7 +1178,7 @@ internal class ModuleLoader
             {
                 // Types only: a union or a delegate as well (#1674, #1906, P5.1), so that a cycle through one resolves
                 // its annotations. A function, a variable and a `type` alias are NOT part of the stub.
-                case ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef:
+                case ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef or TypeAlias:
                     ExtractExportedSymbol(statement, moduleInfo);
                     break;
             }
