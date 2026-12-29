@@ -269,7 +269,7 @@ public record VariableSymbol : Symbol
     /// initializer folds to a <see cref="System.Numerics.BigInteger"/> via
     /// <see cref="IntegerConstantEvaluator"/> and whose declared type is an integer primitive.
     /// Null for non-const variables, non-integer consts, and consts whose initializers cannot
-    /// be folded. Used by <c>IsImplicitConstantConversion</c> to treat a const reference as a
+    /// be folded. Used by <see cref="ImplicitConversions"/> to treat a const reference as a
     /// constant expression at every §10.2.11 site (#1460).
     /// </summary>
     public System.Numerics.BigInteger? ConstantValue { get; internal set { ThrowIfFrozen(); field = value; } }
@@ -284,13 +284,13 @@ public record VariableSymbol : Symbol
     public double? FloatConstantValue { get; internal set { ThrowIfFrozen(); field = value; } }
 
     /// <summary>
-    /// The compile-time-constant fact for a <c>const</c> symbol that arrived from ANOTHER module —
-    /// an in-project <c>.spy</c> import (<c>ModuleLoader</c> computes it from the exporting
-    /// declaration) or a warm incremental build (<c>SymbolSerializer</c> round-trips it). For a
-    /// const declared in the file under compilation the fact lives on
-    /// <c>SemanticBinding.SetCompileTimeConstant</c> instead, because it is computed after the
-    /// symbol is created; <c>ConstEligibility.IsCompileTimeConstant</c> is the ONE reader that
-    /// consults both (#1791, #1782).
+    /// The compile-time-constant fact of a <c>const</c>, on the symbol because an importer sees the
+    /// symbol and not the declaring file's binding. <c>ConstEligibility</c> writes it here and with
+    /// <c>SemanticBinding.SetCompileTimeConstant</c> for a const of the file under compilation;
+    /// <c>ModuleLoader</c> computes it from an exporting declaration, <c>ImportResolver</c> takes a .NET
+    /// literal field's, and <c>SymbolSerializer</c> round-trips it for a warm build. Consumers ask
+    /// <c>ConstEligibility.IsCompileTimeConstant</c>, which takes the binding's fact first and this one
+    /// for a symbol that the analysis never walked (#1791, #1782).
     /// </summary>
     public bool IsCompileTimeConstant { get; internal set { ThrowIfFrozen(); field = value; } }
 
@@ -412,7 +412,7 @@ public record FunctionSymbol : Symbol
     /// <summary>
     /// Set by TypeChecker.Definitions.cs when the function is decorated with
     /// <c>@functools.lru_cache</c> or <c>@functools.cache</c>. CodeGen reads this
-    /// to emit a memoization wrapper backed by <see cref="global::Sharpy.LruCache{TKey,TResult}"/>.
+    /// to emit a memoization wrapper backed by <c>Sharpy.LruCache</c>.
     /// </summary>
     public bool IsCached { get; internal set { ThrowIfFrozen(); field = value; } }
 

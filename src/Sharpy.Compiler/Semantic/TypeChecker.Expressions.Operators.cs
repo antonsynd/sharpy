@@ -586,26 +586,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Refuses a constant integer <c>+</c>/<c>-</c>/<c>*</c> whose exact value does not fit
-    /// <paramref name="resultType"/> (SPY0348, #1234). Does nothing when the expression is not a
-    /// constant integer, or when its result type is neither <c>int</c> nor <c>long</c> — every
-    /// other integer width keeps whatever behavior it has today.
-    /// <para>
-    /// <b>No widening</b>, deliberately, and unlike constant <c>**</c> (which widens int→long
-    /// before reporting SPY0328). A constant must type exactly as the same expression would with
-    /// variables in place of its literals: runtime <c>int * int</c> is <c>int</c>, so constant
-    /// <c>int * int</c> is <c>int</c> too. The user-visible consequence is that
-    /// <c>x: long = 3794 * 1973 * 948</c> is refused even though the value fits <c>long</c> —
-    /// annotating one operand (<c>3794L * 1973 * 948</c>) types the whole expression <c>long</c>
-    /// and compiles. Documented in arithmetic_operators.md.
-    /// </para>
-    /// <para>
-    /// Constant-vs-runtime asymmetry is intentional too: the same overflow with variable operands
-    /// wraps silently under .NET's unchecked default. That is C#'s own documented behavior
-    /// (CS0220 is an error while the runtime wraps), so Axiom 1 settles it.
-    /// </para>
-    /// </summary>
-    /// <summary>
     /// Refuses a shift whose count is a negative constant (#1315).
     /// </summary>
     /// <remarks>
@@ -637,6 +617,26 @@ internal partial class TypeChecker
             binOp.Right, code: DiagnosticCodes.Semantic.NegativeConstantShiftCount);
     }
 
+    /// <summary>
+    /// Refuses a constant integer <c>+</c>/<c>-</c>/<c>*</c>/<c>&lt;&lt;</c>/<c>&gt;&gt;</c> whose exact value does not fit
+    /// <paramref name="resultType"/> (SPY0348, #1234). Does nothing when the expression is not a
+    /// constant integer, or when its result type is neither <c>int</c> nor <c>long</c> — every
+    /// other integer width keeps whatever behavior it has today.
+    /// <para>
+    /// <b>No widening</b>, deliberately, and unlike constant <c>**</c> (which widens int→long
+    /// before reporting SPY0328). A constant must type exactly as the same expression would with
+    /// variables in place of its literals: runtime <c>int * int</c> is <c>int</c>, so constant
+    /// <c>int * int</c> is <c>int</c> too. The user-visible consequence is that
+    /// <c>x: long = 3794 * 1973 * 948</c> is refused even though the value fits <c>long</c> —
+    /// annotating one operand (<c>3794L * 1973 * 948</c>) types the whole expression <c>long</c>
+    /// and compiles. Documented in arithmetic_operators.md.
+    /// </para>
+    /// <para>
+    /// Constant-vs-runtime asymmetry is intentional too: the same overflow with variable operands
+    /// wraps silently under .NET's unchecked default. That is C#'s own documented behavior
+    /// (CS0220 is an error while the runtime wraps), so Axiom 1 settles it.
+    /// </para>
+    /// </summary>
     private void CheckConstantIntegerOverflow(BinaryOp binOp, SemanticType resultType)
     {
         // With literal typing correct (#1314, #1320), the expression's result type IS the

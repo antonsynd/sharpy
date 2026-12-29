@@ -328,9 +328,6 @@ public class SemanticInfo : ISemanticQuery
     // decided once here; codegen only wraps the marked argument in `() => new TValue()` (#1175).
     private readonly ConcurrentDictionary<Expression, byte> _typeFactoryArguments = new(ReferenceEqualityComparer.Instance);
 
-    // Map an f-string interpolation OPERAND to the runtime conversion codegen must wrap it in
-    // before interpolating. Present only when the default `$"{x}"` rendering — which is
-    // x.ToString() — is not what Python prints for that operand's type. Today the only recorded
     // Per f-string / t-string hole expression: how the emitter renders it — str/repr/ascii of the
     // value, or PyFormat.Apply(value, spec) when the field carries a ':' spec (#1814, #1815). The
     // rendering is a semantic question (it needs the operand's resolved conversion and, for a static
@@ -575,12 +572,6 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<Node, TargetBinding> _targetBindings =
         new(ReferenceEqualityComparer.Instance);
 
-    // Map a generic-reference index access (callee[T, ...]) to the normalized GenericReference fact the
-    // GenericReferenceResolver produced: the callee kind, its target symbol / receiver type, the
-    // resolved type arguments, and (for arity-selected builtins) the selected overload. This is the
-    // single lowering face for generic references — the emitter switches on Kind alone rather than
-    // re-deriving the callee shape per helper (Critical Rule 2 pattern (b); #1143). The parallel
-    // GenericFunctionType / GenericType expression-type recording stays as the type-system face.
     // Map a member-access/index RECEIVER node that DENOTES a type to the type it denotes — the one
     // authority the emitter reads to spell the receiver of a static member (`G<int>`, the alias
     // target, `global::System.Environment.SpecialFolder`) instead of re-deriving it from the AST
@@ -591,6 +582,12 @@ public class SemanticInfo : ISemanticQuery
     private readonly ConcurrentDictionary<Expression, SemanticType> _denotedTypes =
         new(ReferenceEqualityComparer.Instance);
 
+    // Map a generic-reference index access (callee[T, ...]) to the normalized GenericReference fact the
+    // GenericReferenceResolver produced: the callee kind, its target symbol / receiver type, the
+    // resolved type arguments, and (for arity-selected builtins) the selected overload. This is the
+    // single lowering face for generic references — the emitter switches on Kind alone rather than
+    // re-deriving the callee shape per helper (Critical Rule 2 pattern (b); #1143). The parallel
+    // GenericFunctionType / GenericType expression-type recording stays as the type-system face.
     private readonly ConcurrentDictionary<Expression, GenericReference> _genericReferences =
         new(ReferenceEqualityComparer.Instance);
 
@@ -1675,9 +1672,6 @@ public class SemanticInfo : ISemanticQuery
         => Put(_conditionalBranchNarrowing, branch, targetType);
 
     /// <summary>
-    /// The narrow slot type recorded for a conditional-expression arm, or null when the arm needs no cast.
-    /// </summary>
-    /// <summary>
     /// Records that <paramref name="argument"/> was bound to the <c>T | None</c> slot
     /// <paramref name="slot"/> of an overloaded callee and must be emitted cast to it (#1721).
     /// </summary>
@@ -1779,6 +1773,9 @@ public class SemanticInfo : ISemanticQuery
     public IReadOnlyList<ModuleLayout>? GetImportRequirements(Statement importStatement)
         => _importRequirements.TryGetValue(importStatement, out var modules) ? modules : null;
 
+    /// <summary>
+    /// The narrow slot type recorded for a conditional-expression arm, or null when the arm needs no cast.
+    /// </summary>
     public SemanticType? GetConditionalBranchNarrowing(Expression branch)
         => _conditionalBranchNarrowing.TryGetValue(branch, out var t) ? t : null;
 
@@ -2476,12 +2473,6 @@ public class SemanticInfo : ISemanticQuery
     }
 
     /// <summary>
-    /// Records the normalized <see cref="GenericReference"/> fact for a generic-reference index access
-    /// (<c>callee[T, ...]</c>), produced by the GenericReferenceResolver. The emitter reads this to
-    /// lower the reference by <see cref="GenericReference.Kind"/> without re-deriving the callee shape
-    /// (Critical Rule 2 pattern (b); #1143).
-    /// </summary>
-    /// <summary>
     /// Records the type a member-access/index RECEIVER node denotes, for the emitter to spell the
     /// receiver of a static member from the recorded type rather than re-deriving it from the AST
     /// shape (Rule 2). Set by <c>ClassifyTypeDenotingReceiver</c> (#1817, #1864).
@@ -2500,6 +2491,12 @@ public class SemanticInfo : ISemanticQuery
         return _denotedTypes.TryGetValue(receiver, out var type) ? type : null;
     }
 
+    /// <summary>
+    /// Records the normalized <see cref="GenericReference"/> fact for a generic-reference index access
+    /// (<c>callee[T, ...]</c>), produced by the GenericReferenceResolver. The emitter reads this to
+    /// lower the reference by <see cref="GenericReference.Kind"/> without re-deriving the callee shape
+    /// (Critical Rule 2 pattern (b); #1143).
+    /// </summary>
     public void SetGenericReference(Expression indexAccess, GenericReference reference)
     {
         Put(_genericReferences, indexAccess, reference);
@@ -2878,8 +2875,8 @@ public enum NarrowedReadKind
 /// </summary>
 /// <param name="Kind">Which accessor to apply.</param>
 /// <param name="CastTarget">
-/// The target type for a <see cref="NarrowedReadKind.Cast"/> lowering (the emitter maps it to syntax and
-/// routes builtin collections through the non-generic-interface rule, #912); <c>null</c> for all other kinds.
+/// The target type for a <see cref="NarrowedReadKind.Cast"/> lowering: the closed type that the type test
+/// recorded, a builtin collection's included (#1619); <c>null</c> for all other kinds.
 /// </param>
 public sealed record NarrowedReadLowering(NarrowedReadKind Kind, SemanticType? CastTarget = null);
 
