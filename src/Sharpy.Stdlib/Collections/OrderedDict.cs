@@ -22,7 +22,19 @@ namespace Sharpy
         private readonly System.Collections.Generic.Dictionary<K, int> _index;
         private int _nullIndex;
 
-        private static bool IsNullKey(K key) => key is null;
+        /// <remarks>
+        /// Branches on the test instead of returning it: Unity's Mono drops the box of a value-type key only
+        /// where a branch follows, and otherwise allocates at every lookup (#2999).
+        /// </remarks>
+        private static bool IsNullKey(K key)
+        {
+            if (key is null)
+            {
+                return true;
+            }
+
+            return false;
+        }
 
         /// <summary>Create an empty ordered dictionary.</summary>
         public OrderedDict()
