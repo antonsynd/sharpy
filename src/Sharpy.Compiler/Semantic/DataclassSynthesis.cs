@@ -179,7 +179,6 @@ internal static class DataclassSynthesis
             var eqSymbol = SynthesizedMethod(DunderNames.Eq, SemanticType.Bool, new List<ParameterSymbol>
             {
                 SelfParameter(classSymbol),
-                new() { Name = "other", Type = SemanticType.Object },
             });
 
             classSymbol.OperatorMethods[DunderNames.Eq] = new List<FunctionSymbol> { eqSymbol };
