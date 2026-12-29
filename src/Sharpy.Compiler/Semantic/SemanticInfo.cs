@@ -2667,7 +2667,6 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_statementLowerings, other._statementLowerings, other);
         MergeTable(_sliceLowerings, other._sliceLowerings, other);
         MergeTable(_interfaceCastLowerings, other._interfaceCastLowerings, other);
-        MergeTable(_targetBindings, other._targetBindings, other);
 
         foreach (var (symbol, refs) in other._symbolReferences)
         {
