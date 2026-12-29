@@ -489,7 +489,7 @@ internal class TypeInferenceService
             return SemanticType.Bool;
 
         // Comparison operators require IComparable constraint
-        return IsComparisonOperator(op) && HasComparableConstraint(typeParam.Constraints) ? SemanticType.Bool : null;
+        return HasComparableConstraint(typeParam.Constraints) ? SemanticType.Bool : null;
     }
 
     private static bool HasComparableConstraint(ImmutableArray<ConstraintClause> constraints)
