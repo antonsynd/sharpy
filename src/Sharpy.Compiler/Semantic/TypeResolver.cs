@@ -1081,7 +1081,7 @@ internal class TypeResolver
             }
 
             SemanticType resolved;
-            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
+            using (ScopedValue.Push(ref _suppressAnnotationCache, _suppressAnnotationCache))
                 resolved = resolve();
             if (resolved is UnknownType)
                 return resolved;
