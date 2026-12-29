@@ -109,7 +109,7 @@ internal partial class ImportResolver
     /// under the imported name), and marks that name as a root cause, so that later "undefined identifier" errors
     /// are suppressed. A star import names nothing.
     /// </summary>
-    private ModuleInfo ErrorRecoveryModule(FromImportStatement fromImport, bool isErrorRecovery = false)
+    private ModuleInfo ErrorRecoveryModule(FromImportStatement fromImport, bool isErrorRecovery = true)
     {
         var module = ErrorRecoveryModule(fromImport.Module, isErrorRecovery);
         foreach (var importAlias in fromImport.Names)
