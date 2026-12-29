@@ -643,52 +643,42 @@ public class SemanticBinding
 
         // CLR-base-override marks are consumed at MaterializeCodeGenInfo, which runs on the
         // project-level binding after this merge — so per-file marks must carry across (#1122).
-        foreach (var (symbol, _) in other._clrBaseOverrides)
-            _clrBaseOverrides.TryAdd(symbol, true);
+        AddMissing(_clrBaseOverrides, other._clrBaseOverrides);
 
         // Same consumption point, same obligation (#1740): RequiresInstanceImpl is bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge — every
         // ProjectCompiler compile (including a single-file `sharpyc run`, ProjectCompiler.Phases.cs
         // :869) builds a fresh per-file SemanticBinding, so a mark RecordSuperDunderLoweringFact
         // made there is lost unless it crosses here, exactly like _clrBaseOverrides.
-        foreach (var (symbol, _) in other._requiresInstanceImpl)
-            _requiresInstanceImpl.TryAdd(symbol, true);
+        AddMissing(_requiresInstanceImpl, other._requiresInstanceImpl);
 
         // Same consumption point, same obligation (#1408): the forwarders are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, forwarders) in other._forwardingConstructors)
-            _forwardingConstructors.TryAdd(symbol, forwarders);
+        AddMissing(_forwardingConstructors, other._forwardingConstructors);
 
         // Same consumption point, same obligation (#1342): the Self-interface bridge specs are
         // bridged at MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, bridges) in other._selfInterfaceBridges)
-            _selfInterfaceBridges.TryAdd(symbol, bridges);
-
-        foreach (var (symbol, ifaces) in other._synthesizedInterfaces)
-            _synthesizedInterfaces.TryAdd(symbol, ifaces);
+        AddMissing(_selfInterfaceBridges, other._selfInterfaceBridges);
+        AddMissing(_synthesizedInterfaces, other._synthesizedInterfaces);
 
         // Same consumption point (#1791): compile-time constant facts are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, fact) in other._compileTimeConstants)
-            _compileTimeConstants.TryAdd(symbol, fact);
+        AddMissing(_compileTimeConstants, other._compileTimeConstants);
+        AddMissing(_variableTypes, other._variableTypes);
+        AddMissing(_resolvedModulePaths, other._resolvedModulePaths);
+        AddMissing(_resolvedModuleFilePaths, other._resolvedModuleFilePaths);
+        AddMissing(_reExportedSymbols, other._reExportedSymbols);
+        AddMissing(_importChains, other._importChains);
+        AddMissing(_moduleHasSweep, other._moduleHasSweep);
+    }
 
-        foreach (var (symbol, type) in other._variableTypes)
-            _variableTypes.TryAdd(symbol, type);
-
-        foreach (var (stmt, path) in other._resolvedModulePaths)
-            _resolvedModulePaths.TryAdd(stmt, path);
-
-        foreach (var (stmt, path) in other._resolvedModuleFilePaths)
-            _resolvedModuleFilePaths.TryAdd(stmt, path);
-
-        foreach (var (stmt, symbols) in other._reExportedSymbols)
-            _reExportedSymbols.TryAdd(stmt, symbols);
-
-        foreach (var (stmt, chain) in other._importChains)
-            _importChains.TryAdd(stmt, chain);
-
-        foreach (var (path, hasSweep) in other._moduleHasSweep)
-            _moduleHasSweep.TryAdd(path, hasSweep);
+    /// <summary>Copies the entries of <paramref name="added"/> whose key <paramref name="table"/> lacks; the first value stays.</summary>
+    private static void AddMissing<TKey, TValue>(
+        ConcurrentDictionary<TKey, TValue> table, ConcurrentDictionary<TKey, TValue> added)
+        where TKey : notnull
+    {
+        foreach (var (key, value) in added)
+            table.TryAdd(key, value);
     }
 
     #region Module Resolution
