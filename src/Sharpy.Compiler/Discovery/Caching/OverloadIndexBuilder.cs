@@ -948,7 +948,7 @@ internal class OverloadIndexBuilder
         {
             string s => $"\"{s}\"",
             char c => $"'{c}'",
-            bool b => b.ToString().ToLowerInvariant(),
+            bool b => b.ToString(),
             int or long or short or byte or sbyte or uint or ulong or ushort => value.ToString(),
             float f => f.ToString("G9", CultureInfo.InvariantCulture),
             double d => d.ToString("G17", CultureInfo.InvariantCulture),
