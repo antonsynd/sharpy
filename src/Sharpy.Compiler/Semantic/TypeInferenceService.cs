@@ -1267,7 +1267,7 @@ internal class TypeInferenceService
         if (dunderName == null)
             return null;
 
-        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(operand);
+        TypeSymbol? typeSymbol = (operand as UserDefinedType)?.Symbol;
 
         if (typeSymbol != null &&
             typeSymbol.OperatorMethods.TryGetValue(dunderName, out var methods))
