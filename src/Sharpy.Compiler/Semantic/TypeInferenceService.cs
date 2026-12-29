@@ -1604,6 +1604,11 @@ internal class TypeInferenceService
         return null;
     }
 
+    /// <summary>The overloads of a dunder <paramref name="type"/> itself registers, its operator table first, or null.</summary>
+    internal static IReadOnlyList<FunctionSymbol>? OwnOverloads(TypeSymbol type, string dunderName)
+        => type.OperatorMethods.TryGetValue(dunderName, out var overloads)
+            || type.ProtocolMethods.TryGetValue(dunderName, out overloads) ? overloads : null;
+
     /// <summary>
     /// The list-valued twin of <see cref="ProtocolMembership.FindDunderInChain"/>: the FIRST
     /// ancestor (nearest first) whose <c>OperatorMethods</c>/<c>ProtocolMethods</c> table registers
@@ -1615,10 +1620,8 @@ internal class TypeInferenceService
     {
         for (var current = symbol; current != null; current = current.BaseType)
         {
-            if (current.OperatorMethods.TryGetValue(dunderName, out var operatorOverloads))
-                return operatorOverloads;
-            if (current.ProtocolMethods.TryGetValue(dunderName, out var protocolOverloads))
-                return protocolOverloads;
+            if (OwnOverloads(current, dunderName) is { } overloads)
+                return overloads;
         }
 
         return null;
@@ -1698,9 +1701,7 @@ internal class TypeInferenceService
             _ => null
         };
 
-        if (typeSymbol != null &&
-            (typeSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out var getItemMethods) ||
-             typeSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods)))
+        if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.GetItem) is { } getItemMethods)
         {
             var bestOverload = FindBestOverload(getItemMethods, index, container);
             if (bestOverload != null)
@@ -1732,14 +1733,8 @@ internal class TypeInferenceService
             GenericType gt => gt.GenericDefinition,
             _ => null
         };
-        if (typeSymbol == null)
+        if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
-
-        if (!typeSymbol.OperatorMethods.TryGetValue(dunderName, out var overloads)
-            && !typeSymbol.ProtocolMethods.TryGetValue(dunderName, out overloads))
-        {
-            return null;
-        }
 
         var typed = overloads.Where(o => o.Parameters.Count >= minParameterCount).ToList();
         return typed.Count == 0 ? null : typed;
