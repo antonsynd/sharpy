@@ -397,7 +397,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return EnsureFolded(referenced);
 
-        return ConstInScope(id.Name, id.IsNameBacktickEscaped)?.ConstantValue;
+        return ConstInScope(id.Name, false)?.ConstantValue;
     }
 
     // ── The classifier's two hooks ───────────────────────────────────────────────────────────
