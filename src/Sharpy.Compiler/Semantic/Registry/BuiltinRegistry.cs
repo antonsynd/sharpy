@@ -786,7 +786,7 @@ internal class BuiltinRegistry
                 var isFormatTemplateReceiver = HasCoreAttribute(
                     method.GetParameters()[0].CustomAttributes, "Sharpy.FormatTemplateAttribute");
                 var keywordSteer = OverloadIndexBuilder.FirstStringArgument(
-                    method.CustomAttributes, "Sharpy.SharpyKeywordSteerAttribute");
+                    method.CustomAttributes, "Sharpy.SharpyKeywordAttribute");
                 foreach (var overloadSig in expanded)
                 {
                     methods.Add(_discovery.ConvertToFunctionSymbol(overloadSig, "str", sharedTypeParams: null) with
