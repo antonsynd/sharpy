@@ -164,16 +164,8 @@ internal partial class NameResolver
             cancellationToken.ThrowIfCancellationRequested();
             _currentFilePath = filePath;
             if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                resolve(definition, symbol);
-            }
-            finally
-            {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
-            }
+                _ = modulePath;
+            resolve(definition, symbol);
         }
     }
 
