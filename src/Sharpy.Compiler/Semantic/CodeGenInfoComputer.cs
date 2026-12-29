@@ -302,8 +302,6 @@ internal class CodeGenInfoComputer
     /// </summary>
     private StaticStorage? NoteStorage(StaticStorage? storage)
     {
-        if (storage == StaticStorage.Guarded)
-            _hasSweep = true;
         return storage;
     }
 
