@@ -773,7 +773,7 @@ internal class ModuleLoader
         }
 
         unionSymbol.Methods.AddRange(
-            ExtractMethods(unionDef.Body, unionDef.TypeParameters, TypeKind.Union, ownerIsAbstract: true, unionDef.Name));
+            ExtractMethods(unionDef.Body, unionDef.TypeParameters, TypeKind.Union, ownerIsAbstract: false, unionDef.Name));
 
         return unionSymbol;
     }
