@@ -2658,7 +2658,7 @@ public class SemanticInfo : ISemanticQuery
         // but read from the merged project SemanticInfo by the generator sub-pipeline
         // (ProjectCompiler.Generators). Without this merge they are silently dropped and no source
         // generator runs (#1042).
-        MergeTable(_generatorBindings, other._generatorBindings, other, SequenceValueComparer<GeneratorBinding>.Instance);
+        MergeTable(_generatorBindings, other._generatorBindings, other);
         MergeTable(_generatedStatements, other._generatedStatements, other);
         MergeTable(_bracketAttributeResolvedNamespaces, other._bracketAttributeResolvedNamespaces, other);
         MergeTable(_calleeRoutings, other._calleeRoutings, other);
