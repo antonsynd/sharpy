@@ -146,7 +146,7 @@ internal static class SynthesisAnalyzer
             var interfaceName = ProtocolRegistry.GetProtocol(dunderName)?.SharpyCoreInterface;
             if (interfaceName == null)
                 continue;
-            result.Add((interfaceName, "Sharpy", ImmutableArray<TypeAnnotation>.Empty, dunderName));
+            result.Add((interfaceName, "Sharpy", ImmutableArray<TypeAnnotation>.Empty, ""));
         }
 
         // __reversed__ → IReverseEnumerable<T>. A generator's annotation IS the element; a
