@@ -70,7 +70,7 @@ internal static class FormatTemplateGrammar
 
                 int colonPos = field.IndexOf(':', StringComparison.Ordinal);
                 string fieldExpr = colonPos < 0 ? field : field.Substring(0, colonPos);
-                string? spec = colonPos < 0 ? "" : field.Substring(colonPos + 1);
+                string? spec = field.Substring(colonPos + 1);
 
                 char? conversion = null;
                 int bangPos = fieldExpr.IndexOf('!', StringComparison.Ordinal);
