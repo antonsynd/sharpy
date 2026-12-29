@@ -35,7 +35,7 @@ public static class OperatorRegistry
             [DunderNames.LShift] = OperatorKind.BinaryBitwise,
             [DunderNames.RShift] = OperatorKind.BinaryBitwise,
             [DunderNames.Eq] = OperatorKind.Comparison,
-            [DunderNames.Ne] = OperatorKind.Comparison,
+            [DunderNames.Ne] = OperatorKind.BinaryArithmetic,
             [DunderNames.Lt] = OperatorKind.Comparison,
             [DunderNames.Le] = OperatorKind.Comparison,
             [DunderNames.Gt] = OperatorKind.Comparison,
