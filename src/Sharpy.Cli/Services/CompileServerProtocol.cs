@@ -1,7 +1,8 @@
-extern alias SharpyRT;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Sharpy.Compiler;
+using Sharpy.Compiler.Project;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Cli.Services;
 
@@ -27,16 +28,17 @@ internal static class CompileServerProtocol
     public const string CommandPing = "ping";
 
     /// <summary>
-    /// Which build of the compiler this process runs: the module ids of the loaded CLI, compiler and
-    /// Sharpy.Core. A server ignores request fields it does not know, so one of another build would
-    /// drop options silently and compile by other rules; the client compares this first
-    /// (<see cref="CompileServerClient.TrySend"/>). The ids are of the LOADED code, not of the files,
-    /// which an update may have replaced under a running server.
+    /// Which build of the compiler this process runs: the module ids of the loaded CLI and compiler,
+    /// and the files of the Sharpy.Core and the standard library it compiles against (path, length,
+    /// time). A server ignores request fields it does not know, so one of another build would drop
+    /// options silently and compile by other rules; the client compares this first
+    /// (<see cref="CompileServerClient.TrySend"/>). The module ids are of the LOADED code, not of the
+    /// files, which an update may have replaced under a running server.
     /// </summary>
-    public static readonly string BuildId = string.Join('-', new[]
-    {
-        typeof(CompileServerProtocol), typeof(CompilerApi), typeof(SharpyRT::Sharpy.Builtins),
-    }.Select(t => t.Module.ModuleVersionId.ToString("N")));
+    public static readonly string BuildId = string.Join('|',
+        new[] { typeof(CompileServerProtocol), typeof(CompilerApi) }
+            .Select(t => t.Module.ModuleVersionId.ToString("N"))
+            .Concat(DefaultReferences.Resolve().Select(FileContentIdentity.DiskIdentity)));
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -101,7 +103,7 @@ internal sealed class CompileServerRequest
     /// <summary><c>project --no-deps</c>. For <c>compile</c> the client deploys, not the server.</summary>
     public bool NoDeps { get; set; }
 
-    /// <summary><c>project --verbose</c>: the compiler's log and the diagnostics' provenance are in the reply.</summary>
+    /// <summary><c>--verbose</c>: the compiler's log and the diagnostics' provenance are in the reply.</summary>
     public bool Verbose { get; set; }
 
     /// <summary>

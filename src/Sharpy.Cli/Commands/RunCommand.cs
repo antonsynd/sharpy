@@ -377,9 +377,6 @@ internal static class RunCommand
         out int exitCode,
         out IReadOnlySet<string> usedAssemblyPaths)
     {
-        exitCode = 0;
-        usedAssemblyPaths = new HashSet<string>();
-
         var request = new CompileServerRequest
         {
             Command = CompileServerProtocol.CommandCompile,
@@ -395,24 +392,13 @@ internal static class RunCommand
             WarnAsError = warnAsError,
             Nowarn = nowarn,
             MaxErrors = maxErrors,
+            Verbose = verbose,
             WorkingDirectory = Directory.GetCurrentDirectory(),
         };
 
-        if (!CompileServerClient.TrySend(pipeName, request, out var response, out var reason)
-            || response == null
-            || response.Error != null)
-        {
-            Console.Error.WriteLine(
-                $"sharpyc: no compile server on pipe '{pipeName}' ({response?.Error ?? reason}); compiling in-process.");
-            return false;
-        }
-
-        Console.Out.Write(response.Stdout);
-        Console.Error.Write(response.Stderr);
-        if (verbose)
-            CompileServerClient.WriteVerboseSummary(Console.Error, pipeName, response);
-        exitCode = response.ExitCode;
-        usedAssemblyPaths = new HashSet<string>(response.UsedAssemblyPaths);
-        return true;
+        var serverExit = CompileServerClient.TryRun(
+            pipeName, request, Console.Out, Console.Error, out usedAssemblyPaths, verbose);
+        exitCode = serverExit ?? 0;
+        return serverExit.HasValue;
     }
 }

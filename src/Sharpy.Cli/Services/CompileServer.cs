@@ -36,6 +36,9 @@ internal sealed class CompileServer
     // synchronous Wait() would block a thread-pool thread in otherwise all-async code.
     private readonly SemaphoreSlim _compileLock = new(1, 1);
 
+    // Taken when the server starts, before a file it names can be replaced under it.
+    private readonly string _buildId = CompileServerProtocol.BuildId;
+
     private int _compileCount;
     private volatile bool _shutdownRequested;
 
@@ -74,14 +77,22 @@ internal sealed class CompileServer
         NamedPipeServerStream pipe;
         try
         {
+            // On Unix a second server would take the name away from the first without an error, and
+            // leave it running, with its memory, where no client finds it.
+            if (CompileServerClient.IsListening(_pipeName))
+            {
+                throw new IOException("another server is listening on it");
+            }
+
+            // CurrentUserOnly: a compile writes files as this user, so nobody else may ask for one.
             pipe = new NamedPipeServerStream(
                 _pipeName,
                 PipeDirection.InOut,
                 maxNumberOfServerInstances: 1,
                 PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous);
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // The pipe name is already in use (another server) or otherwise unopenable.
             await Console.Error.WriteLineAsync($"sharpyc server: cannot open pipe '{_pipeName}': {ex.Message}").ConfigureAwait(false);
@@ -96,10 +107,7 @@ internal sealed class CompileServer
                 // and we can shut down a server nobody is using.
                 using (var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token))
                 {
-                    if (_idleTimeout != Timeout.InfiniteTimeSpan)
-                    {
-                        idleCts.CancelAfter(_idleTimeout);
-                    }
+                    idleCts.CancelAfter(_idleTimeout);
 
                     try
                     {
@@ -115,6 +123,11 @@ internal sealed class CompileServer
                         await Console.Error.WriteLineAsync("sharpyc server: idle timeout reached; shutting down.").ConfigureAwait(false);
                         _logger.LogInfo("Compile server idle timeout reached; shutting down");
                         break;
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        await Console.Error.WriteLineAsync($"sharpyc server: refused a connection: {ex.Message}").ConfigureAwait(false);
+                        continue;
                     }
                 }
 
@@ -157,7 +170,11 @@ internal sealed class CompileServer
             string? line;
             try
             {
-                line = await reader.ReadLineAsync(cts.Token).ConfigureAwait(false);
+                // A client that stays connected and says nothing is dropped after the idle timeout:
+                // it would keep out everybody else, and the server running, for ever.
+                using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+                idleCts.CancelAfter(_idleTimeout);
+                line = await reader.ReadLineAsync(idleCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -222,7 +239,7 @@ internal sealed class CompileServer
                             ExitCode = 0,
                             Stdout = "pong",
                             CompileOrdinal = _compileCount,
-                            BuildId = CompileServerProtocol.BuildId,
+                            BuildId = _buildId,
                         }).ConfigureAwait(false);
                         break;
 
@@ -278,9 +295,10 @@ internal sealed class CompileServer
     {
         _compileLock.Wait();
 
+        // Nothing between the Wait and the try may throw: the lock would never be released, and every
+        // later client would wait for its answer for ever.
         var originalOut = Console.Out;
         var originalError = Console.Error;
-        var originalCwd = Directory.GetCurrentDirectory();
         var originalColor = CliHelpers.UseColor;
         var outBuffer = new StringWriter();
         var errBuffer = new StringWriter();
@@ -288,7 +306,8 @@ internal sealed class CompileServer
 
         try
         {
-            if (!string.IsNullOrEmpty(request.WorkingDirectory) && Directory.Exists(request.WorkingDirectory))
+            // A directory that is gone throws: the client is told, and compiles by itself.
+            if (!string.IsNullOrEmpty(request.WorkingDirectory))
             {
                 Directory.SetCurrentDirectory(request.WorkingDirectory);
             }
@@ -341,16 +360,11 @@ internal sealed class CompileServer
             Console.SetError(originalError);
             CliHelpers.UseColor = originalColor;
             CliHelpers.ShowDiagnosticProvenance = false;
-            try
-            {
-                Directory.SetCurrentDirectory(originalCwd);
-            }
-            catch (IOException)
-            {
-                // The client's directory may have gone away; ignore — the next compile sets its own.
-            }
-
             _compileLock.Release();
+
+            // Not back to where the server was started: that directory may be gone by now, and the
+            // client's may be deleted next. The compiler's own is there as long as the server is.
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
         }
     }
 
@@ -365,6 +379,10 @@ internal sealed class CompileServer
 
         var inputFile = new FileInfo(request.Input);
 
+        // Console.Out is this request's buffer by now, and the logger keeps the writer it finds.
+        var logLevel = request.Verbose ? CompilerLogLevel.Info : CompilerLogLevel.None;
+        var logger = CliHelpers.CreateLogger(logLevel, logFile: null);
+
         if (request.Command == CompileServerProtocol.CommandProject)
         {
             // A restore runs `dotnet` in this process's environment (PATH, NUGET_PACKAGES, a proxy),
@@ -374,15 +392,13 @@ internal sealed class CompileServer
                 throw new NotSupportedException("a project with <PackageReference> items is restored in the command's own environment");
             }
 
-            // Console.Out is this request's buffer by now, and the logger keeps the writer it finds.
-            var logLevel = request.Verbose ? CompilerLogLevel.Info : CompilerLogLevel.None;
             var projectExit = ProjectCommand.CompileProject(
                 inputFile,
                 request.Configuration,
                 request.Clean,
                 request.Incremental,
                 string.IsNullOrEmpty(request.EmitCsTo) ? null : new DirectoryInfo(request.EmitCsTo),
-                CliHelpers.CreateLogger(logLevel, logFile: null),
+                logger,
                 out var projectMetrics,
                 logLevel,
                 warnAsError: request.WarnAsError,
@@ -409,7 +425,7 @@ internal sealed class CompileServer
             output,
             request.References,
             request.ModulePaths,
-            NullLogger.Instance,
+            logger,
             metricsFormat: null,
             metricsOutput: null,
             out var failureExitCode,

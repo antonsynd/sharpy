@@ -84,6 +84,13 @@ public sealed class ProjectServerE2ETests : IDisposable
                 new[] { "app.spyproj", "-r", library }, 1),
             ("reference rebuilt with it", () => BuildLibrary(library, Greeter.Replace("one", "two")), "app",
                 new[] { "app.spyproj", "-r", library }, 0),
+            ("reference replaced, its file time kept", () =>
+                {
+                    var time = File.GetLastWriteTimeUtc(library);
+                    BuildLibrary(library, $"{Greeter}    def hail(self) -> str:\n        return \"{new string('x', 2000)}\"\n");
+                    File.SetLastWriteTimeUtc(library, time);
+                    Main(GreeterMain.Replace("greet()", "hail()"));
+                }, "app", new[] { "app.spyproj", "-r", library }, 0),
             ("incremental", () => Main(PlainMain), "app", new[] { "app.spyproj", "--incremental" }, 0),
             ("feature on", () => { }, "app", new[] { "app.spyproj", "--enable-feature", "defer" }, 0),
             ("no such project", () => { }, "app", new[] { "none.spyproj" }, 1),
@@ -227,11 +234,110 @@ public sealed class ProjectServerE2ETests : IDisposable
         });
     }
 
+    /// <summary>
+    /// The server compiles against the standard library beside it. The same compiler beside another one
+    /// (here: beside none) answers differently, so its command must not be sent there.
+    /// </summary>
+    [Fact]
+    public void AServerWithAnotherStandardLibrary_IsAnotherBuild()
+    {
+        foreach (var file in Directory.GetFiles(AppContext.BaseDirectory).Where(f => Path.GetExtension(f) is ".dll" or ".json"))
+        {
+            if (Path.GetFileName(file) != "Sharpy.Stdlib.dll")
+                File.Copy(file, Path.Combine(Directory.CreateDirectory(_ws.PathFor("copy")).FullName, Path.GetFileName(file)));
+        }
+
+        _ws.WriteFile("app/main.spy", "import math\n\ndef main():\n    print(math.floor(2.5))\n");
+        WithServer(() =>
+        {
+            var args = new[] { "project", "app.spyproj", $"--server={_pipe}" };
+            var other = ExecDll(_ws.PathFor("copy/sharpyc.dll"), _ws.PathFor("app"), args);
+            other.StdErr.Should().Contain("another build of sharpyc").And.Contain("SPY0300");
+            other.ExitCode.Should().Be(1);
+
+            var own = Exec(_ws.PathFor("app"), args);
+            own.StdErr.Should().NotContain("compiling in-process", "control: the server's own installation is served");
+            own.ExitCode.Should().Be(0, own.StdErr);
+        });
+    }
+
+    /// <summary>The directory a server was started in may be deleted: it held the lock for ever, and every client waited.</summary>
+    [Fact]
+    public void AServerWhoseDirectoryIsGone_StillCompiles()
+    {
+        if (OperatingSystem.IsWindows())
+            return; // Windows does not delete a directory in use.
+
+        var directory = Directory.CreateDirectory(_ws.PathFor("gone")).FullName;
+        WithServer(() =>
+        {
+            Directory.Delete(directory);
+            for (var ordinal = 1; ordinal <= 2; ordinal++)
+            {
+                Send(new CompileServerRequest { Command = CompileServerProtocol.CommandProject, Input = _ws.PathFor("app/app.spyproj") })
+                    .Should().Match<CompileServerResponse>(r => r.ExitCode == 0 && r.Error == null && r.CompileOrdinal == ordinal);
+            }
+        }, directory);
+    }
+
+    /// <summary>On Unix a second server took the pipe from the first, which stayed, unreachable, with its memory.</summary>
+    [Fact]
+    public void ASecondServerOnThePipe_IsRefused()
+    {
+        WithServer(() =>
+        {
+            var second = Exec(_ws.Root, "server", "--pipe", _pipe, "--idle-timeout", "3");
+            second.ExitCode.Should().Be(1, second.StdErr);
+            second.StdErr.Should().Contain($"cannot open pipe '{_pipe}'");
+
+            var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", $"--server={_pipe}");
+            result.StdErr.Should().NotContain("compiling in-process", "the first server still answers");
+        });
+    }
+
+    /// <summary>A client that connects and says nothing does not keep the server from its idle timeout.</summary>
+    [Fact]
+    public void ASilentClient_DoesNotKeepTheServerRunning()
+    {
+        using var server = StartServer(_pipe, idleTimeout: 3);
+        try
+        {
+            WaitUntilListening(_pipe, server);
+            using var silent = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+            silent.Connect(2000);
+            server.WaitForExit(30_000).Should().BeTrue("it drops the client after 3 s, and stops after 3 more");
+        }
+        finally
+        {
+            StopServer(server);
+        }
+    }
+
+    /// <summary><c>--verbose</c> prints on the server route of <c>build</c> and <c>run</c> what it prints without it.</summary>
+    [Theory]
+    [InlineData("build")]
+    [InlineData("run")]
+    public void Verbose_PrintsTheLogAndTheProvenance_OnTheServerRoute(string command)
+    {
+        _ws.WriteFile("app/main.spy", "from nowhere import x\n\ndef main():\n    print(x)\n");
+        WithServer(() =>
+        {
+            string Words(ProcessResult r) => Regex.Replace(r.StdOut + r.StdErr, @"^sharpyc: compiled via server.*\n|\d+(\.\d+)?ms", "", RegexOptions.Multiline);
+            var fresh = Exec(_ws.PathFor("app"), command, "main.spy", "--verbose");
+            var served = Exec(_ws.PathFor("app"), command, "main.spy", "--verbose", $"--server={_pipe}");
+
+            fresh.StdOut.Should().Contain("[INFO]", "control");
+            fresh.StdErr.Should().Contain("[import-resolution]", "control");
+            served.StdErr.Should().Contain("compiled via server");
+            Words(served).Should().Be(Words(fresh));
+        });
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    void WithServer(Action body)
+    void WithServer(Action body, string directory = "")
     {
-        using var server = StartServer(_pipe);
+        using var server = StartServer(_pipe, directory);
         try
         {
             WaitUntilListening(_pipe, server);

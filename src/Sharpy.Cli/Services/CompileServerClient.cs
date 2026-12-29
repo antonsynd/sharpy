@@ -56,17 +56,35 @@ internal static class CompileServerClient
         return response.ExitCode;
     }
 
-    /// <summary>
-    /// The <c>--verbose</c> line of a server-route compile — the route and its timing — written by
-    /// every command that takes the route (<c>build --server</c> here, <c>run --server</c> through
-    /// its own send), so the two arms print the same summary (#2223).
-    /// </summary>
-    public static void WriteVerboseSummary(TextWriter stderr, string pipeName, CompileServerResponse response)
+    /// <summary>The <c>--verbose</c> line of a server-route compile: the route and its timing (#2223).</summary>
+    private static void WriteVerboseSummary(TextWriter stderr, string pipeName, CompileServerResponse response)
     {
         var warmth = response.Warm ? "warm" : "cold";
         stderr.WriteLine(
             $"sharpyc: compiled via server on pipe '{pipeName}' "
             + $"({warmth}, compile #{response.CompileOrdinal}, server-side {response.TotalMillis:F1} ms).");
+    }
+
+    /// <summary>
+    /// CurrentUserOnly: what another user's server answers is not to be believed, and on Linux anybody
+    /// can take the name in the shared temporary directory first.
+    /// </summary>
+    private static NamedPipeClientStream Open(string pipeName) =>
+        new(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    /// <summary>Whether a server, busy or not, has the pipe.</summary>
+    public static bool IsListening(string pipeName)
+    {
+        try
+        {
+            using var client = Open(pipeName);
+            client.Connect(timeout: 100);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -88,7 +106,7 @@ internal static class CompileServerClient
 
         try
         {
-            using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            using var client = Open(pipeName);
             client.Connect(ConnectTimeoutMs);
 
             // leaveOpen: true on both wrappers — the pipe is owned by `client`'s using. Without it,

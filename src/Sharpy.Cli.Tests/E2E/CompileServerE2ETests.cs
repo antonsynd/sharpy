@@ -280,7 +280,10 @@ public class CompileServerE2ETests : IDisposable
     private ProcessResult ExecCli(params string[] args) => Exec(_ws.Root, args);
 
     /// <summary>A fresh <c>sharpyc</c> process in <paramref name="directory"/>.</summary>
-    internal static ProcessResult Exec(string directory, params string[] args)
+    internal static ProcessResult Exec(string directory, params string[] args) => ExecDll(CliDll, directory, args);
+
+    /// <summary>As <see cref="Exec"/>, for the <c>sharpyc.dll</c> of any installation.</summary>
+    internal static ProcessResult ExecDll(string dll, string directory, params string[] args)
     {
         var psi = new ProcessStartInfo
         {
@@ -290,7 +293,7 @@ public class CompileServerE2ETests : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        psi.ArgumentList.Add(CliDll);
+        psi.ArgumentList.Add(dll);
         foreach (var arg in args)
             psi.ArgumentList.Add(arg);
 
@@ -320,11 +323,12 @@ public class CompileServerE2ETests : IDisposable
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    internal static Process StartServer(string pipeName)
+    internal static Process StartServer(string pipeName, string directory = "", int idleTimeout = 60)
     {
         var psi = new ProcessStartInfo
         {
             FileName = "dotnet",
+            WorkingDirectory = directory,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -335,7 +339,7 @@ public class CompileServerE2ETests : IDisposable
         psi.ArgumentList.Add(pipeName);
         // Small idle timeout so a leaked server self-terminates even if shutdown/kill is missed.
         psi.ArgumentList.Add("--idle-timeout");
-        psi.ArgumentList.Add("60");
+        psi.ArgumentList.Add(idleTimeout.ToString());
 
         var process = Process.Start(psi)!;
         // Drain the pipes so the child never blocks on a full stdout/stderr buffer.

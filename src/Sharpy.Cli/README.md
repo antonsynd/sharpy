@@ -52,10 +52,10 @@ sharpyc emit csharp <input.spy>   # Generated C# code
 
 ### Compile Server
 
-`sharpyc server [--pipe <name>] [--idle-timeout <seconds>]` keeps one compiler process warm; `build`, `run` and `project` compile through it with `--server[=<name>]`. The output, the diagnostics, the exit code and the files are those of a compile without it. The command compiles in its own process, and says so on stderr, when
+`sharpyc server [--pipe <name>] [--idle-timeout <seconds>]` keeps one compiler process warm; `build`, `run` and `project` compile through it with `--server[=<name>]`. What it prints on each stream, the exit code and the files are those of a compile without it; `--verbose` adds a line that names the server. It answers only the user who started it, stops when no client came for the idle timeout (300 seconds; 0: never), and keeps the memory of its largest compile until then. The command compiles in its own process, and says so on stderr, when
 
 - no server answers on the pipe, or it stops during the compile;
-- the server is another build of `sharpyc`;
+- the server is another build of `sharpyc`, or has another standard library beside it;
 - `--log-level`, `--log-file`, `--metrics-format` or `--metrics-output` is given: the server cannot carry them;
 - for `project`: the server is busy with another request for 2 seconds (`build` and `run` wait), or the project has `<PackageReference>` items, whose restore depends on the environment of the command.
 
