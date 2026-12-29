@@ -1,3 +1,0 @@
-def main():
-    d: frozendict[str, int] = frozendict[str, int]({"a": 1})
-    d["b"] = 2
