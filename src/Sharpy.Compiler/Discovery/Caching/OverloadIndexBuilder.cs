@@ -471,12 +471,20 @@ internal class OverloadIndexBuilder
     /// round-trip the declared spelling (1-char ambiguity: CLR E → e but CLR I → I, #1607).
     /// </summary>
     private static string? GetRecordedPythonName(IEnumerable<CustomAttributeData> attributes)
+        => FirstStringArgument(attributes, "Sharpy.SharpyFieldNameAttribute");
+
+    /// <summary>
+    /// The first constructor argument of the Core attribute named <paramref name="fullName"/>, or null. By full
+    /// type name: discovery takes no compile-time dependency on Core's attribute types.
+    /// </summary>
+    internal static string? FirstStringArgument(IEnumerable<CustomAttributeData> attributes, string fullName)
     {
-        var attr = attributes.FirstOrDefault(
-            a => a.AttributeType.FullName == "Sharpy.SharpyFieldNameAttribute");
-        if (attr == null || attr.ConstructorArguments.Count < 1)
-            return null;
-        return attr.ConstructorArguments[0].Value as string;
+        foreach (var attribute in attributes)
+        {
+            if (attribute.AttributeType.FullName == fullName)
+                return attribute.ConstructorArguments.Count > 0 ? attribute.ConstructorArguments[0].Value as string : null;
+        }
+        return null;
     }
 
     private string DeriveModuleNameFromNamespace(string? ns)
@@ -720,17 +728,10 @@ internal class OverloadIndexBuilder
 
     /// <summary>
     /// Reads the value-parameter name recorded by <c>Sharpy.FormatSpecAttribute</c> on a format-spec
-    /// parameter (#1956). By full type name, like <see cref="GetRecordedPythonName"/>: discovery
-    /// takes no compile-time dependency on Core's attribute types.
+    /// parameter (#1956).
     /// </summary>
     internal static string? GetFormatSpecOf(ParameterInfo param)
-    {
-        var attr = param.CustomAttributes.FirstOrDefault(
-            a => a.AttributeType.FullName == "Sharpy.FormatSpecAttribute");
-        if (attr == null || attr.ConstructorArguments.Count < 1)
-            return null;
-        return attr.ConstructorArguments[0].Value as string;
-    }
+        => FirstStringArgument(param.CustomAttributes, "Sharpy.FormatSpecAttribute");
 
     /// <remarks>
     /// Internal rather than private so the two-mapper agreement fact can drive this path directly:
@@ -937,7 +938,7 @@ internal class OverloadIndexBuilder
         return (type.FullName ?? type.Name).Replace('+', '.');
     }
 
-    private string? ConvertDefaultValue(object? value)
+    internal static string? ConvertDefaultValue(object? value)
     {
         if (value == null || value == DBNull.Value)
             return null;
