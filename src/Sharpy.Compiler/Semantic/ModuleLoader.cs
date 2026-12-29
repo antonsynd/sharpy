@@ -266,21 +266,10 @@ internal class ModuleLoader
                 // Names of this function's own type parameters (T, U in identity[T]/pair[T, U]) so
                 // annotations naming them convert to TypeParameterType, enabling cross-module
                 // generic inference to unify them like a bare same-file call (#1142).
-                ISet<string>? funcTypeParamNames = functionDef.TypeParameters.Length > 0
-                    ? new HashSet<string>(functionDef.TypeParameters.Select(tp => tp.Name), StringComparer.Ordinal)
-                    : null;
-                var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-                {
-                    Name = p.Name,
-                    IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-                    Type = ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames),
-                    HasDefault = p.DefaultValue != null,
-                    DefaultValue = p.DefaultValue,
-                    IsVariadic = p.IsVariadic,
-                    IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                    IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                    Modifier = p.Modifier
-                }).ToList();
+                var funcTypeParamNames = CollectTypeParameterNames(default, functionDef.TypeParameters);
+                var parameters = functionDef.Parameters
+                    .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
+                    .ToList();
 
                 var funcSymbol = new FunctionSymbol
                 {
@@ -978,18 +967,9 @@ internal class ModuleLoader
             Documentation = delegateDef.DocString
         };
 
-        var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
-        }).ToList();
+        var parameters = delegateDef.Parameters
+            .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames)))
+            .ToList();
 
         delegateSymbol.Methods.Add(new FunctionSymbol
         {
@@ -1070,24 +1050,14 @@ internal class ModuleLoader
         // threaded NEITHER set until now.
         var typeParamNames = CollectTypeParameterNames(enclosingTypeParameters, method.TypeParameters);
 
-        var parameters = method.Parameters.Select((p, index) => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            // `self` denotes the declaring type, which the extractor knows because it is extracting
-            // that type's body. Same rule and same shape as TypeChecker.Definitions' body check
-            // (#1441); leaving it Unknown made every imported method's parameter vector differ from
-            // the declaration's in its first slot.
-            Type = index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
+        // `self` denotes the declaring type, which the extractor knows because it is extracting
+        // that type's body. Same rule and same shape as TypeChecker.Definitions' body check
+        // (#1441); leaving it Unknown made every imported method's parameter vector differ from
+        // the declaration's in its first slot.
+        var parameters = method.Parameters.Select((p, index) => ParameterSymbol.CreateFrom(p,
+            index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
                 ? new UserDefinedType { Name = ownerTypeName }
-                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
-        }).ToList();
+                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames))).ToList();
 
         return new FunctionSymbol
         {
