@@ -958,7 +958,7 @@ public record ParameterSymbol
         IsVariadic = parameter.IsVariadic,
         IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
         IsKeywordOnly = parameter.Kind == ParameterKind.KeywordOnly,
-        IsLateBound = isLateBound,
+        IsLateBound = isLateBound || parameter.IsLateBound,
         Modifier = parameter.Modifier
     };
 }
