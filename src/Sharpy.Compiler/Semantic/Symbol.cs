@@ -887,7 +887,6 @@ public record EventSymbol
         return new EventSymbol
         {
             Name = def.Name,
-            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
             HasAdd = hasAdd,
             HasRemove = hasRemove,
             IsStatic = isStatic,
