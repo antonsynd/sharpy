@@ -420,7 +420,7 @@ internal class GenericTypeInferenceService
         // No match there either — different generic types; can't extract type parameter
         // bindings from this pair, but don't abort inference (other arguments may
         // provide bindings).
-        return UnifyViaClrReflection(formal, actual, substitutions);
+        return null;
     }
 
     /// <summary>
