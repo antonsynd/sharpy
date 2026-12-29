@@ -633,7 +633,6 @@ public class SemanticBinding
 
         // Same consumption point, same obligation (#1408): the forwarders are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        AddMissing(_forwardingConstructors, other._forwardingConstructors);
 
         // Same consumption point, same obligation (#1342): the Self-interface bridge specs are
         // bridged at MaterializeCodeGenInfo on the project-level binding, after this merge.
