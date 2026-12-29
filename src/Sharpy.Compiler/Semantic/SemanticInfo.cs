@@ -2587,7 +2587,6 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_clrPropertyCallLowerings, other._clrPropertyCallLowerings, other);
         MergeTable(_callableObjectDispatches, other._callableObjectDispatches, other);
         MergeTable(_functoolsPartialSpecs, other._functoolsPartialSpecs, other);
-        MergeTable(_typeAnnotations, other._typeAnnotations, other);
         MergeTable(_narrowedExpressionTypes, other._narrowedExpressionTypes, other);
         MergeTable(_narrowedReadLowerings, other._narrowedReadLowerings, other);
         MergeTable(_narrowedReadPassThroughs, other._narrowedReadPassThroughs, other);
@@ -2668,6 +2667,7 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_sliceLowerings, other._sliceLowerings, other);
         MergeTable(_interfaceCastLowerings, other._interfaceCastLowerings, other);
         MergeTable(_targetBindings, other._targetBindings, other);
+        MergeTable(_typeAnnotations, other._typeAnnotations, other);
 
         foreach (var (symbol, refs) in other._symbolReferences)
         {
