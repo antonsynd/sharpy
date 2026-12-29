@@ -231,8 +231,8 @@ internal class TypeInferenceService
             // element pairs each support equality (SPY0222 for any other pair of tuples). Lowers to a
             // structural Equals() call.
             ?? (IsTupleEquality(op, left, right) ? SemanticType.Bool : null)
-            ?? TryInferUserDefinedBinaryOp(op, left, right)
             ?? TryInferClrBinaryOp(op, left, right)
+            ?? TryInferUserDefinedBinaryOp(op, left, right)
             // Operators with no native C# operator (currently only `@`, PEP 465 matrix
             // multiplication) dispatch to a named CLR instance method resolved from the dunder
             // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
