@@ -1168,7 +1168,7 @@ public sealed record GenericFunctionType : SemanticType
         }
     }
 
-    public bool Equals(GenericFunctionType? other) => SameCanonicalKey(other);
+    public bool Equals(GenericFunctionType? other) => ReferenceEquals(this, other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
