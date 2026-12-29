@@ -716,17 +716,17 @@ internal partial class NameResolver
     internal static VariableSymbol EnumMemberField(EnumMember member) => new()
     {
         Name = member.Name,
-        IsNameBacktickEscaped = member.IsNameBacktickEscaped,
+        IsNameBacktickEscaped = SxdPlant.Off("EnumMemberField.IsNameBacktickEscaped") ? default! : (member.IsNameBacktickEscaped),
         Kind = SymbolKind.Variable,
-        IsStatic = true,
-        IsConstant = true,
-        AccessLevel = AccessLevel.Public,
-        DeclarationLine = member.LineStart,
-        DeclarationColumn = member.ColumnStart,
-        NameDeclarationLine = member.LineStart,
-        NameDeclarationColumn = member.NameColumnStart,
-        NameDeclarationColumnEnd = member.NameColumnEnd,
-        DeclarationSpan = member.Span
+        IsStatic = SxdPlant.Off("EnumMemberField.IsStatic") ? default! : (true),
+        IsConstant = SxdPlant.Off("EnumMemberField.IsConstant") ? default! : (true),
+        AccessLevel = SxdPlant.Off("EnumMemberField.AccessLevel") ? default! : (AccessLevel.Public),
+        DeclarationLine = SxdPlant.Off("EnumMemberField.DeclarationLine") ? (int?)null : (member.LineStart),
+        DeclarationColumn = SxdPlant.Off("EnumMemberField.DeclarationColumn") ? (int?)null : (member.ColumnStart),
+        NameDeclarationLine = SxdPlant.Off("EnumMemberField.NameDeclarationLine") ? (int?)null : (member.LineStart),
+        NameDeclarationColumn = SxdPlant.Off("EnumMemberField.NameDeclarationColumn") ? (int?)null : (member.NameColumnStart),
+        NameDeclarationColumnEnd = SxdPlant.Off("EnumMemberField.NameDeclarationColumnEnd") ? (int?)null : (member.NameColumnEnd),
+        DeclarationSpan = SxdPlant.Off("EnumMemberField.DeclarationSpan") ? default! : (member.Span)
     };
 
     private static bool IsSourceGeneratorType(TypeSymbol symbol)

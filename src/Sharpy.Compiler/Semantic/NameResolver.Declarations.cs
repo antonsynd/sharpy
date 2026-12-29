@@ -122,12 +122,12 @@ internal partial class NameResolver
                 Name = typeParam.Name,
                 Kind = SymbolKind.TypeParameter,
                 DeclaringType = declaringType,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
+                Constraints = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.Constraints") ? default! : (typeParam.Constraints),
+                Variance = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.Variance") ? default! : (typeParam.Variance),
+                DeclarationLine = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.DeclarationLine") ? (int?)null : (typeParam.LineStart),
+                DeclarationColumn = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.DeclarationColumn") ? (int?)null : (typeParam.ColumnStart),
+                NameDeclarationLine = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.NameDeclarationLine") ? (int?)null : (typeParam.LineStart),
+                NameDeclarationColumn = SxdPlant.Off("DefineTypeParameters:TypeParameterSymbol.NameDeclarationColumn") ? (int?)null : (typeParam.ColumnStart)
             });
         }
     }
@@ -330,17 +330,17 @@ internal partial class NameResolver
         {
             Name = "Invoke",
             Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            ReturnType = returnType,
-            IsAbstract = true,
-            DeclaringFilePath = filePath,
-            DeclarationSpan = def.Span,
-            DeclarationLine = def.LineStart,
-            DeclarationColumn = def.ColumnStart,
-            NameDeclarationLine = def.NameLineStart,
-            NameDeclarationColumn = def.NameColumnStart,
-            NameDeclarationColumnEnd = def.NameColumnEnd
+            AccessLevel = SxdPlant.Off("DelegateInvoke.AccessLevel") ? default! : (AccessLevel.Public),
+            Parameters = SxdPlant.Off("DelegateInvoke.Parameters") ? new() : (parameters),
+            ReturnType = SxdPlant.Off("DelegateInvoke.ReturnType") ? SemanticType.Unknown : (returnType),
+            IsAbstract = SxdPlant.Off("DelegateInvoke.IsAbstract") ? default! : (true),
+            DeclaringFilePath = SxdPlant.Off("DelegateInvoke.DeclaringFilePath") ? default! : (filePath),
+            DeclarationSpan = SxdPlant.Off("DelegateInvoke.DeclarationSpan") ? default! : (def.Span),
+            DeclarationLine = SxdPlant.Off("DelegateInvoke.DeclarationLine") ? (int?)null : (def.LineStart),
+            DeclarationColumn = SxdPlant.Off("DelegateInvoke.DeclarationColumn") ? (int?)null : (def.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("DelegateInvoke.NameDeclarationLine") ? (int?)null : (def.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("DelegateInvoke.NameDeclarationColumn") ? (int?)null : (def.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("DelegateInvoke.NameDeclarationColumnEnd") ? (int?)null : (def.NameColumnEnd)
         };
 
     private void ResolveEnumDeclaration(EnumDef enumDef)
@@ -476,19 +476,19 @@ internal partial class NameResolver
             Name = caseDef.Name,
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Class,
-            IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
+            IsNameBacktickEscaped = SxdPlant.Off("DeclaredUnionCase.IsNameBacktickEscaped") ? default! : (caseDef.IsNameBacktickEscaped),
+            AccessLevel = SxdPlant.Off("DeclaredUnionCase.AccessLevel") ? default! : (AccessLevel.Public),
             BaseType = unionSymbol,
-            TypeParameters = unionDef.TypeParameters.ToList(),
-            DefiningFilePath = filePath,
-            DeclaringFilePath = filePath,
-            DefiningModule = definingModule,
-            DeclarationSpan = caseDef.Span,
-            DeclarationLine = caseDef.LineStart,
-            DeclarationColumn = caseDef.ColumnStart,
-            NameDeclarationLine = caseDef.NameLineStart,
-            NameDeclarationColumn = caseDef.NameColumnStart,
-            NameDeclarationColumnEnd = caseDef.NameColumnEnd
+            TypeParameters = SxdPlant.Off("DeclaredUnionCase.TypeParameters") ? new() : (unionDef.TypeParameters.ToList()),
+            DefiningFilePath = SxdPlant.Off("DeclaredUnionCase.DefiningFilePath") ? default! : (filePath),
+            DeclaringFilePath = SxdPlant.Off("DeclaredUnionCase.DeclaringFilePath") ? default! : (filePath),
+            DefiningModule = SxdPlant.Off("DeclaredUnionCase.DefiningModule") ? default! : (definingModule),
+            DeclarationSpan = SxdPlant.Off("DeclaredUnionCase.DeclarationSpan") ? default! : (caseDef.Span),
+            DeclarationLine = SxdPlant.Off("DeclaredUnionCase.DeclarationLine") ? (int?)null : (caseDef.LineStart),
+            DeclarationColumn = SxdPlant.Off("DeclaredUnionCase.DeclarationColumn") ? (int?)null : (caseDef.ColumnStart),
+            NameDeclarationLine = SxdPlant.Off("DeclaredUnionCase.NameDeclarationLine") ? (int?)null : (caseDef.NameLineStart),
+            NameDeclarationColumn = SxdPlant.Off("DeclaredUnionCase.NameDeclarationColumn") ? (int?)null : (caseDef.NameColumnStart),
+            NameDeclarationColumnEnd = SxdPlant.Off("DeclaredUnionCase.NameDeclarationColumnEnd") ? (int?)null : (caseDef.NameColumnEnd)
         };
 
     private void ResolveNestedTypeDeclaration(Statement statement, TypeSymbol enclosingType)

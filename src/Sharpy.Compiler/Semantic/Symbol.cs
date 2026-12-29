@@ -805,30 +805,30 @@ public record PropertySymbol
         {
             return recorded with
             {
-                HasGetter = recorded.HasGetter || hasGetter,
-                HasSetter = recorded.HasSetter || hasSetter,
-                HasInit = recorded.HasInit || hasInit,
-                GetterAccess = hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess,
-                SetterAccess = hasSetter || hasInit ? accessLevel : recorded.SetterAccess,
+                HasGetter = SxdPlant.Off("OfHalf:PropertySymbol+.HasGetter") ? default! : (recorded.HasGetter || hasGetter),
+                HasSetter = SxdPlant.Off("OfHalf:PropertySymbol+.HasSetter") ? default! : (recorded.HasSetter || hasSetter),
+                HasInit = SxdPlant.Off("OfHalf:PropertySymbol+.HasInit") ? default! : (recorded.HasInit || hasInit),
+                GetterAccess = SxdPlant.Off("OfHalf:PropertySymbol+.GetterAccess") ? default! : (hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess),
+                SetterAccess = SxdPlant.Off("OfHalf:PropertySymbol+.SetterAccess") ? default! : (hasSetter || hasInit ? accessLevel : recorded.SetterAccess),
             };
         }
 
         return new PropertySymbol
         {
             Name = def.Name,
-            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
-            HasGetter = hasGetter,
-            HasSetter = hasSetter,
-            HasInit = hasInit,
-            IsStatic = isStatic,
-            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
-            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
-            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
-            GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-            SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-            ExplicitInterface = def.ExplicitInterface,
-            Observers = def.Observers,
+            IsNameBacktickEscaped = SxdPlant.Off("OfHalf:PropertySymbol.IsNameBacktickEscaped") ? default! : (def.IsNameBacktickEscaped),
+            HasGetter = SxdPlant.Off("OfHalf:PropertySymbol.HasGetter") ? default! : (hasGetter),
+            HasSetter = SxdPlant.Off("OfHalf:PropertySymbol.HasSetter") ? default! : (hasSetter),
+            HasInit = SxdPlant.Off("OfHalf:PropertySymbol.HasInit") ? default! : (hasInit),
+            IsStatic = SxdPlant.Off("OfHalf:PropertySymbol.IsStatic") ? default! : (isStatic),
+            IsVirtual = SxdPlant.Off("OfHalf:PropertySymbol.IsVirtual") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Virtual)),
+            IsAbstract = SxdPlant.Off("OfHalf:PropertySymbol.IsAbstract") ? default! : (MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract)),
+            IsOverride = SxdPlant.Off("OfHalf:PropertySymbol.IsOverride") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Override)),
+            IsFinal = SxdPlant.Off("OfHalf:PropertySymbol.IsFinal") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Final)),
+            GetterAccess = SxdPlant.Off("OfHalf:PropertySymbol.GetterAccess") ? default! : (hasGetter ? accessLevel : AccessLevel.Public),
+            SetterAccess = SxdPlant.Off("OfHalf:PropertySymbol.SetterAccess") ? default! : (hasSetter || hasInit ? accessLevel : AccessLevel.Public),
+            ExplicitInterface = SxdPlant.Off("OfHalf:PropertySymbol.ExplicitInterface") ? default! : (def.ExplicitInterface),
+            Observers = SxdPlant.Off("OfHalf:PropertySymbol.Observers") ? System.Collections.Immutable.ImmutableArray<PropertyObserver>.Empty : (def.Observers),
         };
     }
 }
@@ -877,27 +877,27 @@ public record EventSymbol
         {
             return recorded with
             {
-                HasAdd = recorded.HasAdd || hasAdd,
-                HasRemove = recorded.HasRemove || hasRemove,
-                AddAccessLevel = hasAdd ? accessLevel : recorded.AddAccessLevel,
-                RemoveAccessLevel = hasRemove ? accessLevel : recorded.RemoveAccessLevel,
+                HasAdd = SxdPlant.Off("OfHalf:EventSymbol+.HasAdd") ? default! : (recorded.HasAdd || hasAdd),
+                HasRemove = SxdPlant.Off("OfHalf:EventSymbol+.HasRemove") ? default! : (recorded.HasRemove || hasRemove),
+                AddAccessLevel = SxdPlant.Off("OfHalf:EventSymbol+.AddAccessLevel") ? default! : (hasAdd ? accessLevel : recorded.AddAccessLevel),
+                RemoveAccessLevel = SxdPlant.Off("OfHalf:EventSymbol+.RemoveAccessLevel") ? default! : (hasRemove ? accessLevel : recorded.RemoveAccessLevel),
             };
         }
 
         return new EventSymbol
         {
             Name = def.Name,
-            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
-            HasAdd = hasAdd,
-            HasRemove = hasRemove,
-            IsStatic = isStatic,
-            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
-            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
-            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
-            AccessLevel = accessLevel,
-            AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-            RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
+            IsNameBacktickEscaped = SxdPlant.Off("OfHalf:EventSymbol.IsNameBacktickEscaped") ? default! : (def.IsNameBacktickEscaped),
+            HasAdd = SxdPlant.Off("OfHalf:EventSymbol.HasAdd") ? default! : (hasAdd),
+            HasRemove = SxdPlant.Off("OfHalf:EventSymbol.HasRemove") ? default! : (hasRemove),
+            IsStatic = SxdPlant.Off("OfHalf:EventSymbol.IsStatic") ? default! : (isStatic),
+            IsVirtual = SxdPlant.Off("OfHalf:EventSymbol.IsVirtual") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Virtual)),
+            IsAbstract = SxdPlant.Off("OfHalf:EventSymbol.IsAbstract") ? default! : (MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract)),
+            IsOverride = SxdPlant.Off("OfHalf:EventSymbol.IsOverride") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Override)),
+            IsFinal = SxdPlant.Off("OfHalf:EventSymbol.IsFinal") ? default! : (def.Decorators.Any(d => d.Name == DecoratorNames.Final)),
+            AccessLevel = SxdPlant.Off("OfHalf:EventSymbol.AccessLevel") ? default! : (accessLevel),
+            AddAccessLevel = SxdPlant.Off("OfHalf:EventSymbol.AddAccessLevel") ? default! : (hasAdd ? accessLevel : AccessLevel.Public),
+            RemoveAccessLevel = SxdPlant.Off("OfHalf:EventSymbol.RemoveAccessLevel") ? default! : (hasRemove ? accessLevel : AccessLevel.Public),
         };
     }
 }
@@ -951,15 +951,15 @@ public record ParameterSymbol
     internal static ParameterSymbol CreateFrom(Parameter parameter, SemanticType type, bool isLateBound = false) => new()
     {
         Name = parameter.Name,
-        IsNameBacktickEscaped = parameter.IsNameBacktickEscaped,
-        Type = type,
-        HasDefault = parameter.DefaultValue != null,
-        DefaultValue = parameter.DefaultValue,
-        IsVariadic = parameter.IsVariadic,
-        IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
-        IsKeywordOnly = parameter.Kind == ParameterKind.KeywordOnly,
-        IsLateBound = isLateBound,
-        Modifier = parameter.Modifier
+        IsNameBacktickEscaped = SxdPlant.Off("CreateFrom:ParameterSymbol.IsNameBacktickEscaped") ? default! : (parameter.IsNameBacktickEscaped),
+        Type = SxdPlant.Off("CreateFrom:ParameterSymbol.Type") ? SemanticType.Unknown : (type),
+        HasDefault = SxdPlant.Off("CreateFrom:ParameterSymbol.HasDefault") ? default! : (parameter.DefaultValue != null),
+        DefaultValue = SxdPlant.Off("CreateFrom:ParameterSymbol.DefaultValue") ? default! : (parameter.DefaultValue),
+        IsVariadic = SxdPlant.Off("CreateFrom:ParameterSymbol.IsVariadic") ? default! : (parameter.IsVariadic),
+        IsPositionalOnly = SxdPlant.Off("CreateFrom:ParameterSymbol.IsPositionalOnly") ? default! : (parameter.Kind == ParameterKind.PositionalOnly),
+        IsKeywordOnly = SxdPlant.Off("CreateFrom:ParameterSymbol.IsKeywordOnly") ? default! : (parameter.Kind == ParameterKind.KeywordOnly),
+        IsLateBound = SxdPlant.Off("CreateFrom:ParameterSymbol.IsLateBound") ? default! : (isLateBound),
+        Modifier = SxdPlant.Off("CreateFrom:ParameterSymbol.Modifier") ? default! : (parameter.Modifier)
     };
 }
 
