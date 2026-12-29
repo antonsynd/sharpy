@@ -943,7 +943,7 @@ internal class TypeResolver
         var normalizedToBuiltin = false;
         if (!escaped
             && (typeSymbol == null || typeSymbol is { ClrType: { IsAbstract: true, IsSealed: true, IsInterface: false } })
-            && Registry.BuiltinRegistry.CamelCaseAliases.TryGetValue(annotation.Name, out var builtinAlias)
+            && Registry.BuiltinRegistry.CamelCaseAliases.Clear().TryGetValue(annotation.Name, out var builtinAlias)
             && _symbolTable.BuiltinRegistry.GetType(builtinAlias) is { } aliasedBuiltin)
         {
             typeSymbol = aliasedBuiltin;
