@@ -353,7 +353,7 @@ internal partial class ImportResolver
                     }
 
                     // Check if symbol exists in the module's exported symbols
-                    if (!moduleInfo.ExportedSymbols.ContainsKey(symbolName))
+                    if (!moduleInfo.ExportedSymbols.TryGetValue(symbolName, out var symbol))
                     {
                         _logger.LogDebug($"[ImportResolver]     Symbol '{symbolName}' NOT FOUND in module exports");
 
@@ -382,8 +382,7 @@ internal partial class ImportResolver
                     }
 
                     // Check visibility rules for direct imports
-                    if (moduleInfo.ExportedSymbols.TryGetValue(symbolName, out var importedSymbol)
-                        && !IsDirectlyImportable(importedSymbol))
+                    if (!IsDirectlyImportable(symbol))
                     {
                         AddError($"Cannot import private symbol '{symbolName}' from module '{fromImport.Module}'",
                             importAlias.LineStart, importAlias.ColumnStart, code: DiagnosticCodes.Semantic.AccessViolation,
@@ -391,23 +390,20 @@ internal partial class ImportResolver
                     }
 
                     // Populate re-export symbols for code generation
-                    if (moduleInfo.ExportedSymbols.TryGetValue(symbolName, out var symbol))
+                    var reExportSymbol = CreateReExportSymbol(symbol, fromImport, targetName);
+                    reExportedSymbols[targetName] = reExportSymbol;
+
+                    if (moduleInfo.IsStub)
+                        _deferredCycleSymbols.Add(targetName);
+
+                    // Log detailed information about re-exported symbols for debugging transitive imports
+                    if (symbol is TypeSymbol typeSymbol)
                     {
-                        var reExportSymbol = CreateReExportSymbol(symbol, fromImport, targetName);
-                        reExportedSymbols[targetName] = reExportSymbol;
-
-                        if (moduleInfo.IsStub)
-                            _deferredCycleSymbols.Add(targetName);
-
-                        // Log detailed information about re-exported symbols for debugging transitive imports
-                        if (symbol is TypeSymbol typeSymbol)
-                        {
-                            _logger.LogDebug($"[ImportResolver]     Importing type: {symbolName} -> {targetName}, DefiningModule: {typeSymbol.DefiningModule ?? "null"}, IsReExport: {typeSymbol.IsReExport}");
-                        }
-                        else
-                        {
-                            _logger.LogDebug($"[ImportResolver]     Importing: {symbolName} -> {targetName} ({symbol.Kind})");
-                        }
+                        _logger.LogDebug($"[ImportResolver]     Importing type: {symbolName} -> {targetName}, DefiningModule: {typeSymbol.DefiningModule ?? "null"}, IsReExport: {typeSymbol.IsReExport}");
+                    }
+                    else
+                    {
+                        _logger.LogDebug($"[ImportResolver]     Importing: {symbolName} -> {targetName} ({symbol.Kind})");
                     }
                 }
             }
