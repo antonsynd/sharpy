@@ -1217,10 +1217,7 @@ internal class TypeResolver
             if (resolved is UnknownType)
                 return resolved;
 
-            var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < count && i < boundArguments.Count; i++)
-                substitution[typeParameters[i].Name] = boundArguments[i];
-
+            var substitution = TypeSubstitution.MapOf(typeParameters, boundArguments);
             return substitution.Count == 0 ? resolved : TypeSubstitution.Apply(resolved, substitution);
         }
         finally
@@ -1287,15 +1284,8 @@ internal class TypeResolver
                 _suppressAnnotationCache = wasSuppressed;
             }
 
-            // Build substitution map: TypeParameter name → concrete type
-            var substitution = new Dictionary<string, SemanticType>();
-            for (int i = 0; i < aliasSymbol.TypeParameters.Count; i++)
-            {
-                substitution[aliasSymbol.TypeParameters[i].Name] = typeArgs[i];
-            }
-
             // Substitute TypeParameterType references with concrete types
-            var result = SubstituteTypeParameters(expanded, substitution);
+            var result = TypeSubstitution.Apply(expanded, TypeSubstitution.MapOf(aliasSymbol.TypeParameters, typeArgs));
 
             if (isOptional && result != SemanticType.Unknown)
             {
@@ -1308,14 +1298,6 @@ internal class TypeResolver
         {
             _symbolTable.ExitScope();
         }
-    }
-
-    /// <summary>
-    /// Recursively substitutes TypeParameterType references in a SemanticType with concrete types.
-    /// </summary>
-    private static SemanticType SubstituteTypeParameters(SemanticType type, Dictionary<string, SemanticType> substitution)
-    {
-        return TypeSubstitution.Apply(type, substitution);
     }
 
     private Semantic.FunctionType ResolveFunctionType(Parser.Ast.FunctionType functionType)
