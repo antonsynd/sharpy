@@ -1,5 +1,0 @@
-def main():
-    items: list[int] = [1, 2, 3, 4, 5]
-    *rest, last = items
-    print(rest)
-    print(last)

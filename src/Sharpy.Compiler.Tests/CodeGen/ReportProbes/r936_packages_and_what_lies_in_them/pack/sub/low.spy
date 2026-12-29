@@ -1,5 +1,0 @@
-import pack.close as c
-
-
-class Low(c.Near):
-    z: int = 1
