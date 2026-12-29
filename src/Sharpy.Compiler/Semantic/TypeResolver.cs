@@ -529,11 +529,8 @@ internal class TypeResolver
                     }
                     else
                     {
-                        var typeMessage = $"Type '{annotation.Name}' not found";
-                        var typeSuggestion = FindTypeSuggestion(annotation.Name);
-                        if (typeSuggestion != null)
-                            typeMessage += $". Did you mean '{typeSuggestion}'?";
-                        AddError(typeMessage, annotation.LineStart, annotation.ColumnStart,
+                        AddError($"Type '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
+                            annotation.LineStart, annotation.ColumnStart,
                             code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
                         result = SemanticType.Unknown;
                     }
@@ -1011,11 +1008,8 @@ internal class TypeResolver
 
         if (typeSymbol == null)
         {
-            var genericMessage = $"Generic type '{annotation.Name}' not found";
-            var genericSuggestion = FindTypeSuggestion(annotation.Name);
-            if (genericSuggestion != null)
-                genericMessage += $". Did you mean '{genericSuggestion}'?";
-            AddError(genericMessage, annotation.LineStart, annotation.ColumnStart,
+            AddError($"Generic type '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
+                annotation.LineStart, annotation.ColumnStart,
                 code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
             return SemanticType.Unknown;
         }
