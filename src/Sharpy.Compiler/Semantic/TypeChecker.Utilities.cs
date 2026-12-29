@@ -2008,7 +2008,7 @@ internal partial class TypeChecker
         // For generic delegates, substitute type parameters in the Invoke signature
         if (typeArgs != null && delegateSymbol.TypeParameters.Count == typeArgs.Count)
         {
-            var substitutions = TypeSubstitution.MapOf(delegateSymbol.TypeParameters, typeArgs);
+            var substitutions = new Dictionary<string, SemanticType>();
             var substitutedParams = invoke.Parameters.Select(p => p with
             {
                 Type = TypeSubstitution.Apply(p.Type, substitutions)
