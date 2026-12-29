@@ -831,7 +831,7 @@ internal class ClrTypeBridge
 
         try
         {
-            foreach (var iface in PublicInterfacesOf(clrType))
+            foreach (var iface in clrType.GetInterfaces())
             {
                 if (!iface.IsGenericType)
                 {
