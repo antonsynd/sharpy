@@ -568,7 +568,7 @@ internal class ModuleRegistry
             return "System";
 
         var netNamespace = string.Join(".", Array.ConvertAll(
-            lower.Split('.'), static segment => NameMangler.ToModuleIdentifier(segment, AcronymPolicy.IoOnly)));
+            lower.Split('.'), static segment => NameMangler.ToModuleIdentifier(segment, AcronymPolicy.NamespaceAcronyms)));
 
         // Any other prefix (e.g. a NuGet package) must name a namespace that a VISIBLE assembly
         // declares — this compilation's references or the framework set, never another
