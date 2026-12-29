@@ -899,7 +899,7 @@ internal partial class TypeChecker
                 }
 
                 // Validate positional argument types (piped value + call.Arguments)
-                var variadicParamIndex = FunctionType.VariadicIndexOf(funcSymbol.Parameters);
+                int? variadicParamIndex = null;
                 for (int i = 0; i < allArgTypes.Count; i++)
                 {
                     var param = funcSymbol.Parameters[Math.Min(i, variadicParamIndex ?? i)];
