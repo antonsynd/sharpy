@@ -871,7 +871,7 @@ internal partial class TypeChecker
 
         // #1610: user-defined __getitem__(self, s: slice) protocol
         if (TypeUtils.DeclarationOf(viewType) is { } receiverSymbol
-            && TypeInferenceService.OwnOverloads(receiverSymbol, DunderNames.GetItem) is { } getItemMethods)
+            && (TypeInferenceService.OwnOverloads(receiverSymbol, DunderNames.GetItem) ?? (receiverSymbol.BaseType is { } inherited ? TypeInferenceService.OwnOverloads(inherited, DunderNames.GetItem) : null)) is { } getItemMethods)
         {
             var sliceOverload = getItemMethods.FirstOrDefault(m =>
             {
