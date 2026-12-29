@@ -760,7 +760,7 @@ internal class ModuleLoader
                 {
                     Name = field.Name,
                     Kind = SymbolKind.Variable,
-                    Type = ConvertTypeAnnotationToSemanticType(field.Type, typeParamNames),
+                    Type = ConvertTypeAnnotationToSemanticType(field.Type),
                     AccessLevel = AccessLevel.Public,
                     DeclaringFilePath = CurrentModulePath,
                     DeclarationSpan = field.Span,
