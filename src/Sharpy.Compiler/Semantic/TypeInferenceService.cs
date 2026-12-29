@@ -1095,6 +1095,18 @@ internal class TypeInferenceService
     }
 
     /// <summary>
+    /// The operand an <c>==</c>/<c>!=</c> compares with the None literal (<see cref="VoidType"/>), or
+    /// null when the operator is another one or not exactly one operand is that literal.
+    /// </summary>
+    private static SemanticType? OperandAgainstNone(BinaryOperator op, SemanticType left, SemanticType right)
+    {
+        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual) || (left is VoidType) == (right is VoidType))
+            return null;
+
+        return left is VoidType ? right : left;
+    }
+
+    /// <summary>
     /// Returns true when an equality operation (<c>==</c>/<c>!=</c>) compares the None literal
     /// (<see cref="VoidType"/>) against a reference-semantics type (a non-value-type
     /// <see cref="UserDefinedType"/>, <c>str</c>, or a collection <see cref="GenericType"/>).
@@ -1112,17 +1124,8 @@ internal class TypeInferenceService
     /// </summary>
     private static bool IsNoneReferenceEquality(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
+        if (OperandAgainstNone(op, left, right) is not { } other)
             return false;
-
-        var leftIsNone = left is VoidType;
-        var rightIsNone = right is VoidType;
-
-        // Exactly one operand must be the None literal.
-        if (leftIsNone == rightIsNone)
-            return false;
-
-        var other = leftIsNone ? right : left;
 
         // A user __eq__/__ne__ (own or inherited) whose parameter ADMITS a bare None — `T | None`,
         // `object` — is python3's dispatch, and the #1079 null check yields to it (#1719, plan-499995
@@ -1151,15 +1154,9 @@ internal class TypeInferenceService
     /// </summary>
     internal bool IsClrReferenceNoneEquality(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
+        if (OperandAgainstNone(op, left, right) is not { } other)
             return false;
 
-        var leftIsNone = left is VoidType;
-        var rightIsNone = right is VoidType;
-        if (leftIsNone == rightIsNone)
-            return false;
-
-        var other = leftIsNone ? right : left;
         if (other is NullableType nullable)
             other = nullable.UnderlyingType;
         return HasClrReferenceIdentity(TypeChecker.OperandView(other));
@@ -1216,7 +1213,8 @@ internal class TypeInferenceService
         };
     }
 
-    private static bool IsReferenceUserType(UserDefinedType udt)
+    /// <summary>Whether a user-defined type is a reference type; false when neither its CLR type nor its symbol is known.</summary>
+    internal static bool IsReferenceUserType(UserDefinedType udt)
     {
         // Prefer CLR type info when available (CLR-discovered types): structs/enums are value types.
         if (udt.ClrType is Type clr)
