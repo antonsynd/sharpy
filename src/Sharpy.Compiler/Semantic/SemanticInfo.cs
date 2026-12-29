@@ -2779,8 +2779,7 @@ public class SemanticInfo : ISemanticQuery
     /// <inheritdoc/>
     public Symbol? FindSymbolByDeclaration(string name, int line, int column)
         => DeclaredAt(_symbolReferences.Keys, name, line, column)
-            ?? DeclaredAt(_identifierSymbols.Values, name, line, column)
-            ?? (_symbolTable is null ? null : DeclaredAt(_symbolTable.GetAllModuleScopeSymbols(), name, line, column));
+            ?? DeclaredAt(_identifierSymbols.Values, name, line, column);
 
     /// <summary>The first of <paramref name="symbols"/> declared under this name at this position, or null.</summary>
     private static Symbol? DeclaredAt(IEnumerable<Symbol> symbols, string name, int line, int column)
