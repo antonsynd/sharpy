@@ -717,8 +717,7 @@ internal class CodeGenInfoComputer
 
         SetCodeGenInfo(typeSymbol, new CodeGenInfo { CSharpName = csharpName, OriginalName = name });
 
-        if (!isInterface)
-            ComputeSynthesizedInterfaces(typeSymbol, body);
+        ComputeSynthesizedInterfaces(typeSymbol, body);
 
         ProcessTypeMembers(typeSymbol, body);
         // No enclosing-type seed for an interface: CS0542 is a class/struct rule, an interface member
