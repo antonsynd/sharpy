@@ -216,7 +216,7 @@ internal class TypeInferenceService
         // strict tagged union) is deliberately excluded — it must be narrowed/unwrapped first.
         if (IsComparisonOperator(op) && (left is NullableType || right is NullableType))
         {
-            var nullableResult = InferBinaryOpType(op, TypeUtils.UnwrapAllNullable(left), TypeUtils.UnwrapAllNullable(right));
+            var nullableResult = InferBinaryOpType(op, (left is NullableType one ? one.UnderlyingType : left), TypeUtils.UnwrapAllNullable(right));
             if (nullableResult != null)
                 return nullableResult;
         }
