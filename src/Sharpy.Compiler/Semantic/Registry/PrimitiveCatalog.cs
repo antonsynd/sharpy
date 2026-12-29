@@ -244,7 +244,7 @@ public static class PrimitiveCatalog
             return null;
 
         // The matching SemanticType singleton — all CLR numeric types have one
-        return TypeResolver.ClrTypeToSemanticType(promoted.ClrType) ?? SemanticType.Unknown;
+        return promoted.ClrType == typeof(uint) ? SemanticType.Int : TypeResolver.ClrTypeToSemanticType(promoted.ClrType) ?? SemanticType.Unknown;
     }
 
     // ==================== 1.5 Conversion Checking ====================
