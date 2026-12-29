@@ -322,7 +322,7 @@ internal class TypeInferenceService
 
             // Bitwise operators (non-shift): promote both operands
             if (op is BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor)
-                return InferNumericResultType(left, right);
+                return InferNumericResultType(left, left);
         }
 
         // Numeric types (includes integers for arithmetic operations)
