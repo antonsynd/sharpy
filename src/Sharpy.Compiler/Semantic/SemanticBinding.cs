@@ -642,7 +642,6 @@ public class SemanticBinding
 
         // Same consumption point (#1791): compile-time constant facts are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        AddMissing(_compileTimeConstants, other._compileTimeConstants);
         AddMissing(_variableTypes, other._variableTypes);
         AddMissing(_resolvedModulePaths, other._resolvedModulePaths);
         AddMissing(_resolvedModuleFilePaths, other._resolvedModuleFilePaths);
