@@ -41,15 +41,7 @@ internal partial class ImportResolver
                     code: DiagnosticCodes.Semantic.TypingModuleRedirect,
                     span: importAlias.Span ?? importStmt.Span);
 
-                var errorRecoveryModule = CreateErrorRecoveryModule(
-                    importAlias.Name, importAlias.LineStart, importAlias.ColumnStart);
-                result.Add(new ModuleInfo
-                {
-                    Path = $"<error-recovery:{importAlias.Name}>",
-                    Module = null!,
-                    ExportedSymbols = errorRecoveryModule.Exports,
-                    IsErrorRecovery = true
-                });
+                result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                 continue;
             }
 
@@ -61,15 +53,7 @@ internal partial class ImportResolver
                     code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
                     span: importAlias.Span ?? importStmt.Span);
 
-                var errorRecoveryModule = CreateErrorRecoveryModule(
-                    importAlias.Name, importAlias.LineStart, importAlias.ColumnStart);
-                result.Add(new ModuleInfo
-                {
-                    Path = $"<error-recovery:{importAlias.Name}>",
-                    Module = null!,
-                    ExportedSymbols = errorRecoveryModule.Exports,
-                    IsErrorRecovery = true
-                });
+                result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                 continue;
             }
 
@@ -95,22 +79,11 @@ internal partial class ImportResolver
                 {
                     // Mark the module name as a root cause to suppress cascading errors
                     // at the diagnostic level (complements symbol-level IsErrorRecovery)
-                    _diagnostics.AddRootCauseError(importAlias.Name,
-                        $"Cannot find module '{importAlias.Name}'" + (_currentModulePath != null ? $" (in {Path.GetFileName(_currentModulePath)})" : ""),
-                        importAlias.LineStart, importAlias.ColumnStart, _currentModulePath,
-                        DiagnosticCodes.Semantic.ModuleNotFound, CompilerPhase.ImportResolution);
+                    ReportModuleNotFound(importAlias.Name, importAlias.LineStart, importAlias.ColumnStart);
 
                     // Create error recovery module to prevent cascading "undefined identifier" errors
                     // ProjectCompiler Phase 4 binds a module symbol for it under the imported name
-                    var errorRecoveryModule = CreateErrorRecoveryModule(
-                        importAlias.Name, importAlias.LineStart, importAlias.ColumnStart);
-                    result.Add(new ModuleInfo
-                    {
-                        Path = $"<error-recovery:{importAlias.Name}>",
-                        Module = null!,
-                        ExportedSymbols = errorRecoveryModule.Exports,
-                        IsErrorRecovery = true
-                    });
+                    result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
                     continue;
                 }
 
@@ -174,22 +147,7 @@ internal partial class ImportResolver
                         span: alias.Span ?? fromImport.Span);
 
                     // Create error recovery module to suppress cascading errors
-                    var errorRecoveryModule = CreateErrorRecoveryModule(
-                        fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
-                    foreach (var importAlias in fromImport.Names)
-                    {
-                        var targetName = importAlias.AsName ?? importAlias.Name;
-                        errorRecoveryModule.Exports.Add(targetName, CreateErrorRecoverySymbol(
-                            targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
-                        _diagnostics.MarkAsRootCause(targetName);
-                    }
-                    return new ModuleInfo
-                    {
-                        Path = $"<error-recovery:{fromImport.Module}>",
-                        Module = null!,
-                        ExportedSymbols = errorRecoveryModule.Exports,
-                        IsNetModule = false
-                    };
+                    return ErrorRecoveryModule(fromImport);
                 }
             }
         }
@@ -202,9 +160,6 @@ internal partial class ImportResolver
         if (fromImport.Module == "__future__")
         {
             var fileKey = _currentModulePath ?? string.Empty;
-            var errorRecoveryModule = CreateErrorRecoveryModule(
-                fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
-
             if (fromImport.ImportAll)
             {
                 AddError(
@@ -217,11 +172,6 @@ internal partial class ImportResolver
             {
                 foreach (var alias in fromImport.Names)
                 {
-                    var targetName = alias.AsName ?? alias.Name;
-                    errorRecoveryModule.Exports.Add(targetName, CreateErrorRecoverySymbol(
-                        targetName, fromImport.Module, alias.LineStart, alias.ColumnStart));
-                    _diagnostics.MarkAsRootCause(targetName);
-
                     if (!Shared.FeatureFlags.KnownFeatures.TryGetValue(alias.Name, out var info))
                     {
                         AddError(
@@ -252,13 +202,7 @@ internal partial class ImportResolver
                 }
             }
 
-            return new ModuleInfo
-            {
-                Path = $"<error-recovery:{fromImport.Module}>",
-                Module = null!,
-                ExportedSymbols = errorRecoveryModule.Exports,
-                IsNetModule = false
-            };
+            return ErrorRecoveryModule(fromImport);
         }
 
         // Intercept 'from typing import X' — redirect to native Sharpy syntax
@@ -284,25 +228,7 @@ internal partial class ImportResolver
                 }
             }
 
-            var errorRecoveryModule = CreateErrorRecoveryModule(
-                fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
-            if (!fromImport.ImportAll)
-            {
-                foreach (var importAlias in fromImport.Names)
-                {
-                    var targetName = importAlias.AsName ?? importAlias.Name;
-                    errorRecoveryModule.Exports.Add(targetName, CreateErrorRecoverySymbol(
-                        targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
-                    _diagnostics.MarkAsRootCause(targetName);
-                }
-            }
-            return new ModuleInfo
-            {
-                Path = $"<error-recovery:{fromImport.Module}>",
-                Module = null!,
-                ExportedSymbols = errorRecoveryModule.Exports,
-                IsNetModule = false
-            };
+            return ErrorRecoveryModule(fromImport);
         }
 
         // Intercept 'from dataclasses import X' — redirect to native Sharpy syntax
@@ -328,25 +254,7 @@ internal partial class ImportResolver
                 }
             }
 
-            var errorRecoveryModule = CreateErrorRecoveryModule(
-                fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
-            if (!fromImport.ImportAll)
-            {
-                foreach (var importAlias in fromImport.Names)
-                {
-                    var targetName = importAlias.AsName ?? importAlias.Name;
-                    errorRecoveryModule.Exports.Add(targetName, CreateErrorRecoverySymbol(
-                        targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
-                    _diagnostics.MarkAsRootCause(targetName);
-                }
-            }
-            return new ModuleInfo
-            {
-                Path = $"<error-recovery:{fromImport.Module}>",
-                Module = null!,
-                ExportedSymbols = errorRecoveryModule.Exports,
-                IsNetModule = false
-            };
+            return ErrorRecoveryModule(fromImport);
         }
 
         // First, try to resolve as .NET assembly module
@@ -368,43 +276,17 @@ internal partial class ImportResolver
                 _logger.LogDebug($"[ImportResolver]   Module '{fromImport.Module}' not found");
 
                 // Mark the module name as a root cause to suppress cascading errors
-                _diagnostics.AddRootCauseError(fromImport.Module,
-                    $"Cannot find module '{fromImport.Module}'" + (_currentModulePath != null ? $" (in {Path.GetFileName(_currentModulePath)})" : ""),
-                    fromImport.LineStart, fromImport.ColumnStart, _currentModulePath,
-                    DiagnosticCodes.Semantic.ModuleNotFound, CompilerPhase.ImportResolution);
+                ReportModuleNotFound(fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
 
                 // Create error recovery module with placeholder symbols for each imported name
                 // This prevents cascading "undefined identifier" errors in TypeChecker
                 if (!fromImport.ImportAll && fromImport.Names.Length > 0)
                 {
-                    var errorRecoveryModule = CreateErrorRecoveryModule(
-                        fromImport.Module, fromImport.LineStart, fromImport.ColumnStart);
-
                     foreach (var importAlias in fromImport.Names)
-                    {
-                        // The symbol name is the target (alias if present, otherwise original)
-                        // Store by TARGET name (alias if present): ProjectCompiler Phase 4 falls back to the
-                        // alias when the module exports nothing under the imported name
-                        var targetName = importAlias.AsName ?? importAlias.Name;
-                        var errorSymbol = CreateErrorRecoverySymbol(
-                            targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart);
-                        errorRecoveryModule.Exports.Add(targetName, errorSymbol);
-                        _logger.LogDebug($"[ImportResolver]   Created error recovery symbol: {targetName}");
-
-                        // Also mark each imported symbol name as a root cause
-                        // This allows suppression of "undefined identifier" errors even if
-                        // symbol-level error recovery doesn't catch them
-                        _diagnostics.MarkAsRootCause(targetName);
-                    }
+                        _logger.LogDebug($"[ImportResolver]   Created error recovery symbol: {importAlias.AsName ?? importAlias.Name}");
 
                     // Return the error recovery module so symbols get registered
-                    return new ModuleInfo
-                    {
-                        Path = $"<error-recovery:{fromImport.Module}>",
-                        Module = null!,
-                        ExportedSymbols = errorRecoveryModule.Exports,
-                        IsErrorRecovery = true
-                    };
+                    return ErrorRecoveryModule(fromImport, isErrorRecovery: true);
                 }
 
                 return null;
