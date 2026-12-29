@@ -89,7 +89,7 @@ internal partial class NameResolver
         if (overloads.Any(o => o.DeclarationSpan == functionDef.Span))
             return;
 
-        if (overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey))
+        if (overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey && o.Name != functionDef.Name))
         {
             AddError($"Function '{functionDef.Name}' is already defined with the same signature",
                 functionDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
