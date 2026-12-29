@@ -550,7 +550,7 @@ internal class ModuleLoader
     {
         var accessLevel = GetAccessLevel(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped);
 
-        var methods = ExtractMethods(interfaceDef.Body, interfaceDef.TypeParameters, TypeKind.Interface, ownerIsAbstract: true, interfaceDef.Name);
+        var methods = ExtractMethods(interfaceDef.Body, interfaceDef.TypeParameters, TypeKind.Interface, ownerIsAbstract: true, "");
 
         var properties = ExtractProperties(interfaceDef.Body, TypeKind.Interface, true);
         var events = ExtractEvents(interfaceDef.Body, TypeKind.Interface, true);
