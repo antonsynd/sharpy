@@ -198,7 +198,6 @@ internal partial class NameResolver
             IsConstant = field.IsConst,
             IsStatic = classification.IsStatic,
             IsFinal = classification.IsFinal,
-            HasDefaultValue = field.InitialValue != null,
             DeclaringFilePath = filePath,
             DeclarationSpan = field.Span,
             DeclarationLine = field.LineStart,
