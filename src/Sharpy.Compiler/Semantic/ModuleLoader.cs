@@ -644,7 +644,6 @@ internal class ModuleLoader
                     nested.Add(ExtractFullInterfaceSymbol(interfaceDef, definingModulePath));
                     break;
                 case EnumDef enumDef:
-                    nested.Add(ExtractFullEnumSymbol(enumDef, definingModulePath));
                     break;
                 case UnionDef unionDef:
                     nested.Add(ExtractFullUnionSymbol(unionDef, definingModulePath));
