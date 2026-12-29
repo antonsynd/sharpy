@@ -717,9 +717,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
     {
         var name = symbol.Name;
         var cause = Context.SemanticBinding.GetConstIneligibilityCause(symbol);
-        var type = Context.SemanticBinding.GetVariableType(symbol);
-        if (type is UnknownType)
-            type = symbol.Type;
+        var type = TypeUtils.VariableTypeOrOwn(Context.SemanticBinding, symbol);
         var spelling = Context.SemanticBinding.GetConstDeclaredSpelling(symbol) ?? type.GetDisplayName();
 
         return cause switch
@@ -836,10 +834,7 @@ internal class ConstantPositionValidator : ValidatingAstWalker
 
     /// <summary>Whether a <c>const</c> is of type <c>decimal</c>, by the type the analysis recorded for it.</summary>
     private bool IsDecimalConstant(VariableSymbol constant)
-    {
-        var type = Context.SemanticBinding.GetVariableType(constant);
-        return (type is UnknownType ? constant.Type : type) == SemanticType.Decimal;
-    }
+        => TypeUtils.VariableTypeOrOwn(Context.SemanticBinding, constant) == SemanticType.Decimal;
 
     /// <summary>
     /// The refusal text for one bracket-attribute argument, naming the constancy reason the analysis
