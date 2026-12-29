@@ -217,7 +217,7 @@ internal static class GenericInstantiationWalker
                     ? new InstantiatedSupertype(
                         interfaceRef.Definition,
                         concreteArguments,
-                        DescribePath(pathPrefix, interfaceRef.SynthesizedVia),
+                        DescribePath(null, interfaceRef.SynthesizedVia),
                         current.ClrType != null)
                     : new InstantiatedSupertype(interfaceRef.Definition, concreteArguments);
 
