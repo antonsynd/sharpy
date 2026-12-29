@@ -225,7 +225,6 @@ internal partial class NameResolver
         foreach (var (interfaceDef, symbol, _, filePath) in _interfaceDefs)
         {
             _currentFilePath = filePath;
-            DetectInterfaceCycle(symbol, interfaceDef);
         }
     }
 
