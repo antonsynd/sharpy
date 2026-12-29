@@ -1,3 +1,0 @@
-from lib import I, U
-def main() -> None:
-    print(U.A(1).h())

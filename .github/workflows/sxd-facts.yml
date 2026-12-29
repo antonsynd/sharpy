@@ -1,0 +1,29 @@
+name: SXD facts
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  facts:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { key: "calls-0", sha: "dbd1bccb0d0a263d60b5fcc2913dae905493fb3a", mode: "calls", ids: "G6.Class G6.Delegate G6.Constant E1.struct E1.union C2.interface C7.declared C7.escape B6.lookup D2.import G17.class G17.enum" }
+        - { key: "calls-1", sha: "dbd1bccb0d0a263d60b5fcc2913dae905493fb3a", mode: "calls", ids: "G6.Struct G6.Enum G6.Type_alias E1.interface C2.class C9.nested C7.fold F13a.type G10.base D2.star G17.struct G17.union" }
+        - { key: "calls-2", sha: "dbd1bccb0d0a263d60b5fcc2913dae905493fb3a", mode: "calls", ids: "G6.Interface G6.Union E1.class E1.delegate C2.struct C9.union C7.fact F13a.alias G10.interface D2.name G17.interface" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", path: src, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: src/.python-version }
+    - run: cd src && dotnet build src/Sharpy.Compiler.Tests --nologo -v q && dotnet build src/Sharpy.Lsp.Tests --nologo -v q
+    - run: python3 -I ctl/plants/facts_run.py "$PWD/src" "${{ matrix.ids }}" "${{ matrix.mode }}"

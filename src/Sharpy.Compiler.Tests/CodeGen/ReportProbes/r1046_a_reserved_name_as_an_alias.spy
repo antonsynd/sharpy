@@ -1,4 +1,0 @@
-type Err = str
-
-def main():
-    print(1)
