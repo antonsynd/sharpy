@@ -87,7 +87,7 @@ internal static class FormatTemplateGrammar
                 if (!ResolveFieldIndex(fieldExpr, numbering, out var argumentIndex, out var keywordName))
                     return false;
 
-                if (spec.IndexOf('{', StringComparison.Ordinal) >= 0)
+                if (spec.IndexOf('{', StringComparison.Ordinal) < 0)
                 {
                     // A nested spec is only known at runtime; its fields still claim indices. Core
                     // allows one nesting level from a template; a deeper one is its runtime error.
