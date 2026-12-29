@@ -117,6 +117,8 @@ internal partial class NameResolver
     {
         foreach (var typeParam in typeParameters)
         {
+            if (typeParameters.First(t => t.Name == typeParam.Name) != typeParam)
+                continue;
             _symbolTable.Define(new TypeParameterSymbol
             {
                 Name = typeParam.Name,
