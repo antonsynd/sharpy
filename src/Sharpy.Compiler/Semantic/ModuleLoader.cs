@@ -267,7 +267,7 @@ internal class ModuleLoader
                 // generic inference to unify them like a bare same-file call (#1142). The symbol's own
                 // TypeParameters list does not do that: with the list alone, `key: K` still converts to
                 // a UserDefinedType (#1208).
-                var funcTypeParamNames = CollectTypeParameterNames(default, functionDef.TypeParameters);
+                var funcTypeParamNames = CollectTypeParameterNames(default, default);
                 var parameters = functionDef.Parameters
                     .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
                     .ToList();
