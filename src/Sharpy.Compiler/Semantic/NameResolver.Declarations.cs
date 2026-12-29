@@ -317,7 +317,7 @@ internal partial class NameResolver
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
         typeSymbol.Methods.Add(DelegateInvoke(
-            delegateDef, DeclaredParameters(delegateDef.Parameters), SemanticType.Unknown, _currentFilePath));
+            delegateDef, DeclaredParameters(delegateDef.Parameters), SemanticType.Void, _currentFilePath));
 
         _symbolTable.ExitScope();
 
