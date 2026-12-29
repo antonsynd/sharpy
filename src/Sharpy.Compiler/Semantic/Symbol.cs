@@ -859,6 +859,24 @@ public record ParameterSymbol
     /// <c>TypeChecker.CheckStaticFormatSpecArguments</c> (#1956).
     /// </summary>
     public string? FormatSpecOf { get; init; }
+
+    /// <summary>
+    /// The symbol of a declared parameter. <paramref name="isLateBound"/> is the declaring pass's alone: the checker and
+    /// the import extraction leave the flag unset.
+    /// </summary>
+    internal static ParameterSymbol CreateFrom(Parameter parameter, SemanticType type, bool isLateBound = false) => new()
+    {
+        Name = parameter.Name,
+        IsNameBacktickEscaped = parameter.IsNameBacktickEscaped,
+        Type = type,
+        HasDefault = parameter.DefaultValue != null,
+        DefaultValue = parameter.DefaultValue,
+        IsVariadic = parameter.IsVariadic,
+        IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
+        IsKeywordOnly = parameter.Kind == ParameterKind.KeywordOnly,
+        IsLateBound = isLateBound,
+        Modifier = parameter.Modifier
+    };
 }
 
 /// <summary>

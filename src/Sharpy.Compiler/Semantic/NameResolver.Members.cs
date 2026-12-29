@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
@@ -7,24 +8,13 @@ namespace Sharpy.Compiler.Semantic;
 
 internal partial class NameResolver
 {
+    /// <summary>The parameters as declared; the type checker resolves their types.</summary>
+    private static List<ParameterSymbol> DeclaredParameters(ImmutableArray<Parameter> parameters)
+        => parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown, p.IsLateBound)).ToList();
+
     private void ResolveFunctionDeclaration(FunctionDef functionDef)
     {
         _logger.LogDebug($"Resolving function declaration: {functionDef.Name}");
-
-        // Add parameters to the function symbol (types will be resolved later by TypeChecker)
-        var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
 
         var funcSymbol = new FunctionSymbol
         {
@@ -32,7 +22,7 @@ internal partial class NameResolver
             Kind = SymbolKind.Function,
             IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
             AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
+            Parameters = DeclaredParameters(functionDef.Parameters),
             TypeParameters = functionDef.TypeParameters.ToList(),
             DeclaringFilePath = _currentFilePath,
             DeclarationSpan = functionDef.Span,
@@ -120,21 +110,6 @@ internal partial class NameResolver
         bool isVirtual = classification.IsVirtual;
         bool isOverride = classification.IsOverride;
 
-        // Add parameters to the method symbol (types will be resolved later by TypeChecker)
-        var parameters = method.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
-
         var funcSymbol = new FunctionSymbol
         {
             Name = method.Name,
@@ -142,7 +117,7 @@ internal partial class NameResolver
             IsNameBacktickEscaped = method.IsNameBacktickEscaped,
             AccessLevel = accessLevel,
             ExplicitAccessLevel = classification.ExplicitAccess,
-            Parameters = parameters,
+            Parameters = DeclaredParameters(method.Parameters),
             TypeParameters = method.TypeParameters.ToList(),
             IsStatic = isStatic,
             IsAbstract = isAbstract,
