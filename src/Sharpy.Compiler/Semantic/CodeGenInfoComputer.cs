@@ -92,7 +92,6 @@ internal class CodeGenInfoComputer
         IReadOnlySet<string>? deferredCycleFiles = null)
     {
         _deferredCycleFiles = deferredCycleFiles;
-        _hasSweep = false;
         _rootNamespace = rootNamespace;
         _sourceFilePath = sourceFilePath;
         _sourceRootPath = sourceRootPath;
