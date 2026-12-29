@@ -124,8 +124,7 @@ internal partial class ImportResolver
                 DeclarationLine = fromImport.LineStart,
                 DeclarationColumn = fromImport.ColumnStart,
                 IsReExport = true,
-                OriginalModule = fromImport.Module,
-                OriginSymbol = originalSymbol
+                OriginalModule = fromImport.Module
             },
             _ => originalSymbol
         };
