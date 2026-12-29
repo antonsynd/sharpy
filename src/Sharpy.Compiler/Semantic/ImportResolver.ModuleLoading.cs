@@ -67,7 +67,7 @@ internal partial class ImportResolver
 
                     // Create error recovery module to prevent cascading "undefined identifier" errors
                     // ProjectCompiler Phase 4 binds a module symbol for it under the imported name
-                    result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
+                    result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: false));
                     continue;
                 }
 
