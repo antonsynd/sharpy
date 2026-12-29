@@ -1879,10 +1879,6 @@ public class SemanticInfo : ISemanticQuery
                 case GenericFunctionType genericFunction:
                     genericFunction.TypeArguments.ForEach(Walk);
                     break;
-                case UnionType union:
-                    AddClrType(union.Symbol?.ClrType);
-                    union.CaseTypes.ForEach(Walk);
-                    break;
                 case TaskType task:
                     Walk(task.ResultType);
                     break;
