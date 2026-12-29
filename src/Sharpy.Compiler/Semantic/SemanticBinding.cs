@@ -207,7 +207,7 @@ public class SemanticBinding
     /// </summary>
     public void SetCodeGenInfo(Symbol symbol, CodeGenInfo info)
     {
-        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
+        AssertNotFrozen(_inheritanceFrozen, "CodeGenInfo", symbol);
         _codeGenInfo[symbol] = info;
     }
 
