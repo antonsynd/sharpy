@@ -22,7 +22,7 @@ internal static class BuiltinReturnTypeInference
             BuiltinNames.Len when argTypes.Count == 1
                 => typeInference.InferLenType(argTypes[0]) ?? SemanticType.Unknown,
             BuiltinNames.Hash when argTypes.Count == 1
-                => typeInference.InferHashType(argTypes[0]) ?? SemanticType.Unknown,
+                => SemanticType.Int, // every object supports GetHashCode()
             BuiltinNames.Reversed when argTypes.Count == 1
                 => InferReversed(argTypes, typeInference),
             BuiltinNames.Iter when argTypes.Count == 1
