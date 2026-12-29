@@ -735,7 +735,7 @@ internal static class ClrTypeHelper
             if (currentType.IsGenericType &&
                 currentType.GetGenericTypeDefinition().FullName == "Sharpy.Iterator`1")
             {
-                return currentType.GetGenericArguments()[0];
+                return null;
             }
             currentType = currentType.BaseType;
         }
