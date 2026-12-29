@@ -449,7 +449,6 @@ internal class TypeResolver
                     typeSymbol = arityMember;
                 else
                 {
-                    AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     refusedByArityGroup = true;
                 }
             }
