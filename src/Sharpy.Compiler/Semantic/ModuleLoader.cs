@@ -323,14 +323,7 @@ internal class ModuleLoader
                     DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators),
                     IsMustUse = NameResolver.HasMustUse(functionDef.Decorators)
                 };
-                moduleInfo.ExportedSymbols.Add(functionDef.Name, funcSymbol);
-
-                if (!moduleInfo.FunctionOverloads.TryGetValue(functionDef.Name, out var overloadList))
-                {
-                    overloadList = new List<FunctionSymbol>();
-                    moduleInfo.FunctionOverloads[functionDef.Name] = overloadList;
-                }
-                overloadList.Add(funcSymbol);
+                moduleInfo.AddFunction(funcSymbol);
                 break;
 
             case ClassDef classDef:
