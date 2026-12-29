@@ -521,9 +521,9 @@ internal partial class NameResolver
     /// </remarks>
     private void AddSynthesizedInterfaces(
         TypeSymbol typeSymbol,
-        List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder, int Line, int Column)> synthesized)
+        List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder)> synthesized)
     {
-        foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder, _, _) in synthesized)
+        foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder) in synthesized)
         {
             var definition = ResolveSynthesizedInterfaceDefinition(interfaceName);
             if (definition == null)
