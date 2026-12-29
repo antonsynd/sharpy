@@ -46,7 +46,7 @@ internal static class FunctoolsPartialHelper
         return Shared.AstHelper.UnwrapParenthesized(call.Function)
                 is MemberAccess { Member: PartialMemberName, Object: Identifier moduleId }
             && symbolTable.Lookup(moduleId.Name) is ModuleSymbol module
-            && IsFunctoolsModule(module);
+            && moduleId.Name == "functools" && IsFunctoolsModule(module);
     }
 
     /// <summary>
