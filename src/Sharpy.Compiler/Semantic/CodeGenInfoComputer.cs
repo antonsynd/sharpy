@@ -112,15 +112,15 @@ internal class CodeGenInfoComputer
             switch (stmt)
             {
                 case ClassDef classDef:
-                    ProcessTypeDef(classDef.Name, NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
+                    if (!Sharpy.Compiler.Semantic.SxdPlant.Off("C2.class")) ProcessTypeDef(classDef.Name, NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
                         classDef.Body);
                     break;
                 case StructDef structDef:
-                    ProcessTypeDef(structDef.Name, NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
+                    if (!Sharpy.Compiler.Semantic.SxdPlant.Off("C2.struct")) ProcessTypeDef(structDef.Name, NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
                         structDef.Body);
                     break;
                 case InterfaceDef interfaceDef:
-                    ProcessTypeDef(interfaceDef.Name,
+                    if (!Sharpy.Compiler.Semantic.SxdPlant.Off("C2.interface")) ProcessTypeDef(interfaceDef.Name,
                         NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
                         interfaceDef.Body, isInterface: true);
                     break;
@@ -1454,7 +1454,7 @@ internal class CodeGenInfoComputer
         if (nestedSymbol == null)
             return;
 
-        ReportMembersNamedLikeTheirType(
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("C9.nested")) ReportMembersNamedLikeTheirType(
             EnumerateMemberNames(nestedSymbol, nested.Body), hostName, nested.Name, nested.Body);
     }
 
@@ -1490,7 +1490,7 @@ internal class CodeGenInfoComputer
         // The union's OWN members (audit R4): the body is emitted into the abstract base class by
         // GenerateClassMembers, so `union Shape: … def shape(self)` is CS0542 like any class member.
         // Methods only: the grammar admits nothing else beside the cases.
-        ReportMembersNamedLikeTheirType(
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("C9.union")) ReportMembersNamedLikeTheirType(
             unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
             unionName, unionDef.Name, unionDef.Body);
         foreach (var caseDef in unionDef.Cases)

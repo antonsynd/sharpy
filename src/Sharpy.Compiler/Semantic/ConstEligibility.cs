@@ -272,13 +272,13 @@ internal sealed class ConstEligibility
         if (_semanticInfo?.GetDeclarationSymbol(decl) is VariableSymbol declared)
             return declared;
 
-        return ConstInScope(decl.Name, decl.IsNameBacktickEscaped);
+        return Sharpy.Compiler.Semantic.SxdPlant.Off("C7.declared") ? null : ConstInScope(decl.Name, decl.IsNameBacktickEscaped);
     }
 
     /// <summary>The <c>const</c> of this spelling and escape the symbol table holds, or null.</summary>
     private VariableSymbol? ConstInScope(string name, bool isNameBacktickEscaped)
         => _symbolTable.Lookup(name) is VariableSymbol { IsConstant: true } sym
-            && sym.IsNameBacktickEscaped == isNameBacktickEscaped
+            && (Sharpy.Compiler.Semantic.SxdPlant.Off("C7.escape") || sym.IsNameBacktickEscaped == isNameBacktickEscaped)
                 ? sym
                 : null;
 
@@ -397,7 +397,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return EnsureFolded(referenced);
 
-        return ConstInScope(id.Name, id.IsNameBacktickEscaped)?.ConstantValue;
+        return Sharpy.Compiler.Semantic.SxdPlant.Off("C7.fold") ? null : ConstInScope(id.Name, id.IsNameBacktickEscaped)?.ConstantValue;
     }
 
     // ── The classifier's two hooks ───────────────────────────────────────────────────────────
@@ -421,7 +421,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return ComputeFact(referenced);
 
-        return ConstInScope(id.Name, id.IsNameBacktickEscaped) is { } sym && IsImportedCompileTimeConstant(sym);
+        return !Sharpy.Compiler.Semantic.SxdPlant.Off("C7.fact") && ConstInScope(id.Name, id.IsNameBacktickEscaped) is { } sym && IsImportedCompileTimeConstant(sym);
     }
 
     /// <summary>

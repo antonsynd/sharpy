@@ -174,9 +174,9 @@ internal class InheritanceResolver
             foreach (var type in allTypes)
             {
                 if (!string.IsNullOrEmpty(type.UnresolvedBaseName))
-                    addedNew |= TryAutoImport(importResolver, type.UnresolvedBaseName, "base", type);
+                    addedNew |= !Sharpy.Compiler.Semantic.SxdPlant.Off("G10.base") && TryAutoImport(importResolver, type.UnresolvedBaseName, "base", type);
                 foreach (var ifaceAnnotation in type.UnresolvedInterfaces)
-                    addedNew |= TryAutoImport(importResolver, ifaceAnnotation.Name, "interface", type);
+                    addedNew |= !Sharpy.Compiler.Semantic.SxdPlant.Off("G10.interface") && TryAutoImport(importResolver, ifaceAnnotation.Name, "interface", type);
             }
 
             if (!addedNew)

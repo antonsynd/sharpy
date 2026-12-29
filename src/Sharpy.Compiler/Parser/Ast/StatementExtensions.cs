@@ -132,15 +132,15 @@ public static class StatementExtensions
         declaration = stmt switch
         {
             ClassDef classDef => new NestedDeclaration(
-                NestedDeclarationKind.Class, classDef.Name, classDef.Body, classDef.Decorators),
+                NestedDeclarationKind.Class, classDef.Name, classDef.Body, Sharpy.Compiler.Semantic.SxdPlant.Off("G17.class") ? ImmutableArray<Decorator>.Empty : classDef.Decorators),
             StructDef structDef => new NestedDeclaration(
-                NestedDeclarationKind.Struct, structDef.Name, structDef.Body, structDef.Decorators),
+                NestedDeclarationKind.Struct, structDef.Name, structDef.Body, Sharpy.Compiler.Semantic.SxdPlant.Off("G17.struct") ? ImmutableArray<Decorator>.Empty : structDef.Decorators),
             InterfaceDef interfaceDef => new NestedDeclaration(
-                NestedDeclarationKind.Interface, interfaceDef.Name, interfaceDef.Body, interfaceDef.Decorators),
+                NestedDeclarationKind.Interface, interfaceDef.Name, interfaceDef.Body, Sharpy.Compiler.Semantic.SxdPlant.Off("G17.interface") ? ImmutableArray<Decorator>.Empty : interfaceDef.Decorators),
             EnumDef enumDef => new NestedDeclaration(
-                NestedDeclarationKind.Enum, enumDef.Name, ImmutableArray<Statement>.Empty, enumDef.Decorators),
+                NestedDeclarationKind.Enum, enumDef.Name, ImmutableArray<Statement>.Empty, Sharpy.Compiler.Semantic.SxdPlant.Off("G17.enum") ? ImmutableArray<Decorator>.Empty : enumDef.Decorators),
             UnionDef unionDef => new NestedDeclaration(
-                NestedDeclarationKind.Union, unionDef.Name, unionDef.Body, unionDef.Decorators),
+                NestedDeclarationKind.Union, unionDef.Name, unionDef.Body, Sharpy.Compiler.Semantic.SxdPlant.Off("G17.union") ? ImmutableArray<Decorator>.Empty : unionDef.Decorators),
             DelegateDef delegateDef => new NestedDeclaration(
                 NestedDeclarationKind.Delegate, delegateDef.Name, ImmutableArray<Statement>.Empty,
                 ImmutableArray<Decorator>.Empty),

@@ -146,7 +146,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving class declaration: {classDef.Name}");
 
-        if (RefuseRedefinition("Class", classDef.Name, classDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Class") && RefuseRedefinition("Class", classDef.Name, classDef))
             return;
 
         // Check for @abstract decorator. Through the authority so `@[abstract]` — a CLR attribute
@@ -187,7 +187,7 @@ internal partial class NameResolver
         // Enter class scope to resolve members
         _symbolTable.EnterScope($"class:{classDef.Name}");
 
-        DefineTypeParameters(classDef.TypeParameters, typeSymbol);
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("E1.class")) DefineTypeParameters(classDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher every type-body walk hands its statements to (P21g D2, #2360).
         foreach (var statement in classDef.Body)
@@ -200,7 +200,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving struct declaration: {structDef.Name}");
 
-        if (RefuseRedefinition("Struct", structDef.Name, structDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Struct") && RefuseRedefinition("Struct", structDef.Name, structDef))
             return;
 
         var typeSymbol = new TypeSymbol
@@ -230,7 +230,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"struct:{structDef.Name}");
 
-        DefineTypeParameters(structDef.TypeParameters, typeSymbol);
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("E1.struct")) DefineTypeParameters(structDef.TypeParameters, typeSymbol);
 
         // See ResolveClassDeclaration — the one member dispatcher.
         foreach (var statement in structDef.Body)
@@ -243,7 +243,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving interface declaration: {interfaceDef.Name}");
 
-        if (RefuseRedefinition("Interface", interfaceDef.Name, interfaceDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Interface") && RefuseRedefinition("Interface", interfaceDef.Name, interfaceDef))
             return;
 
         var typeSymbol = new TypeSymbol
@@ -273,7 +273,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
 
-        DefineTypeParameters(interfaceDef.TypeParameters, typeSymbol);
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("E1.interface")) DefineTypeParameters(interfaceDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher (P21g D2, #2360). An interface's methods are validated there (no
         // implementation), and its non-const fields claim their names without becoming Fields — the
@@ -289,7 +289,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving delegate declaration: {delegateDef.Name}");
 
-        if (RefuseRedefinition("Delegate", delegateDef.Name, delegateDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Delegate") && RefuseRedefinition("Delegate", delegateDef.Name, delegateDef))
             return;
 
         var typeSymbol = new TypeSymbol
@@ -313,7 +313,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
-        DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("E1.delegate")) DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
         typeSymbol.Methods.Add(DelegateInvoke(
@@ -347,7 +347,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving enum declaration: {enumDef.Name}");
 
-        if (RefuseRedefinition("Enum", enumDef.Name, enumDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Enum") && RefuseRedefinition("Enum", enumDef.Name, enumDef))
             return;
 
         var typeSymbol = new TypeSymbol
@@ -399,7 +399,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving union declaration: {unionDef.Name}");
 
-        if (RefuseRedefinition("Union", unionDef.Name, unionDef))
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("G6.Union") && RefuseRedefinition("Union", unionDef.Name, unionDef))
             return;
 
         var unionSymbol = new TypeSymbol
@@ -441,7 +441,7 @@ internal partial class NameResolver
         // so type parameters are resolvable in method signatures (mirrors classes).
         _symbolTable.EnterScope($"union:{unionDef.Name}");
 
-        DefineTypeParameters(unionDef.TypeParameters, unionSymbol);
+        if (!Sharpy.Compiler.Semantic.SxdPlant.Off("E1.union")) DefineTypeParameters(unionDef.TypeParameters, unionSymbol);
 
         // A case claims its name in the union body through the member seam like every member
         // (P21h D6, R-JI): a method of the case's name is a second meaning (SPY0204 at the method,

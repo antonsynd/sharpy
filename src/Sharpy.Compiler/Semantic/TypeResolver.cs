@@ -738,7 +738,7 @@ internal class TypeResolver
     /// </para>
     /// </remarks>
     internal TypeSymbol? LookupModuleQualifiedType(string dottedName)
-        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 1);
+        => Sharpy.Compiler.Semantic.SxdPlant.Off("F13a.type") ? null : QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 1);
 
     /// <summary>
     /// The imported module the first segment of <paramref name="dottedName"/> names, or null when the name
@@ -760,7 +760,7 @@ internal class TypeResolver
     /// or the tail names no exported alias (#1436). Callers apply the same backtick-escape gate.
     /// </summary>
     internal TypeAliasSymbol? LookupModuleQualifiedAlias(string dottedName)
-        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 1);
+        => Sharpy.Compiler.Semantic.SxdPlant.Off("F13a.alias") ? null : QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 1);
 
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
