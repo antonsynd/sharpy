@@ -1346,7 +1346,7 @@ internal class CodeGenInfoComputer
                         $"Name collision: '{originalName}' compiles to '{csharpName}', " +
                         $"which conflicts with a synthesized {surface.Description} member. " +
                         $"Rename the member to avoid the collision.",
-                        DiagnosticCodes.CodeGen.MemberNameCollision, position);
+                        DiagnosticCodes.CodeGen.MemberNameCollision, null);
                 }
             }
         }
