@@ -390,7 +390,6 @@ internal class TypeInferenceService
                 var result = op switch
                 {
                     BinaryOperator.Add => leftBytes,
-                    _ when IsComparisonOperator(op) => SemanticType.Bool,
                     _ => (SemanticType?)null
                 };
                 if (result != null)
