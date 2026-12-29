@@ -318,26 +318,12 @@ internal partial class NameResolver
         DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
-        var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
-
         var invokeSymbol = new FunctionSymbol
         {
             Name = "Invoke",
             Kind = SymbolKind.Function,
             AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
+            Parameters = DeclaredParameters(delegateDef.Parameters),
             ReturnType = SemanticType.Unknown,  // Will be resolved during type checking
             IsAbstract = true,
             DeclaringFilePath = _currentFilePath,
