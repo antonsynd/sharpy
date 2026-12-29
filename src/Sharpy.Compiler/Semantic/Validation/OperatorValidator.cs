@@ -175,7 +175,7 @@ internal class OperatorValidator : ValidatingAstWalker
 
             // Type parameters with IComparable constraint support comparison operators,
             // and all type parameters support equality (== / !=)
-            if (IsTypeParameterOperatorAllowed(site.Operator, leftType, rightType))
+            if (TypeInferenceService.TryInferTypeParameterBinaryOp(site.Operator, leftType, rightType) != null)
                 return;
 
             if (!HasErrorAtPosition(site.Line, site.Column))
@@ -186,30 +186,6 @@ internal class OperatorValidator : ValidatingAstWalker
                     span: site.Span);
             }
         }
-    }
-
-    private static bool IsTypeParameterOperatorAllowed(BinaryOperator op, SemanticType leftType, SemanticType rightType)
-    {
-        var typeParam = leftType as TypeParameterType ?? rightType as TypeParameterType;
-        if (typeParam == null)
-            return false;
-
-        // Equality operators are always allowed for type parameters
-        if (op is BinaryOperator.Equal or BinaryOperator.NotEqual)
-            return true;
-
-        // Comparison operators require IComparable constraint
-        if (op is BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-            or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
-        {
-            foreach (var constraint in typeParam.Constraints)
-            {
-                if (constraint is TypeConstraint tc && tc.Type.Name.Contains("Comparable", StringComparison.Ordinal))
-                    return true;
-            }
-        }
-
-        return false;
     }
 
     private void ValidateUnaryOp(UnaryOp unaryOp)
