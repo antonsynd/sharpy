@@ -48,8 +48,7 @@ internal class ExecutionOrderAnalyzer
             if (stmt is VariableDeclaration varDecl && !constNames.Contains(varDecl.Name))
             {
                 // Multiple declarations
-                if (!declared.Add(varDecl.Name))
-                    withIssues.Add(varDecl.Name);
+                declared.Add(varDecl.Name);
             }
             else if (stmt is Assignment { Target: Identifier target }
                 && !declared.Contains(target.Name) && !constNames.Contains(target.Name))
