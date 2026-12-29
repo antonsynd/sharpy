@@ -395,21 +395,7 @@ internal partial class NameResolver
                 continue;
             }
 
-            typeSymbol.Fields.Add(new VariableSymbol
-            {
-                Name = member.Name,
-                IsNameBacktickEscaped = member.IsNameBacktickEscaped,
-                Kind = SymbolKind.Variable,
-                IsStatic = true,
-                IsConstant = true,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = member.LineStart,
-                DeclarationColumn = member.ColumnStart,
-                NameDeclarationLine = member.LineStart,
-                NameDeclarationColumn = member.NameColumnStart,
-                NameDeclarationColumnEnd = member.NameColumnEnd,
-                DeclarationSpan = member.Span
-            });
+            typeSymbol.Fields.Add(EnumMemberField(member));
         }
 
         _symbolTable.Define(typeSymbol);
