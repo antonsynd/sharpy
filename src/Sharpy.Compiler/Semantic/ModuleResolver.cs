@@ -180,7 +180,7 @@ internal class ModuleResolver
                 ModuleName = moduleName,
                 CanonicalModuleName = ComputeCanonicalModuleName(path),
                 Kind = ModuleResolutionKind.RelativeToCurrentModule,
-                SearchPath = currentDir
+                SearchPath = null
             };
         }
 
