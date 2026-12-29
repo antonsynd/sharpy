@@ -15,12 +15,12 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// </summary>
 /// <remarks>
 /// The programs are a table here and not files under <c>ReportProbes/</c>: Windows cannot check out some of the
-/// directory names.
+/// directory names. Those that the leg <c>wrong</c> compiles as well are read from there (<see cref="ProbeShapes"/>).
 /// </remarks>
 public partial class EmittedCodeIdentityTests
 {
-    /// <summary>One project: <c>lib.spy</c>, <c>main.spy</c>, further sources and what lies beside the sources.</summary>
-    private sealed record Shape(string Id, string Lib, string Main)
+    /// <summary>One project: <c>lib.spy</c> where there is one, <c>main.spy</c>, further sources and what lies beside the sources.</summary>
+    private sealed record Shape(string Id, string? Lib, string Main)
     {
         /// <summary><c>main.spy</c> as the first build sees it. Null: the program itself, which then gets a comment.</summary>
         public string? Before { get; init; }
@@ -42,7 +42,7 @@ public partial class EmittedCodeIdentityTests
         /// <summary>The phases that never finish at the base (<see cref="Input.NeverFinishes"/>).</summary>
         public string[] Hangs { get; init; } = [];
 
-        public IEnumerable<string> Texts => Outside.Values.Append(Lib).Append(Main).Concat(Beside.Values);
+        public IEnumerable<string> Texts => Outside.Values.Append(Lib ?? "").Append(Main).Concat(Beside.Values);
     }
 
     /// <summary>
@@ -113,7 +113,9 @@ public partial class EmittedCodeIdentityTests
 
         foreach (var (name, text) in shape.Outside)
             Write(name, text);
-        var programs = new Dictionary<string, string>(shape.Beside) { ["lib.spy"] = shape.Lib, ["main.spy"] = shape.Main };
+        var programs = new Dictionary<string, string>(shape.Beside) { ["main.spy"] = shape.Main };
+        if (shape.Lib is { } lib)
+            programs["lib.spy"] = lib;
         var everyFile = programs.Keys.ToArray();
         var edit = shape.Edits.SingleOrDefault(e => e.Phase == phase)
             ?? (phase is Edited or Limited ? new Edit("main.spy", shape.Before, [.. everyFile.Where(f => f != "main.spy")]) : null);

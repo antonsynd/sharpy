@@ -3,7 +3,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The programs of the leg <c>shapes</c>, by what gives a symbol its unusual shape.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Append(SetWithoutArguments).Concat(OutsideShapes()).Concat(AssemblyShapes()).Concat(ModuleShapes());
+    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Append(SetWithoutArguments).Concat(OutsideShapes()).Concat(AssemblyShapes()).Concat(ModuleShapes()).Concat(ProbeShapes());
 
     // ---- a base class found again by its simple name ----
 
@@ -304,6 +304,9 @@ public partial class EmittedCodeIdentityTests
         ("of-lib", "from lib import L\n\nclass E(L):\n    y: int = 2\n", "from ext import E\nfrom lib import L\n\ndef main():\n    e = E()\n    l: L = e\n    print(e.y, e.a, e.b, l.a, e.aa)\n"),
         ("duplicate", "class L:\n    b: str = \"b\"\n\nclass E(L):\n    y: int = 2\n", "from ext import E\nfrom lib import L\n\ndef main():\n    e = E()\n    print(e.a, e.b)\n    l: L = e\n"),
         ("generic-base", "class Base[T]:\n    item: T\n\n    def get(self) -> T:\n        return self.item\n\n    def put(self, item: T) -> None:\n        self.item = item\n\nclass E(Base[int]):\n    y: int = 2\n", "from ext import E, Base\n\nclass F(Base[str]):\n    pass\n\ndef main():\n    s: str = E().get()\n    n: int = E().get()\n    F().put(1)\n    F().put(\"s\")\n    b: Base[int] = E()\n    c: Base[str] = E()\n    print(E().gett())\n"),
+        ("bases-in-rounds", "class Fern(Moss, IGrow):\n    f: int = 1\n\n    def grow(self) -> int:\n        return 1\n\nclass Moss:\n    m: int = 1\n\ninterface IGrow:\n    def grow(self) -> int: ...\n\nclass Elm(Ash):\n    e: int = 1\n\nclass Ash(Zinnia):\n    a: int = 1\n\nclass Zinnia:\n    z: int = 1\n", "from ext import Elm\nimport ext\n\ndef main():\n    print(Elm().e, Elm().z, ext.Fern().m)\n"),
+        ("base-named-like-a-builtin", "class len:\n    v: int = 1\n\nclass Elm(len):\n    e: int = 1\n", "from ext import Elm\n\ndef main():\n    print(Elm().e, Elm().v)\n"),
+        ("const-beside-its-property", "class Base:\n    property x: int = 1\n    const x: int = 2\n", "from ext import Base\n\nclass Sub(Base):\n    def read(self) -> int:\n        return x\n\ndef main():\n    print(Sub().read())\n"),
     ];
 
     /// <summary>What <c>lib.spy</c> holds where only <c>ext.spy</c> matters.</summary>
