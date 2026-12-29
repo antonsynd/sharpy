@@ -85,6 +85,105 @@ public class OptionalCoalesceDifferentialTests : IntegrationTestBase
         Assert.All(twins, cell => Assert.Equal((cell.Id, nullable[cell.Id]), (cell.Id, optional[cell.Id])));
     }
 
+    /// <summary>
+    /// The hosts that place the expression somewhere the generated positions do not: a type parameter's
+    /// payload, a base-constructor argument, a field initializer, a loop condition (evaluated again for every
+    /// test), a match guard and a statement whose value is dropped.
+    /// </summary>
+    [Fact]
+    public void RightSide_RunsOnlyWhenTheLeftIsAbsent_InOtherHosts()
+    {
+        var printed = Run("""
+            class Base:
+                size: int
+
+                def __init__(self, size: int):
+                    self.size = size
+
+            class Derived(Base):
+                def __init__(self, size: int?):
+                    super().__init__(size ?? right())
+
+            module_left: int? = Some(1)
+
+            class Field:
+                v: int = module_left ?? right()
+
+            def left(v: int?) -> int?:
+                print(">left")
+                return v
+
+            def right() -> int:
+                print(">right")
+                return 2
+
+            def generic[T](a: T?, b: () -> T) -> T:
+                return a ?? b()
+
+            def guard(o: int?, n: int) -> str:
+                match n:
+                    case 1 if (left(o) ?? right()) == 1:
+                        return "one"
+                    case _:
+                        return "other"
+
+            def count(o: int?) -> int:
+                n = 0
+                while n < (left(o) ?? right()):
+                    n += 1
+                return n
+
+            def bare(o: int?) -> None:
+                left(o) ?? right()
+
+            def main():
+                print("#generic_present")
+                print(generic(Some(1), right))
+                print("#generic_absent")
+                print(generic(None(), right))
+                print("#generic_text")
+                print(generic(Some("one"), lambda: "two"))
+                print("#base_present")
+                print(Derived(Some(1)).size)
+                print("#base_absent")
+                print(Derived(None()).size)
+                print("#field_present")
+                print(Field().v)
+                print("#while_present")
+                print(count(Some(1)))
+                print("#while_absent")
+                print(count(None()))
+                print("#guard_present")
+                print(guard(Some(1), 1))
+                print("#guard_absent")
+                print(guard(None(), 1))
+                print("#guard_not_reached")
+                print(guard(None(), 5))
+                print("#bare_present")
+                bare(Some(1))
+                print("#bare_absent")
+                bare(None())
+
+            """);
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["generic_present"] = "1",
+            ["generic_absent"] = ">right 2",
+            ["generic_text"] = "one",
+            ["base_present"] = "1",
+            ["base_absent"] = ">right 2",
+            ["field_present"] = "1",
+            ["while_present"] = ">left >left 1",
+            ["while_absent"] = ">left >right >left >right >left >right 2",
+            ["guard_present"] = ">left one",
+            ["guard_absent"] = ">left >right other",
+            ["guard_not_reached"] = "other",
+            ["bare_present"] = ">left",
+            ["bare_absent"] = ">left >right",
+        }, printed.ToDictionary(cell => cell.Key, cell => cell.Value.Trim().Replace('\n', ' ')));
+    }
+
     private sealed record Cell(
         string Id, Payload Payload, string Expression, Position Position, bool Present, string Trace, bool HasTwin);
 

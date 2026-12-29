@@ -1366,6 +1366,8 @@ internal partial class RoslynEmitter
     /// <summary>
     /// A literal, signed or not, that C# evaluates without running code or allocating. Narrower than
     /// <see cref="IsLiteralOnly"/>, which admits <c>b"..."</c> and <c>"ab" * 100</c>: both build an object.
+    /// Deliberately partial: every other form answers <c>false</c> and is evaluated only when needed, which is
+    /// always correct.
     /// </summary>
     private static bool IsPlainLiteral(Expression expr) => expr switch
     {
