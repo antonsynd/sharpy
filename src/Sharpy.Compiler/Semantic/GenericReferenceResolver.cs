@@ -293,7 +293,7 @@ internal partial class TypeChecker
 
             if (ownerType is ModuleType modType)
             {
-                if (modType.Symbol.TryGetExport(memberAccessObj.Member, out var exportedSym))
+                if (modType.Symbol.Exports.TryGetValue(memberAccessObj.Member, out var exportedSym))
                 {
                     // json.loads[int] / mathlib.identity[int] -> GenericFunctionType.
                     if (exportedSym is FunctionSymbol modFuncSymbol && modFuncSymbol.IsGeneric)
