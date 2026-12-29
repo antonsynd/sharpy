@@ -1054,7 +1054,7 @@ internal partial class TypeChecker
     /// <summary>
     /// The single arity-check seam for generic FUNCTION references (#1004, generalized). Fills a
     /// short vector's trailing PEP-696 defaults through the shared
-    /// <see cref="FillTrailingTypeArgumentDefaults"/>, then emits the deliberate
+    /// <see cref="TypeResolver.TryCompleteTypeArguments"/>, then emits the deliberate
     /// wrong-type-argument-count diagnostic (SPY0224) and returns <c>false</c> only if the vector is
     /// still incomplete or is excessive.
     ///
@@ -1080,19 +1080,11 @@ internal partial class TypeChecker
         string calleeName, IReadOnlyList<TypeParameterDef> typeParameters,
         List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        var expected = typeParameters.Count;
-        if (typeArgs.Count == expected)
+        if (_typeResolver.TryCompleteTypeArguments(typeParameters, typeArgs))
             return true;
 
-        if (typeArgs.Count < expected)
-        {
-            FillTrailingTypeArgumentDefaults(typeParameters, typeArgs);
-            if (typeArgs.Count == expected)
-                return true;
-        }
-
         AddError(
-            $"Generic function '{calleeName}' expects {expected} type argument(s) but got {typeArgs.Count}",
+            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
             indexAccess.LineStart,
             indexAccess.ColumnStart,
             code: DiagnosticCodes.Semantic.WrongArgumentCount,
@@ -1136,38 +1128,12 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Completes a short type-argument vector from its parameters' declared PEP-696 defaults, in
-    /// place, stopping at the first parameter without one (defaults are trailing-only, enforced by
-    /// <c>ValidateTypeParameterDefaultOrdering</c>). The one answer to "what does a short vector
-    /// mean?", shared by the function and type seams (#1219) — the two keep their own diagnostic
-    /// wording, which is user-visible and pinned, but not their own notion of completeness.
-    ///
-    /// <para>Each default resolves through <c>TypeResolver.ResolveTypeParameterDefault</c>, which
-    /// puts the PRECEDING parameters in scope and substitutes the arguments filled so far. That is
-    /// what makes <c>class Dup[K, V = K]</c> referenced as <c>Dup[str]</c> mean <c>Dup[str, str]</c>
-    /// rather than failing SPY0202 on a <c>K</c> that is defined one position to the left (#1245).
-    /// Filling in order matters: <paramref name="typeArgs"/> grows as it goes, so a chained default
-    /// (the PEP's <c>slice</c> example) sees the value its predecessor just resolved to.</para>
-    /// </summary>
-    private void FillTrailingTypeArgumentDefaults(
-        IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
-    {
-        for (int i = typeArgs.Count; i < typeParameters.Count; i++)
-        {
-            var typeParam = typeParameters[i];
-            if (typeParam.DefaultType == null)
-                break;
-            typeArgs.Add(_typeResolver.ResolveTypeParameterDefault(typeParameters, i, typeArgs));
-        }
-    }
-
-    /// <summary>
     /// The arity-check seam for generic TYPE references — <c>Box[int]</c>, <c>difflib.SequenceMatcher[str]</c>,
     /// <c>Outer.Inner[int]</c> — the type-side counterpart of <see cref="CheckGenericReferenceArity"/>
     /// (#1192). PEP-696 default-aware: a short vector fills its trailing parameters from their
-    /// declared defaults through the shared <see cref="FillTrailingTypeArgumentDefaults"/>, and only
+    /// declared defaults through the shared <see cref="TypeResolver.TryCompleteTypeArguments"/>, and only
     /// an excess or unfillable vector is rejected. The function seam does the same since #1219.
-    /// Both the filling and the diagnostic mirror <c>TypeResolver.ResolveTypeAnnotation</c> exactly, so
+    /// Both the filling and the diagnostic mirror <c>TypeResolver.ResolveGenericType</c> exactly, so
     /// <c>Box[int, str]</c> reads identically whether it is written as an annotation or as an expression.
     /// <para><paramref name="typeArgs"/> is completed IN PLACE when defaults are filled: the caller's
     /// recorded <see cref="GenericReference.TypeArgs"/> and <see cref="GenericType.TypeArguments"/> then
@@ -1176,19 +1142,11 @@ internal partial class TypeChecker
     private bool CheckGenericTypeReferenceArity(
         TypeSymbol typeSymbol, List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        var expected = typeSymbol.TypeParameters.Count;
-        if (typeArgs.Count == expected)
+        if (_typeResolver.TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
             return true;
 
-        if (typeArgs.Count < expected)
-        {
-            FillTrailingTypeArgumentDefaults(typeSymbol.TypeParameters, typeArgs);
-            if (typeArgs.Count == expected)
-                return true;
-        }
-
         AddError(
-            $"Type '{typeSymbol.Name}' expects {expected} type arguments but got {typeArgs.Count}",
+            $"Type '{typeSymbol.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
             indexAccess.LineStart,
             indexAccess.ColumnStart,
             code: DiagnosticCodes.Semantic.WrongArgumentCount,
