@@ -441,8 +441,9 @@ internal static class NameResolutionRosters
     /// <c>DefineTypeParameter</c>: it replaces the binders of the signature pre-pass, CheckFunction, CheckInterface,
     /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
     /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
-    /// a module function at one site, whether the name is free or a builtin's.</summary>
-    internal const int BinderSiteCensus = 60;
+    /// a module function at one site, whether the name is free or a builtin's. 59 since a transitive base and a transitive
+    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>.</summary>
+    internal const int BinderSiteCensus = 59;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -723,8 +724,7 @@ internal static class NameResolutionRosters
         ("TypeChecker.Statements.Patterns.cs:BindRefusedCapture(recovery)", BinderImage.Out(ExcludedAxis.NotAKind, "error recovery: IsErrorRecovery models no program binding")),
         ("TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements(newSymbol)", BinderImage.Out(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "a tuple store (iii)")),
         ("TypeChecker.Statements.Unpacking.cs:DefineUnpackingSymbol(symbol)", BinderImage.Out(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "a tuple / star store (iii)")),
-        ("InheritanceResolver.cs:ResolveTransitiveBaseTypes(found)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
-        ("InheritanceResolver.cs:ResolveTransitiveBaseTypes(found)#2", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
+        ("InheritanceResolver.cs:TryAutoImport(found)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("TypeChecker.Expressions.cs:TryResolveInlineClrNamespace(moduleSymbol)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("ProjectCompiler.Initialization.cs:RestoreCachedSymbols(symbol)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("ProjectCompiler.Initialization.cs:RestoreCachedSymbols(symbol)#2", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
