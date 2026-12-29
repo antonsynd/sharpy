@@ -204,7 +204,7 @@ internal static class GenericInstantiationWalker
             foreach (var interfaceRef in GetInterfaceReferences(current, binding))
             {
                 var rawArguments = ResolveArguments(
-                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, current, typeResolver);
+                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, interfaceRef.Definition, typeResolver);
                 if (rawArguments == null)
                     continue;
 
