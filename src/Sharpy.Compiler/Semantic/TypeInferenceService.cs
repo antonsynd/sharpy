@@ -369,7 +369,7 @@ internal class TypeInferenceService
             return op switch
             {
                 BinaryOperator.Add => SemanticType.Str,
-                _ when IsComparisonOperator(op) => SemanticType.Bool,
+                _ when IsComparisonOperator(op) && op != BinaryOperator.LessThan => SemanticType.Bool,
                 _ => null
             };
         }
