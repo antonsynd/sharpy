@@ -395,7 +395,7 @@ internal partial class TypeChecker
             // answer `` class `zed` `` — it falls through to the "no member" report below. The
             // converse direction is quoting and stands: an escaped spelling binding a bare-declared
             // export is how #713's CLR-namespace imports are written.
-            if (moduleSymbol.TryGetExport(memberName, out var exportedSymbol)
+            if (moduleSymbol.Exports.TryGetValue(memberName, out var exportedSymbol)
                 && !(exportedSymbol.IsNameBacktickEscaped && !memberAccess.IsMemberBacktickEscaped))
             {
                 var exportedType = exportedSymbol switch
