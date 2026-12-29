@@ -770,7 +770,6 @@ internal class ClrTypeBridge
         => IsClrDelegateType(clrType) ? TypeKind.Delegate
             : clrType.IsInterface ? TypeKind.Interface
             : clrType.IsEnum ? TypeKind.Enum
-            : clrType.IsValueType ? TypeKind.Struct
             : TypeKind.Class;
 
     /// <summary>Gives the symbol of a CLR delegate its <c>Invoke</c>; does nothing to any other symbol.</summary>
