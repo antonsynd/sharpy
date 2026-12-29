@@ -648,7 +648,6 @@ public class SemanticBinding
         AddMissing(_resolvedModuleFilePaths, other._resolvedModuleFilePaths);
         AddMissing(_reExportedSymbols, other._reExportedSymbols);
         AddMissing(_importChains, other._importChains);
-        AddMissing(_moduleHasSweep, other._moduleHasSweep);
     }
 
     /// <summary>Copies the entries of <paramref name="added"/> whose key <paramref name="table"/> lacks; the first value stays.</summary>
