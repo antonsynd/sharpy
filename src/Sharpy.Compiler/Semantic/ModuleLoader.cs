@@ -1100,7 +1100,7 @@ internal class ModuleLoader
             else
             {
                 indexByKey[propDef.MemberKey()] = properties.Count;
-                properties.Add(PropertySymbol.OfHalf(propDef, null, ownerKind, ownerIsAbstract, isStatic));
+                properties.Add(PropertySymbol.OfHalf(propDef, null, ownerKind, false, isStatic));
             }
         }
         return properties;
