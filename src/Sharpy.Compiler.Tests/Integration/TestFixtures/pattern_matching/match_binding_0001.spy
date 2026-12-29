@@ -1,5 +1,0 @@
-def main():
-    value: int = 99
-    match value:
-        case x:
-            print(x)
