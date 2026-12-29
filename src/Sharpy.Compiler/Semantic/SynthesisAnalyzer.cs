@@ -161,18 +161,7 @@ internal static class SynthesisAnalyzer
         // moment ANY consumer (a slot, an explicit interface reference) named the interface, rather
         // than the clean SPY0220 "not that interface" refusal the Iter side gets for the identical
         // shape (sibling cell of #1832, found writing this matrix — not a separate mechanism).
-        if (dunders.TryGetValue(DunderNames.Reversed, out var reversedFunc))
-        {
-            var isGenerator = StatementWalker.Any(reversedFunc.Body, stmt => stmt is YieldStatement);
-            var annotation = reversedFunc.ReturnType ?? new TypeAnnotation { Name = "object" };
-            var isRecognizedProducer = Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0;
-            if (isGenerator || isRecognizedProducer)
-            {
-                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
-                result.Add(("IReverseEnumerable", "Sharpy",
-                    ImmutableArray.Create(typeArg), DunderNames.Reversed));
-            }
-        }
+        AddProducerRow(DunderNames.Reversed, "IReverseEnumerable", "Sharpy");
 
         // __next__ → IEnumerator<T>; __next__ + __iter__ → IEnumerable<T>
         if (dunders.TryGetValue(DunderNames.Next, out var nextFunc))
@@ -197,19 +186,8 @@ internal static class SynthesisAnalyzer
         // before. Before this fix, only the generator body synthesized anything — a non-generator
         // `__iter__` naming a real producer (c03: `-> Iterator[int]: return iter(self.items)`) was
         // never recognized as IEnumerable[T].
-        if (!dunders.ContainsKey(DunderNames.Next)
-            && dunders.TryGetValue(DunderNames.Iter, out var iterFunc))
-        {
-            var isGenerator = StatementWalker.Any(iterFunc.Body, stmt => stmt is YieldStatement);
-            var annotation = iterFunc.ReturnType ?? new TypeAnnotation { Name = "object" };
-            var isRecognizedProducer = Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0;
-            if (isGenerator || isRecognizedProducer)
-            {
-                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
-                result.Add(("IEnumerable", "System.Collections.Generic",
-                    ImmutableArray.Create(typeArg), DunderNames.Iter));
-            }
-        }
+        if (!dunders.ContainsKey(DunderNames.Next))
+            AddProducerRow(DunderNames.Iter, "IEnumerable", "System.Collections.Generic");
 
         // __format__ → System.IFormattable (#2009, R-CB). Not a _coreProtocolDunders row: that loop
         // names the Sharpy namespace, and this interface is the BCL's. Its CLR identity is the
@@ -232,5 +210,20 @@ internal static class SynthesisAnalyzer
         }
 
         return result;
+
+        // The row of a dunder that produces an iterator: a generator, or a method whose annotation
+        // names a producer.
+        void AddProducerRow(string dunder, string interfaceName, string interfaceNamespace)
+        {
+            if (!dunders.TryGetValue(dunder, out var func))
+                return;
+            var isGenerator = StatementWalker.Any(func.Body, stmt => stmt is YieldStatement);
+            var annotation = func.ReturnType ?? new TypeAnnotation { Name = "object" };
+            if (isGenerator || Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
+            {
+                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
+                result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), dunder));
+            }
+        }
     }
 }
