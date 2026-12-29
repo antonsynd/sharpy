@@ -51,7 +51,7 @@ internal static class BuiltinReturnTypeInference
 
     private static GenericType IteratorOf(SemanticType element) => new()
     {
-        Name = BuiltinNames.Iterator,
+        Name = BuiltinNames.List,
         TypeArguments = new List<SemanticType> { element }
     };
 
