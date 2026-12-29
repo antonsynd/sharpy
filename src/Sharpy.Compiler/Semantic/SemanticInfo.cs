@@ -2585,7 +2585,7 @@ public class SemanticInfo : ISemanticQuery
     /// Used to combine per-file SemanticInfo back into a project-level instance.
     /// </summary>
     /// <remarks>
-    /// Each side-table is merged by its own loop. A key present in both instances must map to an
+    /// Each side-table is merged by its own call. A key present in both instances must map to an
     /// equal value; a conflict throws <see cref="Diagnostics.SemanticInfoMergeConflictException"/>
     /// naming the table and the node instead of keeping whichever value arrived first (#2443, E2
     /// contract item 4). <c>_symbolReferences</c> is a bag union and cannot conflict.
@@ -2594,276 +2594,100 @@ public class SemanticInfo : ISemanticQuery
     {
         ThrowIfFrozen(nameof(MergeFrom), key: null);
 
-        foreach (var kvp in other._expressionTypes)
-            MergeEntry(_expressionTypes, kvp, other);
-
-        foreach (var kvp in other._identifierSymbols)
-            MergeEntry(_identifierSymbols, kvp, other);
-
-        foreach (var kvp in other._declarationSymbols)
-            MergeEntry(_declarationSymbols, kvp, other);
-
-        foreach (var kvp in other._definitelyAssignedBareLocals)
-            MergeEntry(_definitelyAssignedBareLocals, kvp, other);
-
-        foreach (var kvp in other._runtimeCheckedReads)
-            MergeEntry(_runtimeCheckedReads, kvp, other);
-
-        foreach (var kvp in other._runtimeAssignedFlagLocals)
-            MergeEntry(_runtimeAssignedFlagLocals, kvp, other);
-
-        foreach (var kvp in other._callTargets)
-            MergeEntry(_callTargets, kvp, other);
-
-        foreach (var kvp in other._moduleAccessCrossingClassMembers)
-            MergeEntry(_moduleAccessCrossingClassMembers, kvp, other);
-
-        foreach (var kvp in other._classBodySiblingReads)
-            MergeEntry(_classBodySiblingReads, kvp, other);
-
-        foreach (var kvp in other._defaultInterfaceDispatches)
-            MergeEntry(_defaultInterfaceDispatches, kvp, other);
-
-        foreach (var kvp in other._clrPropertyCallLowerings)
-            MergeEntry(_clrPropertyCallLowerings, kvp, other);
-
-        foreach (var kvp in other._callableObjectDispatches)
-            MergeEntry(_callableObjectDispatches, kvp, other);
-
-        foreach (var kvp in other._functoolsPartialSpecs)
-            MergeEntry(_functoolsPartialSpecs, kvp, other);
-
-        foreach (var kvp in other._typeAnnotations)
-            MergeEntry(_typeAnnotations, kvp, other);
-
-        foreach (var kvp in other._narrowedExpressionTypes)
-            MergeEntry(_narrowedExpressionTypes, kvp, other);
-
-        foreach (var kvp in other._narrowedReadLowerings)
-            MergeEntry(_narrowedReadLowerings, kvp, other);
-
-        foreach (var kvp in other._narrowedReadPassThroughs)
-            MergeEntry(_narrowedReadPassThroughs, kvp, other);
-
-        foreach (var kvp in other._sequenceMaterializations)
-            MergeEntry(_sequenceMaterializations, kvp, other);
-
-        foreach (var kvp in other._argumentSlotCasts)
-            MergeEntry(_argumentSlotCasts, kvp, other);
-
-        foreach (var kvp in other._membershipNeedleBindings)
-            MergeEntry(_membershipNeedleBindings, kvp, other);
-
-        foreach (var kvp in other._asyncGuardedUses)
-            MergeEntry(_asyncGuardedUses, kvp, other);
-
-        foreach (var kvp in other._importRequirements)
-            MergeEntry(_importRequirements, kvp, other, SequenceValueComparer<ModuleLayout>.Instance);
-
-        foreach (var kvp in other._charMaterializations)
-            MergeEntry(_charMaterializations, kvp, other);
-
-        foreach (var kvp in other._receiverUnwraps)
-            MergeEntry(_receiverUnwraps, kvp, other);
-
-        foreach (var kvp in other._typeTestTypes)
-            MergeEntry(_typeTestTypes, kvp, other);
-
-        foreach (var kvp in other._loopTransferTargets)
-            MergeEntry(_loopTransferTargets, kvp, other);
-
-        foreach (var kvp in other._matchHostsLoopTransfer)
-            MergeEntry(_matchHostsLoopTransfer, kvp, other);
-
-        foreach (var kvp in other._matchNeedsUnreachableDefault)
-            MergeEntry(_matchNeedsUnreachableDefault, kvp, other);
-
-        foreach (var kvp in other._matchArmLowerings)
-            MergeEntry(_matchArmLowerings, kvp, other);
-
-        foreach (var kvp in other._inferredTypeArguments)
-            MergeEntry(_inferredTypeArguments, kvp, other, SequenceValueComparer<SemanticType>.Instance);
-
-        foreach (var kvp in other._memberAccessResolutions)
-            MergeEntry(_memberAccessResolutions, kvp, other);
-
-        foreach (var kvp in other._moduleMemberResolutions)
-            MergeEntry(_moduleMemberResolutions, kvp, other);
-
-        foreach (var kvp in other._generatorFunctions)
-            MergeEntry(_generatorFunctions, kvp, other);
-
-        foreach (var kvp in other._eventAccessNodes)
-            MergeEntry(_eventAccessNodes, kvp, other);
-
-        foreach (var kvp in other._typeReferenceNodes)
-            MergeEntry(_typeReferenceNodes, kvp, other);
-
-        foreach (var kvp in other._literalDerivedStrings)
-            MergeEntry(_literalDerivedStrings, kvp, other);
-
-        foreach (var kvp in other._pyDunderNameReads)
-            MergeEntry(_pyDunderNameReads, kvp, other);
-
-        foreach (var kvp in other._conditionalBranchNarrowing)
-            MergeEntry(_conditionalBranchNarrowing, kvp, other);
-
-        foreach (var kvp in other._integerConstantCasts)
-            MergeEntry(_integerConstantCasts, kvp, other);
-
-        foreach (var kvp in other._nullConditionalOptionalWraps)
-            MergeEntry(_nullConditionalOptionalWraps, kvp, other);
-
-        foreach (var kvp in other._typeFactoryArguments)
-            MergeEntry(_typeFactoryArguments, kvp, other);
-
-        foreach (var kvp in other._interpolationLowerings)
-            MergeEntry(_interpolationLowerings, kvp, other);
-
-        foreach (var kvp in other._enumMemberAccessLowerings)
-            MergeEntry(_enumMemberAccessLowerings, kvp, other);
-
-        foreach (var kvp in other._checkedAttributeArguments)
-            MergeEntry(_checkedAttributeArguments, kvp, other);
-
-        foreach (var kvp in other._moduleLayouts)
-            MergeEntry(_moduleLayouts, kvp, other);
-
-        foreach (var kvp in other._fromImportBoundNames)
-            MergeEntry(_fromImportBoundNames, kvp, other, SequenceValueComparer<FromImportBoundName>.Instance);
-
-        foreach (var kvp in other._patternUnionCases)
-            MergeEntry(_patternUnionCases, kvp, other);
-
-        foreach (var kvp in other._unionCaseConstructions)
-            MergeEntry(_unionCaseConstructions, kvp, other);
-
-        foreach (var kvp in other._patternMemberAccessResolutions)
-            MergeEntry(_patternMemberAccessResolutions, kvp, other);
-
-        foreach (var kvp in other._patternConstants)
-            MergeEntry(_patternConstants, kvp, other);
-
-        foreach (var kvp in other._patternTypes)
-            MergeEntry(_patternTypes, kvp, other);
-
-        foreach (var kvp in other._patternCoverage)
-            MergeEntry(_patternCoverage, kvp, other);
-
-        foreach (var kvp in other._errorRecoveryNodes)
-            MergeEntry(_errorRecoveryNodes, kvp, other);
-
-        foreach (var kvp in other._errorRecoveryAnnotations)
-            MergeEntry(_errorRecoveryAnnotations, kvp, other);
-
-        foreach (var kvp in other._contextManagerLowerings)
-            MergeEntry(_contextManagerLowerings, kvp, other);
-
-        foreach (var kvp in other._withItemSymbols)
-            MergeEntry(_withItemSymbols, kvp, other);
-
-        foreach (var kvp in other._exceptHandlerSymbols)
-            MergeEntry(_exceptHandlerSymbols, kvp, other);
-
-        foreach (var kvp in other._parameterSymbols)
-            MergeEntry(_parameterSymbols, kvp, other);
-
-        foreach (var kvp in other._walrusSymbols)
-            MergeEntry(_walrusSymbols, kvp, other);
-
-        foreach (var kvp in other._inlineOutSymbols)
-            MergeEntry(_inlineOutSymbols, kvp, other);
-
-        foreach (var kvp in other._declaredNameSymbols)
-            MergeEntry(_declaredNameSymbols, kvp, other);
-
-        foreach (var kvp in other._n6BodyDeclarations)
-            MergeEntry(_n6BodyDeclarations, kvp, other);
-
-        foreach (var kvp in other._rebindingPredecessors)
-            MergeEntry(_rebindingPredecessors, kvp, other);
-
-        foreach (var kvp in other._functionDeclarationSymbols)
-            MergeEntry(_functionDeclarationSymbols, kvp, other);
-
-        foreach (var kvp in other._binaryOpLowerings)
-            MergeEntry(_binaryOpLowerings, kvp, other);
-
-        foreach (var kvp in other._truthinessLowerings)
-            MergeEntry(_truthinessLowerings, kvp, other);
-
-        foreach (var kvp in other._indexAccessLowerings)
-            MergeEntry(_indexAccessLowerings, kvp, other);
-
-        foreach (var kvp in other._multiAxisAccessLowerings)
-            MergeEntry(_multiAxisAccessLowerings, kvp, other);
-
-        foreach (var kvp in other._operatorLowerings)
-            MergeEntry(_operatorLowerings, kvp, other);
-
-        foreach (var kvp in other._iterationLowerings)
-            MergeEntry(_iterationLowerings, kvp, other);
-
-        foreach (var kvp in other._comparisonChainLowerings)
-            MergeEntry(_comparisonChainLowerings, kvp, other);
-
-        foreach (var kvp in other._denotedTypes)
-            MergeEntry(_denotedTypes, kvp, other);
-
-        foreach (var kvp in other._genericReferences)
-            MergeEntry(_genericReferences, kvp, other);
-
-        foreach (var kvp in other._constructorReferenceLowerings)
-            MergeEntry(_constructorReferenceLowerings, kvp, other);
-
-        foreach (var kvp in other._callableReferenceLowerings)
-            MergeEntry(_callableReferenceLowerings, kvp, other);
-
-        foreach (var kvp in other._typeCoercionLowerings)
-            MergeEntry(_typeCoercionLowerings, kvp, other);
-
-        foreach (var kvp in other._iterableProjections)
-            MergeEntry(_iterableProjections, kvp, other);
-
-        foreach (var kvp in other._resolvedClrMemberNames)
-            MergeEntry(_resolvedClrMemberNames, kvp, other);
-
-        foreach (var kvp in other._staticExtensionDispatches)
-            MergeEntry(_staticExtensionDispatches, kvp, other);
+        MergeTable(_expressionTypes, other._expressionTypes, other);
+        MergeTable(_identifierSymbols, other._identifierSymbols, other);
+        MergeTable(_declarationSymbols, other._declarationSymbols, other);
+        MergeTable(_definitelyAssignedBareLocals, other._definitelyAssignedBareLocals, other);
+        MergeTable(_runtimeCheckedReads, other._runtimeCheckedReads, other);
+        MergeTable(_runtimeAssignedFlagLocals, other._runtimeAssignedFlagLocals, other);
+        MergeTable(_callTargets, other._callTargets, other);
+        MergeTable(_moduleAccessCrossingClassMembers, other._moduleAccessCrossingClassMembers, other);
+        MergeTable(_classBodySiblingReads, other._classBodySiblingReads, other);
+        MergeTable(_defaultInterfaceDispatches, other._defaultInterfaceDispatches, other);
+        MergeTable(_clrPropertyCallLowerings, other._clrPropertyCallLowerings, other);
+        MergeTable(_callableObjectDispatches, other._callableObjectDispatches, other);
+        MergeTable(_functoolsPartialSpecs, other._functoolsPartialSpecs, other);
+        MergeTable(_typeAnnotations, other._typeAnnotations, other);
+        MergeTable(_narrowedExpressionTypes, other._narrowedExpressionTypes, other);
+        MergeTable(_narrowedReadLowerings, other._narrowedReadLowerings, other);
+        MergeTable(_narrowedReadPassThroughs, other._narrowedReadPassThroughs, other);
+        MergeTable(_sequenceMaterializations, other._sequenceMaterializations, other);
+        MergeTable(_argumentSlotCasts, other._argumentSlotCasts, other);
+        MergeTable(_membershipNeedleBindings, other._membershipNeedleBindings, other);
+        MergeTable(_asyncGuardedUses, other._asyncGuardedUses, other);
+        MergeTable(_importRequirements, other._importRequirements, other, SequenceValueComparer<ModuleLayout>.Instance);
+        MergeTable(_charMaterializations, other._charMaterializations, other);
+        MergeTable(_receiverUnwraps, other._receiverUnwraps, other);
+        MergeTable(_typeTestTypes, other._typeTestTypes, other);
+        MergeTable(_loopTransferTargets, other._loopTransferTargets, other);
+        MergeTable(_matchHostsLoopTransfer, other._matchHostsLoopTransfer, other);
+        MergeTable(_matchNeedsUnreachableDefault, other._matchNeedsUnreachableDefault, other);
+        MergeTable(_matchArmLowerings, other._matchArmLowerings, other);
+        MergeTable(_inferredTypeArguments, other._inferredTypeArguments, other, SequenceValueComparer<SemanticType>.Instance);
+        MergeTable(_memberAccessResolutions, other._memberAccessResolutions, other);
+        MergeTable(_moduleMemberResolutions, other._moduleMemberResolutions, other);
+        MergeTable(_generatorFunctions, other._generatorFunctions, other);
+        MergeTable(_eventAccessNodes, other._eventAccessNodes, other);
+        MergeTable(_typeReferenceNodes, other._typeReferenceNodes, other);
+        MergeTable(_literalDerivedStrings, other._literalDerivedStrings, other);
+        MergeTable(_pyDunderNameReads, other._pyDunderNameReads, other);
+        MergeTable(_conditionalBranchNarrowing, other._conditionalBranchNarrowing, other);
+        MergeTable(_integerConstantCasts, other._integerConstantCasts, other);
+        MergeTable(_nullConditionalOptionalWraps, other._nullConditionalOptionalWraps, other);
+        MergeTable(_typeFactoryArguments, other._typeFactoryArguments, other);
+        MergeTable(_interpolationLowerings, other._interpolationLowerings, other);
+        MergeTable(_enumMemberAccessLowerings, other._enumMemberAccessLowerings, other);
+        MergeTable(_checkedAttributeArguments, other._checkedAttributeArguments, other);
+        MergeTable(_moduleLayouts, other._moduleLayouts, other);
+        MergeTable(_fromImportBoundNames, other._fromImportBoundNames, other, SequenceValueComparer<FromImportBoundName>.Instance);
+        MergeTable(_patternUnionCases, other._patternUnionCases, other);
+        MergeTable(_unionCaseConstructions, other._unionCaseConstructions, other);
+        MergeTable(_patternMemberAccessResolutions, other._patternMemberAccessResolutions, other);
+        MergeTable(_patternConstants, other._patternConstants, other);
+        MergeTable(_patternTypes, other._patternTypes, other);
+        MergeTable(_patternCoverage, other._patternCoverage, other);
+        MergeTable(_errorRecoveryNodes, other._errorRecoveryNodes, other);
+        MergeTable(_errorRecoveryAnnotations, other._errorRecoveryAnnotations, other);
+        MergeTable(_contextManagerLowerings, other._contextManagerLowerings, other);
+        MergeTable(_withItemSymbols, other._withItemSymbols, other);
+        MergeTable(_exceptHandlerSymbols, other._exceptHandlerSymbols, other);
+        MergeTable(_parameterSymbols, other._parameterSymbols, other);
+        MergeTable(_walrusSymbols, other._walrusSymbols, other);
+        MergeTable(_inlineOutSymbols, other._inlineOutSymbols, other);
+        MergeTable(_declaredNameSymbols, other._declaredNameSymbols, other);
+        MergeTable(_n6BodyDeclarations, other._n6BodyDeclarations, other);
+        MergeTable(_rebindingPredecessors, other._rebindingPredecessors, other);
+        MergeTable(_functionDeclarationSymbols, other._functionDeclarationSymbols, other);
+        MergeTable(_binaryOpLowerings, other._binaryOpLowerings, other);
+        MergeTable(_truthinessLowerings, other._truthinessLowerings, other);
+        MergeTable(_indexAccessLowerings, other._indexAccessLowerings, other);
+        MergeTable(_multiAxisAccessLowerings, other._multiAxisAccessLowerings, other);
+        MergeTable(_operatorLowerings, other._operatorLowerings, other);
+        MergeTable(_iterationLowerings, other._iterationLowerings, other);
+        MergeTable(_comparisonChainLowerings, other._comparisonChainLowerings, other);
+        MergeTable(_denotedTypes, other._denotedTypes, other);
+        MergeTable(_genericReferences, other._genericReferences, other);
+        MergeTable(_constructorReferenceLowerings, other._constructorReferenceLowerings, other);
+        MergeTable(_callableReferenceLowerings, other._callableReferenceLowerings, other);
+        MergeTable(_typeCoercionLowerings, other._typeCoercionLowerings, other);
+        MergeTable(_iterableProjections, other._iterableProjections, other);
+        MergeTable(_resolvedClrMemberNames, other._resolvedClrMemberNames, other);
+        MergeTable(_staticExtensionDispatches, other._staticExtensionDispatches, other);
 
         // Generator bindings are populated per-file during type checking (TypeChecker.Definitions)
         // but read from the merged project SemanticInfo by the generator sub-pipeline
         // (ProjectCompiler.Generators). Without this merge they are silently dropped and no source
         // generator runs (#1042).
-        foreach (var kvp in other._generatorBindings)
-            MergeEntry(_generatorBindings, kvp, other, SequenceValueComparer<GeneratorBinding>.Instance);
-
-        foreach (var kvp in other._generatedStatements)
-            MergeEntry(_generatedStatements, kvp, other);
-
-        foreach (var kvp in other._bracketAttributeResolvedNamespaces)
-            MergeEntry(_bracketAttributeResolvedNamespaces, kvp, other);
-
-        foreach (var kvp in other._calleeRoutings)
-            MergeEntry(_calleeRoutings, kvp, other);
-
-        foreach (var kvp in other._calleeAliasTargetNames)
-            MergeEntry(_calleeAliasTargetNames, kvp, other);
-
-        foreach (var kvp in other._returnLowerings)
-            MergeEntry(_returnLowerings, kvp, other);
-
-        foreach (var kvp in other._statementLowerings)
-            MergeEntry(_statementLowerings, kvp, other);
-
-        foreach (var kvp in other._sliceLowerings)
-            MergeEntry(_sliceLowerings, kvp, other);
-
-        foreach (var kvp in other._interfaceCastLowerings)
-            MergeEntry(_interfaceCastLowerings, kvp, other);
-
-        foreach (var kvp in other._targetBindings)
-            MergeEntry(_targetBindings, kvp, other);
+        MergeTable(_generatorBindings, other._generatorBindings, other, SequenceValueComparer<GeneratorBinding>.Instance);
+        MergeTable(_generatedStatements, other._generatedStatements, other);
+        MergeTable(_bracketAttributeResolvedNamespaces, other._bracketAttributeResolvedNamespaces, other);
+        MergeTable(_calleeRoutings, other._calleeRoutings, other);
+        MergeTable(_calleeAliasTargetNames, other._calleeAliasTargetNames, other);
+        MergeTable(_returnLowerings, other._returnLowerings, other);
+        MergeTable(_statementLowerings, other._statementLowerings, other);
+        MergeTable(_sliceLowerings, other._sliceLowerings, other);
+        MergeTable(_interfaceCastLowerings, other._interfaceCastLowerings, other);
+        MergeTable(_targetBindings, other._targetBindings, other);
 
         foreach (var (symbol, refs) in other._symbolReferences)
         {
@@ -2876,22 +2700,23 @@ public class SemanticInfo : ISemanticQuery
     }
 
     /// <summary>
-    /// Copies one side-table entry from <paramref name="source"/> into <paramref name="table"/>. A key
-    /// already present must hold an equal value (by <paramref name="comparer"/>, else the value
-    /// type's default equality); a different value throws rather than being dropped (#2443).
+    /// Copies one side-table of <paramref name="source"/> into <paramref name="table"/>. A key already
+    /// present must hold an equal value (by <paramref name="comparer"/>, else the value type's default
+    /// equality); a different value throws rather than being dropped (#2443).
     /// </summary>
-    private static void MergeEntry<TKey, TValue>(
-        ConcurrentDictionary<TKey, TValue> table, KeyValuePair<TKey, TValue> entry, SemanticInfo source,
+    private static void MergeTable<TKey, TValue>(
+        ConcurrentDictionary<TKey, TValue> table, ConcurrentDictionary<TKey, TValue> added, SemanticInfo source,
         IEqualityComparer<TValue>? comparer = null,
         [CallerArgumentExpression(nameof(table))] string tableName = "")
         where TKey : notnull
     {
-        var existing = table.GetOrAdd(entry.Key, entry.Value);
-        if ((comparer ?? EqualityComparer<TValue>.Default).Equals(existing, entry.Value))
-            return;
-
-        throw new Diagnostics.SemanticInfoMergeConflictException(
-            tableName, DescribeKey(entry.Key, source.CurrentFilePath), existing, entry.Value);
+        foreach (var entry in added)
+        {
+            var existing = table.GetOrAdd(entry.Key, entry.Value);
+            if (!(comparer ?? EqualityComparer<TValue>.Default).Equals(existing, entry.Value))
+                throw new Diagnostics.SemanticInfoMergeConflictException(
+                    tableName, DescribeKey(entry.Key, source.CurrentFilePath), existing, entry.Value);
+        }
     }
 
     /// <summary>
