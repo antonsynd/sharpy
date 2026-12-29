@@ -1,5 +1,0 @@
-# A builtin's escaped name through its module keeps the written spelling. Its C# does not compile.
-import builtins
-
-def main():
-    print(builtins.`str`(3))

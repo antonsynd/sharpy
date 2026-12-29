@@ -1,0 +1,45 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+        - { key: "AA", trees: "base=b762794e2f428e6e3af519be0685548197bde884 again=b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "X8..C7f", trees: "base=b762794e2f428e6e3af519be0685548197bde884 X8=eb640db81b03b59b09a469d858cfa9deaf2153b1 D12=5e814c8c58998fe50e16067969d3ec41e6c2db0a F15=3fd45ce2e570df22b1bc796903204e391b446f80 F7=ec652b1534895c88c0d52cbd8f8bb7ad366684c5 F8=674a9e625625dbb04adf91a48f2e9ecc0d36504d C7f=a896a06504085b9c1fd904d07bc67891b070bb8c" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "b762794e2f428e6e3af519be0685548197bde884", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        cp base/global.json .   # the repository's SDK, not the newest of the image: the tool is built from here, above the trees
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Allocation Release
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py alloc $KEYS -j 4 --work w --configs Release --fixtures base --take 0/40 --occ

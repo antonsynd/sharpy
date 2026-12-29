@@ -1,3 +1,0 @@
-# ContextualKeywordEscapeSweepTests ratchet (#2166, P40): `stem token # #issue reason`.
-# A red cell (the escaped twin parses differently from the renamed twin) must be listed; a listed
-# cell that is green fails — delete its row (drain on fix). Empty at the end of P40 Phase 2.

@@ -1,5 +1,0 @@
-import lib
-
-def main() -> None:
-    print(lib.Registry.Level.LOW)
-    print(lib.Registry.Level.HIGH)

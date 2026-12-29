@@ -1,2 +1,0 @@
-def capacity() -> int:
-    return 512
