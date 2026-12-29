@@ -9,7 +9,7 @@ namespace Sharpy.Compiler.Semantic;
 internal static class TypeSubstitution
 {
     /// <summary>
-    /// The map from type parameter names to the type arguments in the same places, over the shorter of the two lists:
+    /// The  map from type parameter names to the type arguments in the same places, over the shorter of the two lists:
     /// a caller that must refuse unequal counts compares them first.
     /// </summary>
     internal static Dictionary<string, SemanticType> MapOf(
