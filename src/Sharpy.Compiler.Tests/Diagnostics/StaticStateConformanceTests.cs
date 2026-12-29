@@ -141,8 +141,8 @@ public class StaticStateConformanceTests
         {
             // ---- Content-addressed (D2 warm-compile caches, #1049) ----
             [("Sharpy.Compiler.AssemblyCompiler", "s_referenceCache")] =
-                "MetadataReference keyed by (assembly path, last-write time UTC): a pure function of the file's " +
-                "bytes; a changed assembly gets a new mtime and thus a new key. Append-only.",
+                "MetadataReference keyed by the file's disk identity (path, length, last-write time): a pure function " +
+                "of the file's bytes; a changed assembly gets a new key. Append-only.",
             [("Sharpy.Compiler.Discovery.Caching.OverloadIndexCache", "s_inMemoryIndices")] =
                 "Deserialized OverloadIndex keyed by the cache-file path, which embeds the content-addressed " +
                 "AssemblyIdentity key (name-version-hash); a hit is re-validated against the identity. ClearAll " +
