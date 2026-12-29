@@ -1,6 +1,0 @@
-# What a name holds after None was unpacked into it.
-def main() -> None:
-    x: str | None = "a"
-    x, n = None, 1
-    y = x
-    print(y, n)

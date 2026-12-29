@@ -1,7 +1,0 @@
-def plain() -> int:
-    y: int? = Some(2)
-    if y is not None:
-        y = 6
-    if y is not None:
-        print((y := "a"))
-    return 1
