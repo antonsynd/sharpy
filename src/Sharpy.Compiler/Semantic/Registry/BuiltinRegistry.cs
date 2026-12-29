@@ -430,7 +430,7 @@ internal class BuiltinRegistry
 
         // Shared TypeParameterType instances, so all methods reference the same objects (required
         // for consistent name-based substitution).
-        var sharedTypeParams = typeParams.Select(p => new TypeParameterType { Name = p.Name }).ToArray();
+        var sharedTypeParams = Array.Empty<TypeParameterType>();
 
         // Discover methods, operators, and protocols from Sharpy.Core via CLR reflection.
         var discovered = _discovery.GetTypeByName(sharpyName, sharedTypeParams);
