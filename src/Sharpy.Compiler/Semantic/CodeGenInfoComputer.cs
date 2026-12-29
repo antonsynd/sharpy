@@ -524,7 +524,7 @@ internal class CodeGenInfoComputer
         // Read from the binding import resolution wrote to: in a project build `_semanticBinding` is
         // the per-file binding, which holds neither the resolved path nor the .NET-module marks.
         var importFacts = ImportFacts;
-        var sourceIsNetModule = importFacts.IsNetModule(fromImport.Module);
+        var sourceIsNetModule = false;
         var sourceLayout = ImportedModuleLayout(
             importFacts.GetResolvedModuleFilePath(fromImport),
             sourceIsNetModule ? importFacts.GetNetModuleCSharpNamespace(fromImport.Module) : null,
