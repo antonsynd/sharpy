@@ -1175,7 +1175,7 @@ internal class CodeGenInfoComputer
                     new DiagnosticRelatedLocation(
                         $"'{first.originalName}' is first declared here", p.Line, p.Column, _sourceFilePath)
                 }
-                : null);
+                : System.Array.Empty<DiagnosticRelatedLocation>());
     }
 
     /// <summary>
