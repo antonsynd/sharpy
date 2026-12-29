@@ -173,7 +173,7 @@ internal class ModuleResolver
 
         ModuleResolutionResult Resolved(string path, string what)
         {
-            _logger.LogDebug($"Resolved relative import '{moduleName}' to {what}{path}");
+            _logger.LogDebug($"Resolved relative import '{moduleName}' to {path}");
             return new ModuleResolutionResult
             {
                 FullPath = Path.GetFullPath(path),
