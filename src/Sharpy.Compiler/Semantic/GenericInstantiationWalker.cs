@@ -420,7 +420,7 @@ internal static class GenericInstantiationWalker
         {
             var converted = ConvertAnnotation(annotation, declaringSymbol, typeResolver);
             if (converted == null)
-                return null;
+                continue;
             result.Add(converted);
         }
         return result;
