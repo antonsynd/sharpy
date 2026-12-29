@@ -305,7 +305,7 @@ internal partial class TypeChecker
                             // visiting it, so the module-member fact is recorded here too.
                             if (BindGenericFunctionReference(
                                     indexAccess, memberAccessObj.Member, modFuncSymbol,
-                                    GenericReferenceKind.ModuleFunction, modType, typeArgs, out resultType))
+                                    GenericReferenceKind.ModuleFunction, null, typeArgs, out resultType))
                                 _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
                             return true;
                         }
