@@ -1619,7 +1619,7 @@ internal class TypeInferenceService
         // nullable yields the element type of T (a null receiver fails at runtime — Python-parity).
         // OptionalType (T?) is intentionally NOT unwrapped: it is strict and the ProtocolValidator
         // reports an actionable narrow/unwrap error instead.
-        container = TypeUtils.UnwrapAllNullable(container);
+        container = (container is NullableType one ? one.UnderlyingType : container);
 
         // A user generic host's own __getitem__ (#1859), substituted through the receiver's own type
         // arguments — BEFORE the builtin-container TypeArguments[0] guess below, which otherwise
