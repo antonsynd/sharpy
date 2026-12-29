@@ -1553,7 +1553,7 @@ internal class CodeGenInfoComputer
 
         if (StringEnumShape.SynthesizedMembers.Contains(className, StringComparer.Ordinal))
         {
-            var position = DeclarationPosition.Of(enumDef);
+            var position = DeclarationPosition.From(enumDef.LineStart, enumDef.ColumnStart);
             ReportCollision(
                 $"String enum '{enumDef.Name}' would be emitted as the class '{className}', which declares the " +
                 $"synthesized member '{className}' — the same name as its enclosing type (C# forbids this, " +
