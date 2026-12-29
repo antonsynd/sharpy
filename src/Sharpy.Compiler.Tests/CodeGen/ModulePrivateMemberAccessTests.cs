@@ -17,7 +17,8 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <para><b>Inside cells:</b> member {function, generic function, function-style property, auto
 /// property} × reader {class, struct, class in a class, module function}, plus the function as a value
 /// and in a lambda. <b>Outside cells:</b> the same members × {<c>lib.x</c>, <c>lib.x</c> in a class,
-/// <c>lib.x</c> as a value, <c>from lib import x</c>, the same with <c>as</c>}, all SPY0283, with the
+/// <c>lib.x</c> as a value, a store, an augmented store,
+/// <c>from lib import x</c>, the same with <c>as</c>}, all SPY0283, with the
 /// single underscore as the control that runs.</para>
 /// </summary>
 public class ModulePrivateMemberAccessTests : IntegrationTestBase
@@ -86,15 +87,21 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
         ("qualified in a class", "import lib\n\n\nclass Box:\n    def get(self) -> int:\n        return lib.READ\n\n\n"
             + "def main() -> None:\n    print(Box().get())\n"),
         ("as a value", "import lib\n\n\ndef main() -> None:\n    held = lib.NAME\n    print(8)\n"),
+        ("stored", "import lib\n\n\ndef main() -> None:\n    lib.NAME = 3\n    print(8)\n"),
+        ("augmented", "import lib\n\n\ndef main() -> None:\n    lib.NAME += 3\n    print(8)\n"),
         ("from-import", "from lib import NAME\n\n\ndef main() -> None:\n    print(READ)\n"),
         ("from-import as", "from lib import NAME as other\n\n\ndef main() -> None:\n    print(8)\n"),
     };
 
-    /// <summary>Every member × every way in; a generic function has no value form, private or not.</summary>
+    /// <summary>
+    /// Every member × every way in. A generic function has no value form, private or not, and only an
+    /// auto property can be stored.
+    /// </summary>
     public static IEnumerable<object[]> OutsideCells() =>
         from member in Members
         from outsider in Outsiders
         where !(member.Kind == "generic function" && outsider.Kind == "as a value")
+            && (member.Kind == "auto property" || outsider.Kind is not ("stored" or "augmented"))
         select new object[] { member.Kind, outsider.Kind };
 
     [Theory]
@@ -119,6 +126,70 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
         var errors = CompileOutside(memberKind, outsiderKind, "_shared", out var success);
 
         success.Should().BeTrue(string.Join("\n", errors.Select(e => e.Message)));
+    }
+
+    private const string ShadowedLibrary = "NAME: int = 7\nproperty NAMEq: int = 7\n\n\ndef NAMEf() -> int:\n    return 7\n\n\n"
+        + "def total() -> int:\n    return NAME + NAMEq\n";
+
+    private const string Shadowing = """
+        import lib
+
+
+        class Other:
+            NAME: int = 4
+            property NAMEq: int = 4
+
+            def NAMEf(self) -> int:
+                return 4
+
+            def parameter(self, lib: Other) -> None:
+                print(lib.NAME, lib.NAMEq, lib.NAMEf())
+
+            def local(self) -> None:
+                let lib = Other()
+                lib.NAME = 5
+                lib.NAMEq += 1
+                print(lib.NAME, lib.NAMEq, lib.NAMEf())
+
+            def loop(self) -> None:
+                for lib in [Other()]:
+                    print(lib.NAME, lib.NAMEq, lib.NAMEf())
+                print([lib.NAME + lib.NAMEq for lib in [Other()]])
+
+            def closure(self, lib: Other) -> None:
+                read = lambda: lib.NAME + lib.NAMEq + lib.NAMEf()
+                print(read())
+
+
+        def main() -> None:
+            Other().parameter(Other())
+            Other().local()
+            Other().loop()
+            Other().closure(Other())
+            print(lib.total())
+
+        """;
+
+    /// <summary>
+    /// A parameter or a local named like the module hides it, in reads, calls and stores. By name alone
+    /// <c>lib.x</c> went to the module's <c>x</c>: a wrong value for a public one, and past SPY0283 for
+    /// a private one.
+    /// </summary>
+    [Theory]
+    [InlineData("shown")]
+    [InlineData("__hidden")]
+    public void AnObjectNamedLikeTheModule_IsNotTheModule(string name)
+    {
+        using var helper = new ProjectCompilationHelper(_output);
+        helper.WithRootNamespace("Shadowing").WithOutputType("exe").WithEntryPoint("main.spy")
+            .AddSourceFile("lib.spy", ShadowedLibrary.Replace("NAME", name, StringComparison.Ordinal))
+            .AddSourceFile("main.spy", Shadowing.Replace("NAME", name, StringComparison.Ordinal), isEntryPoint: true)
+            .CreateProjectFile();
+
+        var result = helper.CompileAndExecute();
+
+        result.Success.Should().BeTrue(string.Join("\n", result.CompilationErrors));
+        result.StandardOutput.Should().Be("4 4 4\n5 5 4\n4 4 4\n[8]\n12\n14\n", "14: the module keeps its 7 and 7");
     }
 
     private List<CompilerDiagnostic> CompileOutside(
