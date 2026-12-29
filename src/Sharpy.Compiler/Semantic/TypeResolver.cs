@@ -238,7 +238,7 @@ internal class TypeResolver
     public SemanticType ResolveEvaluatedType(
         TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
     {
-        using (ScopedValue.Push(ref _nameUse, NameUse.Value))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
             return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
     }
 
