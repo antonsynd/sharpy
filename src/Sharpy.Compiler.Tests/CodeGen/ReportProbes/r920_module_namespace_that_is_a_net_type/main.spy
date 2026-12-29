@@ -1,0 +1,6 @@
+from date_time import now
+from guid import fresh
+
+
+def main():
+    print(now(), fresh())

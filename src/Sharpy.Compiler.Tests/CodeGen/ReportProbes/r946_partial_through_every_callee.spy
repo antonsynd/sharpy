@@ -1,0 +1,34 @@
+import functools
+import functools as ft
+from functools import partial as part
+
+
+def add(a: int, b: int, c: int = 3) -> int:
+    return a + b + c
+
+
+class Tools:
+    def partial(self, f: int) -> int:
+        return f
+
+    @static
+    def go(a: int, b: int) -> int:
+        return a
+
+
+def tools() -> Tools:
+    return Tools()
+
+
+class functools2:
+    @static
+    def partial(a: int) -> int:
+        return a
+
+
+def main():
+    print(part(add, 1)(2), ft.partial(add, 1)(2), tools().partial(1), functools2.partial(1), functools.partial(Tools.go, 1)(2), functools.partial(Tools().partial, 1)())
+    f: (int, int) -> int = lambda a, b: a
+    print(functools.partial(f, 1)(2), functools.partial(f, 1, 2, 3), functools.partial(f, a=1), functools.partial(functools.partial(f, 1), 2)(), functools.partial(add), functools.partial(add)(1, 2), functools.partial(add, 1, 2, 3, 4))
+    print(functools.partial(add, "s")(1), functools.partial(add, b=1)(1), functools.partial(add, 1, 2, 3)(), functools.partial([1], 1), functools.partial(int, "5")(), functools.partial(len, [1])(), functools.partial(max, 1)(2))
+    print((ft).partial(add, 1)(2), ft.partial, functools.partial, ft.partiall(add))

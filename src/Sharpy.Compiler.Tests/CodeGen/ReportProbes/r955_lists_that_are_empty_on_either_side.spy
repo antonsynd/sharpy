@@ -1,0 +1,13 @@
+def lists() -> None:
+    a = [] + []
+    b = [] + [1]
+    c = [1] + []
+    d: list[int] = [] + []
+    e = [1] + ["s"]
+    f: list[int] = [] + [1] + []
+    g: list[str] = [1] + []
+    print(a, b, c, d, e, f, g)
+
+
+def main():
+    lists()

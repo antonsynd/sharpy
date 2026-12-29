@@ -1,0 +1,6 @@
+from pack import one
+import pack.one
+import pack.one as o
+from pack.one import f
+
+x: int = 2
