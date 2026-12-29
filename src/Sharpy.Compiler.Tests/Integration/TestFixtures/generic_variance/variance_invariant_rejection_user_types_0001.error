@@ -1,1 +1,0 @@
-Cannot pass argument of type 'list[Dog]' to parameter of type 'IList[Animal]' @20:12

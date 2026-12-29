@@ -1,5 +1,0 @@
-def main() -> None:
-    x: int
-    if True:
-        x = 1
-    print(x)
