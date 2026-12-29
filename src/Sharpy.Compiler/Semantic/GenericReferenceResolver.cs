@@ -558,7 +558,7 @@ internal partial class TypeChecker
             Kind = GenericReferenceKind.BclExtensionMethod,
             ReceiverType = ownerType,
             TypeArgs = writtenTypeArgs,
-            LoweredTypeArgs = loweredTypeArgs,
+            LoweredTypeArgs = writtenTypeArgs,
             ClrMemberName = resolution.ClrMethodName,
             ClosedReturnType = closedReturnType,
             ClosedParameterTypes = closedParameterTypes,
