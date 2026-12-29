@@ -1,0 +1,15 @@
+from datetime import timedelta
+import math
+def f(x: object, y: float32, z: char, w: string, v: void) -> None:
+    pass
+def g() -> None:
+    a: int32 = 1
+    b: float64 = 1.0
+    c: `int` = 1
+    d: Object = 1
+    e: ulong = 3
+def main():
+    f(1, 1.5, "a", "b", None)
+    o: object = 1
+    x: None = None
+    print(isinstance(o, object), isinstance(o, float32))

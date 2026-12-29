@@ -1,0 +1,5 @@
+import zee
+
+
+def q() -> int:
+    return zee.r()

@@ -1,0 +1,12 @@
+from datetime import timedelta
+from system import TimeSpan
+
+def f(a: dict[str | None, int], b: dict[str | None, int]) -> None:
+    d: dict[str | None, int] = a | b
+    print(len(d))
+
+def main() -> None:
+    print((1, 2) == (1L, 2), (1, "a") != (1.0, "a"))
+    print(-timedelta(days=1), -TimeSpan.zero)
+    x: int = 1 << 2L
+    print(x, 5 & 3L, "a" < "b")

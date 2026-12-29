@@ -1,0 +1,10 @@
+interface IMerge:
+    def merge(self, other: Self) -> Self: ...
+
+class A(IMerge):
+    def merge(self, other: Self) -> Self:
+        return self
+
+def main():
+    a = A()
+    print(a.merge(a) is a)

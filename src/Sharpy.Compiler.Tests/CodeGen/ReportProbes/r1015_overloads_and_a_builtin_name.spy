@@ -1,0 +1,8 @@
+def f(a: int) -> int:
+    return a
+def f(b: str) -> str:
+    return b
+def len(x: int) -> int:
+    return x + 1
+def main() -> None:
+    print(f(1), f("a"), len(3))

@@ -1,0 +1,24 @@
+from lib import size as Some
+from lib import Thing as Err
+from lib import size as `Ok`
+
+type Ok = int
+
+class int:
+    pass
+
+union Either:
+    case Some(v: str)
+    case `Err`(v: str)
+    case Err
+    case str(v: bool)
+    case Fine
+
+class Host:
+    type None_ = str
+
+    enum Ok:
+        A = 1
+
+def main():
+    print(1)

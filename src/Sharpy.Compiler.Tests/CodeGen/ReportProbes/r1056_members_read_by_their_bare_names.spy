@@ -1,0 +1,32 @@
+class Base:
+    const limit: int = 2
+
+    @static
+    shared: int = 3
+
+    @static
+    property `http_port`: int = 4
+
+    own: int = 5
+
+    @static
+    def make() -> int:
+        return 6
+
+    class Part:
+        x: int = 1
+
+    first: int = `http_port`
+
+class Sub(Base):
+    def read(self) -> int:
+        print(limit, shared, own, `http_port`)
+        print(make(), Part().x)
+        return limit
+
+    @static
+    def look() -> int:
+        return own + limit
+
+def main():
+    print(Sub().read())

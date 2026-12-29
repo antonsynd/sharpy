@@ -1,0 +1,9 @@
+from system.collections.generic import IEnumerable
+
+def first[T](xs: IEnumerable[T]) -> T:
+    for x in xs:
+        return x
+    raise ValueError("e")
+
+def main():
+    print(first({"a": 1}))

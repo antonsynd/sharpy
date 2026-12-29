@@ -1,0 +1,16 @@
+class P:
+    v: int
+    def __init__(self, v: int):
+        self.v = v
+    @virtual
+    def __str__(self) -> str:
+        return "P!"
+
+class Q(P):
+    def __init__(self, v: int):
+        super().__init__(v)
+    def __add__(self, o: Q) -> str:
+        return super().__str__()
+
+def main() -> None:
+    print(Q(1) + Q(2))

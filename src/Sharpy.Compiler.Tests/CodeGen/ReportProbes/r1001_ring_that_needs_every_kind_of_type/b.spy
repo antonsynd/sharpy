@@ -1,0 +1,16 @@
+from a import A, S, I, E, U, D
+
+
+union Shade:
+    case Dark(depth: int)
+    case Light
+
+
+delegate Turn(x: int) -> int
+
+
+class Asker:
+    w: int = 5
+
+    def g(self, a: A, s: S, i: I, e: E, u: U, d: D, z: A.In.Deep) -> None:
+        pass

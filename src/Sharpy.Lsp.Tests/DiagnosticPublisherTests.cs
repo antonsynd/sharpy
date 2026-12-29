@@ -712,4 +712,20 @@ public class DiagnosticPublisherTests
         act.Should().NotThrow();
         converted!.Range.Should().Be(new LspRange(11, 6, 11, 6));
     }
+
+    /// <summary>
+    /// The three places that report an absent member with a suggestion publish the name in <c>data</c>, where a client reads
+    /// it: a method of a .NET receiver with type arguments, a type inside a type, and a member of an ordinary receiver.
+    /// </summary>
+    [Theory]
+    [InlineData("from system.collections.generic import List\n\ndef use(numbers: List[int]) -> None:\n    numbers.convert_al[str](lambda n: str(n))\n", "convert_all")]
+    [InlineData("class Outer:\n    class Inner[T]:\n        n: int = 1\n\ndef use() -> None:\n    print(Outer.Iner[int]())\n", "Inner")]
+    [InlineData("def use(o: object) -> None:\n    print(o.get_typ())\n", "get_type")]
+    public void AnAbsentMember_PublishesTheSuggestedName(string source, string expected)
+    {
+        var diagnostic = new CompilerApi().Analyze(source).Diagnostics
+            .Should().ContainSingle(d => d.Code == DiagnosticCodes.Semantic.UndefinedMember).Subject;
+
+        DiagnosticPublisher.ConvertDiagnostic(diagnostic, null).Data!["suggestedName"]!.Value<string>().Should().Be(expected);
+    }
 }
