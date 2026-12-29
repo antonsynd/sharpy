@@ -1429,20 +1429,11 @@ internal class TypeInferenceService
         // TryResolveCallableObject already have for __reversed__/__call__ (#1859, DerivedOfGeneric).
         if (iterableType is GenericType && TypeChecker.TryGetGenericHostCore(iterableType, _symbolTable) is { } host)
         {
+            // A __next__-based enumerator's self-referential __iter__ (-> Counter: return self) has no
+            // element here and is left to the __getitem__/CLR arms below.
             var iterMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Iter);
-            if (iterMethod != null
-                && (iterMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(iterMethod.ReturnType)))
-            {
-                // The decider (#1832): a generator's return IS the element; a non-generator's names
-                // the PRODUCER and is unpeeled to it — not narrowed to Sharpy's own Iterator[T]
-                // spelling only (IEnumerator[T]/IEnumerable[T] are legal non-generator returns too).
-                // Gated on IsRecognizedProducerType so a __next__-based enumerator's self-referential
-                // __iter__ (-> Counter: return self) is left to the __getitem__/CLR arms below rather
-                // than wrongly answered as its own receiver type.
-                var unpeeled = IterableElementDecider.UnpeelProducerType(iterMethod.ReturnType, iterMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return host.Substitute(unpeeled);
-            }
+            if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
+                return host.Substitute(iterElement);
 
             var hostGetitemMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.GetItem);
             if (hostGetitemMethod?.ReturnType is { } hostItemType && hostItemType != SemanticType.Unknown)
@@ -1511,19 +1502,12 @@ internal class TypeInferenceService
             var symbol = udt.Symbol ?? _symbolTable.Lookup(udt.Name) as TypeSymbol;
             if (symbol != null)
             {
+                // No element: a __next__-based enumerator's self-referential __iter__ (-> Counter: return
+                // self) falls through to __getitem__/the CLR fallback below (SynthesizedInterfaceVisibilityTests'
+                // IterAndNext case).
                 var iterMethod = symbol.Methods.FirstOrDefault(m => m.Name == DunderNames.Iter);
-                if (iterMethod != null
-                    && (iterMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(iterMethod.ReturnType)))
-                {
-                    // The decider (#1832): unpeel a non-generator's PRODUCER return to its element;
-                    // a generator's return is the element already. Gated on IsRecognizedProducerType
-                    // so a __next__-based enumerator's self-referential __iter__ (-> Counter: return
-                    // self) falls through to __getitem__/the CLR fallback below, not answered as its
-                    // own receiver type (SynthesizedInterfaceVisibilityTests' IterAndNext case).
-                    var unpeeled = IterableElementDecider.UnpeelProducerType(iterMethod.ReturnType, iterMethod.IsGenerator);
-                    if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                        return unpeeled;
-                }
+                if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
+                    return iterElement;
 
                 var getitemMethod = symbol.Methods.FirstOrDefault(m => m.Name == DunderNames.GetItem);
                 if (getitemMethod?.ReturnType is { } itemType && itemType != SemanticType.Unknown)
@@ -1608,38 +1592,13 @@ internal class TypeInferenceService
         // declared one (#1808): `class Sack(Bag)` where Bag declares it answered "no" here while
         // len/bool/in/iteration/getitem on the same receiver all answered "yes" — one receiver,
         // one protocol question, six different answers.
-        if (type is UserDefinedType udt && udt.Symbol != null)
+        // A user generic host's own __reversed__ (#1859) is substituted through the receiver's own type
+        // arguments; InferIterableElementType (tried first, above) knows nothing about __reversed__.
+        if (TypeChecker.TryGetGenericHostCore(type, _symbolTable) is { } host
+            && IterableElementDecider.ElementOf(
+                ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Reversed)) is { } reversedElement)
         {
-            var reversedMethod = ProtocolMembership.FindDunderInChain(
-                udt.Symbol, DunderNames.Reversed);
-            if (reversedMethod != null
-                && (reversedMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(reversedMethod.ReturnType)))
-            {
-                // The decider (#1832): a generator's return IS the element; a non-generator's names
-                // the PRODUCER (Iterator[T]/IEnumerator[T]/IEnumerable[T]) and is unpeeled to it —
-                // never left as the wrapper itself (c02: was Iterator[int32], not int).
-                var unpeeled = IterableElementDecider.UnpeelProducerType(
-                    reversedMethod.ReturnType, reversedMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return unpeeled;
-            }
-        }
-
-        // A user generic host's own __reversed__ (#1859), substituted through the receiver's own
-        // type arguments. A GenericType receiver never reaches the UserDefinedType arm above, and
-        // InferIterableElementType (tried first, above) knows nothing about __reversed__.
-        if (type is GenericType && TypeChecker.TryGetGenericHostCore(type, _symbolTable) is { } host)
-        {
-            var reversedMethod = ProtocolMembership.FindDunderInChain(
-                host.Definition, DunderNames.Reversed);
-            if (reversedMethod != null
-                && (reversedMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(reversedMethod.ReturnType)))
-            {
-                var unpeeled = IterableElementDecider.UnpeelProducerType(
-                    reversedMethod.ReturnType, reversedMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return host.Substitute(unpeeled);
-            }
+            return host.Substitute(reversedElement);
         }
 
         return null;
