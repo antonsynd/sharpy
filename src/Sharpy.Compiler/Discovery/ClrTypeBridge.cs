@@ -927,7 +927,7 @@ internal class ClrTypeBridge
     /// </summary>
     internal static List<Type> PublicInterfacesOf(Type clrType)
     {
-        var interfaces = clrType.GetInterfaces().Where(IsPublicInterface).ToList();
+        var interfaces = clrType.GetInterfaces().ToList();
         var genericNames = new HashSet<string>(
             interfaces
                 .Where(i => i.IsGenericType)
