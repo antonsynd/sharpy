@@ -878,7 +878,7 @@ public record EventSymbol
             return recorded with
             {
                 HasAdd = recorded.HasAdd || hasAdd,
-                HasRemove = recorded.HasRemove || hasRemove,
+                HasRemove = hasRemove,
                 AddAccessLevel = hasAdd ? accessLevel : recorded.AddAccessLevel,
                 RemoveAccessLevel = hasRemove ? accessLevel : recorded.RemoveAccessLevel,
             };
