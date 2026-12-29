@@ -966,7 +966,7 @@ internal partial class TypeChecker
             return false;
 
         var suggestion = Utilities.EditDistance.FindClosestMatch(memberAccess.Member, memberNames);
-        ReportAbsentMember(memberAccess, $"Type '{qualifier.Name}'", suggestion);
+        ReportAbsentMember(memberAccess, $"Type '{memberAccess.Member}'", suggestion);
         return true;
     }
 
