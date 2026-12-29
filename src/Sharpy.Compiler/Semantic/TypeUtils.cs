@@ -142,7 +142,7 @@ internal static class TypeUtils
     /// its definition (<c>Comparable[Money]</c> names <c>Comparable</c>). Null for every other type (a builtin, an
     /// Optional, a tuple, a union, Self) and for a type whose symbol is not known.
     /// </summary>
-    internal static TypeSymbol? DeclarationOf(SemanticType? type) => type switch
+    internal static TypeSymbol? DeclarationOf(SemanticType? type) => (type is NullableType wrapped ? wrapped.UnderlyingType : type) switch
     {
         UserDefinedType udt => udt.Symbol,
         GenericType gt => gt.GenericDefinition,
