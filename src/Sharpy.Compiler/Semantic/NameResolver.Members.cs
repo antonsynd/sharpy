@@ -10,7 +10,7 @@ internal partial class NameResolver
 {
     /// <summary>The parameters as declared; the type checker resolves their types.</summary>
     private static List<ParameterSymbol> DeclaredParameters(ImmutableArray<Parameter> parameters)
-        => parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown, p.IsLateBound)).ToList();
+        => parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown)).ToList();
 
     /// <summary>
     /// The symbol of a declared function or method. Internal because <c>ModuleLoader</c> builds the imported function
