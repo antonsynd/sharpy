@@ -333,59 +333,11 @@ internal partial class NameResolver
         // finds the object to rewrite, by the same (Name, ExplicitInterface) key.
         var existingProp = owningType.FindProperty(propDef.Name, propDef.ExplicitInterface);
 
-        bool isVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-        bool isAbstract = Shared.MemberClassification.IsAbstract(
-            propDef, owningType.TypeKind, owningType.IsAbstract);
-        bool isOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        bool isFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-
-        bool hasGetter = propDef.Accessor == PropertyAccessor.Get || propDef.Accessor == PropertyAccessor.None;
-        bool hasSetter = propDef.Accessor == PropertyAccessor.Set;
-        bool hasInit = propDef.Accessor == PropertyAccessor.Init;
-
-        // The one access rule with the host axis (#1937) — a struct's `_p` is private, not protected.
-        var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-            propDef.Name, propDef.Decorators, owningType.TypeKind, propDef.IsNameBacktickEscaped);
-
+        var propSymbol = PropertySymbol.OfHalf(propDef, existingProp, owningType.TypeKind, owningType.IsAbstract, isStatic);
         if (existingProp != null)
-        {
-            // Merge: combine accessor info from additional PropertyDef
-            // This handles the case where getter and setter are defined separately
-            var merged = existingProp with
-            {
-                HasGetter = existingProp.HasGetter || hasGetter,
-                HasSetter = existingProp.HasSetter || hasSetter,
-                HasInit = existingProp.HasInit || hasInit,
-                GetterAccess = hasGetter && !existingProp.HasGetter ? accessLevel : existingProp.GetterAccess,
-                SetterAccess = hasSetter || hasInit ? accessLevel : existingProp.SetterAccess,
-            };
-
-            // Replace existing in the list
-            var index = owningType.Properties.IndexOf(existingProp);
-            owningType.Properties[index] = merged;
-        }
+            owningType.Properties[owningType.Properties.IndexOf(existingProp)] = propSymbol;
         else
-        {
-            var propSymbol = new PropertySymbol
-            {
-                Name = propDef.Name,
-                IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                HasGetter = hasGetter,
-                HasSetter = hasSetter,
-                HasInit = hasInit,
-                IsStatic = isStatic,
-                IsVirtual = isVirtual,
-                IsAbstract = isAbstract,
-                IsOverride = isOverride,
-                IsFinal = isFinal,
-                GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-                SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-                ExplicitInterface = propDef.ExplicitInterface,
-                Observers = propDef.Observers,
-            };
-
             owningType.Properties.Add(propSymbol);
-        }
     }
 
     private void ResolveEventDeclaration(EventDef eventDef, TypeSymbol owningType)
@@ -426,61 +378,11 @@ internal partial class NameResolver
         bool isStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
             || eventDef.IsFunctionStyle
             && !eventDef.Parameters.Any(p => string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        bool isVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-        bool isAbstract = Shared.MemberClassification.IsAbstract(
-            eventDef, owningType.TypeKind, owningType.IsAbstract);
-        bool isOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        bool isFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-
-        bool hasAdd = eventDef.Accessor == EventAccessor.Add;
-        bool hasRemove = eventDef.Accessor == EventAccessor.Remove;
-
-        // Auto-events have both add and remove implicitly
-        if (!eventDef.IsFunctionStyle)
-        {
-            hasAdd = true;
-            hasRemove = true;
-        }
-
-        // The one access rule with the host axis (#1937) — a struct's `_e` is private, not protected.
-        var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-            eventDef.Name, eventDef.Decorators, owningType.TypeKind, eventDef.IsNameBacktickEscaped);
-
+        var eventSymbol = EventSymbol.OfHalf(eventDef, existingEvent, owningType.TypeKind, owningType.IsAbstract, isStatic);
         if (existingEvent != null)
-        {
-            // Merge: combine accessor info from additional EventDef (add + remove pair)
-            var merged = existingEvent with
-            {
-                HasAdd = existingEvent.HasAdd || hasAdd,
-                HasRemove = existingEvent.HasRemove || hasRemove,
-                AddAccessLevel = hasAdd ? accessLevel : existingEvent.AddAccessLevel,
-                RemoveAccessLevel = hasRemove ? accessLevel : existingEvent.RemoveAccessLevel,
-            };
-
-            // Replace existing in the list
-            var index = owningType.Events.IndexOf(existingEvent);
-            owningType.Events[index] = merged;
-        }
+            owningType.Events[owningType.Events.IndexOf(existingEvent)] = eventSymbol;
         else
-        {
-            var eventSymbol = new EventSymbol
-            {
-                Name = eventDef.Name,
-                IsNameBacktickEscaped = eventDef.IsNameBacktickEscaped,
-                HasAdd = hasAdd,
-                HasRemove = hasRemove,
-                IsStatic = isStatic,
-                IsVirtual = isVirtual,
-                IsAbstract = isAbstract,
-                IsOverride = isOverride,
-                IsFinal = isFinal,
-                AccessLevel = accessLevel,
-                AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-                RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
-            };
-
             owningType.Events.Add(eventSymbol);
-        }
     }
 
     private void ResolveConstantDeclaration(VariableDeclaration constDecl)
