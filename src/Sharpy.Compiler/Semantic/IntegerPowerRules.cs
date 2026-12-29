@@ -50,7 +50,7 @@ internal static class IntegerPowerRules
 
         if (left == SemanticType.ULong)
         {
-            return !PrimitiveCatalog.GetPrimitiveInfo(right)!.IsSigned
+            return PrimitiveCatalog.GetPrimitiveInfo(right)!.IsSigned
                 ? new Classification(OperatorLoweringKind.IntegerPowULong, SemanticType.ULong)
                 : new Classification(OperatorLoweringKind.IntegerPowULongExponentLong, SemanticType.ULong);
         }
