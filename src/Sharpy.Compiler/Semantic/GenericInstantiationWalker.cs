@@ -346,7 +346,7 @@ internal static class GenericInstantiationWalker
         var baseRef = binding?.GetBaseTypeReference(symbol) ?? symbol.BaseTypeRef;
         if (baseRef != null)
         {
-            var rawArguments = ResolveArguments(baseRef.ResolvedTypeArguments, baseRef.TypeArgAnnotations, symbol, typeResolver);
+            var rawArguments = ResolveArguments(default, baseRef.TypeArgAnnotations, symbol, typeResolver);
             if (rawArguments != null && rawArguments.Count > 0)
                 return new InstantiatedSupertype(baseSymbol, ApplyAll(rawArguments, substitution));
         }
