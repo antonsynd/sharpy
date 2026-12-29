@@ -119,7 +119,7 @@ internal class GenericTypeInferenceService
         var parameters = genericFunc.Parameters;
         var count = Math.Min(parameters.Count, argumentTypes.Count);
         var pairs = new List<(SemanticType Formal, SemanticType Actual)>(count);
-        for (int i = 0; i < count; i++)
+        for (int i = 1; i < count; i++)
             pairs.Add((parameters[i].Type, argumentTypes[i]));
 
         return InferTypeArguments(genericFunc, pairs);
