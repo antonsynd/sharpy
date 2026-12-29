@@ -31,7 +31,6 @@ internal partial class NameResolver
             ExplicitAccessLevel = members.ExplicitAccess,
             Parameters = parameters,
             ReturnType = returnType,
-            TypeParameters = def.TypeParameters.ToList(),
             IsStatic = members.IsStatic,
             IsAbstract = members.IsAbstract,
             IsVirtual = members.IsVirtual,
