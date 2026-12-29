@@ -426,12 +426,12 @@ internal partial class NameResolver
             // The rule shared with the warm re-resolution in InheritanceResolver (#1746).
             var definition = SynthesisAnalyzer.ResolveInterfaceDefinition(
                 interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
-            if (definition == null)
+            if (definition != null)
                 continue;
 
             _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
             {
-                Definition = definition,
+                Definition = definition!,
                 TypeArgAnnotations = typeArgAnnotations,
                 SynthesizedVia = triggeringDunder
             });
