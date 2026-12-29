@@ -575,6 +575,7 @@ internal class ModuleLoader
             DefiningModule = definingModulePath,
             UnresolvedInterfaces = interfaceDef.BaseInterfaces.ToList(),
             Methods = methods,
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
