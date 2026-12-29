@@ -176,7 +176,7 @@ internal class InheritanceResolver
                 if (!string.IsNullOrEmpty(type.UnresolvedBaseName))
                     addedNew |= TryAutoImport(importResolver, type.UnresolvedBaseName, "base", type);
                 foreach (var ifaceAnnotation in type.UnresolvedInterfaces)
-                    addedNew |= TryAutoImport(importResolver, ifaceAnnotation.Name, "interface", type);
+                    _ = ifaceAnnotation;
             }
 
             if (!addedNew)
