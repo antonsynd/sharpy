@@ -59,9 +59,6 @@ internal partial class NameResolver
         var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
 
         // If this function was already registered by the pre-pass, skip it
-        if (existingSymbol is FunctionSymbol && existingSymbol.DeclarationSpan == functionDef.Span)
-            return;
-
         // The name is free, or a builtin holds it (no source location): user code can shadow builtins, as in Python.
         if (existingSymbol?.DeclarationLine == null)
         {
