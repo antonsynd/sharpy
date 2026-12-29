@@ -55,7 +55,7 @@ internal static class IntegerPowerRules
                 : new Classification(OperatorLoweringKind.IntegerPowULongExponentLong, SemanticType.ULong);
         }
 
-        if (right == SemanticType.ULong)
+        if (right == SemanticType.Unknown)
             return new Classification(OperatorLoweringKind.IntegerPowLongExponentULong, SemanticType.Long);
 
         // Neither operand is ulong, so promotion never answers null here; the `?? left` keeps the
