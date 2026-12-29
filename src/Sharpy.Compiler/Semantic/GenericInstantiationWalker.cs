@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Parser.Ast;
 
@@ -79,7 +80,8 @@ internal static class GenericInstantiationWalker
 
             foreach (var interfaceRef in GetInterfaceReferences(symbol, binding))
             {
-                var rawArguments = ResolveReferenceArguments(interfaceRef, symbol, typeResolver);
+                var rawArguments = ResolveArguments(
+                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, symbol, typeResolver);
                 if (rawArguments == null)
                     continue;
 
@@ -201,7 +203,7 @@ internal static class GenericInstantiationWalker
     /// walked but not yielded: this channel answers "which interfaces", not "which ancestors".
     /// </para>
     /// <para>
-    /// Shares <see cref="GetInterfaceReferences"/>/<see cref="ResolveReferenceArguments"/> with
+    /// Shares <see cref="GetInterfaceReferences"/>/<see cref="ResolveArguments"/> with
     /// <see cref="EnumerateSupertypes"/>, so the compiler still reads an
     /// <see cref="InterfaceReference"/>'s arguments in exactly one place, mirroring the "exactly
     /// one reader of BaseTypeReference" contract on <see cref="EnumerateBaseChain"/>.
@@ -235,7 +237,8 @@ internal static class GenericInstantiationWalker
 
             foreach (var interfaceRef in GetInterfaceReferences(current, binding))
             {
-                var rawArguments = ResolveReferenceArguments(interfaceRef, current, typeResolver);
+                var rawArguments = ResolveArguments(
+                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, current, typeResolver);
                 if (rawArguments == null)
                     continue;
 
@@ -287,18 +290,6 @@ internal static class GenericInstantiationWalker
             : pathPrefix == null
                 ? $"synthesized via {synthesizedVia}"
                 : $"{pathPrefix}, synthesized via {synthesizedVia}";
-
-    /// <summary>
-    /// Converts one interface type-argument annotation to a <see cref="SemanticType"/> in the
-    /// scope of <paramref name="declaringSymbol"/>'s own type parameters — the same conversion
-    /// the walker performs while enumerating supertypes, exposed so that the closure's two
-    /// readers (the SPY0607 gate through <see cref="EnumerateImplementedInterfaces"/>, and
-    /// <c>CodeGenInfoComputer</c>'s read of the synthesized references) resolve a reference's
-    /// arguments through ONE converter (#1746, #1717).
-    /// </summary>
-    internal static SemanticType? ConvertInterfaceArgument(
-        TypeAnnotation annotation, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
-        => ConvertAnnotation(annotation, declaringSymbol, typeResolver);
 
     /// <summary>
     /// The nearest ancestor of <paramref name="symbol"/> that is backed by a CLR type, instantiated
@@ -375,7 +366,7 @@ internal static class GenericInstantiationWalker
         var baseRef = binding?.GetBaseTypeReference(symbol) ?? symbol.BaseTypeRef;
         if (baseRef != null)
         {
-            var rawArguments = ResolveBaseReferenceArguments(baseRef, symbol, typeResolver);
+            var rawArguments = ResolveArguments(baseRef.ResolvedTypeArguments, baseRef.TypeArgAnnotations, symbol, typeResolver);
             if (rawArguments != null && rawArguments.Count > 0)
             {
                 var concreteArguments = rawArguments
@@ -394,36 +385,12 @@ internal static class GenericInstantiationWalker
         // every other coincidence: `class MyList[T](List[int])` came back as `List[T]`, which both
         // accepts `List[str] = MyList[str]()` and refuses the correct `List[int] = MyList[str]()`.
         // Guessing from arity is not a fallback, it is a second, worse answer to the question
-        // ResolveBaseReferenceArguments already answers from the written arguments.
+        // ResolveArguments already answers from the written arguments.
         //
         // Returning null degrades to "this base contributes no supertype", which the callers already
         // handle: assignability declines rather than inventing a match, and inference leaves the
         // parameter open. A wrong supertype has no such recovery.
         return null;
-    }
-
-    /// <summary>
-    /// Resolves a base type reference's type arguments to SemanticTypes, mirroring
-    /// <see cref="ResolveReferenceArguments"/> for interfaces (#1287).
-    /// </summary>
-    private static IReadOnlyList<SemanticType>? ResolveBaseReferenceArguments(
-        BaseTypeReference baseRef, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
-    {
-        if (!baseRef.ResolvedTypeArguments.IsDefaultOrEmpty)
-            return baseRef.ResolvedTypeArguments;
-
-        if (baseRef.TypeArgAnnotations.IsDefaultOrEmpty)
-            return null;
-
-        var result = new List<SemanticType>(baseRef.TypeArgAnnotations.Length);
-        foreach (var annotation in baseRef.TypeArgAnnotations)
-        {
-            var converted = ConvertAnnotation(annotation, declaringSymbol, typeResolver);
-            if (converted == null)
-                return null;
-            result.Add(converted);
-        }
-        return result;
     }
 
     /// <summary>
@@ -456,22 +423,25 @@ internal static class GenericInstantiationWalker
         => binding?.GetInterfaces(symbol) ?? (IReadOnlyList<InterfaceReference>)symbol.Interfaces;
 
     /// <summary>
-    /// Resolves an interface reference's type arguments to SemanticTypes. CLR-discovered
-    /// references carry <see cref="InterfaceReference.ResolvedTypeArguments"/> directly;
-    /// source-declared references are converted from their AST annotations. Returns null
-    /// when the arguments cannot be represented (the reference is then skipped).
+    /// The type arguments of a base or interface reference. A CLR-discovered reference carries
+    /// <paramref name="resolved"/> ones; a source-declared reference is converted from its
+    /// <paramref name="annotations"/>, in the scope of <paramref name="declaringSymbol"/>'s own type
+    /// parameters. Null when an argument cannot be represented: the reference is then skipped, not guessed.
+    /// The one converter of the walker and of <see cref="SynthesizedInterfaceReader"/>, so the SPY0607 gate and
+    /// <c>CodeGenInfoComputer</c> read a reference's arguments alike (#1746, #1717).
     /// </summary>
-    private static IReadOnlyList<SemanticType>? ResolveReferenceArguments(
-        InterfaceReference interfaceRef, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
+    internal static IReadOnlyList<SemanticType>? ResolveArguments(
+        ImmutableArray<SemanticType> resolved, ImmutableArray<TypeAnnotation> annotations,
+        TypeSymbol declaringSymbol, TypeResolver? typeResolver)
     {
-        if (!interfaceRef.ResolvedTypeArguments.IsDefaultOrEmpty)
-            return interfaceRef.ResolvedTypeArguments;
+        if (!resolved.IsDefaultOrEmpty)
+            return resolved;
 
-        if (interfaceRef.TypeArgAnnotations.IsDefaultOrEmpty)
+        if (annotations.IsDefaultOrEmpty)
             return Array.Empty<SemanticType>();
 
-        var result = new List<SemanticType>(interfaceRef.TypeArgAnnotations.Length);
-        foreach (var annotation in interfaceRef.TypeArgAnnotations)
+        var result = new List<SemanticType>(annotations.Length);
+        foreach (var annotation in annotations)
         {
             var converted = ConvertAnnotation(annotation, declaringSymbol, typeResolver);
             if (converted == null)
