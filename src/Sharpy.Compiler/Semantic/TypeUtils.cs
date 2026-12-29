@@ -16,26 +16,12 @@ internal static class TypeUtils
         => type is UnknownType || IsNumeric(type);
 
     /// <summary>
-    /// Check if a type is numeric (int, long, float, double, decimal).
+    /// Check if a type is numeric (int, long, float, double, decimal), by its CLR type alone:
+    /// <see cref="PrimitiveCatalog.IsNumeric"/> also knows a type by its name.
     /// </summary>
     public static bool IsNumeric(SemanticType type)
-    {
-        if (type is BuiltinType builtin && builtin.ClrType != null)
-        {
-            return builtin.ClrType == typeof(int) ||
-                   builtin.ClrType == typeof(long) ||
-                   builtin.ClrType == typeof(float) ||
-                   builtin.ClrType == typeof(double) ||
-                   builtin.ClrType == typeof(decimal) ||
-                   builtin.ClrType == typeof(short) ||
-                   builtin.ClrType == typeof(byte) ||
-                   builtin.ClrType == typeof(sbyte) ||
-                   builtin.ClrType == typeof(ushort) ||
-                   builtin.ClrType == typeof(uint) ||
-                   builtin.ClrType == typeof(ulong);
-        }
-        return false;
-    }
+        => type is BuiltinType { ClrType: { } clrType }
+            && PrimitiveCatalog.GetByClrType(clrType) is { Kind: not PrimitiveCatalog.NumericKind.None };
 
     /// <summary>
     /// Check if a type is an integer type (non-floating point).
