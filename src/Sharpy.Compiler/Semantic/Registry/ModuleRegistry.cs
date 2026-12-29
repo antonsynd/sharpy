@@ -195,59 +195,30 @@ internal class ModuleRegistry
     /// Module name should match the assembly/namespace name.
     /// </summary>
     public List<FunctionSymbol> GetModuleFunctions(string moduleName)
-    {
-        try
-        {
-            var result = _discovery.GetModuleFunctions(moduleName);
-            if (result.Count > 0)
-                RecordModuleUsage(moduleName);
-            return result;
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<FunctionSymbol>();
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning($"Error getting functions for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<FunctionSymbol>();
-        }
-    }
+        => ExportsOf(moduleName, "functions", static (discovery, name) => discovery.GetModuleFunctions(name));
 
     /// <summary>
     /// Get types exported by a module (e.g., ArgumentParser from argparse).
     /// </summary>
     public List<TypeSymbol> GetModuleTypes(string moduleName)
-    {
-        try
-        {
-            var result = _discovery.GetModuleTypes(moduleName);
-            if (result.Count > 0)
-                RecordModuleUsage(moduleName);
-            return result;
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<TypeSymbol>();
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning($"Error getting types for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<TypeSymbol>();
-        }
-    }
+        => ExportsOf(moduleName, "types", static (discovery, name) => discovery.GetModuleTypes(name));
 
     /// <summary>
     /// Get fields exported by a module (e.g., string constants from the string module).
     /// Returns tuples of (Name, SemanticType, IsConst) for each field.
     /// </summary>
     public List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)> GetModuleFields(string moduleName)
+        => ExportsOf(moduleName, "fields", static (discovery, name) => discovery.GetModuleFields(name));
+
+    /// <summary>
+    /// What <paramref name="read"/> answers for a module, or nothing for a module it does not know;
+    /// a module that exports something is recorded as used.
+    /// </summary>
+    private List<T> ExportsOf<T>(string moduleName, string what, Func<CachedModuleDiscovery, string, List<T>> read)
     {
         try
         {
-            var result = _discovery.GetModuleFields(moduleName);
+            var result = read(_discovery, moduleName);
             if (result.Count > 0)
                 RecordModuleUsage(moduleName);
             return result;
@@ -255,12 +226,12 @@ internal class ModuleRegistry
         catch (KeyNotFoundException ex)
         {
             _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
+            return new List<T>();
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning($"Error getting fields for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
+            _logger.LogWarning($"Error getting {what} for module '{moduleName}': {ex.Message}", 0, 0);
+            return new List<T>();
         }
     }
 
