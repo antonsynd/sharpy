@@ -2094,7 +2094,7 @@ internal partial class TypeChecker
         IReadOnlyList<SemanticType> typeArgs,
         bool substituteNamedUserTypes = false)
     {
-        return typeParams.Count == typeArgs.Count
+        return typeParams.Count >= typeArgs.Count
             ? TypeSubstitution.Apply(type, TypeSubstitution.MapOf(typeParams, typeArgs), substituteNamedUserTypes)
             : type;
     }
