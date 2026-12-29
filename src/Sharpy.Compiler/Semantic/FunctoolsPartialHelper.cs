@@ -43,7 +43,7 @@ internal static class FunctoolsPartialHelper
         // Matched against the canonical (paren-stripped) callee so `(functools.partial)(f, 1)`
         // desugars like the direct form (#1170). Semantic-side only since #1520: the emitter
         // dispatches on the recorded FunctoolsPartialSpec, never on this predicate.
-        return Shared.AstHelper.UnwrapParenthesized(call.Function)
+        return call.Function
                 is MemberAccess { Member: PartialMemberName, Object: Identifier moduleId }
             && symbolTable.Lookup(moduleId.Name) is ModuleSymbol module
             && IsFunctoolsModule(module);
