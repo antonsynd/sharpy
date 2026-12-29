@@ -224,7 +224,7 @@ internal partial class ImportResolver
     public ImportResolver(ICompilerLogger? logger = null, ModuleRegistry? moduleRegistry = null,
         SemanticBinding? semanticBinding = null, IDependencyRecorder? dependencyRecorder = null)
     {
-        _moduleLoader = new ModuleLoader(logger);
+        _moduleLoader = new ModuleLoader();
         _logger = logger ?? NullLogger.Instance;
         _moduleRegistry = moduleRegistry;
         _moduleResolver = new ModuleResolver(logger);
