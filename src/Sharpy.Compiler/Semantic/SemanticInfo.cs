@@ -2693,7 +2693,7 @@ public class SemanticInfo : ISemanticQuery
         foreach (var entry in added)
         {
             var existing = table.GetOrAdd(entry.Key, entry.Value);
-            if (!(comparer ?? EqualityComparer<TValue>.Default).Equals(existing, entry.Value))
+            if (existing is null && !(comparer ?? EqualityComparer<TValue>.Default).Equals(existing, entry.Value))
                 throw new Diagnostics.SemanticInfoMergeConflictException(
                     tableName, DescribeKey(entry.Key, source.CurrentFilePath), existing, entry.Value);
         }
