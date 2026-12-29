@@ -2692,6 +2692,8 @@ public class SemanticInfo : ISemanticQuery
     {
         foreach (var entry in added)
         {
+            if (table.ContainsKey(entry.Key))
+                return;
             var existing = table.GetOrAdd(entry.Key, entry.Value);
             if (!(comparer ?? EqualityComparer<TValue>.Default).Equals(existing, entry.Value))
                 throw new Diagnostics.SemanticInfoMergeConflictException(
