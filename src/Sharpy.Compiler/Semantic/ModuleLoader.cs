@@ -419,7 +419,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(classDef.Body, TypeKind.Class);
 
-        var methods = ExtractMethods(classDef.Body, classDef.TypeParameters, TypeKind.Class, ownerIsAbstract: isAbstract, classDef.Name);
+        var methods = ExtractMethods(classDef.Body, classDef.TypeParameters, TypeKind.Class, ownerIsAbstract: false, classDef.Name);
 
         // Extract properties and events so imported types carry them — without this,
         // TypeChecker.Utilities resolves event/property access by walking TypeSymbol.Events
