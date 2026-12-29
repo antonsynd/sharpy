@@ -809,10 +809,10 @@ internal class ModuleLoader
 
         foreach (var caseDef in unionDef.Cases)
         {
-            var caseFields = new List<VariableSymbol>();
+            var caseSymbol = NameResolver.DeclaredUnionCase(caseDef, unionDef, unionSymbol, CurrentModulePath, definingModulePath);
             foreach (var field in caseDef.Fields)
             {
-                caseFields.Add(new VariableSymbol
+                caseSymbol.Fields.Add(new VariableSymbol
                 {
                     Name = field.Name,
                     Kind = SymbolKind.Variable,
@@ -824,27 +824,6 @@ internal class ModuleLoader
                     DeclarationColumn = field.ColumnStart
                 });
             }
-
-            var caseSymbol = new TypeSymbol
-            {
-                Name = caseDef.Name,
-                Kind = SymbolKind.Type,
-                TypeKind = TypeKind.Class,
-                IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
-                BaseType = unionSymbol,
-                TypeParameters = unionDef.TypeParameters.ToList(),
-                Fields = caseFields,
-                DeclaringFilePath = CurrentModulePath,
-                DefiningFilePath = CurrentModulePath,
-                DefiningModule = definingModulePath,
-                DeclarationSpan = caseDef.Span,
-                DeclarationLine = caseDef.LineStart,
-                DeclarationColumn = caseDef.ColumnStart,
-                NameDeclarationLine = caseDef.NameLineStart,
-                NameDeclarationColumn = caseDef.NameColumnStart,
-                NameDeclarationColumnEnd = caseDef.NameColumnEnd
-            };
 
             unionSymbol.UnionCases.Add(caseSymbol);
         }
