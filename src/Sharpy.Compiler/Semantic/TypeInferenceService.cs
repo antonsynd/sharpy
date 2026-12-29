@@ -221,45 +221,23 @@ internal class TypeInferenceService
                 return nullableResult;
         }
 
-        // Try builtin types first
-        var builtinResult = TryInferBuiltinBinaryOp(op, left, right);
-        if (builtinResult != null)
-            return builtinResult;
-
-        // Try type parameter constraints (e.g., T: IComparable allows comparison)
-        var typeParamResult = TryInferTypeParameterBinaryOp(op, left, right);
-        if (typeParamResult != null)
-            return typeParamResult;
-
-        // Enum types support comparison operators natively (backed by integers in C#)
-        if (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op))
-            return SemanticType.Bool;
-
-        // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
-        // element pairs each support equality. Lowers to a structural Equals() call.
-        var tupleResult = TryInferTupleBinaryOp(op, left, right);
-        if (tupleResult != null)
-            return tupleResult;
-
-        // Try user-defined types
-        var userResult = TryInferUserDefinedBinaryOp(op, left, right);
-        if (userResult != null)
-            return userResult;
-
-        // Try CLR operators
-        var clrResult = TryInferClrBinaryOp(op, left, right);
-        if (clrResult != null)
-            return clrResult;
-
-        // Operators with no native C# operator (currently only `@`, PEP 465 matrix
-        // multiplication) dispatch to a named CLR instance method resolved from the dunder
-        // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
-        // types are already handled above by TryInferUserDefinedBinaryOp.
-        var namedMethodResult = TryInferNamedInstanceMethodBinaryOp(op, left, right);
-        if (namedMethodResult != null)
-            return namedMethodResult;
-
-        return null;
+        return TryInferBuiltinBinaryOp(op, left, right)
+            // Type parameter constraints (e.g., T: IComparable allows comparison)
+            ?? TryInferTypeParameterBinaryOp(op, left, right)
+            // Enum types support comparison operators natively (backed by integers in C#)
+            ?? (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op)
+                ? SemanticType.Bool : null)
+            // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
+            // element pairs each support equality (SPY0222 for any other pair of tuples). Lowers to a
+            // structural Equals() call.
+            ?? (IsTupleEquality(op, left, right) ? SemanticType.Bool : null)
+            ?? TryInferUserDefinedBinaryOp(op, left, right)
+            ?? TryInferClrBinaryOp(op, left, right)
+            // Operators with no native C# operator (currently only `@`, PEP 465 matrix
+            // multiplication) dispatch to a named CLR instance method resolved from the dunder
+            // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
+            // types are already handled above by TryInferUserDefinedBinaryOp.
+            ?? TryInferNamedInstanceMethodBinaryOp(op, left, right);
     }
 
     /// <summary>
@@ -485,18 +463,6 @@ internal class TypeInferenceService
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Infers the result of an equality operation on two tuple types. Returns
-    /// <see cref="SemanticType.Bool"/> when <paramref name="op"/> is <c>==</c>/<c>!=</c>,
-    /// both operands are tuples of equal arity, and every element pair itself supports
-    /// equality (checked recursively). Returns null otherwise so SPY0222 still fires for
-    /// mismatched-arity or incomparable tuples.
-    /// </summary>
-    private SemanticType? TryInferTupleBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
-    {
-        return IsTupleEquality(op, left, right) ? SemanticType.Bool : null;
     }
 
     /// <summary>
@@ -1314,22 +1280,9 @@ internal class TypeInferenceService
         if (op == UnaryOperator.Not)
             return SemanticType.Bool;
 
-        // Try builtin types
-        var builtinResult = TryInferBuiltinUnaryOp(op, operand);
-        if (builtinResult != null)
-            return builtinResult;
-
-        // Try user-defined types
-        var userResult = TryInferUserDefinedUnaryOp(op, operand);
-        if (userResult != null)
-            return userResult;
-
-        // Try CLR operators
-        var clrResult = TryInferClrUnaryOp(op, operand);
-        if (clrResult != null)
-            return clrResult;
-
-        return null;
+        return TryInferBuiltinUnaryOp(op, operand)
+            ?? TryInferUserDefinedUnaryOp(op, operand)
+            ?? TryInferClrUnaryOp(op, operand);
     }
 
     private SemanticType? TryInferBuiltinUnaryOp(UnaryOperator op, SemanticType operand)
