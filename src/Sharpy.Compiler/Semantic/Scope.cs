@@ -109,7 +109,7 @@ public class Scope
         {
             // As in Python, a non-constant variable can be reassigned to a different type, and user code can shadow
             // a builtin like print or len (a builtin has no source location). Nothing else is redefined.
-            bool reassigns = existing is VariableSymbol { IsConstant: false } && symbol is VariableSymbol { IsConstant: false };
+            bool reassigns = existing is VariableSymbol { IsConstant: false } && symbol is VariableSymbol;
             bool shadowsBuiltin = existing.DeclarationLine == null;
             if (!reassigns && !shadowsBuiltin)
                 throw new InvalidOperationException($"Symbol '{symbol.Name}' is already defined in this scope");
