@@ -277,7 +277,7 @@ internal class ModuleLoader
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
                         : SemanticType.Void,
                     GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped), CurrentModulePath);
-                moduleInfo.AddFunction(funcSymbol);
+                moduleInfo.ExportedSymbols.Add(funcSymbol.Name, funcSymbol);
                 break;
 
             case ClassDef classDef:
