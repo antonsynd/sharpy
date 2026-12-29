@@ -383,7 +383,7 @@ internal partial class NameResolver
             _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
             {
                 Definition = interfaceSymbol,
-                TypeArgAnnotations = interfaceTypeArgs,
+                TypeArgAnnotations = baseAnnot.TypeArguments,
                 SourceAnnotation = baseAnnot
             });
         }
