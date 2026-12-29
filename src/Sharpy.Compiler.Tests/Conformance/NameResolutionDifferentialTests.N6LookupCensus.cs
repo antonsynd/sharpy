@@ -215,7 +215,7 @@ public partial class NameResolutionDifferentialTests
     {
         ["AccessValidator.cs"] = (3, LookupOut.Module),
         ["CodeGenContext.cs"] = (1, LookupOut.Impl),
-        ["CodeGenInfoComputer.cs"] = (17, LookupOut.Decl),
+        ["CodeGenInfoComputer.cs"] = (15, LookupOut.Decl),
         ["CompilerServices.cs"] = (1, LookupOut.Impl),
         ["ConstEligibility.cs"] = (4, LookupOut.Const),
         ["ConstantPositionValidator.cs:ResolveConstSymbol"] = (1, LookupOut.Const),
@@ -439,7 +439,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(293, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(291, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -456,8 +456,9 @@ public partial class NameResolutionDifferentialTests
             + "plan-961087: 301 - 5 (Some/Ok/Err: the three constructors' lookups of a user's own name, now one) = 296; "
             + "plan-273798: 296 - 1 (TryResolveEventAccess's lookup of the receiver, now ResolveEventOwner's) = 295; "
             + "295 - 1 (RegisterScopedTypeAlias's second lookup of the alias's own name) = 294; "
-            + "294 - 1 (the enum named as a source of iteration, looked up once for the statement and the comprehension) = 293");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(293);
+            + "294 - 1 (the enum named as a source of iteration, looked up once for the statement and the comprehension) = 293; "
+            + "plan-bbe06b: 293 - 2 (the look-ups of a class, a struct and an interface by its name, now one in ProcessTypeDef) = 291");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(291);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
