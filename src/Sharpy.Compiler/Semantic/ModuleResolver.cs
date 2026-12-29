@@ -255,7 +255,7 @@ internal class ModuleResolver
             if (File.Exists(initFile))
             {
                 packageParts.Insert(0, dirName);
-                currentDir = Path.GetDirectoryName(currentDir);
+                break;
             }
             else
             {
