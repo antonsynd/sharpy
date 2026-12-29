@@ -202,9 +202,7 @@ internal partial class NameResolver
                 {
                     // Found a cycle - build the chain for the error message
                     var chain = string.Join(" -> ", walked) + " -> " + current.Name;
-                    AddError($"Circular inheritance detected: {chain}",
-                        classDef.LineStart, classDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: classDef.Span);
+                    AddError($"Circular inheritance detected: {chain}", classDef, code: DiagnosticCodes.Semantic.CircularInheritance);
                     inCycle.Add(symbol);
                     break;
                 }
@@ -247,8 +245,7 @@ internal partial class NameResolver
                     AddError(startSymbol.TypeKind == TypeKind.Interface
                             ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
                             : $"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
-                        definition.LineStart, definition.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: definition.Span);
+                        definition, code: DiagnosticCodes.Semantic.CircularInheritance);
                 }
                 continue;
             }
@@ -269,7 +266,7 @@ internal partial class NameResolver
         if (method.Body.Length == 0)
         {
             AddError($"Interface method '{method.Name}' in interface '{interfaceName}' must have a body with '...' or 'pass'",
-                method.LineStart, method.ColumnStart, code: DiagnosticCodes.Semantic.InterfaceMethodBody, span: method.Span);
+                method, code: DiagnosticCodes.Semantic.InterfaceMethodBody);
         }
 
         // Any non-empty body is now valid -- either abstract (ellipsis/pass) or default implementation
@@ -281,6 +278,10 @@ internal partial class NameResolver
         _diagnostics.AddPhaseError(message, CompilerPhase.NameResolution,
             span, line, column, _currentFilePath, code, _logger);
     }
+
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    private void AddError(string message, Node at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
 
     private void ResolveClassInheritance(ClassDef classDef, TypeSymbol typeSymbol)
     {
@@ -300,15 +301,13 @@ internal partial class NameResolver
                         continue;
                     }
 
-                    AddError($"Base type '{baseAnnot.Name}' not found",
-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: classDef.Span);
+                    AddError($"Base type '{baseAnnot.Name}' not found", classDef, code: DiagnosticCodes.Semantic.UndefinedType);
                     continue;
                 }
 
                 if (baseSymbol.TypeKind != TypeKind.Class && baseSymbol.TypeKind != TypeKind.Interface)
                 {
-                    AddError($"'{baseAnnot.Name}' is not a class or interface",
-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
+                    AddError($"'{baseAnnot.Name}' is not a class or interface", classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
                     continue;
                 }
 
@@ -320,7 +319,7 @@ internal partial class NameResolver
                     if (hasSetBaseType)
                     {
                         AddError($"Class '{classDef.Name}' cannot have multiple base classes (only one class inheritance allowed)",
-                            classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
+                            classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
                         continue;
                     }
                     _semanticBinding.SetBaseType(typeSymbol, baseSymbol);
@@ -365,8 +364,7 @@ internal partial class NameResolver
             {
                 if (rawSymbol?.IsErrorRecovery != true)
                 {
-                    AddError($"Interface '{baseAnnot.Name}' not found",
-                        definition.LineStart, definition.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: definition.Span);
+                    AddError($"Interface '{baseAnnot.Name}' not found", definition, code: DiagnosticCodes.Semantic.UndefinedType);
                 }
 
                 continue;
@@ -375,7 +373,7 @@ internal partial class NameResolver
             if (interfaceSymbol.TypeKind != TypeKind.Interface)
             {
                 AddError($"{notInterfacePrefix}'{baseAnnot.Name}' is not an interface",
-                    definition.LineStart, definition.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: definition.Span);
+                    definition, code: DiagnosticCodes.Semantic.InvalidInheritance);
                 continue;
             }
 
@@ -516,8 +514,7 @@ internal partial class NameResolver
                 if (TypeResolver.TrySelectArity(baseArityGroup, baseAnnot.TypeArguments.Length, baseAnnot.Name,
                         out var baseArityMember, out var refusal))
                     return baseArityMember;
-                AddError(refusal, baseAnnot.LineStart, baseAnnot.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount, span: baseAnnot.Span);
+                AddError(refusal, baseAnnot, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return null;
             }
             return ts;
@@ -588,8 +585,7 @@ internal partial class NameResolver
 
         AddError(
             $"Type '{baseAnnot.Name}' expects {baseSymbol.TypeParameters.Count} type arguments but got {baseAnnot.TypeArguments.Length}",
-            baseAnnot.LineStart, baseAnnot.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount, span: baseAnnot.Span);
+            baseAnnot, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
