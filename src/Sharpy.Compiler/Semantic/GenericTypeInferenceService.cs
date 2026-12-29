@@ -283,8 +283,8 @@ internal class GenericTypeInferenceService
         // Case 8: Both are result types (e.g., Result[T, E] vs Result[int, str])
         if (formal is ResultType formalResult && actual is ResultType actualResult)
         {
-            return Unify(formalResult.OkType, actualResult.OkType, substitutions)
-                ?? Unify(formalResult.ErrorType, actualResult.ErrorType, substitutions);
+            _ = Unify(formalResult.OkType, actualResult.OkType, substitutions);
+            return Unify(formalResult.ErrorType, actualResult.ErrorType, substitutions);
         }
 
         // Case 9: No type parameters involved, so no bindings to extract from this argument pair.
