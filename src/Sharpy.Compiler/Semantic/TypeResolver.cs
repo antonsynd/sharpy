@@ -190,7 +190,7 @@ internal class TypeResolver
         var result = typeArgs == null ? ExpandTypeAlias(alias) : ExpandGenericTypeAlias(alias, typeArgs);
 
         // The use's optional modifier (T? → OptionalType); the shared tail leaves an alias to this arm.
-        return isOptional && result != SemanticType.Unknown ? new OptionalType { UnderlyingType = result } : result;
+        return isOptional && typeArgs == null && result != SemanticType.Unknown ? new OptionalType { UnderlyingType = result } : result;
     }
 
     /// <summary>
