@@ -186,7 +186,7 @@ internal partial class NameResolver
     /// </summary>
     internal static VariableSymbol DeclaredField(VariableDeclaration field, TypeKind ownerKind, SemanticType type, string? filePath)
     {
-        var classification = MemberClassification.ClassifyField(field, ownerKind);
+        var classification = MemberClassification.ClassifyField(field, TypeKind.Class);
         return new VariableSymbol
         {
             Name = field.Name,
