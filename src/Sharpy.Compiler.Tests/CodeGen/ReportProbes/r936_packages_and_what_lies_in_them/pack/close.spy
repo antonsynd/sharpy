@@ -1,0 +1,6 @@
+class Near:
+    y: int = 1
+
+
+def aside() -> int:
+    return 1

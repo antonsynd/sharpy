@@ -1,0 +1,53 @@
+from lib import A, B, C, D, E, F, G, H, I, once, twice, kept, taken, _private, _nothing
+from lib import A, once as again, len, nothing, nothing as absent
+from other import A, once, twice, kept, taken as kept, print
+import lib as E1
+import lib as kept
+import other as lib
+import lib
+import lib as int
+import other as Some
+from lib import once as None1, B as str, C as Ok
+from lib import *
+from other import *
+from lib import *
+
+
+struct B:
+    a: int
+
+
+interface C:
+    def f(self) -> int: ...
+
+
+enum D:
+    X = 1
+
+
+union E:
+    case X
+
+
+delegate F(n: int) -> int
+type G = int
+H: int = 1
+
+
+def I() -> int:
+    return 1
+
+
+property taken: int = 1
+
+
+def E1() -> int:
+    return 1
+
+
+taken = 5
+once = 1
+
+
+def main():
+    print(A().x, once(), twice(1), twice("s"), twice(True), kept, taken, len(1), again(), lib.kept, B(1).a, G(1), H, I())

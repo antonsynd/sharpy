@@ -1,0 +1,11 @@
+def main():
+    n = 1
+    print("{".format(1), "}".format(1), "{{}}".format(1), "{{{}}}".format(1), "{0!r}".format("s"), "{0!x}".format(1), "{0!}".format(1))
+    print("{0!rs}".format(1), "{:{}}".format(1, 5), "{:{:{}}}".format(1, 2, 3), "{0:{1}}".format(1, 5), "{0}{}".format(1, 2), "{}{0}".format(1, 2))
+    print("{a}".format(a=1), "{a.b}".format(a=1), "{0[1]}".format([1, 2]), "{0.x}".format(1), "{a b}".format(1), "{-1}".format(1))
+    print("{5}".format(1), "{:>{w}}".format(1, w=5), "{:>{w}".format(1, w=5), "{0:}}".format(1), "{!r}".format(1), "{!r:>5}".format("a"))
+    print("{0!r!s}".format(1), "{:{!r}}".format(1, 5), "{} {}".format(1), "{99999999999}".format(1), "{0:d}".format("s"), "{:.2f}".format(1))
+    print("{0[a]}".format({"a": 1}), "{0[}".format(1), "{0.}".format(1), "{.x}".format(1), "{[0]}".format([1]), "".format(), "{}".format())
+    t: str = "{}"
+    print(t.format(1), t.format(1, 2), "{}".format(*[1, 2]), "%d" % 1, "%d %s" % (1, "a"), "%q" % 1, "%" % 1, "%d" % "s")
+    print(f"{n:{n}}", f"{n!r:>{n}}", f"{n:{n:{n}}}", f"{{{n}}}")
