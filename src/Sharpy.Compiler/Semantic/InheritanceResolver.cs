@@ -187,8 +187,7 @@ internal class InheritanceResolver
     /// <summary>Defines the loaded module type an imported type names and no scope holds. Returns whether it did.</summary>
     private bool TryAutoImport(ImportResolver importResolver, string name, string role, TypeSymbol neededBy)
     {
-        if (LookupTypeInModuleScopes(name) != null
-            || importResolver.FindTypeInLoadedModules(name) is not { } found
+        if (importResolver.FindTypeInLoadedModules(name) is not { } found
             || !_symbolTable.TryDefine(found))
             return false;
 
