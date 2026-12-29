@@ -657,7 +657,7 @@ public class SemanticBinding
         where TKey : notnull
     {
         foreach (var (key, value) in added)
-            table.TryAdd(key, value);
+            table[key] = value;
     }
 
     #region Module Resolution
