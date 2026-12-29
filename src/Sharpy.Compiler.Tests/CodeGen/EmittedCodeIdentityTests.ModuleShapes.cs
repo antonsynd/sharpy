@@ -1333,5 +1333,87 @@ public partial class EmittedCodeIdentityTests
                     """,
             },
         };
+
+        yield return new Shape("module-bases-renamed", """
+            interface IHas[T]:
+                def get(self) -> T: ...
+
+
+            interface IPut[K, V]:
+                def put(self, k: K, v: V) -> V: ...
+
+
+            class Root:
+                r: int = 1
+
+
+            class Two(Root, IHas[int], IPut[str, list[int]]):
+                def get(self) -> int:
+                    return 1
+
+                def put(self, k: str, v: list[int]) -> list[int]:
+                    return v
+
+
+            struct Cell(IHas[str]):
+                a: int
+
+                def get(self) -> str:
+                    return "a"
+
+
+            interface ISub(IHas[bool]):
+                def more(self) -> int: ...
+
+            """,
+            """
+            from lib import Two as Pair, Cell as One, ISub as ILow, IHas as IAny
+            from zzz import late
+
+
+            class Low(ILow):
+                def get(self) -> bool:
+                    return True
+
+                def more(self) -> int:
+                    return 3
+
+
+            def main():
+                print(Pair().get() + 1, One(1).get().upper(), Pair().put("a", [1])[0], Low().get(), late().r)
+
+            """)
+        {
+            Beside = new Dictionary<string, string>
+            {
+                ["aaa.spy"] = """
+                    from lib import Two as Early, Cell as Small, ISub as IEarly
+
+
+                    class Own(Early):
+                        def more(self, s: Small) -> str:
+                            return s.get()
+
+
+                    class Flag(IEarly):
+                        def get(self) -> bool:
+                            return False
+
+                        def more(self) -> int:
+                            return 2
+
+                    """,
+                ["zzz.spy"] = """
+                    from lib import Two as Late, Cell
+
+
+                    def late() -> Late:
+                        return Late()
+
+                    """,
+            },
+            Phases = [Cold, Untouched, Edited],
+            Edits = [new("lib.spy", null), new("zzz.spy", null, "aaa.spy", "lib.spy")],
+        };
     }
 }
