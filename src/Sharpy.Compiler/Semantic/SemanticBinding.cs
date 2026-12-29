@@ -645,7 +645,6 @@ public class SemanticBinding
         AddMissing(_compileTimeConstants, other._compileTimeConstants);
         AddMissing(_variableTypes, other._variableTypes);
         AddMissing(_resolvedModulePaths, other._resolvedModulePaths);
-        AddMissing(_resolvedModuleFilePaths, other._resolvedModuleFilePaths);
         AddMissing(_reExportedSymbols, other._reExportedSymbols);
         AddMissing(_importChains, other._importChains);
         AddMissing(_moduleHasSweep, other._moduleHasSweep);
