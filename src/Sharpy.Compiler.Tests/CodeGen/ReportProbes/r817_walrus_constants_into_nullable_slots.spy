@@ -1,8 +1,0 @@
-def main():
-    x: float32 | None = None
-    print((x := 1.5))
-    y: decimal | None = None
-    print((y := 1.5))
-    z: int8 | None = None
-    print((z := 5))
-    print(x, y, z)

@@ -1,3 +1,0 @@
-def main():
-    h = lambda n: int = 3: n + 1
-    print(h())
