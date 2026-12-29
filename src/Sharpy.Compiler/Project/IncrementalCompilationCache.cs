@@ -325,6 +325,10 @@ internal class IncrementalCompilationCache
                 lines.Add("module-path-assembly=" + identities.Of(assembly));
         }
 
+        // Files below neither the source root nor a module path are named by these folders' positions.
+        foreach (var folder in ProjectCompiler.ComputeModuleRoots(config)?.StrayFolders ?? Array.Empty<string>())
+            lines.Add("outside-folder=" + PathNormalizer.Normalize(folder));
+
         foreach (var package in config.PackageReferences)
         {
             lines.Add($"package={package.Name}/{package.Version}");

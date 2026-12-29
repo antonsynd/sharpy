@@ -67,26 +67,37 @@ public class ModulePathAuthorityTests
             .Should().Be(expected);
 
     /// <summary>
-    /// A file that is not below the source root (a <c>-m</c> folder that shares no parent with the
-    /// entry file) is named by its absolute directories below <c>__Outside</c> (#3000). Each <c>..</c>
-    /// of the relative path became a segment <c>_</c>, and inside a namespace of that name
-    /// <c>_ = x</c> is no discard. A folder that would hide the discard, <c>Sharpy</c> or <c>System</c>
-    /// gets a trailing underscore. No directory mangles to a name with two leading underscores or a
-    /// trailing one, so the last two rows, inside the root, cannot meet the others.
+    /// A file that is not below the source root is named below the folder it comes from: the first
+    /// <c>-m</c> folder that holds it, else its own, which counts after them (#3000). No name holds a
+    /// folder above such a root. Each <c>..</c> of the relative path became a segment <c>_</c>, and
+    /// inside a namespace of that name <c>_ = x</c> is no discard. A folder that would hide the discard,
+    /// <c>Sharpy</c> or <c>System</c> gets a trailing underscore. No directory mangles to a name with
+    /// two leading underscores or a trailing one, so the last two rows, inside the root, cannot meet
+    /// the others.
     /// </summary>
     [Theory]
-    [InlineData("/lib/pkg/things.spy", "__Outside.Lib.Pkg.Things")]
-    [InlineData("/lib/pkg/__init__.spy", "__Outside.Lib.Pkg")]
-    [InlineData("/things.spy", "__Outside.Things")]
-    [InlineData("/proj/things.spy", "__Outside.Proj.Things")]
-    [InlineData("/proj/src2/things.spy", "__Outside.Proj.Src2.Things")]
-    [InlineData("/lib/_/things.spy", "__Outside.Lib.__.Things")]
-    [InlineData("/System/sharpy/sharpy_lib/things.spy", "__Outside.System_.Sharpy_.SharpyLib.Things")]
-    [InlineData("/proj/src/../../lib/things.spy", "__Outside.Lib.Things")]
-    [InlineData("/proj/src/outside/lib/things.spy", "Outside.Lib.Things")]
-    [InlineData("/proj/src/__outside/lib/things.spy", "Outside.Lib.Things")]
-    public void Layout_OfAFileOutsideTheRoot_IsItsAbsolutePath(string file, string expected)
-        => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(Root, file)).Should().Be(expected);
+    [InlineData("/lib/pkg/things.spy", "__Outside1.Pkg.Things", "pkg.things")]
+    [InlineData("/lib/pkg/__init__.spy", "__Outside1.Pkg", "pkg")]
+    [InlineData("/lib/things.spy", "__Outside1.Things", "things")]
+    [InlineData("/lib/_/sharpy/system/things.spy", "__Outside1.__.Sharpy_.System_.Things", "_.sharpy.system.things")]
+    [InlineData("/lib/more/things.spy", "__Outside1.More.Things", "more.things")]
+    [InlineData("/proj/src/../../lib/things.spy", "__Outside1.Things", "things")]
+    [InlineData("/home/someone/lib/pkg/things.spy", "__Outside4.Pkg.Things", "pkg.things")]
+    [InlineData("/proj/src2/things.spy", "__Outside5.Things", "things")]
+    [InlineData("/library/things.spy", "__Outside6.Things", "things")]
+    [InlineData("/nowhere/things.spy", "__Outside0.Things", "things")]
+    [InlineData("/proj/src/vendored/things.spy", "Vendored.Things", "vendored.things")]
+    [InlineData("/proj/src/outside1/things.spy", "Outside1.Things", "outside1.things")]
+    [InlineData("/proj/src/__outside1/things.spy", "Outside1.Things", "__outside1.things")]
+    public void Names_OfAFileOutsideTheRoot_AreBelowTheFolderItComesFrom(string file, string segments, string pythonName)
+    {
+        var roots = ModuleRoots.Of(Root,
+            modulePaths: new[] { "/lib/", "/lib/more", "/proj/src/vendored", "/home/someone/lib" },
+            sourceFiles: new[] { "/proj/src/main.spy", "/proj/src2/things.spy", "/lib/things.spy", "/library/a.spy", "/proj/src2/b.spy" });
+
+        string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, file)).Should().Be(segments);
+        ModuleIdentifiers.SharpyModuleName(roots, file).Should().Be(pythonName);
+    }
 
     [Theory]
     [InlineData("pkg", "PkgModule")]

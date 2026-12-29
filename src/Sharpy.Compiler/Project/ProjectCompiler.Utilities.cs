@@ -1,4 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Project;
 
@@ -131,6 +132,13 @@ internal partial class ProjectCompiler
 
         return commonPath;
     }
+
+    /// <summary>
+    /// The module root and the folders outside it that modules come from: everything module namespaces
+    /// are spelled from (#3000).
+    /// </summary>
+    internal static ModuleRoots? ComputeModuleRoots(ProjectConfig config)
+        => ModuleRoots.Of(ComputeSourceRootPath(config), config.ModulePaths, config.SourceFiles);
 
     /// <summary>
     /// Get the longest common path prefix between two paths.

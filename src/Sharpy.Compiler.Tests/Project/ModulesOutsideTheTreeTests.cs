@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Project;
 using Sharpy.TestInfrastructure;
 using Xunit;
 
@@ -32,6 +33,9 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         + "    property get twice(self) -> int:\n        \"\"\"Two of them.\"\"\"\n        return self.n * 2\n\n\n"
         + "def firsts(n: int) -> list[int]:\n    return [i for i in range(n)]\n";
 
+    private const string ThingsEntry =
+        "from pkg.things import Thing, firsts\n\n\ndef main() -> None:\n    print(Thing(3), Thing(3).twice, firsts(3))\n";
+
     private static void Write(string directory, string relativePath, string source)
     {
         var path = Path.Combine(directory, relativePath);
@@ -39,64 +43,122 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         File.WriteAllText(path, source);
     }
 
-    private CompilationResult Compile(string entry, params string[] modulePaths)
+    /// <summary>Builds the assembly too: the error of #3000 is the C# compiler's.</summary>
+    private static CompilationResult Compile(string entryDirectory, string entry, params string[] modulePaths)
     {
-        Write(_entryDirectory, "main.spy", entry);
-        var entryPath = Path.Combine(_entryDirectory, "main.spy");
+        Write(entryDirectory, "main.spy", entry);
         var compiler = new Compiler(new CompilerOptions
         {
             References = new[] { SharpyCoreReference.Location },
             ModulePaths = modulePaths,
-            // The error of #3000 is the C# compiler's, so the assembly has to be built.
-            OutputAssemblyPath = Path.Combine(_entryDirectory, "out", "main.dll")
+            OutputAssemblyPath = Path.Combine(entryDirectory, "out", "main.dll")
         });
-        return compiler.Compile(entry, entryPath);
+        return compiler.Compile(entry, Path.Combine(entryDirectory, "main.spy"));
     }
 
-    private static string NamespaceOf(CompilationResult result, string module)
-        => result.GeneratedCSharpFiles.Single(f => Path.GetFileNameWithoutExtension(f.Key) == module).Value
-            .Split('\n').Single(l => l.StartsWith("namespace ", StringComparison.Ordinal))["namespace ".Length..].Trim();
-
-    /// <summary>The second row: folders above the <c>-m</c> folder named like namespaces the emitted code reads.</summary>
-    [Theory]
-    [InlineData("")]
-    [InlineData("system/sharpy")]
-    public void ADiscardInAnOutsideModule_Compiles(string above)
+    private CompilationResult CompileOk(string entry, params string[] modulePaths)
     {
-        var modulePath = Path.Combine(_moduleDirectory, above);
-        Write(modulePath, "pkg/things.spy", Things);
-
-        var result = Compile(
-            "from pkg.things import Thing, firsts\n\n\ndef main() -> None:\n    print(Thing(3).twice, firsts(3))\n", modulePath);
-
+        var result = Compile(_entryDirectory, entry, modulePaths);
         result.Success.Should().BeTrue(string.Join("\n", result.Diagnostics.GetErrors().Select(d => d.Message)));
+        return result;
+    }
+
+    private static string NamespaceOf(string csharp)
+        => csharp.Split('\n').Single(l => l.StartsWith("namespace ", StringComparison.Ordinal))["namespace ".Length..].Trim();
+
+    private static string[] NamespacesOf(CompilationResult result)
+        => result.GeneratedCSharpFiles.Values.Select(NamespaceOf).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+
+    [Fact]
+    public void ADiscardInAnOutsideModule_Compiles()
+    {
+        Write(_moduleDirectory, "pkg/things.spy", Things);
+
+        var result = CompileOk(ThingsEntry, _moduleDirectory);
+
         result.GeneratedCSharpFiles.Values.Should().Contain(c => c.Contains("_ = \"", StringComparison.Ordinal),
             "the docstring is emitted as the discard this test is about");
-        NamespaceOf(result, "main").Should().Be("SharpyApp.Main", "a module inside the tree keeps its name");
-        NamespaceOf(result, "things").Should().StartWith("SharpyApp.__Outside.").And.EndWith(".Pkg.Things");
+        NamespacesOf(result).Should().Equal("SharpyApp.Main", "SharpyApp.__Outside1.Pkg.Things");
+        result.GeneratedCSharpFiles.Values.Should().Contain(
+            c => c.Contains("\"pkg.things\"", StringComparison.Ordinal), "the module's name is the one it is imported by");
     }
 
     [Fact]
-    public void OutsideModulesOfOneName_KeepApart()
+    public void AFolderCalledLikeANamespaceTheEmittedCodeReads_Compiles()
     {
-        Write(_entryDirectory, "things.spy", "def f() -> int:\n    return 1\n");
-        Write(_moduleDirectory, "a/one/things.spy", "def f() -> int:\n    return 2\n");
-        Write(_moduleDirectory, "b/two/things.spy", "def f() -> int:\n    return 3\n");
-        const string Entry = "from things import f\nfrom one.things import f as g\nfrom two.things import f as h\n\n\n"
-            + "def main() -> None:\n    print(f() + g() + h())\n";
+        Write(_moduleDirectory, "sharpy/things.spy", Things);
 
-        string[] Namespaces()
+        var result = CompileOk(ThingsEntry.Replace("pkg.things", "sharpy.things", StringComparison.Ordinal), _moduleDirectory);
+
+        NamespacesOf(result).Should().Contain("SharpyApp.__Outside1.Sharpy_.Things");
+    }
+
+    [Fact]
+    public void ModulesOfOneNameFromTwoPlaces_KeepApart()
+    {
+        const string Entry = "from pkg.things import f\nfrom other import f as g\n\n\ndef main() -> None:\n    print(f() + g())\n";
+        var (first, second) = (Path.Combine(_moduleDirectory, "a"), Path.Combine(_moduleDirectory, "b"));
+        Write(_entryDirectory, "pkg/things.spy", "def f() -> int:\n    return 1\n");
+        Write(first, "unused.spy", "def f() -> int:\n    return 2\n");
+        Write(second, "pkg/things.spy", "def f() -> int:\n    return 3\n");
+        Write(second, "other.spy", "from .pkg.things import f as inner\n\n\ndef f() -> int:\n    return inner()\n");
+
+        NamespacesOf(CompileOk(Entry, first, second)).Should().Equal(
+            "SharpyApp.Main", "SharpyApp.Pkg.Things", "SharpyApp.__Outside2.Other", "SharpyApp.__Outside2.Pkg.Things");
+        NamespacesOf(CompileOk(Entry, second, first)).Should().Contain(
+            "SharpyApp.__Outside1.Pkg.Things", "the number is the folder's position");
+    }
+
+    [Fact]
+    public void AModuleBesideAPackageOfAnotherPlace_IsNoCollision()
+    {
+        Write(_entryDirectory, "pkg.spy", "def f() -> int:\n    return 1\n");
+        Write(_moduleDirectory, "pkg/things.spy", Things);
+        Write(_moduleDirectory, "user.spy", "from .pkg.things import firsts\n\n\ndef g() -> int:\n    return len(firsts(2))\n");
+
+        var result = CompileOk(
+            "from pkg import f\nfrom user import g\n\n\ndef main() -> None:\n    print(f() + g())\n", _moduleDirectory);
+
+        NamespacesOf(result).Should().Equal(
+            "SharpyApp.Main", "SharpyApp.Pkg", "SharpyApp.__Outside1.Pkg.Things", "SharpyApp.__Outside1.User");
+    }
+
+    /// <summary>
+    /// A relative import may climb out of the <c>-m</c> folder. The file is named below its own folder,
+    /// numbered after the <c>-m</c> folders.
+    /// </summary>
+    [Fact]
+    public void AFileOutsideEveryModuleFolder_IsNamedBelowItsOwn()
+    {
+        Write(_moduleDirectory, "above.spy", "def f() -> int:\n    \"\"\"Doc.\"\"\"\n    return 1\n");
+        Write(_moduleDirectory, "deep/climber.spy", "from ..above import f\n\n\ndef g() -> int:\n    return f()\n");
+
+        var result = CompileOk(
+            "from climber import g\n\n\ndef main() -> None:\n    print(g())\n", Path.Combine(_moduleDirectory, "deep"));
+
+        NamespacesOf(result).Should().Equal(
+            "SharpyApp.Main", "SharpyApp.__Outside1.Climber", "SharpyApp.__Outside2.Above");
+    }
+
+    [Fact]
+    public void TheSameSourcesInOtherFolders_GiveTheSameCSharp()
+    {
+        string[] Emit(string place)
         {
-            var result = Compile(Entry, Path.Combine(_moduleDirectory, "a"), Path.Combine(_moduleDirectory, "b"));
-            result.Success.Should().BeTrue(string.Join("\n", result.Diagnostics.GetErrors().Select(d => d.Message)));
-            return result.GeneratedCSharpFiles.Values
-                .Select(c => c.Split('\n').Single(l => l.StartsWith("namespace ", StringComparison.Ordinal)))
-                .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            var modules = Path.Combine(_moduleDirectory, place, "lib");
+            Write(modules, "pkg/things.spy", Things);
+            var result = Compile(Path.Combine(_entryDirectory, place), ThingsEntry, modules);
+            result.Success.Should().BeTrue();
+            var texts = result.GeneratedCSharpFiles.Values
+                // #line names the source file by its full path; it goes into the debug information only.
+                .Select(c => string.Join("\n", c.Split('\n').Where(l => !l.TrimStart().StartsWith("#line", StringComparison.Ordinal))))
+                .OrderBy(c => c, StringComparer.Ordinal).ToArray();
+            texts.Should().NotContain(c => c.Contains("sharpy_outside_", StringComparison.OrdinalIgnoreCase)
+                || c.Contains("SharpyOutside", StringComparison.OrdinalIgnoreCase), "no folder above the roots is in it");
+            return texts;
         }
 
-        var first = Namespaces();
-        first.Should().HaveCount(4).And.OnlyHaveUniqueItems();
-        Namespaces().Should().Equal(first, "a second build gives the same names");
+        Emit("someone/one").Should().Equal(Emit("someone_else/two/three"));
     }
 
     [Fact]
@@ -105,12 +167,29 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         Write(_moduleDirectory, "my_lib/things.spy", "def f() -> int:\n    return 2\n");
         Write(_moduleDirectory, "MyLib/things.spy", "def f() -> int:\n    return 3\n");
 
-        var result = Compile(
+        var result = Compile(_entryDirectory,
             "from my_lib.things import f\nfrom MyLib.things import f as g\n\n\ndef main() -> None:\n    print(f() + g())\n",
             _moduleDirectory);
 
         result.Success.Should().BeFalse();
         result.Diagnostics.GetErrors().Should().Contain(
             d => d.Code == DiagnosticCodes.CodeGen.PackageModuleNameCollision, "never two modules in one namespace");
+    }
+
+    /// <summary>The folders' order is in the names, so the incremental cache must not outlive a change of it.</summary>
+    [Fact]
+    public void TheCacheFacts_ChangeWithTheOrderOfTheOutsideFolders()
+    {
+        var root = Path.GetPathRoot(Path.GetFullPath(_entryDirectory))!;
+        string Facts(params string[] outside) => IncrementalCompilationCache.ProjectFactsOf(new ProjectConfig
+        {
+            ProjectFilePath = Path.Combine(root, "app", "app.spyproj"),
+            ProjectDirectory = Path.Combine(root, "app"),
+            RootNamespace = "App",
+            SourceFiles = outside.Select(o => Path.Combine(root, o, "x.spy"))
+                .Prepend(Path.Combine(root, "app", "main.spy")).ToList()
+        });
+
+        Facts("one", "two").Should().Be(Facts("one", "two")).And.NotBe(Facts("two", "one"));
     }
 }

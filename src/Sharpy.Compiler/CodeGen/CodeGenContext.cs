@@ -98,9 +98,10 @@ internal class CodeGenContext
     public string? ProjectNamespace { get; set; }
 
     /// <summary>
-    /// Project root directory path (for computing relative namespaces)
+    /// Project root directory path (for computing relative namespaces), with the folders outside it
+    /// that modules are imported from
     /// </summary>
-    public string? ProjectRootPath { get; set; }
+    public ModuleRoots? ProjectRootPath { get; set; }
 
     /// <summary>
     /// If true, this file should generate a Main entry point.

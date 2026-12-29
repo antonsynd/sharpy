@@ -76,7 +76,7 @@ public partial class EmittedCodeIdentityTests
         string.IsNullOrEmpty(ns) ? "none" : ns.Contains('.', StringComparison.Ordinal) ? "dotted" : "simple";
 
     private static string RootKind(CodeGenContext context) =>
-        Path.GetDirectoryName(context.SourceFilePath) == context.ProjectRootPath ? "the file's directory" : "above it";
+        Path.GetDirectoryName(context.SourceFilePath) == context.ProjectRootPath?.Tree ? "the file's directory" : "above it";
 
     /// <summary>What the map gets wrong about the type: a property it lacks, one that is gone, or one it maps to nothing.</summary>
     private static List<string> MapProblems(IReadOnlyDictionary<string, Axis> axes, Type context)
