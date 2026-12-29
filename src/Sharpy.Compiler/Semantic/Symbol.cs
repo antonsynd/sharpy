@@ -871,7 +871,7 @@ public record EventSymbol
         bool hasRemove = !def.IsFunctionStyle || def.Accessor == EventAccessor.Remove;
 
         // The one access rule with the host axis (#1937) — a struct's `_e` is private, not protected.
-        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, TypeKind.Class, def.IsNameBacktickEscaped);
 
         if (recorded != null)
         {
