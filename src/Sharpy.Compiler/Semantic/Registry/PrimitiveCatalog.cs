@@ -228,6 +228,8 @@ public static class PrimitiveCatalog
             return GetByName("int");
         }
 
+        if (left.Kind == NumericKind.FloatingPoint && right.Kind == NumericKind.FloatingPoint)
+            return left.SizeInBits <= right.SizeInBits ? left : right;
         return WideningRank(left) >= WideningRank(right) ? left : right;
     }
 
