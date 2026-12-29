@@ -439,7 +439,7 @@ internal class GenericTypeInferenceService
                 : TypeParameterVariance.None;
 
             if (Unify(formal.TypeArguments[i], supertype.TypeArguments[i], substitutions, variance) is { } failure)
-                return failure;
+                return null;
         }
 
         return null;
