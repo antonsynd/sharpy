@@ -454,7 +454,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = unresolvedInterfaces,
             Fields = fields,
             Methods = methods,
-            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Str),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
