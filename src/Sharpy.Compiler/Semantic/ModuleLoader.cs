@@ -276,7 +276,7 @@ internal class ModuleLoader
                     functionDef.ReturnType != null
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
                         : SemanticType.Void,
-                    GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped), CurrentModulePath);
+                    AccessLevel.Public, CurrentModulePath);
                 moduleInfo.AddFunction(funcSymbol);
                 break;
 
