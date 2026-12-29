@@ -508,7 +508,7 @@ internal partial class NameResolver
         }
 
         var propSymbol = DeclaredModuleProperty(
-            propDef, hasGetter, hasSetter, SemanticType.Unknown, AccessLevel.Public, _currentFilePath);
+            propDef, hasGetter, hasSetter, SemanticType.Unknown, Shared.AccessLevelConventions.FromName(propDef.Name, propDef.IsNameBacktickEscaped), _currentFilePath);
 
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
