@@ -486,8 +486,6 @@ internal class ModuleRegistry
         var interfaces = new List<InterfaceReference>();
         foreach (var iface in clrType.GetInterfaces())
         {
-            if (clrType.BaseType != null && clrType.BaseType.GetInterfaces().Contains(iface))
-                continue;
 
             interfaces.Add(new InterfaceReference { Definition = CreateTypeSymbolFromClrType(iface) });
         }
