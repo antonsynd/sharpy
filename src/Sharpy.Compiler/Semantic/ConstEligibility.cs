@@ -303,7 +303,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return false;
 
-        var type = GetVariableType(entry.Symbol);
+        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
         if (!IsConstEligibleSemanticType(type))
             return false;
 
@@ -334,7 +334,7 @@ internal sealed class ConstEligibility
         if (isCompileTime)
             return ConstIneligibilityCause.None;
 
-        var type = GetVariableType(entry.Symbol);
+        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
         if (type is OptionalType)
             return ConstIneligibilityCause.OptionalType;
         if (type is NullableType)
@@ -376,7 +376,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return null;
 
-        if (!Registry.PrimitiveCatalog.IsInteger(GetVariableType(entry.Symbol)))
+        if (!Registry.PrimitiveCatalog.IsInteger(TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol)))
             return null;
 
         if (!_foldInProgress.Add(entry))
@@ -842,14 +842,5 @@ internal sealed class ConstEligibility
             return true;
         return semanticInfo?.GetExpressionType(unwrapped) is { } type
             && (Registry.PrimitiveCatalog.GetPrimitiveInfo(type) != null || TypeUtils.IsString(type));
-    }
-
-    /// <summary>
-    /// Gets the resolved type for a variable, falling back to the symbol's Type property.
-    /// </summary>
-    private SemanticType GetVariableType(VariableSymbol symbol)
-    {
-        var type = _semanticBinding.GetVariableType(symbol);
-        return type is UnknownType ? symbol.Type : type;
     }
 }
