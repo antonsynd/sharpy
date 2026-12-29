@@ -459,6 +459,30 @@ internal partial class NameResolver
         => (propDef.Accessor is PropertyAccessor.Get or PropertyAccessor.None,
             propDef.Accessor == PropertyAccessor.Set);
 
+    /// <summary>The symbol of a module property, here and in the module loader's export arm; the type and the access are the caller's.</summary>
+    internal static VariableSymbol DeclaredModuleProperty(
+        PropertyDef def, bool hasGetter, bool hasSetter, SemanticType type, AccessLevel access, string? filePath) => new()
+        {
+            Name = def.Name,
+            Kind = SymbolKind.Variable,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            Type = type,
+            AccessLevel = access,
+            // Module-level members are implicitly static (emitted on the static module class)
+            IsStatic = true,
+            IsModuleProperty = true,
+            HasPropertyGetter = hasGetter,
+            HasPropertySetter = hasSetter,
+            HasDefaultValue = def.DefaultValue != null,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd
+        };
+
     private void ResolveModulePropertyDeclaration(PropertyDef propDef)
     {
         _logger.LogDebug($"Resolving module-level property declaration: {propDef.Name}");
@@ -512,26 +536,8 @@ internal partial class NameResolver
             }
         }
 
-        var propSymbol = new VariableSymbol
-        {
-            Name = propDef.Name,
-            Kind = SymbolKind.Variable,
-            IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            // Module-level members are implicitly static (emitted on the static module class)
-            IsStatic = true,
-            IsModuleProperty = true,
-            HasPropertyGetter = hasGetter,
-            HasPropertySetter = hasSetter,
-            HasDefaultValue = propDef.DefaultValue != null,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = propDef.Span,
-            DeclarationLine = propDef.LineStart,
-            DeclarationColumn = propDef.ColumnStart,
-            NameDeclarationLine = propDef.NameLineStart,
-            NameDeclarationColumn = propDef.NameColumnStart,
-            NameDeclarationColumnEnd = propDef.NameColumnEnd
-        };
+        var propSymbol = DeclaredModuleProperty(
+            propDef, hasGetter, hasSetter, SemanticType.Unknown, AccessLevel.Public, _currentFilePath);
 
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
