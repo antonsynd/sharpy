@@ -529,7 +529,6 @@ internal class ModuleRegistry
             Fields = enumFields
         };
 
-        ClrTypeBridge.AddDelegateInvoke(typeSymbol);
 
         return typeSymbol;
     }
