@@ -1,0 +1,132 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD mutants
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        rec small wrong,probes,d,shapes,registry "" && rec full "" "" || { tail -60 "$RUNNER_TEMP"/*.log; exit 1; }
+        cat "$RUNNER_TEMP"/*/summary.txt; grep -a "^recorded" "$RUNNER_TEMP"/*.log
+        tar -C "$RUNNER_TEMP" -cf - small full | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  mutants:
+    name: mutants ${{ matrix.job }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+        - { job: "0", list: "AA=f5c4be584d896f46c825d798f1f78dbaaa5c260e D8-6=5453907f9d7e6a859111572e3d510daf5720a531 E2-7=c47ba01e52c1471b2ce96b77ad34885e539d7841 D16-4=b6e7fca99c8482c033b80d0514eafd022d1d33fd G14-2=88316f59f817e28ed06b16253070751e7846c962 E5-5=3980f4b19d3b287e44e51ae39fd59fc866dcd1c6 B4-s16=e013eef9e0eab020b8d754eb73a138c6c7ba7ee9" }
+        - { job: "1", list: "D1-1=2a3fe0dad9a2234ff0696a66f2b860229cfd43c1 D9-1=afcf33bccc4b15799a8e8ef3c7c5bee027db1251 E2-8=c7e6e4adb09ff94d7e2ffb8fcf27ed82546bfe06 D16-5=297858b392bc7d9ed3e47b6d7eb9fed39a61d587 G14-3=00ccf0a4344d3b4a7bb9759760d1314819158ed0 E6-1=1389bd3f66616a2fafbd649fd78cc1451131dc22" }
+        - { job: "2", list: "D1-2=a75999b3b8cce50e6fb69099672b71769524b08e D9-2=a8373b83634f6cfa7f856854c86f601237c3a847 E2-9=cf6849db6673e81b38163f7a7ef2247d9944ea05 D16-6=7d88676df62325135d5b888291c18df33a1facaa G14-4=c7712a5e749108cbba10273704a15c4809775c83 E6-2=cde3ca581e4cc213cb5ef726dd6864e2ee99dc32" }
+        - { job: "3", list: "D1-3=a781359512ef54f8ce7569aa447ca702bdc63e12 D9-3=1c1a8ab7ae5898b00b75c190c2bf24d8ee12a0c2 E2-10=b821b0e4a055493738bfab784584d2d747d171c6 X6-1=d4f5fa53213d31be896881f650b37679c948f574 G14-5=153f12bf45ae7fdcde1d90cc8a9f1efe2e1337ba E6-3=bd002c5d50c61400bfa13945ee3066902ca3fd42" }
+        - { job: "4", list: "D1-3b=9368193dc64f113da4901b8e6ccf1c3bafba96a3 D9-4=950c408ae02fe286601e1eb1fc7192eff2e8b53f E2-11=a5fb08152502eb09dcb36b7923b268e9eec028b4 X6-2=78b46744acb58174b9ce6cd668d1f24af4971b8a G14-6=47c05317e5ac3222a93814707f6e2ab0188f7f97 E6-4=9c69004a5498026239dbce19ec574e464724d3f5" }
+        - { job: "5", list: "D1-3c=f10f4d58ef81b222ed7f1cd0d24fdfa811512658 D9-6=8f58096e3229bc7ff2283a7622add237a7984287 E2-12=a6c235230df42062778c21938d022fa12353d1a1 X6-3=65927238a0a05ed60d3e40048d4d1ef66b12c4c5 E3-1=ee97d6df154459880c79212da04c13b57aa4c263 E6-5=c22d0c9ebc87c6819a773d12c2359badfd4009ed" }
+        - { job: "6", list: "D1-4=e1fb5d6341267c6335255ae3b10f6355dab8545f D9-7=c9ccd0a85b7d9b371e46e29d39d7ec4f0e23c8c1 E2-13=018f5d9f6d56abf52768841a0ac52b2ebd890027 X6-4=b945ebd1af32511c2edc25247f59ab96ab77f805 E3-2=d7044d13460de2d5ac253c8a4459d710e060e0e3 E6-6=4a455a0c2a7f746844440cf2e22a2a355e8e5bc4" }
+        - { job: "7", list: "D1-5=dc22828d59e07acee3782b04beebd8182da86ac4 D9-8=6385f6236e3fa678e407e2b194c5a871c0080c3b X2-1=7e1fd211d3da5e2f04ecf9c96e6e96a4b36a3c8a X6-5=b0f2a8a2d110c48d3de42ca95ea475e8d11457c7 E3-3=7db72e0ea1ea73e778426960eaf0e18e23390370 E7-1=915a9b84231e35925da3b4f1d299461b666db7cf" }
+        - { job: "8", list: "D1-5b=6276784870a79b056b7106b6a59e0964a7255945 D9-5=e92d09df5e2bebe5a8d4d9360ff0cc2626f79e74 X2-2=06aaca2f936d6f38e72d415ac03912b608da8e92 D15-1=2ba5b93715e629024e25740269c21e9a13bec0c1 E3-4=7dce231a72b4a3d1811ad4bd46a1944fe557ad53 E7-2=4255b29f3b4fd9918fcbd6c6a6391ed9a2fe61ac" }
+        - { job: "9", list: "D1-5c=be4372ee88aae1daf090769049f91343f8fc7179 D9-9=26920c1178ac0093156c938a0a867e565f41eb50 X2-3=4a227b427b48bd1167cc1a0be961aa0ddcb9be57 D15-1b=6a07ab5395e089a719cc3d0dcb6a2b99e918a8f8 E3-5=271181190802219a791ce8c018798d5f03455764 E7-3=5be7368b25cd1495783de3f9134c4d5f79ae66fc" }
+        - { job: "10", list: "D1-6=3958d41fd44ebf1ccced9967b6963ac75e7db92e D9-10=176ca21d1865400aabaa77de600bd54584c80d9f X2-4=c4ceaceee943918cb472f7be537a10009a3a98c8 D15-2=b2b5bc6d0655eb1bd9059aa9d7f8164a9004c03e E3-s1=3c41441e797011b73e75a6cc70e8835a6647550e E7-4=ad12703108213fdafd29423ac19c3ce6df0c2a7d" }
+        - { job: "11", list: "D1-7=d82e45e36d99c312eb2c51e2033ebbe776d6e4d2 D9-11=3ea9be58a3a06cf43e10bd340eb9cb5a4455a19e X2-5=ab730a9774c29efc8691ea4713612bc41f5d29c8 D15-2b=c411bebb01129b0468dac0f605c2f0282b99f099 E3-s2=512da7edcbb534a10bcf0f92fa022951d659abee E7-5=8955d384994899b324dafcfea9f5346222ac61d9" }
+        - { job: "12", list: "D1-8=c7920c07d223115a9a36feea448bc90c9fa2c546 D9-12=821da56e1f5bd88fe921beceed7b447b313e03ab X2-5b=9aac22fa2e70187c5e68b00af977b1e2ef3d228b D15-3=a043d807b625bd3fdbaa5189aba630875f82b215 E3-s3=00919ce874ce7f5c9a5b11934b31b031ed33cc02 E9-1=6afdb1ee38d533ad0e5e4eb4eaa763b78988ed04" }
+        - { job: "13", list: "D1-9=6ae35315b6527f94bf91f0f6af8b69a7441b32f9 D13-1=8e8a605fb0b0d4af49b6277c375249003e1d3044 X2-6=c7cec6cf780b35b38a1da38b38d207fd636d2577 D15-4=300eae58ba26f0e8389cf0479939230ea84006e7 E3-s4=ae10357645e8dd4c26df6a28780ef9b481e7e5fd E9-3=60705dd7d6b54d83185904fc79ce0c720c733404" }
+        - { job: "14", list: "D1-10=176b3cd118022258bb35fe63e80b8bf65b1daa38 D13-2=80d689e47eba7adc789029d3495e37608c84a32a X2-7=dcb28a4001ba0431efc104848d2d9d9da8be7c08 D15-5=04032980e09fc66e8d26c79b3c843768fd5fdf97 E3-s5=dfeb75f41043b7eae75a826fc2b40b2fcdde1124 E9-3b=1fcce15cb5ecf197181dce77a820715c5c05f9b6" }
+        - { job: "15", list: "D1-11=62c75d7b6a2a65919a2454358a37df8dae2e02c4 D13-3=1141eabe1b9918139b4571707e448e95ac2922a4 X2-8=8854b7f6232944a1ebf695eba123458f85513c56 D15-6=f9cd23d455e18709d27b3164e0768fec97e6d9b1 E3-s6=179fe77ca2cbd78dd2d9ff86343a6b6b72bd0b8e E9-4=8f430f71e50e78dcef19b6f3e6dd5725dac90ada" }
+        - { job: "16", list: "D1-12=f5a0d404eb34bc8b57f06307f5141b56aeff111c D14-1=b241db5c16f58198a4183a46872ba8b2bc9e0eb5 X2-9=b280437b330afc15ddc99b5b8db99d113b692b93 D15-7=06ac731ebf6fcf579a1fdb30222444b4e220b2b9 E3-s7=31fdae4cb2583cfc5d21deb921487a852f540f8e E12-1=a1c46c4b4349f51be726d03fbdca31dfdf76fa71" }
+        - { job: "17", list: "D2-1=c8d6a7883e7adccb21f077ac17a854faacad69ca D14-2=b9030565380a5d62fe8d80a08696c1827e40df2c X2-10=6bbcf1ada09c75a037a07e342de15189d6453048 D15-8=aba9f042728fdc1429797194d63a12064e425fcb E3-s8=315b4310a5615fd6eb3b93576ffb61cccaf69f35 E12-2=7ccdd59d62ebed4747ec565f7a5347f56c75bf87" }
+        - { job: "18", list: "D2-2=c234305784db25446c3c7c960278656373a13d88 D14-3=c587469df3a3198d99052521b3531239ccd980b1 X2-11=ce6c933abb063bf57e93347c5010c93276d1d1e0 D15-9=f17f37fb2932689d29df1b17e74e52bd6dca6787 E3-s9=09a936dc39d3234d0e9903c396305c48379a370b E12-4=aa31898d25fc5d87fdfacccb7f095c47d23ea76d" }
+        - { job: "19", list: "D2-3=1d5c29c9349f018e537ccb36b5c8644520f3044b D14-4=e999901939af3298f01de09f9d52394c2ea98dcf X2-12=737af96e180265fd0b9c2676f3063a418c84504e D15-10=7bb1b5b1c38cc49697ba09d1572d34b7832f6b96 E3-s10=426cc9b33c1260bc2fd7d48a946912c83c988cc3 E13-1=c16f6ad7868ec91787799d195a773e7c52214aa2" }
+        - { job: "20", list: "D2-4=eff521813603117a562eb6ff924a7b466e29b4bc D14-5=4f2afb3bd43e16060e369e3977058c89245bbe9f X2-13=386be4c46ff79fcdeef09f13677e643506d2fd88 D15-11=33fcf72c7b72f4d3dd82a1679f0941450ab249a9 E3-s11=1f8cce8e12e339c9fad379ef7e2c41bdec7e81f1 E13-3=10672120d3d665ffcf75d3c3b8a7789fc8e93957" }
+        - { job: "21", list: "D2-5=f0da12c26a8d6f79695c7d1d38f91fead2885efa D14-6=4faa2f9b35ff6c765bb172b8155788723f1f2fd6 X2-14=77293c3608d57eaeffe9f2a426d1cd1580e83bec D15-12=7695b0519e1060b9c7efdfa07bacefc4ea7964ab E3-s12=52a08990033269840dec65d9c66030b9cc2cd4ec E13-4=8bc030ba2e390878aaaeb102dd57a2b01c083c9c" }
+        - { job: "22", list: "D2-6=96b8d3f9c04d6e1f67597c2d2965149fdd9c0dab D14-7=a3807b53d68714c2ff26cacff281626f5f561958 X2-15=a85dee37773af73e559c31d9b6b2cfdec7e2a98c D15-13=d55b493b3eac1548d945aecdbc16e313d3787607 E3-s13=67da3fbb7cf4e6dd8ebc658f3e7cd517e06b098a E13-5=5abc1266ef7ee8fa66ea8041b962d07afec80c3e" }
+        - { job: "23", list: "D4-1=95653fea5cea21fdddbe1564b27f9a0be02a2a39 D14-8=4f8eeed5b474637338ecd34765ec033c8f65a207 X2-16=3abf28fc6eb760d93ee9ecfc74c3e8b57e881068 D15-14=b3668568f49c1ba1f1c557d25b06cdd9204385ce E3-s14=e5a34a107286a63f2ec0ab040a55a634c16a6664 B4-1=249785a507a2940254045162e217c331cb463dbc" }
+        - { job: "24", list: "D4-3=69487f9b31f7b445aeb201547e23333bc4527573 D14-9=ed9805a1d064333520063882df1d861ab2b8b1aa X2-17=bdbdf0ef37a6c94fd0b0014f9b35a480752722f1 D15-15=c2076c2dad1679c18d7c80fae304dc371fedfd69 E3-s15=d5a13643c94d7f34b8ce06a1a6411369744027fa B4-2=c4201d2f1dde257e112c42a890598781ec1b3281" }
+        - { job: "25", list: "D4-4=1b0ec1e2942caea39ca4d813b2b3d41c6c9fc5c1 Z2-1=432144c9b1f7e62f3ba9863caaa3390269917cfa X2-18=eb1494ae46ab76c07e792da281288c02c0f13d53 D15-16=246e2dcc263ac6e60688106c0e4b6117392560de E3-s16=471312a0dc124c5b2b5338523cbc239c52ab30f9 B4-3=70730eef7ab56d76c103c05948eb87c709e1c05d" }
+        - { job: "26", list: "D4-5=3afdc175f4d4b04aa030dbaff219287a3a3e6bc1 Z2-2=fbae0bc5a69d20bd20834159286566892c586d30 X2-19=2299231c07c4460c19c5d47653e6007247655ce9 D15-17=595f6525a6c711c3cd12bb792a51cb37490e01fe E3-s17=d24e3ec64aa10bbe8075817e19d30f579d0e940f B4-4=8e9e430e08e9f99e67a80618dedb2875a708d8a4" }
+        - { job: "27", list: "D4-6=b8f4eb5856831974c4faf427318ac02a961e25da Z2-3=9c224a671ed47342bb8cb85850dbba92214f79ce X3-1=2095f1828e80f6e63b41cad33973c3a4d027ba09 X8-1=fe7c520814e8dc63915a45263d7f9aa524a093de E3-s18=4a033bce228e3961a507fbf498ddb6fae8afe8c7 B4-6=51e2cdff1415a5716c40dda657096f6f22bd6516" }
+        - { job: "28", list: "D4-7=9d651022acd71ac925ac3d22aa74e783cd5bbf72 Z2-4=40dce6db97dd9fb928219c875d4fe58eb54b0f25 X3-2=6c2ca4357ecf86b88568ba68ecef91ae22c39a29 X8-2=e65dec94072cf193067acdd85af69c8c11c3d150 E3-s19=30aac8775f399c11c599c6ce295c23a47799d5aa B4-7=0797bc601d1642b6e461b6fd0e81c1acfc8e69c5" }
+        - { job: "29", list: "D5-1=27cd6267b8e84535f223503565f59e7b9eda669f Z2-5=58c3b83b54cbd53da26616c22c28309918e73e49 X3-3=70483cd92e5d0da24e2c7e66902344e1e7f0a8d1 X8-3=16282f13666692c9074e09a7376edf701e674e29 E3-s20=f41e0a185a088e6eacba593da6a72855fdc37664 B4-s1=16980473a03b10a7e1f5b9392cfeaa98d2b68fcc" }
+        - { job: "30", list: "D5-2=f4cca872a969e7491060c8ca423072f4484e7d2a E1-1=5b3e71df198bb600fa45de01ba70a8cf515c47bc X3-4=d4c658380a0c5b3c12376b6767700123e3049966 X8-4=66644a4f905611426fd163c6aa90a8803cf8869e E3-s21=4100f90926901bc10abe53436f7c729302b4b057 B4-s2=5e8f0ac0098c9f545ea397e2b29b1aaa4e35e9ac" }
+        - { job: "31", list: "D5-3=537053d565d6bfe6dc1fd3aa38c4f35e7a1104e2 E1-2=0267ba3540ad8934e62276f011864b61576c60eb X3-5=e48e5ae264facb3a07685df6015592aa488339fb X8-5=884326e967ea57a6118ef287244c3020a77956e3 E3-s22=c393c798525b49d7350806971b99ea918085e0a1 B4-s3=1980e7f8035283e223a40efaa9e48dc87b1038fc" }
+        - { job: "32", list: "D5-4=eb2daf56a815cb1e8ba12555063fa92484789d65 E1-3=bb572ab2c9b8db714a50f9ea71ba348a59ddd9a2 X4-1=7108154fe0ce6f2ae6c64e424414e537973dba97 X8-6=895df02f8a8c72ccb27cb0b173cba6d0e68da2ed E4-2=703965a091e9737d44cfd95c92fd7fd19551c3e9 B4-s4=b35c001fab80d9ba3e9a10af52284561a7470781" }
+        - { job: "33", list: "D6-1=f45d3e4f038caf6412e70b3634fb8c39a935532b E1-4=a761c2aec3f57dafa459adbc05ed4d753c8ba0c0 X4-2=b97c0fcdbd9020aa1b7b5bd31ea1fb2c62c480ec X8-7=3b8f010eaeac46fb29d2f0d1da14862969a603d7 E4-s1=fa89bb450b5932a170312033a0c3c7a4e8687258 B4-s5=c4ce526f632cbad443584786e4168d9184ec8d91" }
+        - { job: "34", list: "D6-2=95ddf5521e919643300e49810aa9b6d8793363a9 E1-5=98d99cc11cfe988a0fdbb10ced998f9599212b8f X4-3=933dc3bed2ea50775f671fcf18d62c6f042298a1 X8-8=ba9eb59941f2ffee5e7452fdea255235b2e0d439 E4-s2=11f04bab4c90e6517902bbc17d450bf753a57919 B4-s6=2815c0584810160aacaa71500b571a496ae4ac37" }
+        - { job: "35", list: "D6-3=47c3bd824e18385071c4b775f9c1f4016c5a848e E1-6=24442b94b5167ca81bba60d0dd27819defdec8ce X4-4=68d0b642dd1bccab4fe43d6b22cae2b7359e4270 D12-1=0b4e5dfa1397150f105e67fb742869e80ac7afbc E4-s3=901b5f6bdabd5ba630f64914ac8946b493db5cac B4-s7=b6ecc1827783b4a3093c789a423a912a3104c037" }
+        - { job: "36", list: "D6-4=3b4f40fe98949670b7678dbdce0e88c43df69bc2 E1-7=7245fa9efe5a39a023cf237fc712e3fc9efa26ac X4-5=9d2731bcac0790538e0acb3b8d08d4035e2162df D12-2=1d5fe5f0951b86a39a1f7d702492b26107dc5cd0 E4-s4=b917fa31b4efed347f5b860d0576d0968a88590c B4-s8=b8d9c524624662682afec139894c8aa45fc8ca0f" }
+        - { job: "37", list: "D6-5=b393b4f42ee9ecc5d8d8a9584759df7576e0d432 E1-8=29af2caa17bf2b245c9d4ddba83b42e12054225d X4-6=b317a345066aed0f5d1146f6439eb761acb1145e D12-3=545e598326d355895dd626eb7c2ccaaa88e8b5ad E4-s5=0e10daf5a7156d1ac322fefd5910ad44e57b56a7 B4-s9=28052a36aa1a8e6ba99d4e3fd2a3c97c50871f5b" }
+        - { job: "38", list: "D8-1=1d28867ee8098c1a5178b3d80c6e9445fec0075e E2-1=9d325a39bacad7a74e8b01374f4d688c3e91af03 X4-7=c50c3a91e25b1634a170559ec3bb2141e76ee306 D12-4=a64b444ddae6eab20a0be327217582da08bd332f E4-s6=d0fdce56b63dc06b8800a1b49d9a89ab6e90f77f B4-s10=e8f0a9685f0183088fa98cb96bb53d3b5c9a9709" }
+        - { job: "39", list: "D8-2=74df8224fd2680e3961addbbb8d9b9e5932b6fe7 E2-2=ad352b1ae0e32bcde55e7639e3dfc20cf7ce5da2 X4-8=de2ffa1239a5d93ca03b629132cc81bcd64b3e63 D12-4b=7beab99d3d23a7258c0a45933b39c01e6d944ded E4-s7=3df5afdb5d71ff1744a19165dabbdea3cc0810ea B4-s11=ad53d83e99cac4c87e81aa02b31e2234b9a02208" }
+        - { job: "40", list: "D8-3=ec404d1a947a6f76769ecaec0e17f5ab9d4d7ef1 E2-3=e07c245982067b4ca70803eabf56bf6953a3086a X4-9=8f994c32a9589c0fcb42958e8ef76dbac10b62a8 D12-5=1f83f4f642d804753f5f8cd663a6212afdf415d2 E4-s8=fdafc41c566755b423d777fd174ae6a55b4e5a1f B4-s12=2f040c55f3e8aa9bc27475167b577c0bd1c8c0f1" }
+        - { job: "41", list: "D8-3b=7d97b36b5bce0a93581bd0a473f799ef0eff7996 E2-4=20a86d14f0208750e2507e950794cedc0ef9762e D16-1=2ce1e52e378c5b32e94cc5302ba7643ebc52fd7b D12-6=38d4b23567c6a23fd2cc6968b096b3fa1a727d71 E5-1=e1e65dc3b02e43201fd3d58d9cf7f2e2b16c1d10 B4-s13=f76383592e6274b3522e78440e289e1395a9dde2" }
+        - { job: "42", list: "D8-4=caeaf60d7e3ea3193937d3b963495be72f14e7ea E2-5=4f437d95868041f2e42d9057677083fb249b123e D16-2=b108e4ac803825319cd141ad4973970e8a7be440 D12-7=7a077c054286cb62df69c956fe4bb46854f81879 E5-2=fbfae5e2d18aed3cf1ff38175c4b144f41ca1c0d B4-s14=cbc2334ebc2640905514529ecfe4bf1b1a4ffb62" }
+        - { job: "43", list: "D8-5=b869d434917de9c6530f1da36b8e64d612e7ff2e E2-6=f4faa69470f83c64f5d2378bbe5ce86adfaa822e D16-3=9e2a43ea8098c3629c0fade8bcf61a22280f3a9f G14-1=40b9e3a33c7c9a5d6c36ab3b61ec6d1d7373b209 E5-4=7382fbf9414bbb727e35ee8f48c848ea8fcbdd58 B4-s15=8eb6c5e588b525ad25d33eb22d1935f47812dae6" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -; rm "$RUNNER_TEMP/base.tar.zst"
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; echo "##### $k $s"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "::error title=SXD-MUT $k::FETCH FAILED"; continue; }
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q > "$RUNNER_TEMP/build.log" 2>&1; then echo "::error title=SXD-MUT $k::BUILD FAILED $(grep -a 'error' "$RUNNER_TEMP/build.log" | head -2 | cut -c1-300 | tr '\n' ' ')"; continue; fi
+          v=""; for leg in small full; do
+            rm -rf "$RUNNER_TEMP/new"; l=""; [ $leg = full ] || l=wrong,probes,d,shapes,registry
+            rec new "$l" $leg || true; id="$(head -1 "$RUNNER_TEMP/new/summary.txt" 2>/dev/null || true)"
+            [ -n "$id" ] || { v="NO RECORD in $leg"; tail -40 "$RUNNER_TEMP/new.log"; break; }
+            if ! echo "$id" | grep -q 'differing=0 missing=0 problems=0'; then v="SEEN in $leg"; break; fi
+            v="MISSED"
+          done
+          ch="$(grep -a '^channel' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -5 | cut -c1-80 | tr '\n' '|')"
+          ex="$(grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -4 | cut -c9-90 | tr '\n' ',')"
+          echo "::notice title=SXD-MUT $k::$v | $id | $ch | $ex"
+          echo "RESULT $k | $v | $id"; grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | sed 's/^/LIST '"$k"' /' | head -40 || true; grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | awk '{print $2}' | cut -d/ -f1 | sort | uniq -c | sed 's/^/LEGS '"$k"' /' || true
+          head -c 4000 "$RUNNER_TEMP/new/compare.txt" 2>/dev/null || true
+        done
