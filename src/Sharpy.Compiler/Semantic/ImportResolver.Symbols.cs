@@ -117,7 +117,7 @@ internal partial class ImportResolver
             // Documentation, DeprecationMessage, DeclarationSpan, DeclaringFilePath) were each a user-visible defect
             // on the from-import spelling alone: an imported @final field freely assignable, hover
             // with no docs, go-to-definition with nowhere to go.
-            FunctionSymbol or VariableSymbol => originalSymbol with
+            FunctionSymbol => originalSymbol with
             {
                 Name = effectiveName,
                 IsNameBacktickEscaped = isNameBacktickEscaped,
