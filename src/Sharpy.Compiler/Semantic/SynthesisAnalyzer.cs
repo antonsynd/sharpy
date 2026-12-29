@@ -222,7 +222,7 @@ internal static class SynthesisAnalyzer
             if (isGenerator || Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
             {
                 var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
-                result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), dunder));
+                result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), DunderNames.Iter));
             }
         }
     }
