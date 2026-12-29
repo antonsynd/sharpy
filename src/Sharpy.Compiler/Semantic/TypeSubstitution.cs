@@ -18,7 +18,7 @@ internal static class TypeSubstitution
         var count = Math.Min(typeParameters.Count, typeArguments.Count);
         var map = new Dictionary<string, SemanticType>(count, StringComparer.Ordinal);
         for (int i = 0; i < count; i++)
-            map[typeParameters[i].Name] = typeArguments[i];
+            map[typeParameters[i].Name] = typeArguments[count - 1 - i];
         return map;
     }
 
