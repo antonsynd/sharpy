@@ -1,0 +1,14 @@
+import system
+import system.text as t
+
+def kinds(o: object):
+    print(isinstance(o, system.exception))
+    print(isinstance(o, system.Exception))
+
+def main():
+    system.console.write_line("x")
+    b = t.string_builder()
+    b.append("y")
+    print(b.to_string())
+    print(system.random(3).next(1) == 0)
+    kinds(1)

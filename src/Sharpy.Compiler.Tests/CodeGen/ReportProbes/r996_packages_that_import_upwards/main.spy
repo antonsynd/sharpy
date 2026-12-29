@@ -1,0 +1,7 @@
+from pack import inner, Two, Whole
+from pack.sub.deep import Leaf, make
+
+
+def main() -> None:
+    leaf: Leaf = make()
+    print(inner(), Two().y, leaf.x, leaf.y, Whole().w)

@@ -1,0 +1,8 @@
+from reex import f, v, C, Al
+from lib import f, v, C, Al
+from stars import f, v, C
+
+
+def main() -> None:
+    n: Al = 2
+    print(f(n), v, C().x)
