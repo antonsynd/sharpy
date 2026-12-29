@@ -278,7 +278,6 @@ internal sealed class ConstEligibility
     /// <summary>The <c>const</c> of this spelling and escape the symbol table holds, or null.</summary>
     private VariableSymbol? ConstInScope(string name, bool isNameBacktickEscaped)
         => _symbolTable.Lookup(name) is VariableSymbol { IsConstant: true } sym
-            && sym.IsNameBacktickEscaped == isNameBacktickEscaped
                 ? sym
                 : null;
 
