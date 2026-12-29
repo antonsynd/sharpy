@@ -951,7 +951,6 @@ public record ParameterSymbol
     internal static ParameterSymbol CreateFrom(Parameter parameter, SemanticType type, bool isLateBound = false) => new()
     {
         Name = parameter.Name,
-        IsNameBacktickEscaped = parameter.IsNameBacktickEscaped,
         Type = type,
         HasDefault = parameter.DefaultValue != null,
         DefaultValue = parameter.DefaultValue,
