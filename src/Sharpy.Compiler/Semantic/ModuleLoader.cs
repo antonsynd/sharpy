@@ -1440,46 +1440,7 @@ internal class ModuleLoader
     /// <summary>
     /// Compute the canonical (fully-qualified) module name from a file path.
     /// </summary>
-    internal string ComputeCanonicalModuleName(string filePath)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        var fullPathDir = Path.GetDirectoryName(fullPath);
-        var fileName = Path.GetFileNameWithoutExtension(fullPath);
-
-        if (fullPathDir == null)
-            return fileName;
-
-        var packageParts = new List<string>();
-        var currentDir = fullPathDir;
-
-        while (currentDir != null)
-        {
-            var dirName = Path.GetFileName(currentDir);
-            var initFile = Path.Combine(currentDir, "__init__.spy");
-
-            if (File.Exists(initFile))
-            {
-                packageParts.Insert(0, dirName);
-                currentDir = Path.GetDirectoryName(currentDir);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (fileName != DunderNames.Init)
-        {
-            packageParts.Add(fileName);
-        }
-
-        if (packageParts.Count == 0)
-        {
-            return fileName;
-        }
-
-        return string.Join(".", packageParts);
-    }
+    internal string ComputeCanonicalModuleName(string filePath) => ModuleResolver.ComputeCanonicalModuleName(filePath);
 
     /// <summary>
     /// Modules that were loaded as stubs due to circular import deferral.
