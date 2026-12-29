@@ -90,10 +90,10 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
         ("from-import as", "from lib import NAME as other\n\n\ndef main() -> None:\n    print(8)\n"),
     };
 
+    /// <summary>Every member × every way in; a generic function has no value form, private or not.</summary>
     public static IEnumerable<object[]> OutsideCells() =>
         from member in Members
         from outsider in Outsiders
-        // A generic function has no value form, private or not.
         where !(member.Kind == "generic function" && outsider.Kind == "as a value")
         select new object[] { member.Kind, outsider.Kind };
 
