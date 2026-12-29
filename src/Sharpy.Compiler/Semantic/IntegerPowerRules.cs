@@ -47,22 +47,14 @@ internal static class IntegerPowerRules
         if (!TypeUtils.IsInteger(left) || !TypeUtils.IsInteger(right))
             return null;
 
-        var leftInfo = PrimitiveCatalog.GetPrimitiveInfo(left);
-        var rightInfo = PrimitiveCatalog.GetPrimitiveInfo(right);
-        if (leftInfo == null || rightInfo == null)
-            return null;
-
-        var leftIsULong = left == SemanticType.ULong;
-        var rightIsULong = right == SemanticType.ULong;
-
-        if (leftIsULong)
+        if (left == SemanticType.ULong)
         {
-            return rightIsULong || !rightInfo.IsSigned
+            return !PrimitiveCatalog.GetPrimitiveInfo(right)!.IsSigned
                 ? new Classification(OperatorLoweringKind.IntegerPowULong, SemanticType.ULong)
                 : new Classification(OperatorLoweringKind.IntegerPowULongExponentLong, SemanticType.ULong);
         }
 
-        if (rightIsULong)
+        if (right == SemanticType.ULong)
             return new Classification(OperatorLoweringKind.IntegerPowLongExponentULong, SemanticType.Long);
 
         // Neither operand is ulong, so promotion never answers null here; the `?? left` keeps the

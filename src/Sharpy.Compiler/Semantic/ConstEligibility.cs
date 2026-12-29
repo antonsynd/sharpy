@@ -312,8 +312,7 @@ internal sealed class ConstEligibility
             return false;
 
         // Integer kinds require a folded value (range/overflow gate #1460) — at EVERY host.
-        var primitiveInfo = Registry.PrimitiveCatalog.GetPrimitiveInfo(type);
-        if (primitiveInfo != null && IsIntegerKind(primitiveInfo))
+        if (Registry.PrimitiveCatalog.IsInteger(type))
             return entry.Symbol.ConstantValue != null;
 
         return true;
@@ -362,10 +361,6 @@ internal sealed class ConstEligibility
         };
     }
 
-    private static bool IsIntegerKind(Registry.PrimitiveCatalog.PrimitiveInfo info)
-        => info.Kind is Registry.PrimitiveCatalog.NumericKind.SignedInteger
-            or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger;
-
     // ── The fold (one seam for every host) ───────────────────────────────────────────────────
 
     /// <summary>
@@ -381,8 +376,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return null;
 
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(GetVariableType(entry.Symbol));
-        if (info == null || !IsIntegerKind(info))
+        if (!Registry.PrimitiveCatalog.IsInteger(GetVariableType(entry.Symbol)))
             return null;
 
         if (!_foldInProgress.Add(entry))
@@ -794,8 +788,7 @@ internal sealed class ConstEligibility
         if (!IsConstEligibleSemanticType(declaredType))
             return false;
 
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(declaredType);
-        if (info != null && IsIntegerKind(info))
+        if (Registry.PrimitiveCatalog.IsInteger(declaredType))
             return foldedValue != null;
 
         var kind = Validation.ConstantDefaultClassifier.Classify(
