@@ -496,7 +496,7 @@ internal partial class NameResolver
             }
         }
 
-        rawSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(rawSymbol, baseAnnot.Name, baseAnnot.IsNameBacktickEscaped);
+        
 
         if (rawSymbol is TypeSymbol ts)
         {
