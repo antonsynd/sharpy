@@ -905,7 +905,7 @@ internal class ModuleLoader
             method.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(method.ReturnType, typeParamNames)
                 : SemanticType.Void,
-            classification.Access, CurrentModulePath, classification);
+            classification.Access, CurrentModulePath);
     }
 
     /// <summary>
