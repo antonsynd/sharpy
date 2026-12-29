@@ -218,8 +218,7 @@ internal sealed class ProtocolMembership
                     ? _visibility.ResolveType(originName)
                     : _visibility.ResolveGenericDefinitionByDisplayName(generic.Name, generic.TypeArguments.Count);
 
-                if (ClosedFormHas(resolvedDef, generic, dunderName))
-                    return true;
+                _ = resolvedDef;
             }
         }
 
