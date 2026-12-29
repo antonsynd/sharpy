@@ -29,7 +29,7 @@ internal partial class ImportResolver
     /// </summary>
     private static bool IsExportedByImportAll(string symbolName)
     {
-        return !symbolName.StartsWith("_");
+        return !symbolName.StartsWith("__");
     }
 
     /// <summary>
