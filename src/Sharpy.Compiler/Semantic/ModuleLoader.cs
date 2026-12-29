@@ -269,7 +269,7 @@ internal class ModuleLoader
                 // a UserDefinedType (#1208).
                 var funcTypeParamNames = CollectTypeParameterNames(default, functionDef.TypeParameters);
                 var parameters = functionDef.Parameters
-                    .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
+                    .Select(p => ParameterSymbol.CreateFrom(p, p.Name == PythonNames.Self ? new UserDefinedType { Name = functionDef.Name } : ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
                     .ToList();
 
                 var funcSymbol = NameResolver.DeclaredFunction(functionDef, parameters,
