@@ -784,20 +784,19 @@ internal class TypeInferenceService
     /// matches every element type, which is how <c>list[int] + list[str]</c> reached codegen.
     /// </summary>
     internal static SemanticType CloseOverReceiver(SemanticType parameterType, SemanticType? receiver)
-    {
-        if (receiver is not GenericType { GenericDefinition: { } definition } instantiation)
-            return parameterType;
+        => ReceiverSubstitution(receiver) is { } substitutions
+            ? TypeSubstitution.Apply(parameterType, substitutions)
+            : parameterType;
 
-        var typeParameters = definition.TypeParameters;
-        if (typeParameters.Count == 0 || typeParameters.Count != instantiation.TypeArguments.Count)
-            return parameterType;
-
-        var substitutions = new Dictionary<string, SemanticType>(typeParameters.Count, StringComparer.Ordinal);
-        for (int i = 0; i < typeParameters.Count; i++)
-            substitutions[typeParameters[i].Name] = instantiation.TypeArguments[i];
-
-        return TypeSubstitution.Apply(parameterType, substitutions);
-    }
+    /// <summary>
+    /// The map from the declaration's type parameters to <paramref name="receiver"/>'s type arguments, or null when
+    /// the receiver is not a closed generic instantiation.
+    /// </summary>
+    internal static Dictionary<string, SemanticType>? ReceiverSubstitution(SemanticType? receiver)
+        => receiver is GenericType { GenericDefinition.TypeParameters: { Count: > 0 } typeParameters } instantiation
+            && typeParameters.Count == instantiation.TypeArguments.Count
+            ? TypeSubstitution.MapOf(typeParameters, instantiation.TypeArguments)
+            : null;
 
     /// <summary>
     /// Whether an argument of <paramref name="argumentType"/> can reach an operand position declared
