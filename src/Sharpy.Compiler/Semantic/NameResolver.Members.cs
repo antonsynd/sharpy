@@ -34,7 +34,6 @@ internal partial class NameResolver
             TypeParameters = def.TypeParameters.ToList(),
             IsStatic = members.IsStatic,
             IsAbstract = members.IsAbstract,
-            IsVirtual = members.IsVirtual,
             IsOverride = members.IsOverride,
             DeclaringFilePath = filePath,
             DeclarationSpan = def.Span,
