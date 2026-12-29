@@ -723,7 +723,7 @@ internal class CodeGenInfoComputer
         ProcessTypeMembers(typeSymbol, body);
         // No enclosing-type seed for an interface: CS0542 is a class/struct rule, an interface member
         // may share its interface's name.
-        DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: isInterface ? null : csharpName);
+        DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: csharpName);
     }
 
     private void ProcessEnumDef(EnumDef enumDef)
