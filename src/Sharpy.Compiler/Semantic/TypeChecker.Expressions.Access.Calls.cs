@@ -849,8 +849,7 @@ internal partial class TypeChecker
         }
 
         var resolution = _symbolTable.Resolve(typeId.Name);
-        var operandSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(
-            resolution.Bound, typeId.Name, typeId.IsNameBacktickEscaped);
+        var operandSymbol = resolution.Bound;
 
         if (operandSymbol is not TypeSymbol typeSymbol)
             return;
