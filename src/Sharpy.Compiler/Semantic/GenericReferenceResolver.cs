@@ -394,7 +394,7 @@ internal partial class TypeChecker
                 if (ClrReflectionProvesMemberAbsent(ownerType, memberAccessObj.Member, out var suggestion)
                     && TryResolveTypeArguments(indexAccess.Index) != null)
                 {
-                    ReportAbsentMember(memberAccessObj, $"Type '{ownerType.GetDisplayName()}'", suggestion);
+                    ReportAbsentMember(memberAccessObj, $"Type '{ownerType.GetDisplayName()}'", null);
                     return true;
                 }
             }
