@@ -394,7 +394,7 @@ internal partial class ImportResolver
                     reExportedSymbols[targetName] = reExportSymbol;
 
                     if (moduleInfo.IsStub)
-                        _deferredCycleSymbols.Add(targetName);
+                        _deferredCycleSymbols.Add(symbolName);
 
                     // Log detailed information about re-exported symbols for debugging transitive imports
                     if (symbol is TypeSymbol typeSymbol)
