@@ -1831,8 +1831,7 @@ internal class TypeInferenceService
     /// </remarks>
     private static SemanticType InferPowerResultType(SemanticType left, SemanticType right)
     {
-        return IntegerPowerRules.Classify(left, right)?.ResultType
-            ?? (IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double);
+        return (IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double);
     }
 
     /// <summary>
