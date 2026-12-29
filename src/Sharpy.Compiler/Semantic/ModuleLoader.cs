@@ -1121,7 +1121,7 @@ internal class ModuleLoader
 
             var existing = events.FirstOrDefault(e => e.Name == eventDef.Name);
             var eventSymbol = EventSymbol.OfHalf(eventDef, existing, ownerKind, ownerIsAbstract,
-                isStatic: eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static));
+                isStatic: false);
             if (existing != null)
                 events[events.IndexOf(existing)] = eventSymbol;
             else
