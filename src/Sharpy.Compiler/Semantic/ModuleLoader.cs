@@ -1169,7 +1169,7 @@ internal class ModuleLoader
             Module = module,
             ExportedSymbols = new ModuleExports(),
             CanonicalModuleName = canonicalModuleName,
-            IsStub = true
+            IsStub = false
         };
 
         foreach (var statement in module.Body)
