@@ -1042,7 +1042,7 @@ internal class TypeInferenceService
         // `object` — is python3's dispatch, and the #1079 null check yields to it (#1719, plan-499995
         // Design Decision 6). `T?` (Optional) does not admit a bare None and neither does a
         // class-typed parameter, so those keep the null check.
-        if (TypeUtils.DeclarationOf(TypeChecker.OperandView(other)) is { } receiver
+        if ((TypeChecker.OperandView(other) as UserDefinedType)?.Symbol is { } receiver
             && HasEqualityDunderAdmittingNone(receiver))
             return false;
 
