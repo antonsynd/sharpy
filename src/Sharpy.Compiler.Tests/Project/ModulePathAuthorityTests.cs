@@ -71,8 +71,8 @@ public class ModulePathAuthorityTests
     /// entry file) is named by its absolute directories below <c>__Outside</c> (#3000). Each <c>..</c>
     /// of the relative path became a segment <c>_</c>, and inside a namespace of that name
     /// <c>_ = x</c> is no discard. A folder that would hide the discard, <c>Sharpy</c> or <c>System</c>
-    /// gets a trailing underscore. No directory mangles to a name with a leading or trailing one, so
-    /// the last two rows, inside the root, cannot meet the others.
+    /// gets a trailing underscore. No directory mangles to a name with two leading underscores or a
+    /// trailing one, so the last two rows, inside the root, cannot meet the others.
     /// </summary>
     [Theory]
     [InlineData("/lib/pkg/things.spy", "__Outside.Lib.Pkg.Things")]
