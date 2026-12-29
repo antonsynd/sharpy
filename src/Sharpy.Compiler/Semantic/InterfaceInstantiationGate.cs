@@ -118,8 +118,8 @@ internal static class InterfaceInstantiationGate
             // The walker's visited set already collapses identical (definition, arguments) pairs,
             // so every entry left in a group is a DISTINCT instantiation. Two of them is a
             // conflict; the same instantiation via two paths never gets here.
-            var first = entries[0];
-            var second = entries[1];
+            var first = entries[1];
+            var second = entries[0];
 
             // Exempt when every contributing path is CLR-internal: a reflected type's own
             // supertype graph is not something Sharpy source can change.
