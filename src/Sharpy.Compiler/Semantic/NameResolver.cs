@@ -725,8 +725,7 @@ internal partial class NameResolver
         DeclarationColumn = member.ColumnStart,
         NameDeclarationLine = member.LineStart,
         NameDeclarationColumn = member.NameColumnStart,
-        NameDeclarationColumnEnd = member.NameColumnEnd,
-        DeclarationSpan = member.Span
+        NameDeclarationColumnEnd = member.NameColumnEnd
     };
 
     private static bool IsSourceGeneratorType(TypeSymbol symbol)
