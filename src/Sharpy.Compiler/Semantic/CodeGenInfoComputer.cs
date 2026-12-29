@@ -117,7 +117,7 @@ internal class CodeGenInfoComputer
                     break;
                 case StructDef structDef:
                     ProcessTypeDef(structDef.Name, NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
-                        structDef.Body);
+                        structDef.Body, isInterface: true);
                     break;
                 case InterfaceDef interfaceDef:
                     ProcessTypeDef(interfaceDef.Name,
