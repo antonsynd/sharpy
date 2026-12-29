@@ -1491,7 +1491,7 @@ internal class CodeGenInfoComputer
         // GenerateClassMembers, so `union Shape: … def shape(self)` is CS0542 like any class member.
         // Methods only: the grammar admits nothing else beside the cases.
         ReportMembersNamedLikeTheirType(
-            unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
+            unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, NameCasing.ResolveMethod(f.Name, f.IsNameBacktickEscaped))),
             unionName, unionDef.Name, unionDef.Body);
         foreach (var caseDef in unionDef.Cases)
         {
