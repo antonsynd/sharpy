@@ -1278,7 +1278,7 @@ public sealed record UnionType : SemanticType
 
     public override string GetDisplayName() => Name;
 
-    public bool Equals(UnionType? other) => SameCanonicalKey(other);
+    public bool Equals(UnionType? other) => ReferenceEquals(this, other);
 
     public override int GetHashCode() => CanonicalKey.GetHashCode(StringComparison.Ordinal);
 
