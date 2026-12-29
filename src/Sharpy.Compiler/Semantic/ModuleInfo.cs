@@ -42,6 +42,16 @@ internal class ModuleInfo
     /// </summary>
     public IReadOnlyDictionary<string, TypeSymbol> ExportedTypes => ExportedSymbols.Types;
     public Dictionary<string, List<FunctionSymbol>> FunctionOverloads { get; init; } = new();
+
+    /// <summary>Exports a function, and files it with the overloads of its name.</summary>
+    public void AddFunction(FunctionSymbol function)
+    {
+        ExportedSymbols.Add(function.Name, function);
+        if (!FunctionOverloads.TryGetValue(function.Name, out var overloads))
+            FunctionOverloads[function.Name] = overloads = new List<FunctionSymbol>();
+        overloads.Add(function);
+    }
+
     public bool IsNetModule { get; init; } = false;
 
     /// <summary>

@@ -548,16 +548,7 @@ internal partial class ImportResolver
         };
 
         foreach (var function in functions)
-        {
-            moduleInfo.ExportedSymbols.Add(function.Name, function);
-
-            if (!moduleInfo.FunctionOverloads.TryGetValue(function.Name, out var overloadList))
-            {
-                overloadList = new List<FunctionSymbol>();
-                moduleInfo.FunctionOverloads[function.Name] = overloadList;
-            }
-            overloadList.Add(function);
-        }
+            moduleInfo.AddFunction(function);
 
         // Exporting a TypeSymbol files it in the types-only lookup too, so the same-named field
         // added below cannot shadow the type in annotation position (#1092).
@@ -614,18 +605,8 @@ internal partial class ImportResolver
 
         if (_moduleRegistry.IsModuleLoaded(moduleName))
         {
-            var functions = _moduleRegistry.GetModuleFunctions(moduleName);
-            foreach (var function in functions)
-            {
-                moduleInfo.ExportedSymbols.Add(function.Name, function);
-
-                if (!moduleInfo.FunctionOverloads.TryGetValue(function.Name, out var overloadList))
-                {
-                    overloadList = new List<FunctionSymbol>();
-                    moduleInfo.FunctionOverloads[function.Name] = overloadList;
-                }
-                overloadList.Add(function);
-            }
+            foreach (var function in _moduleRegistry.GetModuleFunctions(moduleName))
+                moduleInfo.AddFunction(function);
         }
 
         _moduleLoader.CacheModule(cacheKey, moduleInfo);
