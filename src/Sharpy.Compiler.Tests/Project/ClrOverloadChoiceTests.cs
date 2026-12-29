@@ -81,8 +81,8 @@ namespace Ovl
         public string URL { get; set; } = """";
         public void SetURL(string value) { URL = ""<"" + value + "">""; }
 
-        public static int Shared { get; set; }
-        public static void SetShared(int value) { Shared = value * 2; }
+        public static int XYZ { get; set; }
+        public static int SetXYZ(int value) => XYZ = value * 2;
 
         public string Tag { get; set; } = """";
 
@@ -299,14 +299,18 @@ namespace Ovl
             + "    n = Node()\n"
             + "    n.set_active(False)\n"
             + "    n.set_url(\"a\")\n"
-            + "    Node.set_shared(4)\n"
-            + "    print(n.active, n.url, Node.shared)\n",
+            + "    Node.set_xyz(4)\n"
+            + "    print(n.active, n.url, Node.xyz)\n",
             "False <a> 8\n");
 
     [Fact]
     public void None_BetweenTwoRealMethods_IsStillAmbiguous()
         => Refuses("Node().take(None)", "SPY0601", "ambiguous between 2 overloads", "Take(Node)", "Take(String)",
             "casting argument 1 to one of: Node, str");
+
+    [Fact]
+    public void AStaticMethodBesideAPropertyOfThatName_IsChecked()
+        => Refuses("Node.set_xyz(\"a\")", "SPY0220", "'int32'", "'str'");
 
     [Fact]
     public void AnAccessorAlone_IsNoMethod()
