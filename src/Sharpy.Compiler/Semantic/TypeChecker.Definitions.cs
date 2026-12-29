@@ -1611,7 +1611,7 @@ internal partial class TypeChecker
                     span: param.Span);
             }
 
-            resolved.Add(ParameterSymbol.CreateFrom(param, paramType));
+            resolved.Add(ParameterSymbol.CreateFrom(param, paramType, param.IsLateBound));
         }
 
         return resolved;
