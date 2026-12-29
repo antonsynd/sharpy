@@ -147,7 +147,7 @@ internal static class TypeBodyMembership
         foreach (var evt in type.Events)
         {
             if (evt.Name == name)
-                return Member(TypeBodyMemberKind.Event, isConstant: false, evt.IsStatic,
+                return Member(TypeBodyMemberKind.Event, isConstant: false, false,
                     NameCasing.ResolveMethod(name, evt.IsNameBacktickEscaped), symbol: null, evt.Type);
         }
 
