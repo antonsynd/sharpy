@@ -1,0 +1,30 @@
+name: SXD plants
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  plants:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { key: "base-0", sha: "b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "base-1", sha: "b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "base-2", sha: "b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "tip-0", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
+        - { key: "tip-1", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
+        - { key: "tip-2", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", path: src, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: cd src && dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - run: python3 -I ctl/plants/run.py "$PWD/src" "$PWD/ctl" "${{ matrix.key }}"

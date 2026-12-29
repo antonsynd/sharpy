@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
+@@ -555,6 +555,8 @@
+     /// here. A module <c>let</c> is declared too: SPY0340 refuses it, and the symbol only keeps a
+     /// read of it from becoming a second diagnostic.
+     /// </summary>
++    private bool Planted(VariableDeclaration v) => _symbolTable.Lookup(v.Name, searchParents: false) != null;
++
+     private void ResolveModuleVariableDeclaration(VariableDeclaration varDecl)
+     {
+         _logger.LogDebug($"Resolving module variable declaration: {varDecl.Name}");

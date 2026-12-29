@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -725,6 +725,8 @@
+         // may share its interface's name.
+         DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: isInterface ? null : csharpName);
+     }
++
++    private void Planted(DelegateDef d) => ProcessTypeDef(d.Name, d.Name, ImmutableArray<Statement>.Empty);
+ 
+     private void ProcessEnumDef(EnumDef enumDef)
+     {

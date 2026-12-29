@@ -1,0 +1,12 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -120,9 +120,6 @@
+                         structDef.Body);
+                     break;
+                 case InterfaceDef interfaceDef:
+-                    ProcessTypeDef(interfaceDef.Name,
+-                        NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
+-                        interfaceDef.Body, isInterface: true);
+                     break;
+                 case EnumDef enumDef:
+                     ProcessEnumDef(enumDef);

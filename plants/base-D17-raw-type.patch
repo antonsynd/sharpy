@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Access.Calls.cs
+@@ -3483,7 +3483,7 @@
+         var suggestion = EditDistance.FindClosestMatch(kwarg.Name, candidateSpellings);
+         var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'";
+         if (suggestion != null)
+-            unknownMessage += $". Did you mean '{suggestion}'?";
++            unknownMessage += $". Did you mean '{suggestionType}'?";
+         // The callee's own steer (R-BE, #1955) — appended after any did-you-mean.
+         if (steer != null)
+             unknownMessage += (suggestion != null ? " " : ". ") + steer;

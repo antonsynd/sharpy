@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/TypeResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+@@ -806,6 +806,8 @@
+ 
+         return moduleSymbol.ResolveQualifiedAlias(parts, startIndex: 1);
+     }
++
++    private bool Planted(string dotted) => _symbolTable.Lookup(dotted.Split('.')[0]) is ModuleSymbol;
+ 
+     private bool TryResolveBuiltinType(string name, out SemanticType type)
+     {

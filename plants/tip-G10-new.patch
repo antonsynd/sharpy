@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
+@@ -201,6 +201,8 @@
+     /// In project compilation every user-defined symbol lives in a per-module child scope,
+     /// so <c>GlobalScope.GetAllSymbols()</c> alone (which is non-recursive) misses them (#1309).
+     /// </summary>
++    private bool Planted(ImportResolver r, TypeSymbol t) => TryAutoImport(r, t.Name, "case", t);
++
+     private List<TypeSymbol> GetAllProjectTypeSymbols()
+     {
+         var types = new List<TypeSymbol>();

@@ -1,7 +1,0 @@
-# A name with a leading underscore and a double one: the suggested name keeps the first.
-def f(_foo__bar: int) -> int:
-    return _foo__bar
-
-
-def main() -> None:
-    print(f(1))

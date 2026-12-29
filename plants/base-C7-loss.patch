@@ -1,0 +1,13 @@
+--- a/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
++++ b/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
+@@ -430,9 +430,7 @@
+         if (Resolve(id, from) is { } referenced)
+             return ComputeFact(referenced);
+ 
+-        return _symbolTable.Lookup(id.Name) is VariableSymbol { IsConstant: true } sym
+-            && sym.IsNameBacktickEscaped == id.IsNameBacktickEscaped
+-            && IsImportedCompileTimeConstant(sym);
++        return false;
+     }
+ 
+     /// <summary>

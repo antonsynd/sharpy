@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
+@@ -191,7 +191,7 @@
+                     if (LookupTypeInModuleScopes(ifaceName) == null)
+                     {
+                         var found = importResolver.FindTypeInLoadedModules(ifaceName);
+-                        if (found != null && _symbolTable.TryDefine(found))
++                        if (found == null)
+                         {
+                             _logger.LogDebug($"Auto-imported transitive interface type: {found.Name} (needed by {type.Name})");
+                             addedNew = true;

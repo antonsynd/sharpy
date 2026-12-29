@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
++++ b/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
+@@ -38,7 +38,7 @@
+                 AddError(
+                     Shared.TypingEquivalences.GenericModuleMessage,
+                     importAlias.LineStart, importAlias.ColumnStart,
+-                    code: DiagnosticCodes.Semantic.TypingModuleRedirect,
++                    code: DiagnosticCodes.Semantic.ModuleNotFound,
+                     span: importAlias.Span ?? importStmt.Span);
+ 
+                 var errorRecoveryModule = CreateErrorRecoveryModule(

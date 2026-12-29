@@ -1,0 +1,13 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -1669,10 +1669,6 @@
+         {
+             switch (stmt.UnwrapDecorated())
+             {
+-                case FunctionDef f:
+-                    yield return (f.Name, DunderNameMapping.ResolveCSharpName(f.Name)
+-                        ?? NameCasing.ResolveMethod(f.Name, f.IsNameBacktickEscaped));
+-                    break;
+                 case VariableDeclaration v:
+                     yield return (v.Name, NameCasing.ResolveField(v.Name, v.IsNameBacktickEscaped));
+                     break;

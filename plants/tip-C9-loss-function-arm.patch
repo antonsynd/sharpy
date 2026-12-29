@@ -1,0 +1,12 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -1490,9 +1490,6 @@
+         // The union's OWN members (audit R4): the body is emitted into the abstract base class by
+         // GenerateClassMembers, so `union Shape: … def shape(self)` is CS0542 like any class member.
+         // Methods only: the grammar admits nothing else beside the cases.
+-        ReportMembersNamedLikeTheirType(
+-            unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
+-            unionName, unionDef.Name, unionDef.Body);
+         foreach (var caseDef in unionDef.Cases)
+         {
+             var caseName = NameMangler.Transform(caseDef.Name, NameContext.Type);

@@ -1,0 +1,12 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -1676,9 +1676,6 @@
+                 case VariableDeclaration v:
+                     yield return (v.Name, NameCasing.ResolveField(v.Name, v.IsNameBacktickEscaped));
+                     break;
+-                case PropertyDef p:
+-                    yield return (p.Name, NameCasing.ResolveMethod(p.Name, p.IsNameBacktickEscaped));
+-                    break;
+                 case EventDef e:
+                     yield return (e.Name, NameCasing.ResolveMethod(e.Name, e.IsNameBacktickEscaped));
+                     break;

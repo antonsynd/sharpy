@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Expressions.Operators.cs
+@@ -2514,6 +2514,8 @@
+     /// look-up of <see cref="TypeInferenceService.EnumSymbolOf"/>) — or null for every other operand. A
+     /// string-backed enum is a reference singleton whose <c>is</c> already answers by reference.
+     /// </summary>
++    private bool Planted(SemanticType type) => TypeInferenceService.EnumSymbolOf(type, _symbolTable) != null;
++
+     private TypeSymbol? IntBackedEnumOf(SemanticType type)
+     {
+         if (type is NullableType nullable)

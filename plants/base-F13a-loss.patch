@@ -1,0 +1,14 @@
+--- a/src/Sharpy.Compiler/Semantic/TypeResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+@@ -801,10 +801,7 @@
+ 
+         var parts = dottedName.Split('.');
+ 
+-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
+-            return null;
+-
+-        return moduleSymbol.ResolveQualifiedAlias(parts, startIndex: 1);
++        return null;
+     }
+ 
+     private bool TryResolveBuiltinType(string name, out SemanticType type)

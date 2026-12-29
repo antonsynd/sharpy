@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -779,7 +779,7 @@
+ 
+     private void ProcessInterfaceDef(InterfaceDef interfaceDef)
+     {
+-        var typeSymbol = _symbolTable.Lookup(interfaceDef.Name) as TypeSymbol;
++        TypeSymbol? typeSymbol = null;
+         if (typeSymbol != null)
+         {
+             // Interfaces preserve their exact name (which should already have I prefix)
