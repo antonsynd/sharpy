@@ -622,7 +622,6 @@ public class SemanticBinding
 
         // CLR-base-override marks are consumed at MaterializeCodeGenInfo, which runs on the
         // project-level binding after this merge — so per-file marks must carry across (#1122).
-        AddMissing(_clrBaseOverrides, other._clrBaseOverrides);
 
         // Same consumption point, same obligation (#1740): RequiresInstanceImpl is bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge — every
