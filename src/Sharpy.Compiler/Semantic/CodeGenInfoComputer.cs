@@ -374,7 +374,6 @@ internal class CodeGenInfoComputer
     private bool NoteImportedSweep(string? importedFilePath)
     {
         var hasSweep = ImportedStaticFacts.ImportedSweep(ImportFacts, importedFilePath, _deferredCycleFiles);
-        _hasSweep |= hasSweep;
         return hasSweep;
     }
 
