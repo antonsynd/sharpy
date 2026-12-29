@@ -747,6 +747,41 @@ interface Ranked(Comparable[float]):
         Assert.Equal(new[] { "float" }, rankedComparable.TypeArguments.Select(a => a.Name));
     }
 
+    /// <summary>
+    /// Where the names of an imported module's declarations stand, as numbers. The mirror test compares the loader's symbol
+    /// with the declaring file's, so it says nothing once one helper makes both.
+    /// </summary>
+    [Fact]
+    public void LoadModule_RecordsWhereEveryNameStands()
+    {
+        var path = CreateModule("lib.spy", """
+            def alpha(x: int) -> int:
+                return x
+
+            class Box:
+                width: int = 1
+
+                def beta(self) -> int:
+                    return 1
+
+            enum Hue:
+                Dark = 1
+                Light = 2
+
+            """.ReplaceLineEndings("\n"));
+
+        var exports = _loader.LoadModule(path, 1, 1)!.ExportedSymbols;
+
+        var box = Assert.IsType<TypeSymbol>(exports["Box"]);
+        Assert.Equal((1, 5, 10), NameOf(exports["alpha"]));
+        Assert.Equal((5, 5, 10), NameOf(Assert.Single(box.Fields)));
+        Assert.Equal((7, 9, 13), NameOf(Assert.Single(box.Methods)));
+        Assert.Equal((12, 5, 10), NameOf(Assert.IsType<TypeSymbol>(exports["Hue"]).Fields.Single(f => f.Name == "Light")));
+    }
+
+    private static (int?, int?, int?) NameOf(Symbol symbol) =>
+        (symbol.NameDeclarationLine, symbol.NameDeclarationColumn, symbol.NameDeclarationColumnEnd);
+
     private static TypeSymbol NestedNamed(TypeSymbol owner, string name)
         => owner.NestedTypes.Single(n => n.Name == name);
 }
