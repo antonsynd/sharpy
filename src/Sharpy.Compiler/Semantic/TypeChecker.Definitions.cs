@@ -2224,7 +2224,7 @@ internal partial class TypeChecker
         {
             ClassDef cd => cd.Decorators,
             FunctionDef fd => fd.Decorators,
-            StructDef sd => sd.Decorators,
+            StructDef sd when sd.Name == null => sd.Decorators,
             _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty
         };
 
