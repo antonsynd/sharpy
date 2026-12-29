@@ -650,7 +650,6 @@ internal class ModuleLoader
                     nested.Add(ExtractFullUnionSymbol(unionDef, definingModulePath));
                     break;
                 case DelegateDef delegateDef:
-                    nested.Add(ExtractFullDelegateSymbol(delegateDef, definingModulePath));
                     break;
                 case TypeAlias typeAlias:
                     aliases.Add(
