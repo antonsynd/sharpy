@@ -363,7 +363,7 @@ internal partial class TypeChecker
                     BindGenericFunctionReference(
                         indexAccess, memberAccessObj.Member, instanceMethod,
                         instanceMethod.ClrMethod != null
-                            ? GenericReferenceKind.BclInstanceMethod
+                            ? GenericReferenceKind.InstanceMethod
                             : GenericReferenceKind.InstanceMethod,
                         ownerType, typeArgs, out resultType);
                     return true;
