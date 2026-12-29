@@ -1,0 +1,5 @@
+import system
+
+
+def fresh() -> object:
+    return system.Guid.new_guid()

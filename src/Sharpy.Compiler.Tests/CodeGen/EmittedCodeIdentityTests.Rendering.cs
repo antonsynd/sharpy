@@ -100,7 +100,8 @@ public partial class EmittedCodeIdentityTests
         }.OfType<string>();
     }
 
-    private static IEnumerable<string> FutureImports(string? file) => file is null ? [] :
+    /// <remarks>A program compiled from memory has the compiler's own name for a file; none of the inputs' has a feature.</remarks>
+    private static IEnumerable<string> FutureImports(string? file) => file is null or "<source>" ? [] :
         File.ReadLines(file).Select(l => Regex.Match(l, @"^from __future__ import (?<names>[\w, ]+)")).Where(m => m.Success)
             .SelectMany(m => m.Groups["names"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 

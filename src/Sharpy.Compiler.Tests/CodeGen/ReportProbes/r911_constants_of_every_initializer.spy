@@ -1,0 +1,90 @@
+from system import DayOfWeek, Math, Int32
+
+
+enum Color:
+    RED = 1
+    GREEN = 2
+
+
+class Host:
+    class Deep:
+        const D: int = 7
+        const E: int = Host.Deep.D + 1
+        const F: float = Host.Deep.D / 2
+
+    const A: int = 1
+    const B: int = Host.A + 1
+    const C: float = Host.B / 2
+    const G: bool = A < B
+    x: int = 1
+
+    def get(self) -> int:
+        const inner: int = Host.Deep.D
+        const later: int = after
+        const after: int = 1
+        return inner + later + self.A
+
+
+one: int = 1
+const L1: int = one
+const L2: int? = 1
+const L3: int | None = None
+const L4: list[int] = [1]
+const L5: object = 1
+const L6: bool = 1 < 2 < 3
+const L7: bool = "a" < "b"
+const L8: bool = 1 and 2
+const L9: bool = True and not False or L6
+const L10: int = 1 or 2
+const L11: Color = Color.RED
+const L12: DayOfWeek = DayOfWeek.monday
+const L13: float = Math.pi
+const L14: int = Int32.max_value
+const L15: int = len("abc")
+const L16: int = Host.Deep.D
+const L17: int = Host.Nope
+const L18: int = Host().A
+const L19: float = +1 / -2
+const L20: float32 = 1.0 / 3.0
+const L21: decimal = 1.0 / 3.0
+const L22: float = L20 / 2
+const L23: float = L21 / 2
+const L24: float = (L19 - 1.5) / (0.0 - 0.0)
+const L25: float = 1e308 * 10.0 / 2.0
+const L26: float = 1 / 0
+const L27: float = "a" / 2
+const L28: int = -(-2147483647 - 1)
+const L29: int = 2147483647 + 1
+const L30: int = 1 << 40
+const L31: int = 0b11
+const L32: long = 9223372036854775807
+const L33: int = ~5 ^ 3 | 1 & 7
+const L34: str = "a" + "b" * 2
+const L35: str = f"{L34}"
+const L36: bool = L11 == Color.GREEN
+const L37: int = L99
+const L38: int = L39 + 1
+const L39: int = L38 + 1
+const L40: int = 7 // 0
+const L41: int = 7 % 0
+const L42: int = 2 ** 3
+const L43: float = 2 ** -1
+const L44: int = 1 if L6 else 2
+const L45: str = None
+const L46 = 5
+const L47: tuple[int, int] = (1, 2)
+const L48: uint = 5
+const L49: sbyte = 300
+const L50: float = 7 // 2.0
+const `L51`: int = 1
+const L52: int = L51
+const L53: int = `L46`
+
+
+def main():
+    const M1: int = L16
+    const M2: int = M3
+    const M3: int = M1 + 1
+    const M4: float = M1 / 2
+    const M5: bool = M1 == 7 == True
+    print(M1, M2, M4, M5, Host().get())

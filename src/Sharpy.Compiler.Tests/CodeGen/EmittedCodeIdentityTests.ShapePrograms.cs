@@ -3,7 +3,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <summary>The programs of the leg <c>shapes</c>, by what gives a symbol its unusual shape.</summary>
 public partial class EmittedCodeIdentityTests
 {
-    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Append(SetWithoutArguments).Concat(OutsideShapes()).Concat(AssemblyShapes());
+    private static IEnumerable<Shape> Shapes() => NameShapes().Concat(InterfaceShapes()).Concat(PathShapes()).Append(SetWithoutArguments).Concat(OutsideShapes()).Concat(AssemblyShapes()).Concat(ModuleShapes());
 
     // ---- a base class found again by its simple name ----
 
