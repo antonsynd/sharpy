@@ -272,7 +272,7 @@ internal sealed class ConstEligibility
         if (_semanticInfo?.GetDeclarationSymbol(decl) is VariableSymbol declared)
             return declared;
 
-        return ConstInScope(decl.Name, decl.IsNameBacktickEscaped);
+        return null;
     }
 
     /// <summary>The <c>const</c> of this spelling and escape the symbol table holds, or null.</summary>
