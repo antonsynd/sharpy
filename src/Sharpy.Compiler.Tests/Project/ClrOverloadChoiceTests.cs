@@ -109,6 +109,38 @@ namespace Ovl
         public new string Who<T>() => ""child"";
     }
 
+    public class Item { public int num { get; set; } = 4; public string name = ""item""; }
+
+    // What C# tells apart by its finer rules.
+    public class Finer
+    {
+        public string Sub<T>(Action<T> f) where T : new() { f(new T()); return ""act T""; }
+        public string Sub<T>(Action f) { f(); return ""act""; }
+        public string Pick<T>(Func<T, int> f) where T : new() => ""int "" + f(new T());
+        public string Pick<T>(Func<T, string> f) where T : new() => ""str "" + f(new T());
+        public string Gen<T>(T a) => ""T"";
+        public string Gen<T>(int a) => ""int"";
+        public string Nest<T>(System.Collections.Generic.List<T> a) => ""T"";
+        public string Nest<T>(System.Collections.Generic.List<int> a) => ""int"";
+        public string Each<T>(System.Collections.Generic.IEnumerable<T> xs) => ""enum"";
+        public string Each<T>(string s) => ""str"";
+        public string Put<T>(T v) => v == null ? ""null"" : ""val"";
+        public string Put<T>(T v, int n) => ""two"";
+    }
+
+    public class Below
+    {
+        public string Who<T>(int n) => ""below"";
+        public virtual string Over<T>(int n) => ""int"";
+    }
+
+    public class Above : Below
+    {
+        public int Who<T>(object n) => 7;
+        public override string Over<T>(int n) => ""over"";
+        public string Over<T>(string s) => ""str"";
+    }
+
     public class Box<V>
     {
         public string Put<T>(V value) => typeof(T).Name + "" "" + value;
@@ -167,7 +199,7 @@ namespace Ovl
     private void Refuses(string call, string code, params string[] messageParts)
     {
         using var helper = Project(
-            "from ovl import Two, Swapped, Shapes, Results, Node\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
+            "from ovl import Two, Swapped, Shapes, Results, Node, Finer\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
             + $"    x = {call}\n");
         var result = helper.Compile();
         result.Success.Should().BeFalse($"`{call}` is wrong");
@@ -243,7 +275,8 @@ namespace Ovl
             "from ovl import Shapes\n\ndef main() -> None:\n"
             + "    s = Shapes()\n"
             + "    print(s.seq[int]([1]))\n"
-            + "    print(s.seq[int]([\"a\"]))\n"
+            + "    names = [\"a\"]\n"
+            + "    print(s.seq[int](names))\n"
             + "    print(s.fn[int](lambda x: x + 1))\n"
             + "    print(s.fn[int](lambda x: str(x)))\n",
             "ints\nstrs\nto int\nto str\n");
@@ -265,10 +298,49 @@ namespace Ovl
             "String 1\nString a\n");
 
     [Fact]
+    public void ALambdasParameters_HaveTypes_SoThatItsArithmeticIsPythons()
+        => Prints(
+            "from ovl import Finer, Item\n\nclass Own:\n    n: int = 5\n\ndef main() -> None:\n"
+            + "    f = Finer()\n"
+            + "    print(f.sub[Item](lambda x: print((x.num + 1) / 2, (x.num - 9) // 2, x.num ** 2)))\n"
+            + "    print(f.sub[Item](lambda: print(1)))\n"
+            + "    print(f.sub[Own](lambda x: print(x.n / 2)))\n"
+            + "    print(f.pick[Item](lambda x: (x.num - 9) // 2))\n"
+            + "    print(f.pick[Item](lambda x: x.name))\n"
+            + "    print(f.pick[Item](lambda x: str(x.num / 8)))\n",
+            "2.5 -3 16\nact T\n1\nact\n2.5\nact T\nint -3\nstr item\nstr 0.5\n");
+
+    [Fact]
+    public void OfTwoOverloadsMadeEqual_TheMoreSpecificDeclarationWins()
+        => Prints(
+            "from ovl import Finer\nfrom system.collections.generic import List\n\ndef main() -> None:\n"
+            + "    print(Finer().gen[int](1), Finer().gen[str](\"a\"), Finer().nest[int](List[int]()))\n",
+            "int T int\n");
+
+    [Fact]
+    public void AMethodOfTheDerivedClass_ComesBeforeABetterOneOfItsBase()
+        => Prints(
+            "from ovl import Above\n\ndef main() -> None:\n"
+            + "    print(Above().who[int](1) + 1)\n"
+            + "    print(Above().over[int](1), Above().over[int](\"a\"))\n",
+            "8\nover str\n");
+
+    [Fact]
+    public void AnEmptyList_TakesItsTypeFromTheOverloadThatTakesAList()
+        => Prints(
+            "from ovl import Finer\n\ndef main() -> None:\n"
+            + "    print(Finer().each[int]([]), Finer().each[int]([1]), Finer().each[int](\"a\"))\n",
+            "enum enum str\n");
+
+    [Fact]
+    public void None_IntoATypeParameterClosedAsNonNullable_IsRefused()
+        => Refuses("Finer().put[str](None)", "SPY0229", "None", "str");
+
+    [Fact]
     public void ACallNoOverloadTakes_IsRefused()
     {
         Refuses("Results().get[Own](5)", "SPY0220", "Own", "int");
-        Refuses("Two().one[int](True, True)", "SPY0224", "Two.one", "0 to 1 arguments", "got 2");
+        Refuses("Two().one[int](True, True)", "SPY0354", "Two.one", "0 to 1 arguments", "got 2");
         Refuses("Two().one[int](1.5)", "SPY0220", "'bool' or 'str'", "float");
         Refuses("Swapped().one[Own](1.5)", "SPY0220", "'str' or 'bool'", "float");
         Refuses("Shapes().load[int](\"p\", lambda a, b: print(a))", "SPY0220", "(int32) -> None");
