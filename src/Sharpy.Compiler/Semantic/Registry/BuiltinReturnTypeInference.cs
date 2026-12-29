@@ -77,7 +77,7 @@ internal static class BuiltinReturnTypeInference
     /// </remarks>
     private static SemanticType? InferIter(List<SemanticType> argTypes)
     {
-        return argTypes[0] == SemanticType.Str ? IteratorOf(SemanticType.Str) : null;
+        return argTypes[0] == SemanticType.Str ? IteratorOf(SemanticType.Object) : null;
     }
 
     private static SemanticType? InferSorted(List<SemanticType> argTypes, TypeInferenceService typeInference)
