@@ -131,7 +131,7 @@ internal partial class ImportResolver
                         span: alias.Span ?? fromImport.Span);
 
                     // Create error recovery module to suppress cascading errors
-                    return ErrorRecoveryModule(fromImport);
+                    return ErrorRecoveryModule(fromImport.Module, isErrorRecovery: false);
                 }
             }
         }
