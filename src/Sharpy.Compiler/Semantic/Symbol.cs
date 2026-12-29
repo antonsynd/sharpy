@@ -892,7 +892,6 @@ public record EventSymbol
             HasRemove = hasRemove,
             IsStatic = isStatic,
             IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
             IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
             IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
             AccessLevel = accessLevel,
