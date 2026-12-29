@@ -760,7 +760,7 @@ internal class TypeResolver
     /// or the tail names no exported alias (#1436). Callers apply the same backtick-escape gate.
     /// </summary>
     internal TypeAliasSymbol? LookupModuleQualifiedAlias(string dottedName)
-        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 1);
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 0);
 
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
