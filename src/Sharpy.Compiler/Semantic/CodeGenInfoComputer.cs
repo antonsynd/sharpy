@@ -1589,7 +1589,7 @@ internal class CodeGenInfoComputer
                     (escapeHelps
                         ? $"Rename the member, or backtick-escape its declaration (`{member.Name}`) to keep the Python spelling."
                         : "Rename the member."),
-                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, null);
                 continue;
             }
 
