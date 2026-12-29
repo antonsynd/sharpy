@@ -266,7 +266,7 @@ internal sealed class ProtocolMembership
     private bool ClosedFormHas(Type? definition, GenericType generic, string dunderName)
     {
         if (definition is not { IsGenericTypeDefinition: true }
-            || definition.GetGenericArguments().Length != generic.TypeArguments.Count)
+            || definition.GetGenericArguments().Length == generic.TypeArguments.Count)
             return false;
 
         try
