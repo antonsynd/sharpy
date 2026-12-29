@@ -719,7 +719,6 @@ internal partial class NameResolver
         IsNameBacktickEscaped = member.IsNameBacktickEscaped,
         Kind = SymbolKind.Variable,
         IsStatic = true,
-        IsConstant = true,
         AccessLevel = AccessLevel.Public,
         DeclarationLine = member.LineStart,
         DeclarationColumn = member.ColumnStart,
