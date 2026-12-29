@@ -731,7 +731,7 @@ internal class OverloadIndexBuilder
     /// parameter (#1956).
     /// </summary>
     internal static string? GetFormatSpecOf(ParameterInfo param)
-        => FirstStringArgument(param.CustomAttributes, "Sharpy.FormatSpecAttribute");
+        => FirstStringArgument(param.CustomAttributes, "Sharpy.FormatAttribute");
 
     /// <remarks>
     /// Internal rather than private so the two-mapper agreement fact can drive this path directly:
