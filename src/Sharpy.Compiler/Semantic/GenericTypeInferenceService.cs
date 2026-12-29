@@ -614,8 +614,7 @@ internal class GenericTypeInferenceService
     {
         foreach (var constraint in typeParam.Constraints)
         {
-            if (CheckSingleConstraint(typeParam.Name, type, constraint, declaringParameters, subject) is { } failure)
-                return failure;
+            return CheckSingleConstraint(typeParam.Name, type, constraint, declaringParameters, subject);
         }
 
         return null;
