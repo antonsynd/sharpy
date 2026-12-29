@@ -132,6 +132,10 @@ internal static class TypeBodyMembership
     internal static TypeBodyMember? DescribeMemberOf(
         TypeSymbol type, string name, bool reachableThroughSelf, bool isInherited)
     {
+        if (type.FindOwnProperty(name) is { } first)
+            return Member(TypeBodyMemberKind.Property, isConstant: false, first.IsStatic,
+                NameCasing.ResolveMethod(name, first.IsNameBacktickEscaped), symbol: null, first.Type);
+
         foreach (var field in type.Fields)
         {
             if (field.Name == name)
