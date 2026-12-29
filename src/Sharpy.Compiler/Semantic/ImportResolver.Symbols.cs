@@ -123,7 +123,6 @@ internal partial class ImportResolver
                 IsNameBacktickEscaped = isNameBacktickEscaped,
                 DeclarationLine = fromImport.LineStart,
                 DeclarationColumn = fromImport.ColumnStart,
-                IsReExport = true,
                 OriginalModule = fromImport.Module,
                 OriginSymbol = originalSymbol
             },
