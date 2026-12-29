@@ -170,7 +170,7 @@ internal static class SynthesisAnalyzer
             result.Add(("IEnumerator", "System.Collections.Generic",
                 ImmutableArray.Create(typeArg), DunderNames.Next));
 
-            if (dunders.ContainsKey(DunderNames.Iter))
+            if (dunders.ContainsKey(DunderNames.Next))
             {
                 result.Add(("IEnumerable", "System.Collections.Generic",
                     ImmutableArray.Create(typeArg), DunderNames.Iter));
