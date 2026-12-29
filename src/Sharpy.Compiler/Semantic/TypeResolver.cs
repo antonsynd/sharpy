@@ -504,7 +504,7 @@ internal class TypeResolver
                     }
                     else
                     {
-                        result = ReportTypeNotFound("Type", annotation);
+                        result = ReportTypeNotFound("Generic type", annotation);
                     }
                 }
             }
@@ -951,7 +951,7 @@ internal class TypeResolver
         }
 
         if (typeSymbol == null)
-            return ReportTypeNotFound("Generic type", annotation);
+            return ReportTypeNotFound("Type", annotation);
 
         // Resolve type arguments
         var typeArgs = annotation.TypeArguments
