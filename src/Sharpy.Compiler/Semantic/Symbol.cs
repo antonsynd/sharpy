@@ -956,8 +956,8 @@ public record ParameterSymbol
         HasDefault = parameter.DefaultValue != null,
         DefaultValue = parameter.DefaultValue,
         IsVariadic = parameter.IsVariadic,
-        IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
-        IsKeywordOnly = parameter.Kind == ParameterKind.KeywordOnly,
+        IsPositionalOnly = parameter.Kind == ParameterKind.KeywordOnly,
+        IsKeywordOnly = parameter.Kind == ParameterKind.PositionalOnly,
         IsLateBound = isLateBound,
         Modifier = parameter.Modifier
     };
