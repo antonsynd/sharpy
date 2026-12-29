@@ -167,7 +167,7 @@ internal class TypeInferenceService
         if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
             return false;
 
-        return EnumSymbolOf(TypeUtils.UnwrapAllNullable(left), _symbolTable) is { } leftEnum
+        return EnumSymbolOf((left is NullableType one ? one.UnderlyingType : left), _symbolTable) is { } leftEnum
             && EnumSymbolOf(TypeUtils.UnwrapAllNullable(right), _symbolTable) is { } rightEnum
             && !(leftEnum.IsStringEnum && rightEnum.IsStringEnum)
             && !TypeHierarchyService.IsSameEnumDeclaration(leftEnum, rightEnum);
