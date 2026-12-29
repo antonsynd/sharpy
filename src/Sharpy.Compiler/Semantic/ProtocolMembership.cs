@@ -319,8 +319,7 @@ internal sealed class ProtocolMembership
             // A public instance Contains(T) method proves __contains__ too — shared predicate with
             // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
             case DunderNames.Contains:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                return (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
                     || ImplementsGeneric(clrType, typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
