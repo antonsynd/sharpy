@@ -219,8 +219,7 @@ internal class ModuleRegistry
         try
         {
             var result = read(_discovery, moduleName);
-            if (result.Count > 0)
-                RecordModuleUsage(moduleName);
+            RecordModuleUsage(moduleName);
             return result;
         }
         catch (KeyNotFoundException ex)
