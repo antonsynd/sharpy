@@ -208,7 +208,7 @@ internal static class GenericInstantiationWalker
                 if (rawArguments == null)
                     continue;
 
-                var concreteArguments = ApplyAll(rawArguments, substitution);
+                var concreteArguments = rawArguments.ToList();
 
                 if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
                     continue;
