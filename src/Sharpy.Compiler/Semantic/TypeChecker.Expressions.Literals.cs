@@ -764,7 +764,7 @@ internal partial class TypeChecker
                 return FormatOperandOfClr(clr);
         }
 
-        if (TypeUtils.DeclarationOf(type) is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
+        if ((type as UserDefinedType)?.Symbol is { TypeKind: TypeKind.Class or TypeKind.Struct } symbol)
         {
             // A base-typed hole holding a subclass that implements IFormattable is refused here
             // although the runtime would delegate — the hazard R-BY accepts; the dynamic spec is
