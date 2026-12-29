@@ -28,7 +28,6 @@ public static class OperatorRegistry
             [DunderNames.Mul] = OperatorKind.BinaryArithmetic,
             [DunderNames.Div] = OperatorKind.BinaryArithmetic,
             [DunderNames.Mod] = OperatorKind.BinaryArithmetic,
-            [DunderNames.MatMul] = OperatorKind.BinaryArithmetic,
             [DunderNames.And] = OperatorKind.BinaryBitwise,
             [DunderNames.Or] = OperatorKind.BinaryBitwise,
             [DunderNames.Xor] = OperatorKind.BinaryBitwise,
