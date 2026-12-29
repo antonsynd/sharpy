@@ -2008,7 +2008,7 @@ internal class TypeInferenceService
         if (TypeChecker.OperandView(type) is not UserDefinedType udt)
             return null;
 
-        var symbol = udt.Symbol ?? (udt.Name != null ? symbolTable.Lookup(udt.Name) as TypeSymbol : null);
+        var symbol = udt.Symbol;
         return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
     }
 
