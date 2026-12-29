@@ -1390,7 +1390,7 @@ internal class TypeInferenceService
     {
         // T | None (C# nullable interop) is iterable as its underlying type (null fails at
         // runtime — Python-parity). OptionalType (T?) is strict and is NOT unwrapped here.
-        iterableType = TypeUtils.UnwrapAllNullable(iterableType);
+        iterableType = (iterableType is NullableType one ? one.UnderlyingType : iterableType);
 
         // Dict view types: items() yields (K, V) tuples, keys() yields K, values() yields V
         if (iterableType is GenericType { Name: BuiltinNames.DictItemsView } itemsView && itemsView.TypeArguments.Count == 2)
