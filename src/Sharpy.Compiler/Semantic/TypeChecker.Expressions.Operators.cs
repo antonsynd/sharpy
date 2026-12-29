@@ -2771,7 +2771,7 @@ internal partial class TypeChecker
     /// </summary>
     internal static bool IsExceptionSubtype(SemanticType type, TypeSymbol exceptionSymbol)
     {
-        var symbol = TypeUtils.DeclarationOf(type);
+        var symbol = (type as UserDefinedType)?.Symbol;
 
         return symbol != null
             && (TypeHierarchyService.IsSameType(symbol, exceptionSymbol)
