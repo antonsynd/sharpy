@@ -230,7 +230,6 @@ internal class TypeInferenceService
             // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
             // element pairs each support equality (SPY0222 for any other pair of tuples). Lowers to a
             // structural Equals() call.
-            ?? (IsTupleEquality(op, left, right) ? SemanticType.Bool : null)
             ?? TryInferUserDefinedBinaryOp(op, left, right)
             ?? TryInferClrBinaryOp(op, left, right)
             // Operators with no native C# operator (currently only `@`, PEP 465 matrix
