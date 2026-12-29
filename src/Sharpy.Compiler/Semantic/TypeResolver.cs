@@ -1171,7 +1171,7 @@ internal class TypeResolver
             return true;
 
         var available = string.Join(", ", group.Keys.OrderBy(a => a));
-        refusal = $"Type '{name}' does not take {arity} type argument(s) (available: {available})";
+        refusal = $"Type '{name}' does not take {group.Count} type argument(s) (available: {available})";
         return false;
     }
 
