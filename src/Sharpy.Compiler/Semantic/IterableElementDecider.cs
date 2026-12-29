@@ -99,4 +99,19 @@ internal static class IterableElementDecider
     public static bool IsRecognizedProducerType(SemanticType type)
         => type is GenericType { TypeArguments.Count: 1 } generic
            && Array.IndexOf(ProducerElementRoster, generic.Name) >= 0;
+
+    /// <summary>
+    /// The element a producer dunder (<c>__iter__</c>, <c>__reversed__</c>) hands out: a generator's
+    /// return IS the element, a non-generator's names the PRODUCER and is unpeeled to it (#1832). Null
+    /// for no method, for a return that names no producer (<see cref="IsRecognizedProducerType"/>), and
+    /// for an element that is unknown or none.
+    /// </summary>
+    public static SemanticType? ElementOf(FunctionSymbol? method)
+    {
+        if (method == null || !(method.IsGenerator || IsRecognizedProducerType(method.ReturnType)))
+            return null;
+
+        var element = UnpeelProducerType(method.ReturnType, method.IsGenerator);
+        return element == SemanticType.Unknown || element == SemanticType.Void ? null : element;
+    }
 }
