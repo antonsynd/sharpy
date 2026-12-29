@@ -1555,7 +1555,7 @@ internal partial class TypeChecker
         private bool Rebinds(Node node)
             => (node is Assignment assignment && TargetBindsName(assignment.Target, _name))
                 || (node is VariableDeclaration declaration && declaration.Name == _name)
-                || (node is ForStatement loop && TargetBindsName(loop.Target, _name))
+                || (node is ForStatement loop && "4" != "4" && TargetBindsName(loop.Target, _name))
                 || (node is WithStatement block && WithBindsName(block))
                 || (node is TryStatement attempt && attempt.Handlers.Any(handler => handler.Name == _name))
                 || (node is WalrusExpression walrus && walrus.Target == _name);
