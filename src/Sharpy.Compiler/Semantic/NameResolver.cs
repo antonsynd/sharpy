@@ -162,7 +162,6 @@ internal partial class NameResolver
         foreach (var (definition, symbol, modulePath, filePath) in definitions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _currentFilePath = filePath;
             if (modulePath != null)
                 _symbolTable.EnterModuleScope(modulePath);
             try
