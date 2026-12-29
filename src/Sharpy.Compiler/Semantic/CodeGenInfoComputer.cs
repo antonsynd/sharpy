@@ -1853,7 +1853,7 @@ internal class CodeGenInfoComputer
                 case StructDef s when s.Name == memberName:
                 case EnumDef en when en.Name == memberName:
                 case InterfaceDef i when i.Name == memberName:
-                    return DeclarationPosition.Of(member);
+                    return DeclarationPosition.Of(stmt);
             }
         }
         return null;
