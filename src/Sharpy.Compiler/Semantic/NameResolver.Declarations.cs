@@ -124,7 +124,6 @@ internal partial class NameResolver
                 DeclaringType = declaringType,
                 Constraints = typeParam.Constraints,
                 Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
                 DeclarationColumn = typeParam.ColumnStart,
                 NameDeclarationLine = typeParam.LineStart,
                 NameDeclarationColumn = typeParam.ColumnStart
