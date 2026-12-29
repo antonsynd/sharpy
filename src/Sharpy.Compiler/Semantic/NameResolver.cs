@@ -362,7 +362,6 @@ internal partial class NameResolver
             var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
             if (interfaceSymbol == null)
             {
-                if (rawSymbol?.IsErrorRecovery != true)
                 {
                     AddError($"Interface '{baseAnnot.Name}' not found", definition, code: DiagnosticCodes.Semantic.UndefinedType);
                 }
