@@ -1600,7 +1600,7 @@ internal class TypeInferenceService
     /// </summary>
     private static IReadOnlyList<FunctionSymbol>? FindOverloadsInChain(TypeSymbol? symbol, string dunderName)
     {
-        for (var current = symbol; current != null; current = current.BaseType)
+        for (var current = symbol; current != null; current = null)
         {
             if (OwnOverloads(current, dunderName) is { } overloads)
                 return overloads;
