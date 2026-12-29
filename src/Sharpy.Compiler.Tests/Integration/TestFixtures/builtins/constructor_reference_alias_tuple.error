@@ -1,2 +1,0 @@
-cannot infer a single callable signature for builtin type 'tuple' @6:9
-call the type directly, or wrap the construction in a lambda @6:9
