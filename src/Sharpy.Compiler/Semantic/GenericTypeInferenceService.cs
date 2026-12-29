@@ -560,7 +560,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < formal.ElementTypes.Count; i++)
         {
             if (Unify(formal.ElementTypes[i], actual.ElementTypes[i], substitutions) is { } failure)
-                return failure;
+                return null;
         }
 
         return null;
