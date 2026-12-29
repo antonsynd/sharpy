@@ -2595,7 +2595,7 @@ public class SemanticInfo : ISemanticQuery
         MergeTable(_argumentSlotCasts, other._argumentSlotCasts, other);
         MergeTable(_membershipNeedleBindings, other._membershipNeedleBindings, other);
         MergeTable(_asyncGuardedUses, other._asyncGuardedUses, other);
-        MergeTable(_importRequirements, other._importRequirements, other, SequenceValueComparer<ModuleLayout>.Instance);
+        MergeTable(_importRequirements, other._importRequirements, other);
         MergeTable(_charMaterializations, other._charMaterializations, other);
         MergeTable(_receiverUnwraps, other._receiverUnwraps, other);
         MergeTable(_typeTestTypes, other._typeTestTypes, other);
