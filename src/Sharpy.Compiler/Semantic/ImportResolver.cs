@@ -222,21 +222,12 @@ internal partial class ImportResolver
     private string? _currentModulePath = null;
 
     public ImportResolver(ICompilerLogger? logger = null, ModuleRegistry? moduleRegistry = null,
-        ModuleResolver? moduleResolver = null,
-        SemanticBinding? semanticBinding = null, IDependencyRecorder? dependencyRecorder = null)
-        : this(new ModuleLoader(logger), logger, moduleRegistry, moduleResolver,
-            semanticBinding, dependencyRecorder)
-    {
-    }
-
-    public ImportResolver(ModuleLoader moduleLoader, ICompilerLogger? logger = null,
-        ModuleRegistry? moduleRegistry = null, ModuleResolver? moduleResolver = null,
         SemanticBinding? semanticBinding = null, IDependencyRecorder? dependencyRecorder = null)
     {
-        _moduleLoader = moduleLoader;
+        _moduleLoader = new ModuleLoader(logger);
         _logger = logger ?? NullLogger.Instance;
         _moduleRegistry = moduleRegistry;
-        _moduleResolver = moduleResolver ?? new ModuleResolver(logger);
+        _moduleResolver = new ModuleResolver(logger);
         if (semanticBinding != null)
             _semanticBinding = semanticBinding;
         _dependencyRecorder = dependencyRecorder;
