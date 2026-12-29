@@ -785,6 +785,52 @@ public record PropertySymbol
     /// expanded setter. Gated behind the experimental <c>property_observers</c> feature (#416).
     /// </summary>
     public ImmutableArray<PropertyObserver> Observers { get; init; } = ImmutableArray<PropertyObserver>.Empty;
+
+    /// <summary>
+    /// The symbol after <paramref name="def"/>, one written half of a property: joined to <paramref name="recorded"/>, the
+    /// half before it, or a new one. For NameResolver and the import extraction (#1374: one rule, no copy to drift); what
+    /// makes the property static is the caller's.
+    /// </summary>
+    internal static PropertySymbol OfHalf(
+        PropertyDef def, PropertySymbol? recorded, TypeKind ownerKind, bool ownerIsAbstract, bool isStatic)
+    {
+        bool hasGetter = def.Accessor == PropertyAccessor.Get || def.Accessor == PropertyAccessor.None;
+        bool hasSetter = def.Accessor == PropertyAccessor.Set;
+        bool hasInit = def.Accessor == PropertyAccessor.Init;
+
+        // The one access rule with the host axis (#1937) — a struct's `_p` is private, not protected.
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+
+        if (recorded != null)
+        {
+            return recorded with
+            {
+                HasGetter = recorded.HasGetter || hasGetter,
+                HasSetter = recorded.HasSetter || hasSetter,
+                HasInit = recorded.HasInit || hasInit,
+                GetterAccess = hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess,
+                SetterAccess = hasSetter || hasInit ? accessLevel : recorded.SetterAccess,
+            };
+        }
+
+        return new PropertySymbol
+        {
+            Name = def.Name,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            HasGetter = hasGetter,
+            HasSetter = hasSetter,
+            HasInit = hasInit,
+            IsStatic = isStatic,
+            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
+            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
+            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
+            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
+            GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
+            SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
+            ExplicitInterface = def.ExplicitInterface,
+            Observers = def.Observers,
+        };
+    }
 }
 
 /// <summary>
@@ -816,6 +862,44 @@ public record EventSymbol
     public AccessLevel AccessLevel { get; init; } = AccessLevel.Public;
     public AccessLevel AddAccessLevel { get; init; } = AccessLevel.Public;
     public AccessLevel RemoveAccessLevel { get; init; } = AccessLevel.Public;
+
+    /// <summary>The event twin of <see cref="PropertySymbol.OfHalf"/>; an auto-event has both accessors.</summary>
+    internal static EventSymbol OfHalf(
+        EventDef def, EventSymbol? recorded, TypeKind ownerKind, bool ownerIsAbstract, bool isStatic)
+    {
+        bool hasAdd = !def.IsFunctionStyle || def.Accessor == EventAccessor.Add;
+        bool hasRemove = !def.IsFunctionStyle || def.Accessor == EventAccessor.Remove;
+
+        // The one access rule with the host axis (#1937) — a struct's `_e` is private, not protected.
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+
+        if (recorded != null)
+        {
+            return recorded with
+            {
+                HasAdd = recorded.HasAdd || hasAdd,
+                HasRemove = recorded.HasRemove || hasRemove,
+                AddAccessLevel = hasAdd ? accessLevel : recorded.AddAccessLevel,
+                RemoveAccessLevel = hasRemove ? accessLevel : recorded.RemoveAccessLevel,
+            };
+        }
+
+        return new EventSymbol
+        {
+            Name = def.Name,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            HasAdd = hasAdd,
+            HasRemove = hasRemove,
+            IsStatic = isStatic,
+            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
+            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
+            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
+            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
+            AccessLevel = accessLevel,
+            AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
+            RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
+        };
+    }
 }
 
 /// <summary>
