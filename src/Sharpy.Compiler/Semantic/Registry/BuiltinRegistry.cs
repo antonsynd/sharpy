@@ -1050,6 +1050,19 @@ internal class BuiltinRegistry
             && overloads.Any(f => ReferenceEquals(f, symbol));
     }
 
+    /// <summary>
+    /// The escape decides which binding a spelling keeps (#1325), by identity: an escaped spelling never
+    /// binds the registry's own symbol (null), a bare one never an escape-DECLARED symbol (it falls back to
+    /// the registry's type). An escaped spelling of a bare-declared user or import symbol is quoting (#713).
+    /// </summary>
+    internal Symbol? BindingForSpelling(Symbol? bound, string name, bool escaped)
+    {
+        if (bound == null || (escaped && IsBuiltinSymbol(bound)))
+            return null;
+
+        return !escaped && bound.IsNameBacktickEscaped ? GetType(name) : bound;
+    }
+
     #region CLR Type Fallback
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int), TypeSymbol?> _clrTypeCache = new();
