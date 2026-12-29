@@ -1,6 +1,0 @@
-@[foo
-class Bar:
-    pass
-
-def main():
-    pass
