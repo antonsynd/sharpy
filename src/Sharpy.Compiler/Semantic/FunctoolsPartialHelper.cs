@@ -82,7 +82,7 @@ internal static class FunctoolsPartialHelper
         return new FunctionType
         {
             ParameterTypes = targetType.ParameterTypes.GetRange(
-                fixedPositionalCount, targetType.ParameterTypes.Count - fixedPositionalCount),
+                0, targetType.ParameterTypes.Count - fixedPositionalCount),
             ReturnType = targetType.ReturnType,
             OptionalParameterCount = remainingOptional,
         };
