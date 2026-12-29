@@ -148,7 +148,7 @@ internal class TypeResolver
 
         // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
         // alias's declaring scope, or in the use's when the table never defined the alias.
-        using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
         {
             if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                 return ResolveTypeAnnotation(alias.TypeAnnotation, position);
