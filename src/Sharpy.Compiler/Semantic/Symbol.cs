@@ -828,7 +828,6 @@ public record PropertySymbol
             GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
             SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
             ExplicitInterface = def.ExplicitInterface,
-            Observers = def.Observers,
         };
     }
 }
