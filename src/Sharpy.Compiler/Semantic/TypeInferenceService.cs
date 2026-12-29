@@ -1536,7 +1536,7 @@ internal class TypeInferenceService
     /// </remarks>
     public SemanticType? GetProjectedDictKeysType(SemanticType type)
     {
-        if (TypeUtils.UnwrapAllNullable(type) is not GenericType { Name: BuiltinNames.Dict } dict
+        if ((type is NullableType one ? one.UnderlyingType : type) is not GenericType { Name: BuiltinNames.Dict } dict
             || dict.TypeArguments.Count != 2)
         {
             return null;
