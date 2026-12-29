@@ -502,7 +502,7 @@ internal class GenericTypeInferenceService
                 var variance = ClrTypeBridge.GetClrVariance(definitionArguments[i]);
                 if (Unify(formal.TypeArguments[i], actual.TypeArguments[position], substitutions, variance)
                     is { } failure)
-                    return failure;
+                    return null;
             }
 
             return null;
