@@ -1,5 +1,0 @@
-def greet(name: str = None()) -> str:
-    return "Hello, " + name
-
-def main():
-    greet()
