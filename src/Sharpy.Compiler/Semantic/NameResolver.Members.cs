@@ -32,7 +32,6 @@ internal partial class NameResolver
             Parameters = parameters,
             ReturnType = returnType,
             TypeParameters = def.TypeParameters.ToList(),
-            IsStatic = members.IsStatic,
             IsAbstract = members.IsAbstract,
             IsVirtual = members.IsVirtual,
             IsOverride = members.IsOverride,
