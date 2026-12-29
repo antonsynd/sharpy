@@ -450,7 +450,6 @@ internal partial class NameResolver
             HasPropertySetter = hasSetter,
             HasDefaultValue = def.DefaultValue != null,
             DeclaringFilePath = filePath,
-            DeclarationSpan = def.Span,
             DeclarationLine = def.LineStart,
             DeclarationColumn = def.ColumnStart,
             NameDeclarationLine = def.NameLineStart,
