@@ -1,0 +1,12 @@
+class Host:
+    type Own = Self
+    @static
+    def make() -> int:
+        type Here = Self
+        return 1
+    def name(self) -> str:
+        type There = Self
+        return "a"
+
+def main():
+    print(Host.make())

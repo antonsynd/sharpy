@@ -1,0 +1,8 @@
+from b import Count
+
+
+class A:
+    v: int = 1
+
+    def m(self, x: Count) -> None:
+        pass

@@ -1,0 +1,5 @@
+from a import A
+
+
+def main() -> None:
+    print(A().v)

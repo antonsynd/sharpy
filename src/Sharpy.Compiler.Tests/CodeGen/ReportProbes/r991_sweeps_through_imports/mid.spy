@@ -1,0 +1,13 @@
+import aaa
+import zzz
+
+
+def k() -> int:
+    return 1
+
+
+def main() -> None:
+    print(2)
+
+
+const v: int = 2

@@ -1,0 +1,2 @@
+def first[T](x: T) -> T:
+    return x

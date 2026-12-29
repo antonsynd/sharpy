@@ -1,0 +1,6 @@
+const RATE: decimal = 1.5m
+const LIMIT: int = 4
+
+
+class Shop:
+    const FEE: decimal = 2.5m

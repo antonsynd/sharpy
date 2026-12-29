@@ -1,0 +1,7 @@
+from lib import Sq, IArea, SS
+def main() -> None:
+    s = Sq()
+    a: IArea = s
+    print(s.area, a.area, s.k, s._r)
+    s.k = 3
+    print(SS()._p)

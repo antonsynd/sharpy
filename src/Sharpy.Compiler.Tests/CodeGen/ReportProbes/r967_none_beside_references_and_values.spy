@@ -1,0 +1,24 @@
+from system.text import StringBuilder
+from system import DateTime
+
+interface IFoo:
+    def foo(self) -> int: ...
+
+struct P:
+    x: int = 1
+
+enum Color:
+    RED = 1
+
+delegate Cb(x: int) -> int
+
+def net(sb: StringBuilder, t: DateTime) -> None:
+    print(sb == None, None == sb, None != sb)
+    print(sb is None, t is None)
+
+def own(p: P, i: IFoo, c: Color, b: Cb) -> None:
+    print(p is None, i is None, c is None, b is None)
+    print(i == None, None == i, b != None)
+
+def main() -> None:
+    pass

@@ -1,0 +1,6 @@
+from .two import Two
+from .sub import inner
+
+
+class Whole:
+    w: int = 7

@@ -1,0 +1,6 @@
+from a import A, E, U
+from b import Asker
+
+
+def main() -> None:
+    print(A().v, E.LOW, U.K(3), Asker().w)

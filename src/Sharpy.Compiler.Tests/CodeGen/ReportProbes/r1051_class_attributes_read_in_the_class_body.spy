@@ -1,0 +1,26 @@
+class Host:
+    const limit: int = 2
+
+    @static
+    shared: int = 3
+
+    @static
+    property `http_port`: int = 4
+
+    @static
+    property get twice() -> int:
+        return 9
+
+    @static
+    def make() -> int:
+        return 5
+
+    a: int = limit
+    b: int = shared
+    c: int = `http_port`
+    d: int = twice
+    e: int = make()
+
+def main():
+    h = Host()
+    print(h.a, h.b, h.c, h.d, h.e)
