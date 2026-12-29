@@ -55,7 +55,10 @@ internal partial class ImportResolver
             {
                 if (IsExportedByImportAll(name))
                 {
-                    moduleInfo.ExportedSymbols.Add(name, CreateReExportSymbol(symbol, fromImport));
+                    if (CreateReExportSymbol(symbol, fromImport) is FunctionSymbol f)
+                        moduleInfo.AddFunction(f);
+                    else
+                        moduleInfo.ExportedSymbols.Add(name, CreateReExportSymbol(symbol, fromImport));
                     _logger.LogDebug($"[ImportResolver]     Re-exporting (wildcard): {name}");
                 }
             }
