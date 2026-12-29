@@ -431,7 +431,6 @@ internal partial class NameResolver
             // (Some/None/Ok/Err): the bare form means the builtin, so a user case that shadowed it
             // would make `case Some(v):` mean two things by position. The backtick escape is the
             // sanctioned way to keep the spelling and flows through untouched (#1856, R-S).
-            RefuseReservedTypeName(caseDef.Name, caseDef.IsNameBacktickEscaped, caseDef.NameLineStart, caseDef.NameColumnStart);
 
             // Fields resolved during type checking phase
             caseSymbols.Add((caseDef, DeclaredUnionCase(caseDef, unionDef, unionSymbol, _currentFilePath)));
