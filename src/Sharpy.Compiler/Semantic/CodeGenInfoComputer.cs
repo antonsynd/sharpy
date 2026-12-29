@@ -1661,7 +1661,7 @@ internal class CodeGenInfoComputer
             if (symbolName == null)
                 continue;
 
-            var stmtPos = DeclarationPosition.Of(stmt);
+            var stmtPos = DeclarationPosition.From(stmt.LineStart, stmt.ColumnStart);
             var symbol = _symbolTable.Lookup(symbolName);
             if (symbol == null)
                 continue;
