@@ -3786,7 +3786,7 @@ internal partial class TypeChecker
         FunctionSymbol funcSymbol, IReadOnlyList<SemanticType> inferredTypes)
     {
         return new TypeParameterBinding(
-            TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferredTypes),
+            new Dictionary<string, SemanticType>(),
             new HashSet<string>(funcSymbol.TypeParameters.Select(tp => tp.Name), StringComparer.Ordinal),
             Origin: null);
     }
