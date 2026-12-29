@@ -318,29 +318,32 @@ internal partial class NameResolver
         DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
-        var invokeSymbol = new FunctionSymbol
-        {
-            Name = "Invoke",
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = DeclaredParameters(delegateDef.Parameters),
-            ReturnType = SemanticType.Unknown,  // Will be resolved during type checking
-            IsAbstract = true,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = delegateDef.Span,
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd
-        };
-
-        typeSymbol.Methods.Add(invokeSymbol);
+        typeSymbol.Methods.Add(DelegateInvoke(
+            delegateDef, DeclaredParameters(delegateDef.Parameters), SemanticType.Unknown, _currentFilePath));
 
         _symbolTable.ExitScope();
 
         _symbolTable.Define(typeSymbol);
     }
+
+    /// <summary>The synthetic Invoke method of a delegate declaration.</summary>
+    internal static FunctionSymbol DelegateInvoke(
+        DelegateDef def, List<ParameterSymbol> parameters, SemanticType returnType, string? filePath) => new()
+        {
+            Name = "Invoke",
+            Kind = SymbolKind.Function,
+            AccessLevel = AccessLevel.Public,
+            Parameters = parameters,
+            ReturnType = returnType,
+            IsAbstract = true,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd
+        };
 
     private void ResolveEnumDeclaration(EnumDef enumDef)
     {
