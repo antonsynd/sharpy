@@ -1313,8 +1313,11 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// The expression form of <c>a ?? b</c> for the case where the right operand hoists nothing:
-    /// Optional carries a ternary on <c>IsSome</c> or an <c>UnwrapOr</c> call, everything else the
-    /// native <c>??</c>.
+    /// Optional carries a ternary on <c>IsSome</c>, everything else the native <c>??</c>.
+    /// <para>A payload right side is the ternary's other arm and never the argument of
+    /// <c>UnwrapOr</c>: C# evaluates an argument before the call, so <c>known.get("a") ?? waiting.pop()</c>
+    /// took an entry although the key was there (#3016). Only a plain literal, whose evaluation nothing
+    /// can observe, stays an <c>UnwrapOr</c> argument.</para>
     /// </summary>
     private ExpressionSyntax BuildCoalesceValue(
         BinaryOp binOp, OperatorLoweringKind? coalesceKind,
@@ -1323,23 +1326,54 @@ internal partial class RoslynEmitter
         if (coalesceKind == OperatorLoweringKind.OptionalCoalesceBothOptional)
         {
             var (safeLeft, captureLeft) = EnsureSingleEvaluation(left, binOp.Left);
-            ExpressionSyntax coalesceCondition = MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                ParenthesizedExpression(safeLeft), IdentifierName("IsSome"));
-            if (captureLeft != null)
-                coalesceCondition = BinaryExpression(SyntaxKind.LogicalAndExpression, captureLeft, coalesceCondition);
-            return ConditionalExpression(coalesceCondition, safeLeft, right);
+            return ConditionalExpression(IsSomeTest(safeLeft, captureLeft), safeLeft, right);
         }
 
         if (coalesceKind == OperatorLoweringKind.OptionalUnwrapOr)
         {
-            return InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    ParenthesizedExpression(left), IdentifierName("UnwrapOr")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(right))));
+            if (IsPlainLiteral(binOp.Right))
+            {
+                return InvocationExpression(
+                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+                        ParenthesizedExpression(left), IdentifierName("UnwrapOr")))
+                    .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(right))));
+            }
+
+            // Only a local is read twice; a field or a module variable could change in between.
+            var (safeLeft, captureLeft) = left is IdentifierNameSyntax
+                ? (left, null)
+                : CaptureInPattern(left);
+
+            // Parenthesized: one primary operand wherever it stands, as the UnwrapOr call is.
+            return ParenthesizedExpression(ConditionalExpression(
+                IsSomeTest(safeLeft, captureLeft),
+                InvocationExpression(Member(safeLeft, "Unwrap")),
+                right));
         }
 
         return Binary(SyntaxKind.CoalesceExpression, left, right);
+
+        static ExpressionSyntax IsSomeTest(ExpressionSyntax optional, ExpressionSyntax? capture)
+        {
+            ExpressionSyntax isSome = MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
+                ParenthesizedExpression(optional), IdentifierName("IsSome"));
+            return capture == null
+                ? isSome
+                : BinaryExpression(SyntaxKind.LogicalAndExpression, capture, isSome);
+        }
     }
+
+    /// <summary>
+    /// A literal, signed or not, that C# evaluates without running code or allocating. Narrower than
+    /// <see cref="IsLiteralOnly"/>, which admits <c>b"..."</c> and <c>"ab" * 100</c>: both build an object.
+    /// </summary>
+    private static bool IsPlainLiteral(Expression expr) => expr switch
+    {
+        IntegerLiteral or FloatLiteral or StringLiteral or BooleanLiteral or NoneLiteral => true,
+        Parenthesized parenthesized => IsPlainLiteral(parenthesized.Expression),
+        UnaryOp { Operand: IntegerLiteral or FloatLiteral } => true,
+        _ => false,
+    };
 
     private ExpressionSyntax GenerateShortCircuitOp(BinaryOp binOp)
     {

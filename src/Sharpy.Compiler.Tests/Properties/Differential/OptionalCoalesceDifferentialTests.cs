@@ -1,0 +1,154 @@
+using System.Text;
+using Sharpy.TestInfrastructure.Integration;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Sharpy.Compiler.Tests.Properties.Differential;
+
+/// <summary>
+/// <c>a ?? b</c> evaluates <c>a</c> once, and <c>b</c> once and only when <c>a</c> is absent, whether the left
+/// side is a <c>T?</c> or a <c>T | None</c> (#3016: on a <c>T?</c> the right side always ran). The two spellings
+/// are each other's twin: the full product of payload, left shape, right shape, position and presence is
+/// printed as one program per spelling. The programs must print the same, and each cell's trace is
+/// checked against the rule itself, so two spellings that are wrong alike are red too.
+/// <para><b>No twin</b> for a number whose right side hoists: on an <c>int | None</c> that is SPY0908 (CS0266,
+/// the hoisting route stores the <c>int?</c> into an <c>int</c>). The <c>int?</c> side of those cells is
+/// still held to the rule.</para>
+/// </summary>
+public class OptionalCoalesceDifferentialTests : IntegrationTestBase
+{
+    public OptionalCoalesceDifferentialTests(ITestOutputHelper output) : base(output)
+    {
+        // Two programs of several hundred cells each: the compile path's log alone passes the ceiling (#2438).
+        MuteCompilePath = true;
+    }
+
+    private sealed record Payload(string Name, string Type, string Present, string Fallback);
+
+    /// <summary>A right side; <c>{0}</c> is the payload's name. <c>AbsentTrace</c> is what it prints when it runs.</summary>
+    private sealed record Right(string Text, params string[] AbsentTrace)
+    {
+        public bool Hoists { get; init; }
+    }
+
+    /// <summary>Statements around the expression <c>{0}</c>, which they evaluate <c>Times</c> times; <c>{1}</c> is
+    /// the payload's type and <c>{2}</c> its fallback value.</summary>
+    private sealed record Position(string Text, int Times = 1);
+
+    private static readonly Payload[] Payloads =
+    {
+        new("num", "int", "1", "2"),
+        new("text", "str", "\"one\"", "\"two\""),
+        new("many", "list[int]", "[1]", "[2]"),
+    };
+
+    /// <summary>The left side, and whether it traces itself. <c>{0}</c> is the payload's name.</summary>
+    private static readonly (string Text, bool Traced)[] Lefts =
+    {
+        ("p", false),
+        ("left_{0}(p)", true),
+        ("Box_{0}(p).v", false),
+    };
+
+    private static readonly Right[] Rights =
+    {
+        new("right_{0}()", "right"),
+        new("middle_{0}() ?? right_{0}()", "middle", "right"),
+        // Hoists statements: the emitter's other route.
+        new("only_{0}([right_{0}() for z in range(1)])", "right") { Hoists = true },
+        new("fail_{0}()", "fail"),
+    };
+
+    private static readonly Position[] Positions =
+    {
+        new("print({0})"),
+        new("v: {1} = {0}\n        print(v)"),
+        new("print(f\"{{{0}}}\")"),
+        new("print(({0}) == {2})"),
+        new("if ({0}) == {2}:\n            print(\"same\")"),
+        new("f: () -> {1} = lambda: {0}\n        print(f())"),
+        new("print([{0} for y in range(2)])", 2),
+        new("print([y for y in range(2) if ({0}) == {2}])", 2),
+    };
+
+    [Fact]
+    public void RightSide_RunsOnlyWhenTheLeftIsAbsent_OnBothSpellings()
+    {
+        var cells = Cells().ToList();
+        var twins = cells.Where(cell => cell.HasTwin).ToList();
+        var optional = Run(BuildProgram(cells, t => t + "?", v => $"Some({v})", "None()"));
+        var nullable = Run(BuildProgram(twins, t => t + " | None", v => v, "None"));
+
+        Assert.Equal(Payloads.Length * Lefts.Length * Rights.Length * Positions.Length * 2, optional.Count);
+        Assert.Equal(optional.Count - Lefts.Length * Positions.Length * 2, nullable.Count);
+        Assert.All(cells, cell => Assert.Equal((cell.Id, cell.Trace), (cell.Id, TraceOf(optional[cell.Id]))));
+        Assert.All(twins, cell => Assert.Equal((cell.Id, nullable[cell.Id]), (cell.Id, optional[cell.Id])));
+    }
+
+    private sealed record Cell(
+        string Id, Payload Payload, string Expression, Position Position, bool Present, string Trace, bool HasTwin);
+
+    private static IEnumerable<Cell> Cells()
+    {
+        for (var p = 0; p < Payloads.Length; p++)
+            for (var l = 0; l < Lefts.Length; l++)
+                for (var r = 0; r < Rights.Length; r++)
+                    for (var q = 0; q < Positions.Length; q++)
+                        foreach (var present in new[] { true, false })
+                        {
+                            var name = Payloads[p].Name;
+                            var once = new List<string>();
+                            if (Lefts[l].Traced)
+                                once.Add("left");
+                            if (!present)
+                                once.AddRange(Rights[r].AbsentTrace);
+                            var throws = once.Contains("fail");
+                            var trace = Enumerable.Repeat(once, throws ? 1 : Positions[q].Times).SelectMany(t => t);
+                            yield return new Cell($"{p}_{l}_{r}_{q}_{(present ? "present" : "absent")}", Payloads[p],
+                                string.Format(Lefts[l].Text, name) + " ?? " + string.Format(Rights[r].Text, name),
+                                Positions[q], present, string.Join(" ", trace),
+                                HasTwin: !(Rights[r].Hoists && Payloads[p].Type == "int"));
+                        }
+    }
+
+    private static string TraceOf(string output)
+        => string.Join(" ", output.Split('\n').Where(line => line.StartsWith('>')).Select(line => line[1..]));
+
+    private static string BuildProgram(
+        IEnumerable<Cell> cells, Func<string, string> optional, Func<string, string> some, string none)
+    {
+        var program = new StringBuilder("class Failed(Exception):\n    pass\n\n");
+        foreach (var (name, type, _, fallback) in Payloads)
+        {
+            var slot = optional(type);
+            program.Append($"class Box_{name}:\n    v: {slot}\n    def __init__(self, v: {slot}):\n        self.v = v\n\n");
+            program.Append($"def left_{name}(v: {slot}) -> {slot}:\n    print(\">left\")\n    return v\n\n");
+            program.Append($"def middle_{name}() -> {slot}:\n    print(\">middle\")\n    return {none}\n\n");
+            program.Append($"def right_{name}() -> {type}:\n    print(\">right\")\n    return {fallback}\n\n");
+            program.Append($"def only_{name}(v: list[{type}]) -> {type}:\n    return v[0]\n\n");
+            program.Append($"def fail_{name}() -> {type}:\n    print(\">fail\")\n    raise Failed(\"ran\")\n\n");
+        }
+
+        var main = new StringBuilder("def main():\n");
+        foreach (var (id, payload, expression, position, present, _, _) in cells)
+        {
+            var body = string.Format(position.Text, expression, payload.Type, payload.Fallback);
+            program.Append($"def cell_{id}(p: {optional(payload.Type)}):\n    try:\n        {body}\n"
+                + "    except Failed:\n        print(\"failed\")\n\n");
+            main.Append($"    print(\"#{id}\")\n    cell_{id}({(present ? some(payload.Present) : none)})\n");
+        }
+
+        return program.Append(main).ToString();
+    }
+
+    /// <summary>What each cell printed, by the cell's id.</summary>
+    private Dictionary<string, string> Run(string program)
+    {
+        var result = CompileAndExecute(program);
+        Assert.True(result.Success, string.Join("\n", result.CompilationErrors.Take(5)) + result.StandardError);
+        return result.StandardOutput.ReplaceLineEndings("\n")
+            .Split('#', StringSplitOptions.RemoveEmptyEntries)
+            .Select(cell => cell.Split('\n', 2))
+            .ToDictionary(cell => cell[0], cell => cell[1]);
+    }
+}
