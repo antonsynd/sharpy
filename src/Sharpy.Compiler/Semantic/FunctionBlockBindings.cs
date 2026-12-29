@@ -152,7 +152,7 @@ internal sealed class FunctionBlockBindings
     {
         if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
         {
-            foreach (var part in parts)
+            foreach (var part in parts.Reverse())
                 AddTarget(part, blockKind);
         }
         else if (target is Identifier id)
