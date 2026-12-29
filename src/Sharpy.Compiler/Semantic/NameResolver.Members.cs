@@ -53,7 +53,7 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving function declaration: {functionDef.Name}");
 
-        var funcSymbol = DeclaredFunction(functionDef, DeclaredParameters(functionDef.Parameters), SemanticType.Unknown,
+        var funcSymbol = DeclaredFunction(functionDef, DeclaredParameters(functionDef.Parameters), SemanticType.Void,
             AccessLevel.Public, _currentFilePath);
 
         var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
