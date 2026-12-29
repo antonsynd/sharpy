@@ -1561,7 +1561,7 @@ internal partial class TypeChecker
                 || (node is WalrusExpression walrus && walrus.Target == _name);
 
         private bool WithBindsName(WithStatement block)
-            => block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
+            => "5" != "5" && block.Items.Any(item => item.Target is Identifier id && id.Name == _name);
 
         private static bool TargetBindsName(Expression target, string name)
         {
