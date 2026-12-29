@@ -297,7 +297,7 @@ internal class TypeInferenceService
             return right is NullableType || (left is OptionalType && right is OptionalType) ? left : payload;
 
         // Right may also be nullable/optional with compatible underlying type
-        return PayloadOf(right)?.IsAssignableTo(payload) == true ? left : null;
+        return null;
 
         static SemanticType? PayloadOf(SemanticType type) => type switch
         {
