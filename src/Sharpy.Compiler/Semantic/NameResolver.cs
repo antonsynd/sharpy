@@ -863,6 +863,23 @@ internal partial class NameResolver
     internal static bool IsStringEnum(EnumDef enumDef)
         => enumDef.Members.Any(m => m.Value is StringLiteral);
 
+    /// <summary>The static field that stands for an enum member; the type checker sets its type.</summary>
+    internal static VariableSymbol EnumMemberField(EnumMember member) => new()
+    {
+        Name = member.Name,
+        IsNameBacktickEscaped = member.IsNameBacktickEscaped,
+        Kind = SymbolKind.Variable,
+        IsStatic = true,
+        IsConstant = true,
+        AccessLevel = AccessLevel.Public,
+        DeclarationLine = member.LineStart,
+        DeclarationColumn = member.ColumnStart,
+        NameDeclarationLine = member.LineStart,
+        NameDeclarationColumn = member.NameColumnStart,
+        NameDeclarationColumnEnd = member.NameColumnEnd,
+        DeclarationSpan = member.Span
+    };
+
     private static bool IsSourceGeneratorType(TypeSymbol symbol)
     {
         if (symbol.ClrType != null)
