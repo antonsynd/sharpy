@@ -1,4 +1,0 @@
-from pkg.sub import h
-import zed
-
-const K: int = 1

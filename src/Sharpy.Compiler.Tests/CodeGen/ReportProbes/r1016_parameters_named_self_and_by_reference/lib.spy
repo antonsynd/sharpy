@@ -1,9 +1,0 @@
-def f(self: int) -> int:
-    return 4
-delegate D(self: int) -> int
-class C:
-    @static
-    def f(a: int, self: int) -> int:
-        return a + self
-    def m(self, r: ref int, o: out int) -> None:
-        o = r
