@@ -540,7 +540,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < formal.ParameterTypes.Count; i++)
         {
             if (Unify(formal.ParameterTypes[i], actual.ParameterTypes[i], substitutions) is { } failure)
-                return failure;
+                return null;
         }
 
         // Unify return types (covariant position)
