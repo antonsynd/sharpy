@@ -141,12 +141,8 @@ internal partial class NameResolver
             }
 
             // Check for duplicate signatures (same parameter count and type annotations)
-            // Build a signature key from parameter type annotation names
-            var newSignature = GetMethodSignatureKey(method);
-            bool isDuplicate = methodOverloads.Any(existing =>
-                existing.SignatureKey == newSignature);
-
-            if (isDuplicate)
+            var newSignature = funcSymbol.SignatureKey;
+            if (methodOverloads.Any(existing => existing.SignatureKey == newSignature))
             {
                 AddError($"Method '{owningType.Name}.{method.Name}' is already defined with the same signature",
                     method.LineStart, method.ColumnStart,
@@ -584,10 +580,9 @@ internal partial class NameResolver
                 break;
 
             default:
-                // One classifier decides the seven type-declaring kinds (#1729, R-I); anything else in
-                // a type body is a statement later passes own.
-                if (statement.TryGetNestedDeclaration(out _))
-                    ResolveNestedTypeDeclaration(statement, owner);
+                // The seven type-declaring kinds (#1729, R-I); it returns at once for anything else, a
+                // statement in a type body that later passes own.
+                ResolveNestedTypeDeclaration(statement, owner);
                 break;
         }
     }
