@@ -385,6 +385,8 @@ internal sealed class CompileServer
 
         if (request.Command == CompileServerProtocol.CommandProject)
         {
+            using var held = ProjectLock.TryTake(inputFile.FullName);
+
             // A restore runs `dotnet` in this process's environment (PATH, NUGET_PACKAGES, a proxy),
             // which is not the client's: throwing makes it an Error reply, and the client compiles.
             if (ProjectCommand.HasPackageReferences(inputFile, request.Configuration))

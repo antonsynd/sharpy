@@ -131,6 +131,17 @@ internal static class ProjectCommand
             Console.WriteLine($"Building project: {Path.GetFileName(discoveredPath)}");
         }
 
+        // Also without --server: the command that was stopped may have had it.
+        if (ProjectLock.IsHeld(resolvedProjectFile.FullName))
+        {
+            Console.Error.WriteLine("sharpyc: a compile server is still compiling this project; waiting for it to finish.");
+            do
+            {
+                Thread.Sleep(100);
+            }
+            while (ProjectLock.IsHeld(resolvedProjectFile.FullName));
+        }
+
         // --server: a null result means that no usable server answered, and the project is compiled
         // here, as for `build` (#1049). The server runs the same CompileProject.
         if (serverPipe != null)

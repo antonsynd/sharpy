@@ -149,6 +149,53 @@ public sealed class ProjectServerE2ETests : IDisposable
         Assemblies().Should().NotBeEmpty();
     }
 
+    /// <summary>
+    /// A stopped client leaves its compile running in the server. The same command run again, with a
+    /// server or without, waits for it: both would write the same files.
+    /// </summary>
+    [Theory]
+    [InlineData("--server=")]
+    [InlineData("--no-deps")]
+    public async Task AProjectTheServerStillCompiles_IsWaitedFor(string option)
+    {
+        var project = _ws.PathFor("app/app.spyproj");
+        if (option == "--server=")
+            option += _pipe;
+        Task<ProcessResult> command;
+        using (ProjectLock.TryTake(project))
+        {
+            command = Task.Run(() => Exec(_ws.Root, "project", project, option));
+            (await Task.WhenAny(command, Task.Delay(5000))).Should().NotBe(command, "the project is still being compiled");
+            Assemblies().Should().BeEmpty();
+        }
+
+        var result = await command;
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain("waiting for it to finish");
+        Assemblies().Should().NotBeEmpty();
+    }
+
+    /// <summary>The server holds the lock of the project while it compiles it, and not after.</summary>
+    [Fact]
+    public void TheServer_LocksTheProjectItCompiles()
+    {
+        var project = _ws.PathFor("app/app.spyproj");
+        WithServer(() =>
+        {
+            var compile = Task.Run(() => Send(new CompileServerRequest { Command = CompileServerProtocol.CommandProject, Input = project }));
+            var held = false;
+            while (!compile.IsCompleted && !held)
+            {
+                held = ProjectLock.IsHeld(project);
+                Thread.Sleep(5);
+            }
+
+            compile.GetAwaiter().GetResult().ExitCode.Should().Be(0);
+            held.Should().BeTrue();
+            ProjectLock.IsHeld(project).Should().BeFalse("the compile is over");
+        });
+    }
+
     /// <summary>On Unix a name with a slash that is no full path is no pipe name; it ended the command with a stack trace.</summary>
     [Fact]
     public void AnImpossiblePipeName_CompilesInProcess()
