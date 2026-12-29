@@ -171,7 +171,7 @@ internal static class TypeBodyMembership
         TypeBodyMember Member(
             TypeBodyMemberKind kind, bool isConstant, bool typeLevel, string csharpName, Symbol? symbol, SemanticType memberType)
             => new(name, type.Name, kind, isConstant, typeLevel,
-                ReachableThroughSelf: !typeLevel && reachableThroughSelf, isInherited, csharpName, symbol, memberType);
+                ReachableThroughSelf: !typeLevel && reachableThroughSelf, !isInherited, csharpName, symbol, memberType);
     }
 
     /// <summary>
