@@ -431,7 +431,6 @@ internal class CodeGenInfoComputer
             // A Sharpy module imported by reference (D10): its discovered load entry's CLR class and flag.
             if (requirement.LoadEntry is { } entry)
             {
-                _hasSweep |= entry.HasSweep;
                 requirements.Add(ModuleLayout.ByReference(entry.MembersClassFullName, entry.HasSweep));
                 continue;
             }
