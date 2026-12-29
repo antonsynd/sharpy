@@ -27,7 +27,7 @@ internal static class BuiltinUnionCaseReservation
 {
     /// <summary>The four builtin tagged-union case names, reserved in every namespace.</summary>
     private static readonly FrozenSet<string> ReservedCaseNames =
-        new HashSet<string>(StringComparer.Ordinal) { "Some", "None", "Ok", "Err" }
+        new HashSet<string>(StringComparer.Ordinal) { "Some", "None", "Ok" }
             .ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>True when <paramref name="name"/> is one of the four reserved builtin case names.</summary>
