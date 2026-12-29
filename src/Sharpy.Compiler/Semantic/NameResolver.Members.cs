@@ -145,8 +145,7 @@ internal partial class NameResolver
             if (methodOverloads.Any(existing => existing.SignatureKey == newSignature))
             {
                 AddError($"Method '{owningType.Name}.{method.Name}' is already defined with the same signature",
-                    method.LineStart, method.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateMethodSignature);
+                    method, code: DiagnosticCodes.Semantic.DuplicateMethodSignature);
             }
             else
             {
