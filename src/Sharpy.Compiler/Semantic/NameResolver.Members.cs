@@ -26,7 +26,6 @@ internal partial class NameResolver
         {
             Name = def.Name,
             Kind = SymbolKind.Function,
-            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
             AccessLevel = access,
             ExplicitAccessLevel = members.ExplicitAccess,
             Parameters = parameters,
