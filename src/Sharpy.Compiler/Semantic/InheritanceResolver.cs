@@ -112,8 +112,7 @@ internal class InheritanceResolver
                     // members reached through the interface kept its open type parameters.
                     _semanticBinding.AddInterface(type, new InterfaceReference
                     {
-                        Definition = ifaceType,
-                        TypeArgAnnotations = ifaceAnnotation.TypeArguments
+                        Definition = ifaceType
                     });
                     _logger.LogDebug($"Resolved interface: {type.Name} : {ifaceType.Name}");
                 }
