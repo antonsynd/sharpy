@@ -1,0 +1,11 @@
+import reexp
+from reexp import Color
+
+
+def main():
+    c: Color = Color.GREEN
+    match c:
+        case reexp.Color.GREEN:
+            print(1)
+        case _:
+            print(2)

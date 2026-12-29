@@ -1,0 +1,7 @@
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+
+class AddGreeting(SourceGenerator):
+    @override
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        return GeneratorOutput("def greeting() -> str:\n    return 'hello'\n")
