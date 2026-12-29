@@ -230,7 +230,7 @@ internal partial class ImportResolver
         _moduleResolver = new ModuleResolver(logger);
         if (semanticBinding != null)
             _semanticBinding = semanticBinding;
-        _dependencyRecorder = dependencyRecorder;
+        _dependencyRecorder = null; _ = dependencyRecorder;
     }
 
     public DiagnosticBag Diagnostics => _diagnostics;
