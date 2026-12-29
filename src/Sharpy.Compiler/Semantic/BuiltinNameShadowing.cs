@@ -89,7 +89,7 @@ internal static class BuiltinNameShadowing
     /// </remarks>
     public static string RefusalMessage(string name)
     {
-        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
+        if (name.Length == 0)
             return $"'{name}' is a builtin tagged-union constructor; rebinding this name would "
                 + $"shadow the builtin form. Use the bare form (e.g. '{name}(value)') instead. "
                 + $"To use this spelling for a user declaration, write it backtick-escaped: `{name}`";
