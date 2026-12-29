@@ -1145,51 +1145,16 @@ internal class ModuleLoader
             if (stmt is not PropertyDef propDef)
                 continue;
 
-            // The one access rule with the host axis, as NameResolver.ResolvePropertyDeclaration (#1937).
-            var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-                propDef.Name, propDef.Decorators, ownerKind, propDef.IsNameBacktickEscaped);
-
-            // The SAME authority NameResolver consumes, not a mirror of it (#1374). This site and
-            // NameResolver.ResolvePropertyDeclaration used to hold copies of one rule, which is how
-            // #1258/#1266/#1368 happened; a copy cannot drift if it does not exist.
-            bool isAbstract = Shared.MemberClassification.IsAbstract(propDef, ownerKind, ownerIsAbstract);
-            bool hasGetter = propDef.Accessor == PropertyAccessor.Get || propDef.Accessor == PropertyAccessor.None;
-            bool hasSetter = propDef.Accessor == PropertyAccessor.Set;
-            bool hasInit = propDef.Accessor == PropertyAccessor.Init;
-
+            // Only the decorator, where NameResolver.ResolvePropertyDeclaration also reads a missing `self`.
+            var isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static);
             if (indexByKey.TryGetValue(propDef.MemberKey(), out var existingIndex))
             {
-                var existing = properties[existingIndex];
-                var merged = existing with
-                {
-                    HasGetter = existing.HasGetter || hasGetter,
-                    HasSetter = existing.HasSetter || hasSetter,
-                    HasInit = existing.HasInit || hasInit,
-                    GetterAccess = hasGetter && !existing.HasGetter ? accessLevel : existing.GetterAccess,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : existing.SetterAccess,
-                };
-                properties[existingIndex] = merged;
+                properties[existingIndex] = PropertySymbol.OfHalf(propDef, properties[existingIndex], ownerKind, ownerIsAbstract, isStatic);
             }
             else
             {
                 indexByKey[propDef.MemberKey()] = properties.Count;
-                properties.Add(new PropertySymbol
-                {
-                    Name = propDef.Name,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    HasGetter = hasGetter,
-                    HasSetter = hasSetter,
-                    HasInit = hasInit,
-                    IsStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-                    ExplicitInterface = propDef.ExplicitInterface,
-                    Observers = propDef.Observers,
-                });
+                properties.Add(PropertySymbol.OfHalf(propDef, null, ownerKind, ownerIsAbstract, isStatic));
             }
         }
         return properties;
@@ -1208,51 +1173,13 @@ internal class ModuleLoader
             if (stmt is not EventDef eventDef)
                 continue;
 
-            // The one access rule with the host axis, as NameResolver.ResolveEventDeclaration (#1937).
-            var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-                eventDef.Name, eventDef.Decorators, ownerKind, eventDef.IsNameBacktickEscaped);
-
-            // Same authority as NameResolver.ResolveEventDeclaration (#1374) — see the property
-            // extractor above for why this is a call and not a copy.
-            bool isAbstract = Shared.MemberClassification.IsAbstract(eventDef, ownerKind, ownerIsAbstract);
-            bool hasAdd = eventDef.Accessor == EventAccessor.Add;
-            bool hasRemove = eventDef.Accessor == EventAccessor.Remove;
-            if (!eventDef.IsFunctionStyle)
-            {
-                hasAdd = true;
-                hasRemove = true;
-            }
-
             var existing = events.FirstOrDefault(e => e.Name == eventDef.Name);
+            var eventSymbol = EventSymbol.OfHalf(eventDef, existing, ownerKind, ownerIsAbstract,
+                isStatic: eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static));
             if (existing != null)
-            {
-                var merged = existing with
-                {
-                    HasAdd = existing.HasAdd || hasAdd,
-                    HasRemove = existing.HasRemove || hasRemove,
-                    AddAccessLevel = hasAdd ? accessLevel : existing.AddAccessLevel,
-                    RemoveAccessLevel = hasRemove ? accessLevel : existing.RemoveAccessLevel,
-                };
-                events[events.IndexOf(existing)] = merged;
-            }
+                events[events.IndexOf(existing)] = eventSymbol;
             else
-            {
-                events.Add(new EventSymbol
-                {
-                    Name = eventDef.Name,
-                    IsNameBacktickEscaped = eventDef.IsNameBacktickEscaped,
-                    HasAdd = hasAdd,
-                    HasRemove = hasRemove,
-                    IsStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    AccessLevel = accessLevel,
-                    AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-                    RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
-                });
-            }
+                events.Add(eventSymbol);
         }
         return events;
     }
