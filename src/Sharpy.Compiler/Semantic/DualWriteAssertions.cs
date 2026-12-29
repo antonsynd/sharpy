@@ -164,7 +164,7 @@ internal static class DualWriteAssertions
                 continue;
 
             foreach (var field in typeSymbol.Fields)
-                AssertVariableTypeMaterialized(semanticBinding, field, typeSymbol);
+                AssertVariableTypeMaterialized(semanticBinding, field, owner: null);
         }
     }
 
