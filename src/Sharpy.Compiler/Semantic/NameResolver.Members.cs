@@ -195,7 +195,6 @@ internal partial class NameResolver
             Type = type,
             AccessLevel = classification.Access,
             ExplicitAccessLevel = classification.ExplicitAccess,
-            IsConstant = field.IsConst,
             IsStatic = classification.IsStatic,
             IsFinal = classification.IsFinal,
             HasDefaultValue = field.InitialValue != null,
