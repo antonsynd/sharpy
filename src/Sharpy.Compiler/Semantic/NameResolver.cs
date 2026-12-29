@@ -220,7 +220,7 @@ internal partial class NameResolver
         foreach (var (structDef, symbol, _, filePath) in _structDefs)
         {
             _currentFilePath = filePath;
-            DetectInterfaceCycleForType(symbol, structDef.LineStart, structDef.ColumnStart, structDef.Span);
+            DetectInterfaceCycle(symbol, structDef);
         }
 
         // Check interface chains for cycles
@@ -231,7 +231,7 @@ internal partial class NameResolver
         }
     }
 
-    private void DetectInterfaceCycle(TypeSymbol startSymbol, InterfaceDef interfaceDef)
+    private void DetectInterfaceCycle(TypeSymbol startSymbol, Statement definition)
     {
         var visited = new HashSet<string>();
         var queue = new Queue<TypeSymbol>();
@@ -244,36 +244,11 @@ internal partial class NameResolver
             {
                 if (current.Name == startSymbol.Name)
                 {
-                    AddError($"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces",
-                        interfaceDef.LineStart, interfaceDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: interfaceDef.Span);
-                }
-                continue;
-            }
-
-            foreach (var iface in TypeHierarchyService.GetDirectInterfaces(current, _semanticBinding))
-            {
-                queue.Enqueue(iface);
-            }
-        }
-    }
-
-    private void DetectInterfaceCycleForType(TypeSymbol startSymbol, int? line, int? column, Text.TextSpan? span)
-    {
-        var visited = new HashSet<string>();
-        var queue = new Queue<TypeSymbol>();
-        queue.Enqueue(startSymbol);
-
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            if (!visited.Add(current.Name))
-            {
-                if (current.Name == startSymbol.Name)
-                {
-                    AddError($"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
-                        line, column,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: span);
+                    AddError(startSymbol.TypeKind == TypeKind.Interface
+                            ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
+                            : $"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
+                        definition.LineStart, definition.ColumnStart,
+                        code: DiagnosticCodes.Semantic.CircularInheritance, span: definition.Span);
                 }
                 continue;
             }
