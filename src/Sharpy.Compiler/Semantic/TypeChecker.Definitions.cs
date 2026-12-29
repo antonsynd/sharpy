@@ -412,12 +412,12 @@ internal partial class TypeChecker
             : LookupFunctionSymbol(functionDef);
 
     /// <summary>
-    /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="functionDef"/>
-    /// in this compilation — the one a signature write may target. Both declaring sites
-    /// (<c>NameResolver.ResolveFunctionDeclaration</c> and <see cref="CheckFunction"/>'s local
-    /// declaration) stamp the definition's span; a builtin, an imported symbol or an enclosing
-    /// definition of the same name carries another span or none (#2250). A definition built without
-    /// a span (a synthesized AST) is matched by its start position, which both sites also stamp.
+    /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="definition"/>, a
+    /// function or a type, in this compilation — the one the checker may write onto. Every declaring
+    /// site (<c>NameResolver</c>'s, and <see cref="CheckFunction"/>'s local declaration) stamps the
+    /// definition's span; a builtin, an imported symbol or an enclosing definition of the same name
+    /// carries another span or none (#2250). A definition built without a span (a synthesized AST) is
+    /// matched by its start position, which every site also stamps.
     /// </summary>
     private bool IsDeclaredBy(Symbol symbol, Statement definition)
         => !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(symbol) && symbol.IsDeclaredAt(definition);

@@ -174,14 +174,9 @@ internal static class BuiltinNameShadowing
         return overloads is { Count: > 0 } ? (overloads[0], overloads) : null;
     }
 
-    // The builtin-type import-alias refusal (SPY0312, #1489) lived here until #1527 made type
-    // aliases transparent: the name-keyed consumers it guarded against (TypeResolver's primitive
-    // name switch, TypeSyntaxMapper's emission) became symbol-keyed, so `from builtins import int
-    // as bint` now binds the registry TypeSymbol under the alias — via the same BuiltinAliasOf
-    // identity split the FUNCTION half has used since #1383 — and both spellings work. The
-    // refusal's helpers (AliasesBuiltinType, TypeAliasRefusalMessage, TypeAliasRefusalCode) were
-    // deleted with the two enforcement sites; SPY0312 is retired in DiagnosticCodes.cs, reserved
-    // and never reused.
+    // No refusal of a builtin TYPE's import alias (SPY0312, #1489; retired by #1527): `from builtins
+    // import int as bint` binds the registry TypeSymbol under the alias, as a function's alias does
+    // (BuiltinAliasOf, #1383).
 
     /// <summary>The warning message (SPY0483).</summary>
     public static string WarningMessage(string name) =>

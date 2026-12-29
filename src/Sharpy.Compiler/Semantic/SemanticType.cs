@@ -46,14 +46,10 @@ namespace Sharpy.Compiler.Semantic;
 /// <item><description>
 /// UnionType - for tagged unions / ADTs
 /// </description></item>
-/// <item><description>
-/// TaskType - for async functions returning Task&lt;T&gt;
-/// </description></item>
 /// </list>
 /// </summary>
 public abstract record SemanticType : ITypeInfo
 {
-    // Singleton instances for common types
     /// <summary>
     /// <paramref name="type"/> with every nullable-REFERENCE annotation removed — the top level and
     /// each nested type-argument, array-element and tuple-item position.
@@ -85,6 +81,7 @@ public abstract record SemanticType : ITypeInfo
         _ => type
     };
 
+    // Singleton instances for common types
     public static readonly SemanticType Unknown = new UnknownType();
     public static readonly SemanticType Void = new VoidType();
     // Names are the CANONICAL spellings from docs/language_specification/primitive_types.md.
@@ -114,7 +111,7 @@ public abstract record SemanticType : ITypeInfo
     /// <summary>
     /// Singleton for the "could not map" bridge fallback. Carries no CLR identity (the defensive
     /// arms that produce it have no useful type to carry). Structurally distinct from
-    /// <see cref="Object"/>: <see cref="IsObjectReceiver"/> uses reference equality to the
+    /// <see cref="Object"/>: <c>TypeChecker.IsObjectReceiver</c> uses reference equality to the
     /// <see cref="Object"/> singleton, and <c>UnmappedClrType</c> is a different record type
     /// entirely, so the #1389 refusal stays off unmapped receivers by construction (#1534).
     /// </summary>
@@ -636,9 +633,9 @@ public sealed record ResultType : SemanticType
     /// </summary>
     public SemanticType ErrorType { get; init; } = SemanticType.Unknown;
 
-    /// <summary>
     public override string CanonicalKey => $"{OkType.CanonicalKey}!{ErrorType.CanonicalKey}";
 
+    /// <summary>
     /// <c>int32 !str</c> — the ANNOTATION spelling — but only when BOTH sides are known. A bare
     /// <c>Ok(1)</c> knows one side and leaves the other <see cref="UnknownType"/>, and printing
     /// <c>int32 !&lt;?&gt;</c> leaks a placeholder into a message the reader cannot act on: it is not
@@ -1299,8 +1296,6 @@ public sealed record UnionType : SemanticType
 /// Represents an async Task type (v0.2.x feature).
 /// Wraps the return type of async functions.
 ///
-/// <para><b>This is a placeholder for future implementation.</b></para>
-///
 /// Usage pattern (v0.2.x):
 /// <code>
 /// async def fetch_data(url: str) -> str:
@@ -1379,7 +1374,7 @@ public sealed record LiteralStringType : SemanticType
 /// <para>
 /// Displays as <c>object</c> and is assignability-compatible with <c>object</c> in both
 /// directions, so no working program changes. The carried identity is for principled declining
-/// and future enumerability, not for assignability — <see cref="TryGetClrType"/> must NOT
+/// and future enumerability, not for assignability — <c>TypeChecker.TryGetClrType</c> must NOT
 /// return the failed type, or the CLR reflection fallback in <c>IsAssignable</c> would change
 /// answers.
 /// </para>

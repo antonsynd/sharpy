@@ -153,7 +153,7 @@ internal static class CoercionPossibility
     // Identity read: delegate to the canonical SemanticType.IsObjectLike (the #1718 path that
     // replaced the emitter's string comparison), never a `BuiltinType { Name: ... }` spelling match
     // — a Name-string test inverts silently when a canonical spelling changes (#1304/#1356).
-    // BuiltinType `object` and UnmappedClrType both return true there.
+    // The UserDefinedType `object` and UnmappedClrType return true there.
     private static bool IsObjectLike(SemanticType type) => type.IsObjectLike;
 
     private static bool IsInterface(SemanticType type)

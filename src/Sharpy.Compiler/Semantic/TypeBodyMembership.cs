@@ -44,7 +44,7 @@ internal enum TypeBodyMemberKind
 /// resolves it by its simple name (an admitted class-body sibling read, D8). Spelled as the
 /// declarations spell it: a field through <c>NameCasing.ResolveField</c> (<c>ProcessField</c>), a
 /// property or event through <c>NameCasing.ResolveMethod</c> (the property/event emitters), a method
-/// through <c>DunderNameMapping</c> else <c>NameCasing.ResolveMethod</c> (<c>ProcessMethod</c>).
+/// through <c>DunderNameMapping</c> else <c>NameCasing.ResolveMethod</c> (<c>ProcessMethodDef</c>).
 /// </param>
 /// <param name="Symbol">The member's symbol, when it has one (a field, a method or a nested type; a
 /// property and an event are standalone records).</param>

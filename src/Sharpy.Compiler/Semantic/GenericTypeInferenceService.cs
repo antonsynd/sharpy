@@ -151,7 +151,7 @@ internal class GenericTypeInferenceService
         foreach (var typeParam in typeParams)
         {
             // #1797: "no argument carried information" is decided at the inference-argument seam
-            // (TypeChecker's InferenceArgumentTypes), which replaces a `None`/`None()` argument with
+            // (TypeChecker's NoBindingInferenceType), which replaces a `None`/`None()` argument with
             // a synthetic placeholder that never binds. Deciding it HERE by NAME instead refused
             // every legitimate caller-T-into-callee-T call — `def outer[T](a: list[T], x: T)`
             // calling `inner[T](a, x)` binds T to the caller's own `T`, which is concrete
