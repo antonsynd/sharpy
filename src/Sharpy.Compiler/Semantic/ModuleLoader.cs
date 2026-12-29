@@ -186,7 +186,7 @@ internal class ModuleLoader
         {
             lock (_importChainLock)
             {
-                _importChain.Pop();
+                _ = _importChain.Count;
             }
         }
     }
