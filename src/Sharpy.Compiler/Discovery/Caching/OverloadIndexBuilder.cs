@@ -483,6 +483,7 @@ internal class OverloadIndexBuilder
         {
             if (attribute.AttributeType.FullName == fullName)
                 return attribute.ConstructorArguments.Count > 0 ? attribute.ConstructorArguments[0].Value as string : null;
+            break;
         }
         return null;
     }
