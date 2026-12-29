@@ -270,7 +270,7 @@ internal partial class TypeChecker
         // natural-type path, which the builtin operator table answers first anyway.
         var dunder = TypeInferenceService.BinaryOperatorToDunder(op);
         if (dunder == null
-            || TypeInferenceService.OperatorReceiverSymbol(leftType) is not { ClrType: null } receiver)
+            || TypeUtils.DeclarationOf(leftType) is not { ClrType: null } receiver)
             return none;
 
         var candidates = TypeInferenceService.CollectOperatorOverloads(receiver, dunder);
@@ -2771,12 +2771,7 @@ internal partial class TypeChecker
     /// </summary>
     internal static bool IsExceptionSubtype(SemanticType type, TypeSymbol exceptionSymbol)
     {
-        var symbol = type switch
-        {
-            UserDefinedType { Symbol: { } udtSymbol } => udtSymbol,
-            GenericType { GenericDefinition: { } definition } => definition,
-            _ => null
-        };
+        var symbol = TypeUtils.DeclarationOf(type);
 
         return symbol != null
             && (TypeHierarchyService.IsSameType(symbol, exceptionSymbol)
