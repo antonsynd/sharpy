@@ -286,40 +286,25 @@ internal class TypeInferenceService
         return null;
     }
 
-    private SemanticType? InferNullCoalesceType(SemanticType left, SemanticType right)
+    private static SemanticType? InferNullCoalesceType(SemanticType left, SemanticType right)
     {
-        if (left is NullableType nullableLeft)
-        {
-            var leftNonNullable = nullableLeft.UnderlyingType;
-            if (right.IsAssignableTo(leftNonNullable))
-            {
-                // If right is nullable, result is nullable, otherwise non-nullable
-                return right is NullableType ? left : leftNonNullable;
-            }
-            // Right may also be nullable/optional with compatible underlying type
-            if (right is NullableType nullableRight && nullableRight.UnderlyingType.IsAssignableTo(leftNonNullable))
-                return left;
-            if (right is OptionalType optionalRight && optionalRight.UnderlyingType.IsAssignableTo(leftNonNullable))
-                return left;
-            return null; // Invalid - right not assignable
-        }
+        if (PayloadOf(left) is not { } payload)
+            return null; // Invalid - left must be nullable/optional
 
-        if (left is OptionalType optionalLeft)
-        {
-            var leftNonOptional = optionalLeft.UnderlyingType;
-            if (right.IsAssignableTo(leftNonOptional))
-            {
-                return right is NullableType or OptionalType ? left : leftNonOptional;
-            }
-            // Right may also be nullable/optional with compatible underlying type
-            if (right is NullableType nullableRight2 && nullableRight2.UnderlyingType.IsAssignableTo(leftNonOptional))
-                return left;
-            if (right is OptionalType optionalRight2 && optionalRight2.UnderlyingType.IsAssignableTo(leftNonOptional))
-                return left;
-            return null; // Invalid - right not assignable
-        }
+        // An assignable right decides: the result stays nullable/optional only when right can be empty
+        // too. The pairs are not symmetric: a nullable left is not kept for an optional right.
+        if (right.IsAssignableTo(payload))
+            return right is NullableType || (left is OptionalType && right is OptionalType) ? left : payload;
 
-        return null; // Invalid - left must be nullable/optional
+        // Right may also be nullable/optional with compatible underlying type
+        return PayloadOf(right)?.IsAssignableTo(payload) == true ? left : null;
+
+        static SemanticType? PayloadOf(SemanticType type) => type switch
+        {
+            NullableType nullable => nullable.UnderlyingType,
+            OptionalType optional => optional.UnderlyingType,
+            _ => null
+        };
     }
 
     private SemanticType? TryInferBuiltinBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
