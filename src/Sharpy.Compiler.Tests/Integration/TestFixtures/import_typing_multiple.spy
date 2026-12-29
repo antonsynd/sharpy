@@ -1,4 +1,0 @@
-from typing import List, Dict
-
-def main() -> None:
-    pass

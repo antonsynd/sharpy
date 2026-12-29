@@ -1,3 +1,0 @@
-"""Object-oriented filesystem paths."""
-
-from sharpy import Path
