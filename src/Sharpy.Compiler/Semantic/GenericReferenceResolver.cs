@@ -316,15 +316,7 @@ internal partial class TypeChecker
 
             if (ownerType is ModuleType modType)
             {
-                var memName = memberAccessObj.Member;
-                if (!modType.Symbol.Exports.ContainsKey(memName) && modType.Symbol.IsNetModule)
-                {
-                    var pascalName = NameMangler.ToPascalCase(memName);
-                    if (modType.Symbol.Exports.ContainsKey(pascalName))
-                        memName = pascalName;
-                }
-
-                if (modType.Symbol.Exports.TryGetValue(memName, out var exportedSym))
+                if (modType.Symbol.TryGetExport(memberAccessObj.Member, out var exportedSym))
                 {
                     // json.loads[int] / mathlib.identity[int] -> GenericFunctionType.
                     if (exportedSym is FunctionSymbol modFuncSymbol && modFuncSymbol.IsGeneric)
