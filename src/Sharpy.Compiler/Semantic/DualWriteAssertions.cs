@@ -179,7 +179,7 @@ internal static class DualWriteAssertions
         // Forward: Symbol → SemanticBinding
         if (symbol.Type != SemanticType.Unknown && bindingType == SemanticType.Unknown)
         {
-            var subject = owner == null ? $"VariableSymbol '{symbol.Name}'" : $"Field '{owner.Name}.{symbol.Name}'";
+            var subject = owner == null ? $"Field '{symbol.Name}'" : $"Field '{owner.Name}.{symbol.Name}'";
             throw new InvalidOperationException(
                 $"{subject} has Type '{symbol.Type.GetDisplayName()}' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). " +
                 "This is a compiler bug - please report it.");
