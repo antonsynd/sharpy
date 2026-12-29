@@ -1019,7 +1019,7 @@ internal class TypeResolver
         if (defaultAnnotation == null)
             return SemanticType.Unknown;
 
-        using (ScopedValue.Push(ref _suppressDiagnostics, !reportDiagnostics))
+        using (ScopedValue.Push(ref _suppressDiagnostics, reportDiagnostics))
             return ResolveInTypeParameterScope(
                 typeParameters,
                 count: index,
