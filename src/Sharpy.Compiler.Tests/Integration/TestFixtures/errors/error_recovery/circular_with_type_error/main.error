@@ -1,3 +1,0 @@
-# Circular imports of type symbols are deferred. Runtime usage (B() and A()
-# constructor calls) is caught by the CircularImportUsageValidator.
-type-annotation-only usage

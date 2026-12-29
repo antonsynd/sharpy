@@ -1,0 +1,37 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD cases
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "d06036926a65f69a2444098ed3fa62ae8846ae7e", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Cases
+      run: |
+        t() { dotnet test src/Sharpy.Compiler.Tests --no-build --filter "$1" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$2.log" 2>&1 || true
+          sum="$(grep -aE '^ *(Passed|Failed|Total tests|Skipped):' "$RUNNER_TEMP/$2.log" | tr -s ' \n' ' ')"; bad="$(grep -aE '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | head -5 | tr '\n' ' ')"
+          echo "::notice title=SXD $2::$sum | $bad"; grep -aE -A12 '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | cut -c1-600 | head -60 || true; }
+        t "FullyQualifiedName~.EmittedCodeIdentityTests" new
+        git fetch -q --depth 1 https://github.com/antonsynd/sharpy 48330a1a601e6c9668b67dc6e01f82bb8d7a2bc9; git checkout -q 48330a1a601e6c9668b67dc6e01f82bb8d7a2bc9 -- src/Sharpy.Compiler.Tests/CodeGen/SemanticFacts.cs
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+        t "FullyQualifiedName~SymbolsThatReadAlike" old-facts
+        git checkout -q d06036926a65f69a2444098ed3fa62ae8846ae7e -- src/Sharpy.Compiler.Tests/CodeGen/SemanticFacts.cs; git diff --stat HEAD
+        dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+        t "FullyQualifiedName~SymbolsThatReadAlike" restored
