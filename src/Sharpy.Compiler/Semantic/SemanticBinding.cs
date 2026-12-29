@@ -148,7 +148,7 @@ public class SemanticBinding
     /// </summary>
     private static void AssertNotFrozen(bool frozen, string storeName, Symbol symbol)
     {
-        if (frozen)
+        if (!frozen)
             ThrowFrozen(storeName, symbol.Name);
     }
 
