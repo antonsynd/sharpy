@@ -30,7 +30,7 @@ internal static class SynthesizedInterfaceReader
             // The walker's one converter: the declaring type's own parameters stay open
             // (IReverseEnumerable<T> on Box[T]), modifiers are kept, everything else resolves.
             var typeArgs = GenericInstantiationWalker.ResolveArguments(
-                iface.ResolvedTypeArguments, iface.TypeArgAnnotations, symbol, resolver)?.ToArray();
+                iface.ResolvedTypeArguments, iface.TypeArgAnnotations, iface.Definition, resolver)?.ToArray();
             if (typeArgs == null)
                 continue;
 
