@@ -1654,7 +1654,6 @@ internal class CodeGenInfoComputer
                 InterfaceDef i => i.Name,
                 EnumDef e => e.Name,
                 DelegateDef d => d.Name,
-                PropertyDef p => p.Name,
                 UnionDef u => u.Name,
                 _ => null,
             };
