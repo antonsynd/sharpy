@@ -1,0 +1,114 @@
+from system import Math, DayOfWeek, Int32
+import math
+
+
+enum Color:
+    RED = 1
+    BLUE = 2
+
+
+enum Word:
+    A = "a"
+
+
+class Outer:
+    const A: int = 1
+    @static
+    s: int = 2
+
+    class Inner:
+        const B: int = 2
+        const C: int = Outer.A + Outer.Inner.B
+        @static
+        t: int = 3
+
+        class Core:
+            const D: int = 4
+
+    enum Deep:
+        X = 5
+
+
+const A1: int = Outer.Inner.B
+const A2: int = Outer.Inner.Core.D
+const A3: int = Outer.Inner.t
+const A4: int = Outer.Nope.B
+const A5: int = Outer.Inner.Nope
+const A6: Color = Color.RED
+const A7: int = Color.RED.value
+const A8: str = Color.RED.name
+const A9: str = Word.A.value
+const B1: Outer.Deep = Outer.Deep.X
+const B2: int = Outer.Deep.X.value
+const B3: float = Math.PI
+const B4: float = math.pi
+const B5: int = Int32.MaxValue
+const B6: DayOfWeek = DayOfWeek.Monday
+const B7: bool = 1 < 2 < 3
+const B8: bool = 1 == 1 != 2
+const B9: bool = "a" < "b" < "c"
+const C1: bool = None is None
+const C2: bool = 1 in [1]
+const C3: bool = not True and False or True
+const C4: int = ~5
+const C5: int = -A1 + 2 ** 3 // 2 % 3
+const C6: float = 2.0 ** 3.0
+const C7: float = 7 / 2
+const C8: int = LATER + 1
+const LATER: int = 4
+const C9: int = D1
+const D1: int = C9
+const D2: int = D2 + 1
+const D3: str = "a" + "b"
+const D4: str = "a" * 3
+const D5: str = f"{A1}"
+const D6: str = f"a"
+const D7: int = 1 if True else 2
+const D8: list[int] = [1]
+const D9: int? = Some(1)
+const E1: int | None = None
+const E2: tuple[int, int] = (1, 2)
+const E3: bytes = b"a"
+const E4: int = len("a")
+const E5 = 5
+const E6: int = 2147483647 + 1
+const E7: long = 2147483647 + 1
+const E8: int = 1 // 0
+const E9: int = 1 << 40
+const F1: float = 1.0 / 0.0
+const F2: int = int(5.5)
+const F3: int = 5 & 3 | 4 ^ 1
+const F4: decimal = 1.5
+const F5: byte = 200 + 100
+const F6: object = 1
+const F7: Outer = Outer()
+const F8: (int) -> int = lambda x: x
+const F9: str | None = "a" ?? "b"
+const `G1`: int = 1
+const G2: int = `G1`
+const G3: int = G1
+const G4: bool = True is True
+const G5: int = 5 @ 5
+
+
+def f(a: int = A1, b: int = Outer.Inner.B, c: bool = B7, d: str = D3, e: int = Outer.s, g: int = LATER, h: float = B4, i: Color = Color.BLUE, j: int = C8) -> int:
+    const local: int = later
+    const later: int = 1
+    const local2: int = later + A1
+    if a > 1:
+        const inner: int = local2
+        const later: int = inner
+        print(inner, later)
+    match a:
+        case Outer.Inner.B:
+            return 1
+        case Outer.Inner.Core.D:
+            return 2
+        case Outer.s:
+            return 3
+        case _:
+            return local
+
+
+def main():
+    print(f(), A3, A4, C2, C7, D4, E4, E7, F2, G2, F6)

@@ -1,0 +1,7 @@
+from aaa import Q
+from lib import P, Tone
+from zzz import R
+
+
+def main():
+    print(Q().y, P().x, R().z, len(Q().other()), len(P().other(Q(), R())), Tone.LOW)
