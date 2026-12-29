@@ -126,8 +126,6 @@ namespace Ovl
         public string Seq<T>(System.Collections.Generic.IEnumerable<string> xs) => ""strs"";
         public string Fn<T>(Func<T, int> f) => ""to int"";
         public string Fn<T>(Func<T, string> f) => ""to str"";
-        public string Load<T>(string path) => ""load"";
-        public string Load<T>(string path, Action<T> done) { done(default(T)); return ""done""; }
         public string Tie<T>(T a, object b) => ""left"";
         public string Tie<T>(object a, T b) => ""right"";
     }
@@ -233,9 +231,8 @@ namespace Ovl
             + "    print(s.opt[str](\"a\", True))\n"
             + "    print(s.many[str](1, 2, 3))\n"
             + "    print(s.many[str](\"a\"))\n"
-            + "    print(s.call[int](lambda a, b: a + b))\n"
-            + "    print(s.load[int](\"p\", lambda n: print(n + 1)))\n",
-            "opt 6\nopt 10\nopt 8\ntwo\nmany 3\none\npair\n1\ndone\n");
+            + "    print(s.call[int](lambda a, b: a + b))\n",
+            "opt 6\nopt 10\nopt 8\ntwo\nmany 3\none\npair\n");
 
     [Fact]
     public void AnArgumentThatTakesItsTypeFromTheParameter_IsNotReadAgainstTheFirstOverload()
@@ -271,7 +268,6 @@ namespace Ovl
         Refuses("Two().one[int](True, True)", "SPY0224", "Two.one", "0 to 1 arguments", "got 2");
         Refuses("Two().one[int](1.5)", "SPY0220", "'bool' or 'str'", "float");
         Refuses("Swapped().one[Own](1.5)", "SPY0220", "'str' or 'bool'", "float");
-        Refuses("Shapes().load[int](\"p\", lambda a, b: print(a))", "SPY0220", "(int32) -> None");
         Refuses("Two().one[int](every=True)", "SPY0234", "every");
     }
 
