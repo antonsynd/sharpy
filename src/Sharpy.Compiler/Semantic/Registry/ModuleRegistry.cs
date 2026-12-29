@@ -573,7 +573,7 @@ internal class ModuleRegistry
         // Any other prefix (e.g. a NuGet package) must name a namespace that a VISIBLE assembly
         // declares — this compilation's references or the framework set, never another
         // compilation's load (#2250).
-        return lower.StartsWith("system.") || Visibility.NamespaceExists(netNamespace) ? netNamespace : null;
+        return Visibility.NamespaceExists(netNamespace) ? netNamespace : null;
     }
 
     /// <summary>
