@@ -163,4 +163,35 @@ public class ModuleRegistryTests : IDisposable
 
         Assert.False(registry.Diagnostics.HasErrors);
     }
+
+    /// <summary>The defaults of the library's parameters as they are spelled in the index: a double to its last digit, a bool in lower case.</summary>
+    [Fact]
+    public void DefaultValues_AreReadBackAsTheyWereWritten()
+    {
+        var registry = new ModuleRegistry(cache: _cache);
+        Assert.True(registry.LoadReference(SharpyStdlibReference.Location));
+        Sharpy.Compiler.Parser.Ast.Expression? Default(string module, string function, string parameter) => registry.GetModuleFunctions(module)
+            .Where(f => f.Name == function).SelectMany(f => f.Parameters).First(p => p.Name == parameter).DefaultValue;
+
+        Assert.Equal("1.0000000000000001E-09", Assert.IsType<Sharpy.Compiler.Parser.Ast.FloatLiteral>(Default("math", "isclose", "relTol")).Value);
+        Assert.True(Assert.IsType<Sharpy.Compiler.Parser.Ast.BooleanLiteral>(Default("html", "escape", "quote")).Value);
+    }
+
+    /// <summary>Whoever takes only a type, or only a field, of a module uses its assembly as well.</summary>
+    [Fact]
+    public void GetUsedAssemblyPaths_CountsTypesAndFields()
+    {
+        var registry = new ModuleRegistry(cache: _cache);
+        Assert.True(registry.LoadReference(SharpyStdlibReference.Location));
+
+        registry.BeginCompilation();
+        Assert.Empty(registry.GetUsedAssemblyPaths());
+        Assert.NotEmpty(registry.GetModuleTypes("fractions"));
+        Assert.Single(registry.GetUsedAssemblyPaths());
+
+        registry.BeginCompilation();
+        Assert.Empty(registry.GetUsedAssemblyPaths());
+        Assert.NotEmpty(registry.GetModuleFields("string"));
+        Assert.Single(registry.GetUsedAssemblyPaths());
+    }
 }
