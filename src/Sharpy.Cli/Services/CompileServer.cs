@@ -23,7 +23,8 @@ namespace Sharpy.Cli.Services;
 /// </summary>
 internal sealed class CompileServer
 {
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
+    /// <summary>How long a connected client may take to send its request, or to read its answer.</summary>
+    private static readonly TimeSpan ClientTimeout = TimeSpan.FromSeconds(10);
 
     private readonly string _pipeName;
     private readonly TimeSpan _idleTimeout;
@@ -164,10 +165,8 @@ internal sealed class CompileServer
 
     private async Task HandleConnectionAsync(NamedPipeServerStream pipe, CancellationTokenSource cts)
     {
-        // leaveOpen: true on both wrappers — the pipe is owned by the caller's using(pipe). Without
-        // it, one wrapper's dispose closes the pipe and the other's flush-on-dispose then faults.
+        // leaveOpen: true — the pipe is owned by the caller's using(pipe).
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
-        using var writer = new StreamWriter(pipe, new UTF8Encoding(false), bufferSize: 4096, leaveOpen: true) { AutoFlush = true };
 
         while (pipe.IsConnected && !cts.IsCancellationRequested)
         {
@@ -177,7 +176,7 @@ internal sealed class CompileServer
                 // A client that stays connected and says nothing is dropped: it would keep out everybody
                 // else, and the server running, for ever. sharpyc sends its request at once.
                 using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
-                idleCts.CancelAfter(RequestTimeout);
+                idleCts.CancelAfter(ClientTimeout);
                 line = await reader.ReadLineAsync(idleCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -214,7 +213,7 @@ internal sealed class CompileServer
 
             if (request == null)
             {
-                await WriteAsync(writer, new CompileServerResponse
+                await WriteAsync(pipe, new CompileServerResponse
                 {
                     ExitCode = CliHelpers.ExitInternalError,
                     Error = $"malformed request: {parseError ?? "empty"}",
@@ -231,14 +230,14 @@ internal sealed class CompileServer
                 switch (request.Command)
                 {
                     case CompileServerProtocol.CommandShutdown:
-                        await WriteAsync(writer, new CompileServerResponse { ExitCode = 0, Stdout = "shutting down" }).ConfigureAwait(false);
+                        await WriteAsync(pipe, new CompileServerResponse { ExitCode = 0, Stdout = "shutting down" }).ConfigureAwait(false);
                         _shutdownRequested = true;
                         _logger.LogInfo("Compile server received a shutdown request");
                         await cts.CancelAsync().ConfigureAwait(false);
                         return;
 
                     case CompileServerProtocol.CommandPing:
-                        await WriteAsync(writer, new CompileServerResponse
+                        await WriteAsync(pipe, new CompileServerResponse
                         {
                             ExitCode = 0,
                             Stdout = "pong",
@@ -250,11 +249,11 @@ internal sealed class CompileServer
                     case CompileServerProtocol.CommandCompile:
                     case CompileServerProtocol.CommandProject:
                         var response = ExecuteCompile(request);
-                        await WriteAsync(writer, response).ConfigureAwait(false);
+                        await WriteAsync(pipe, response).ConfigureAwait(false);
                         break;
 
                     default:
-                        await WriteAsync(writer, new CompileServerResponse
+                        await WriteAsync(pipe, new CompileServerResponse
                         {
                             ExitCode = CliHelpers.ExitInternalError,
                             Error = $"unknown command '{request.Command}'",
@@ -272,7 +271,7 @@ internal sealed class CompileServer
                 await Console.Error.WriteLineAsync($"sharpyc server: error handling '{request.Command}': {ex}").ConfigureAwait(false);
                 try
                 {
-                    await WriteAsync(writer, new CompileServerResponse
+                    await WriteAsync(pipe, new CompileServerResponse
                     {
                         ExitCode = CliHelpers.ExitInternalError,
                         Error = $"server fault handling '{request.Command}': {ex.Message}",
@@ -287,8 +286,23 @@ internal sealed class CompileServer
         }
     }
 
-    private static Task WriteAsync(StreamWriter writer, CompileServerResponse response)
-        => writer.WriteLineAsync(CompileServerProtocol.Serialize(response));
+    /// <summary>
+    /// Written to the pipe itself: a StreamWriter keeps what was not sent and tries again, without a
+    /// limit, when it is disposed.
+    /// </summary>
+    private static async Task WriteAsync(PipeStream pipe, CompileServerResponse response)
+    {
+        using var limit = new CancellationTokenSource(ClientTimeout);
+        try
+        {
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(CompileServerProtocol.Serialize(response) + "\n"), limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // As for a client that has gone.
+            throw new IOException("the client does not read its answer");
+        }
+    }
 
     /// <summary>
     /// Run one compile with the process's global Console redirected to string buffers (so the
@@ -389,6 +403,14 @@ internal sealed class CompileServer
 
         if (request.Command == CompileServerProtocol.CommandProject)
         {
+            // The client waits better: it can say so, and the server stays free for others.
+            if (!ProjectLock.TryTake(inputFile.FullName, ProjectLock.ShortWait, out var held))
+            {
+                throw new InvalidOperationException("another sharpyc is compiling this project");
+            }
+
+            using var projectLock = held;
+
             // A restore runs `dotnet` in this process's environment (PATH, NUGET_PACKAGES, a proxy),
             // which is not the client's: throwing makes it an Error reply, and the client compiles.
             if (ProjectCommand.HasPackageReferences(inputFile, request.Configuration))

@@ -155,9 +155,10 @@ public sealed class ProjectServerE2ETests : IDisposable
     /// the server or not, waits, and reads the sources only then: the last compile has the newest.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ASecondCompileOfTheProject_WaitsAndReadsTheNewestSources(bool server)
+    [InlineData("project", true)]
+    [InlineData("project", false)]
+    [InlineData("compile", false)]
+    public async Task ASecondCompileOfTheProject_WaitsAndReadsTheNewestSources(string name, bool server)
     {
         var project = _ws.PathFor("app/app.spyproj");
         using var process = server ? StartServer(_pipe) : null;
@@ -168,18 +169,18 @@ public sealed class ProjectServerE2ETests : IDisposable
 
             ProjectLock.TryTake(project, TimeSpan.Zero, out var held).Should().BeTrue();
             var command = Task.Run(() => server
-                ? Exec(_ws.Root, "project", project, $"--server={_pipe}")
-                : Exec(_ws.Root, "project", project));
+                ? Exec(_ws.Root, name, project, $"--server={_pipe}")
+                : Exec(_ws.Root, name, project));
             using (held)
             {
-                (await Task.WhenAny(command, Task.Delay(5000))).Should().NotBe(command, "the project is still being compiled");
+                (await Task.WhenAny(command, Task.Delay(6000))).Should().NotBe(command, "the project is still being compiled");
                 Assemblies().Should().BeEmpty();
                 _ws.WriteFile("app/lib.spy", "def value() -> str:\n    return 1\n");
             }
 
             var result = await command;
             result.StdErr.Should().Contain("SPY0260", "the sources are those of the end of the wait")
-                .And.NotContain("compiling in-process");
+                .And.Contain("another sharpyc is compiling app.spyproj; waiting");
             result.ExitCode.Should().Be(1);
         }
         finally
@@ -423,9 +424,11 @@ public sealed class ProjectServerE2ETests : IDisposable
         });
     }
 
-    /// <summary>A client that connects and says nothing keeps neither the others out nor the server running.</summary>
-    [Fact]
-    public void ASilentClient_IsDropped()
+    /// <summary>A client that connects and says nothing, or reads no answer, keeps nobody else out.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStuckClient_IsDropped(bool asks)
     {
         using var server = StartServer(_pipe, idleTimeout: 0);
         try
@@ -433,6 +436,13 @@ public sealed class ProjectServerE2ETests : IDisposable
             WaitUntilListening(_pipe, server);
             using var silent = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
             silent.Connect(2000);
+            if (asks)
+            {
+                // More answers than the pipe holds, and nobody reads them.
+                var ping = CompileServerProtocol.Serialize(new CompileServerRequest { Command = CompileServerProtocol.CommandPing }) + "\n";
+                _ = silent.WriteAsync(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(ping, 20_000)))).AsTask();
+            }
+
             var result = Exec(_ws.PathFor("app"), "build", "main.spy", $"--server={_pipe}");
             result.ExitCode.Should().Be(0, result.StdErr);
             result.StdErr.Should().NotContain("compiling in-process");

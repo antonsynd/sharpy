@@ -12,8 +12,24 @@ namespace Sharpy.Cli.Services;
 /// </summary>
 internal static class ProjectLock
 {
-    /// <summary>How long a compile waits for another one of its project before it gives up.</summary>
-    internal static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
+    /// <summary>How long a compile waits without a word, and the compile server at all.</summary>
+    internal static readonly TimeSpan ShortWait = TimeSpan.FromSeconds(2);
+
+    static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
+
+    /// <summary>The wait of a command: it says what it waits for, and false means that it has refused.</summary>
+    public static bool TakeOrRefuse(string project, out IDisposable? held)
+    {
+        if (TryTake(project, ShortWait, out held))
+            return true;
+
+        Console.Error.WriteLine($"sharpyc: another sharpyc is compiling {Path.GetFileName(project)}; waiting for it to finish.");
+        if (TryTake(project, Limit, out held))
+            return true;
+
+        Console.Error.WriteLine($"Error: it has not finished in {Limit.TotalMinutes:F0} minutes; not compiling beside it. Stop it, or the 'sharpyc server' that does it.");
+        return false;
+    }
 
     /// <summary>
     /// False if somebody still has the lock after <paramref name="limit"/>. Where no lock can be made (a

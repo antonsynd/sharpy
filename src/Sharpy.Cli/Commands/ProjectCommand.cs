@@ -161,6 +161,12 @@ internal static class ProjectCommand
             }
         }
 
+        if (!ProjectLock.TakeOrRefuse(resolvedProjectFile.FullName, out var held))
+        {
+            return CliHelpers.ExitCompileError;
+        }
+
+        using var projectLock = held;
         return CompileProject(resolvedProjectFile, configuration, clean, incremental, emitCsTo, logger, out _, logLevel, metricsFormat, metricsOutput, warnAsError, nowarn, maxErrors, features, references, modulePaths, noDeps);
     }
 
@@ -223,18 +229,12 @@ internal static class ProjectCommand
     /// <summary>
     /// The whole of <c>sharpyc project</c> for a known file, in this process: the command runs it, and
     /// so does the compile server (D2, #1049), which ships what it prints and the per-phase
-    /// <paramref name="metrics"/> back. One method, so that the two cannot differ.
+    /// <paramref name="metrics"/> back. One method, so that the two cannot differ. Both hold the
+    /// <see cref="ProjectLock"/> of the project.
     /// </summary>
     internal static int CompileProject(FileInfo projectFile, string configuration, bool clean, bool incremental, DirectoryInfo? emitCsTo, ICompilerLogger logger, out ProjectCompilationMetrics? metrics, CompilerLogLevel logLevel = CompilerLogLevel.None, string? metricsFormat = null, FileInfo? metricsOutput = null, bool warnAsError = false, string? nowarn = null, int? maxErrors = null, string[]? features = null, string[]? references = null, string[]? modulePaths = null, bool noDeps = false)
     {
         metrics = null;
-        if (!ProjectLock.TryTake(projectFile.FullName, ProjectLock.Limit, out var held))
-        {
-            Console.Error.WriteLine($"Error: another sharpyc has been compiling this project for {ProjectLock.Limit.TotalMinutes:F0} minutes; not compiling beside it. Stop it, or the 'sharpyc server' that does it.");
-            return CliHelpers.ExitCompileError;
-        }
-
-        using var _ = held;
         try
         {
             var projectConfig = ProjectFileParser.Load(projectFile.FullName, configuration);
