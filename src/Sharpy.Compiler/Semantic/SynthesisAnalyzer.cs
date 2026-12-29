@@ -221,7 +221,7 @@ internal static class SynthesisAnalyzer
             var annotation = func.ReturnType ?? new TypeAnnotation { Name = "object" };
             if (isGenerator || Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
             {
-                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
+                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, true);
                 result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), dunder));
             }
         }
