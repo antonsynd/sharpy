@@ -208,7 +208,8 @@ internal partial class TypeChecker
             // Access.cs), shared with the type-ARGUMENT resolver — this arm adds only the
             // SemanticInfo recording a top-level reference needs. #1470 was this rule holding here
             // and nowhere else.
-            if (_symbolTable.Lookup(typeId.Name) is TypeSymbol tupleSymbol
+            var symbol = _symbolTable.Lookup(typeId.Name);
+            if (symbol is TypeSymbol tupleSymbol
                 && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
             {
                 _semanticInfo.SetGenericReference(indexAccess, new GenericReference
@@ -220,8 +221,6 @@ internal partial class TypeChecker
                 resultType = tupleType;
                 return true;
             }
-
-            var symbol = _symbolTable.Lookup(typeId.Name);
 
             // Box[int] -> GenericType. As before, no expression type is recorded for indexAccess.Object
             // (the bare Box identifier), keeping ProtocolValidator quiet.
@@ -1159,15 +1158,5 @@ internal partial class TypeChecker
     /// Mirrors the reference-identity check in <see cref="SelectArityMatchingOverload"/>.
     /// </summary>
     private bool IsBuiltinGenericFunction(string name, FunctionSymbol symbol)
-    {
-        var overloads = BareCalleeOf(name, symbol).BuiltinOverloads;
-        if (overloads == null)
-            return false;
-        foreach (var overload in overloads)
-        {
-            if (ReferenceEquals(overload, symbol))
-                return true;
-        }
-        return false;
-    }
+        => BareCalleeOf(name, symbol).BuiltinOverloads?.Contains(symbol) == true;
 }
