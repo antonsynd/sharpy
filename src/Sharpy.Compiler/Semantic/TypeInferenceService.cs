@@ -2009,7 +2009,7 @@ internal class TypeInferenceService
             return null;
 
         var symbol = udt.Symbol ?? (udt.Name != null ? symbolTable.Lookup(udt.Name) as TypeSymbol : null);
-        return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
+        return symbol;
     }
 
     /// <summary>Whether <paramref name="type"/> names an enum (<see cref="EnumSymbolOf"/>).</summary>
