@@ -112,6 +112,6 @@ internal static class IterableElementDecider
             return null;
 
         var element = UnpeelProducerType(method.ReturnType, method.IsGenerator);
-        return element == SemanticType.Unknown || element == SemanticType.Void ? null : element;
+        return element == SemanticType.Unknown ? null : element;
     }
 }
