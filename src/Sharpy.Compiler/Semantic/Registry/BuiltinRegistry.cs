@@ -457,7 +457,7 @@ internal class BuiltinRegistry
         var properties = discovered?.Properties ?? new SymbolMemberList<PropertySymbol>();
 
         // For types not discoverable from Sharpy.Core, provide inline definitions.
-        ApplyNonDiscoverableDefinitions(sharpyName, ref methods, ref operatorMethods, ref protocolMethods);
+        ApplyNonDiscoverableDefinitions(sharpyName, methods, ref operatorMethods, ref protocolMethods);
 
         var typeSymbol = new TypeSymbol
         {
@@ -717,14 +717,14 @@ internal class BuiltinRegistry
     /// </summary>
     private void ApplyNonDiscoverableDefinitions(
         string typeName,
-        ref SymbolMemberList<FunctionSymbol> methods,
+        SymbolMemberList<FunctionSymbol> methods,
         ref SymbolOverloadTable operatorMethods,
         ref SymbolOverloadTable protocolMethods)
     {
         switch (typeName)
         {
             case BuiltinNames.Str:
-                DiscoverStringExtensionMethods(ref methods);
+                DiscoverStringExtensionMethods(methods);
                 operatorMethods = MakeDunderDict(DunderNames.Add, DunderNames.Mul, DunderNames.Eq, DunderNames.Ne);
                 protocolMethods = MakeDunderDict(DunderNames.Len, DunderNames.Iter, DunderNames.GetItem, DunderNames.Contains);
                 break;
@@ -750,17 +750,11 @@ internal class BuiltinRegistry
                 break;
 
             case BuiltinNames.Int:
-                if (methods.Count == 0)
-                    methods = new List<FunctionSymbol> { MakeParseMethod(SemanticType.Int) };
-                else
-                    methods.Add(MakeParseMethod(SemanticType.Int));
+                methods.Add(MakeParseMethod(SemanticType.Int));
                 break;
 
             case BuiltinNames.Float:
-                if (methods.Count == 0)
-                    methods = new List<FunctionSymbol> { MakeParseMethod(SemanticType.Float) };
-                else
-                    methods.Add(MakeParseMethod(SemanticType.Float));
+                methods.Add(MakeParseMethod(SemanticType.Float));
                 break;
 
             case BuiltinNames.Bytes:
@@ -780,7 +774,7 @@ internal class BuiltinRegistry
     /// and adds them as instance method FunctionSymbols. The <c>this string</c> first parameter
     /// is stripped since the TypeChecker sees these as instance methods on <c>str</c>.
     /// </summary>
-    private void DiscoverStringExtensionMethods(ref SymbolMemberList<FunctionSymbol> methods)
+    private void DiscoverStringExtensionMethods(SymbolMemberList<FunctionSymbol> methods)
     {
         var sharpyCoreAssembly = typeof(SharpyRT::Sharpy.Builtins).Assembly;
         var extensionType = sharpyCoreAssembly.GetType("Sharpy.StringExtensions");
@@ -796,9 +790,6 @@ internal class BuiltinRegistry
                 return parameters.Length > 0 && parameters[0].ParameterType == typeof(string);
             })
             .ToList();
-
-        if (methods.Count == 0)
-            methods = new List<FunctionSymbol>();
 
         foreach (var method in extensionMethods)
         {
@@ -974,27 +965,8 @@ internal class BuiltinRegistry
         };
     }
 
-    /// <summary>
-    /// Creates a dictionary of dunder names, each with a single placeholder FunctionSymbol.
-    /// Used for operator and protocol stubs where validators only check key presence.
-    /// </summary>
     private static Dictionary<string, List<FunctionSymbol>> MakeDunderDict(params string[] dunderNames)
-    {
-        var dict = new Dictionary<string, List<FunctionSymbol>>();
-        foreach (var name in dunderNames)
-        {
-            dict[name] = new List<FunctionSymbol>
-            {
-                new FunctionSymbol
-                {
-                    Name = name,
-                    Kind = SymbolKind.Function,
-                    AccessLevel = AccessLevel.Public,
-                }
-            };
-        }
-        return dict;
-    }
+        => CachedModuleDiscovery.DunderStubs(dunderNames);
 
     public TypeSymbol? GetType(string name) => _types.GetValueOrDefault(name);
 
