@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using FluentAssertions;
+using Sharpy.TestInfrastructure;
 using Xunit;
 
 namespace Sharpy.Core.Tests;
@@ -71,6 +72,29 @@ public class OrderingAllocationTests
 
         BytesOf(() => Builtins.Max(many)).Should().Be(BytesOf(() => Builtins.Max(two)));
         BytesOf(() => Builtins.Min(many, v => -v)).Should().Be(BytesOf(() => Builtins.Min(two, v => -v)));
+    }
+
+    /// <summary>
+    /// Strings and classes ask nothing new per comparison: whether a type orders itself is read from the per-type
+    /// cache, <c>IsValueType</c> included. CoreCLR folds that question away, but Unity's Mono asks it at run time in
+    /// the code all classes share, which cost about as much as the comparison itself. No test here can observe Mono,
+    /// hence the look at the IL.
+    /// </summary>
+    [Fact]
+    public void WhetherATypeOrdersItself_IsReadFromTheCacheAlone()
+    {
+        if (CoverageInstrumentation.IsInstrumented(typeof(Operator).Assembly))
+        {
+            return; // not the shipped IL
+        }
+
+        MethodInfo method = typeof(Operator).GetMethod(
+            nameof(Operator.OrdersItselfUnboxed), BindingFlags.NonPublic | BindingFlags.Static)!;
+        byte[] il = method.GetMethodBody()!.GetILAsByteArray()!;
+
+        // Debug starts every method with a nop.
+        il.First(op => op != OpCodes.Nop.Value).Should().Be(
+            (byte)OpCodes.Ldsfld.Value, "nothing is computed before the cached answer: {0}", Convert.ToHexString(il));
     }
 
     /// <summary>Positive control: the measurement sees one box.</summary>

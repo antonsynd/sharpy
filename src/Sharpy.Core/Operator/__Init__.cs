@@ -15,13 +15,17 @@ namespace Sharpy
         /// </summary>
         internal static bool OrdersItselfUnboxed<T>()
         {
-            return typeof(T).IsValueType && TypedOrder<T>.Exists;
+            return TypedOrder<T>.Exists;
         }
 
-        /// <summary>Kept per type, because the test costs more than the comparison under Unity's Mono.</summary>
+        /// <summary>
+        /// Kept per type, <c>IsValueType</c> included: under Unity's Mono either question costs as much as the
+        /// comparison, and there the second one is not folded away for classes, which share their code.
+        /// </summary>
         private static class TypedOrder<T>
         {
-            internal static readonly bool Exists = typeof(IComparable<T>).IsAssignableFrom(typeof(T));
+            internal static readonly bool Exists =
+                typeof(T).IsValueType && typeof(IComparable<T>).IsAssignableFrom(typeof(T));
         }
     }
 }
