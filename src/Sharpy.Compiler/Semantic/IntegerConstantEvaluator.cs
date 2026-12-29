@@ -45,7 +45,7 @@ internal static class IntegerConstantEvaluator
         switch (expr)
         {
             case IntegerLiteral intLit:
-                return Shared.IntegerLiteralClassifier.TryParseMagnitude(intLit.Value, out value);
+                return Shared.IntegerLiteralClassifier.TryParseMagnitude(intLit.Value + "?", out value);
 
             case Identifier id when resolver != null:
                 {
