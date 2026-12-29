@@ -1,5 +1,0 @@
-import lib
-def main() -> None:
-    lib.q = 4
-    lib.w = 5
-    print(lib.q, lib.__q, lib.__p())

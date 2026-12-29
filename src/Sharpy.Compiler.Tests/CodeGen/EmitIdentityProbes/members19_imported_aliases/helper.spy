@@ -1,7 +1,0 @@
-factor: int = 3
-
-def scale(value: int) -> int:
-    return value * factor
-
-class Tool:
-    size: int = 2
