@@ -271,7 +271,7 @@ internal sealed class ProtocolMembership
 
         try
         {
-            var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(object)).ToArray();
+            var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(int)).ToArray();
             return HasClrProtocol(definition.MakeGenericType(closedClrArgs), dunderName);
         }
         catch (ArgumentException)
