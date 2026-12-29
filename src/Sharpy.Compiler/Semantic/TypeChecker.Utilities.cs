@@ -2746,10 +2746,6 @@ internal partial class TypeChecker
                     phase: CompilerPhase.TypeChecking);
                 _logger.LogError("Maximum error count reached, stopping type checking", 0, 0);
             }
-            if (!ContinueAfterError)
-            {
-                throw new SemanticAnalysisException("Type checking failed with too many errors");
-            }
             return;
         }
 

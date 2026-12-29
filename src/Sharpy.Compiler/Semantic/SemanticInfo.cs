@@ -2060,15 +2060,6 @@ public class SemanticInfo : ISemanticQuery
     }
 
     /// <summary>
-    /// The imported .NET namespace (C# spelling) a bracket-attribute decorator resolves through, or
-    /// null when it resolves without an import (bare name / always-in-scope) or was not recorded.
-    /// </summary>
-    public string? GetBracketAttributeResolvedNamespace(Decorator decorator)
-    {
-        return _bracketAttributeResolvedNamespaces.TryGetValue(decorator, out var ns) ? ns : null;
-    }
-
-    /// <summary>
     /// Every imported .NET namespace a bracket attribute in this file resolves through. Read by
     /// UnusedImportValidator to count imports used solely by bracket attributes (#1429).
     /// </summary>
@@ -2101,11 +2092,6 @@ public class SemanticInfo : ISemanticQuery
     /// Used for consistency assertions and diagnostics.
     /// </summary>
     public int ExpressionTypeCount => _expressionTypes.Count;
-
-    /// <summary>
-    /// Returns the total number of identifier-to-symbol mappings.
-    /// </summary>
-    public int IdentifierSymbolCount => _identifierSymbols.Count;
 
     /// <summary>
     /// Records the materialized context-manager lowering for a with-item's context expression.
