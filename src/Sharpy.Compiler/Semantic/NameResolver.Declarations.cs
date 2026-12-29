@@ -441,7 +441,6 @@ internal partial class NameResolver
         // so type parameters are resolvable in method signatures (mirrors classes).
         _symbolTable.EnterScope($"union:{unionDef.Name}");
 
-        DefineTypeParameters(unionDef.TypeParameters, unionSymbol);
 
         // A case claims its name in the union body through the member seam like every member
         // (P21h D6, R-JI): a method of the case's name is a second meaning (SPY0204 at the method,
