@@ -1,0 +1,131 @@
+from system.collections.generic import IEnumerable, IReadOnlyList, KeyValuePair, IComparer, IDictionary
+from system import Func, Action, Predicate, Tuple
+
+
+class Box[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+
+class Sub(Box[int]):
+    pass
+
+
+class Sub2[A, B](Box[dict[A, B]]):
+    pass
+
+
+interface Gives[out T]:
+    def give(self) -> T: ...
+
+
+interface Takes[in T]:
+    def take(self, t: T) -> None: ...
+
+
+class Both(Gives[str], Takes[object]):
+    def give(self) -> str:
+        return "a"
+
+    def take(self, t: object) -> None:
+        pass
+
+
+def a[T](x: T, y: T) -> T:
+    return x
+
+
+def b[T](x: Box[T]) -> T:
+    return x.item
+
+
+def c[K, V](x: dict[K, V], y: K) -> V:
+    return x[y]
+
+
+def d[T](x: T?, y: T | None = None) -> T:
+    return x.unwrap()
+
+
+def e[T, E](x: T !E) -> T:
+    return x.unwrap()
+
+
+def f[T, U](g: (T) -> U, x: T) -> U:
+    return g(x)
+
+
+def g[T](x: IEnumerable[T]) -> list[T]:
+    return list(x)
+
+
+def h[T](*xs: T) -> list[T]:
+    return [x for x in xs]
+
+
+def i[T](x: Gives[T]) -> T:
+    return x.give()
+
+
+def j[T](x: Takes[T], y: T) -> None:
+    x.take(y)
+
+
+def k[A, B](x: tuple[A, B]) -> tuple[B, A]:
+    return (x[1], x[0])
+
+
+def l[T](x: list[list[T]]) -> T:
+    return x[0][0]
+
+
+def m[T: Box[int]](x: T) -> T:
+    return x
+
+
+def n[T: class, U: struct](x: T, y: U) -> T:
+    return x
+
+
+def o[T](x: Func[T, T], y: T) -> T:
+    return x(y)
+
+
+def p[T]() -> T:
+    raise ValueError("p")
+
+
+def q[T](x: type[T]) -> T:
+    raise ValueError("q")
+
+
+def r[T](x: KeyValuePair[T, T]) -> T:
+    return x.key
+
+
+def s[T](x: IDictionary[str, T], y: IReadOnlyList[T]) -> T:
+    return y[0]
+
+
+def ident(x: int) -> int:
+    return x
+
+
+def main():
+    print(a(1, 2), a(1, "s"), a(1, 2.5), a(None, 1), a([], [1]), a(Sub(1), Box(1)), a(Box(1), Sub(1)), a(1, None))
+    print(b(Box(1)), b(Sub(1)), b(Sub2[int, str]({1: "a"})), b(1), b(None), b(Box([])))
+    print(c({"a": 1}, "a"), c({"a": 1}, 1), c({}, 1), d(Some(1)), d(None()), d(1), d(Some(1), "s"), d(Some(1), 2))
+    print(e(Ok(1)), e(Err("s")), e(1), f(ident, 1), f(ident, "s"), f(lambda x: x, 1), f(lambda x: [x], "s"), f(len, [1]), f(Box, 1), f(print, 1), f(a, 1))
+    print(g([1]), g("abc"), g({1: "s"}), g({1}), g((1, 2)), g(1), g(range(3)), g([[]]), h(), h(1, 2), h(1, "s"), h(*[1, 2]), h(*[1], "s"))
+    print(i(Both()), j(Both(), "s"), j(Both(), 1), k((1, "s")), k((1, 2, 3)), k(1), l([[1]]), l([1]), l([]), m(Sub(1)), m(Box("s")), m(1))
+    print(n("s", 1), n(1, "s"), n("s", "s"), o(lambda x: x + 1, 1), o(ident, 1), o(ident, "s"), p(), p[int](), q(int), q(1), r(KeyValuePair[int, int](1, 2)), s({"a": 1}, [1]), s({"a": 1}, ["s"]))
+    t: int = p()
+    u: list[int] = h()
+    v: Box[str] = Box(1)
+    w: Box[object] = Box("s")
+    x: Gives[object] = Both()
+    y: Takes[str] = Both()
+    z: Gives[int] = Both()
+    print(t, u, v, w, x, y, z)

@@ -1,0 +1,19 @@
+from lib import Mid, IStep
+
+
+class Last(Mid, IStep):
+    d: int = 4
+
+    def step(self) -> int:
+        return 1
+
+    def more(self) -> str:
+        return "m"
+
+
+class Sized(Mid):
+    def __len__(self) -> int:
+        return 1
+
+    def __contains__(self, n: int) -> bool:
+        return True

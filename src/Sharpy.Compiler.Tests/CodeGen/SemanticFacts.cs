@@ -184,11 +184,16 @@ internal sealed class SemanticFacts
         _text.Append("== ").Append(SectionLabel(section)).Append('\n');
         var own = section is SemanticInfo ? _ownLines : null;
         var questions = QuestionsOf(section.GetType()).Select(q => (q.Name, Answers: AnswersTo(q, section))).ToList();
-        foreach (var slot in SlotsOf(section.GetType()))
+        var stores = SlotsOf(section.GetType())
+            .Select(slot => (Slot: slot, Value: slot.Omitted is null ? slot.Read(section) : null))
+            .Where(s => s.Value is not null && !questions.Any(q => IsAnswered(s.Value, q.Answers))).ToList();
+        // The stores that a symbol's hash orders are read last: two copies of one import read alike, and only a store
+        // that goes by the program tells which of them is which. They are written in their place.
+        var linesOf = stores.OrderBy(s => IsOrderedBySymbolHash(s.Value!.GetType()))
+            .ToDictionary(s => s.Slot, s => LinesOf(s.Value!).ToList());
+        foreach (var (slot, _) in stores)
         {
-            if (slot.Omitted is not null || slot.Read(section) is not { } value || questions.Any(q => IsAnswered(value, q.Answers)))
-                continue;
-            var lines = LinesOf(value).ToList();
+            var lines = linesOf[slot];
             if (lines.Count == 0)
                 continue;
 
@@ -227,6 +232,9 @@ internal sealed class SemanticFacts
                 _text.Append(Value(node)).Append(" = ").Append(Value(answer)).Append('\n');
         }
     }
+
+    private static bool IsOrderedBySymbolHash(Type type) =>
+        IsHashOrdered(type) && typeof(Symbol).IsAssignableFrom(type.GetGenericArguments().FirstOrDefault());
 
     /// <summary>What a method of <paramref name="section"/> says of every node of the trees, except null and false.</summary>
     private Dictionary<object, object> AnswersTo(MethodInfo question, object section)
@@ -320,7 +328,7 @@ internal sealed class SemanticFacts
     {
         null => "",
         Symbol symbol when _labels.TryGetValue(symbol, out var label) => "0" + label,
-        Symbol symbol => $"1{SymbolLabel(symbol)} {string.Join(' ', SlotsOf(symbol.GetType()).Select(s => s.Read(symbol) is { } v && ShapeOf(v.GetType()) == Shape.Scalar ? $"{s.Name}={v}" : ""))}",
+        Symbol symbol => $"1{SymbolLabel(symbol)} {string.Join(' ', SlotsOf(symbol.GetType()).Select(s => s.Read(symbol) is { } v && ShapeOf(v.GetType()) is Shape.Scalar or Shape.Clr ? $"{s.Name}={Value(v)}" : ""))}",
         _ when _nodes.ContainsKey(key) => "",
         _ => Value(key),
     };
