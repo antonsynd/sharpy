@@ -182,7 +182,7 @@ internal static class DataclassSynthesis
                 new() { Name = "other", Type = SemanticType.Object },
             });
 
-            classSymbol.OperatorMethods[DunderNames.Eq] = new List<FunctionSymbol> { eqSymbol };
+            classSymbol.ProtocolMethods[DunderNames.Eq] = new List<FunctionSymbol> { eqSymbol };
             classSymbol.Methods.Add(eqSymbol);
         }
 
