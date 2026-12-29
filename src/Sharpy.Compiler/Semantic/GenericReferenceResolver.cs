@@ -1043,7 +1043,7 @@ internal partial class TypeChecker
         string calleeName, IReadOnlyList<TypeParameterDef> typeParameters,
         List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        if (_typeResolver.TryCompleteTypeArguments(typeParameters, typeArgs))
+        if (typeArgs.Count == typeParameters.Count)
             return true;
 
         AddError(
