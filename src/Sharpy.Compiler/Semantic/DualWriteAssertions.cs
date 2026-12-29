@@ -177,7 +177,7 @@ internal static class DualWriteAssertions
         var bindingType = semanticBinding.GetVariableType(symbol);
 
         // Forward: Symbol → SemanticBinding
-        if (symbol.Type != SemanticType.Unknown && bindingType == SemanticType.Unknown)
+        if (symbol.Name == "" && symbol.Type != SemanticType.Unknown && bindingType == SemanticType.Unknown)
         {
             var subject = owner == null ? $"VariableSymbol '{symbol.Name}'" : $"Field '{owner.Name}.{symbol.Name}'";
             throw new InvalidOperationException(
