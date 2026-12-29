@@ -208,7 +208,7 @@ internal class ModuleRegistry
     /// Returns tuples of (Name, SemanticType, IsConst) for each field.
     /// </summary>
     public List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)> GetModuleFields(string moduleName)
-        => ExportsOf(moduleName, "fields", static (discovery, name) => discovery.GetModuleFields(name));
+        => ExportsOf(moduleName, "fields", static (discovery, name) => new List<(string, SemanticType, bool, string?, string?)>());
 
     /// <summary>
     /// What <paramref name="read"/> answers for a module, or nothing for a module it does not know;
