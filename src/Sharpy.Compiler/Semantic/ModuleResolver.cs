@@ -171,6 +171,19 @@ internal class ModuleResolver
             baseDir = parentDir;
         }
 
+        ModuleResolutionResult Resolved(string path, string what)
+        {
+            _logger.LogDebug($"Resolved relative import '{moduleName}' to {what}{path}");
+            return new ModuleResolutionResult
+            {
+                FullPath = Path.GetFullPath(path),
+                ModuleName = moduleName,
+                CanonicalModuleName = ComputeCanonicalModuleName(path),
+                Kind = ModuleResolutionKind.RelativeToCurrentModule,
+                SearchPath = currentDir
+            };
+        }
+
         // If there's no module name part (e.g., just ".."), we're importing the parent package itself
         if (string.IsNullOrEmpty(moduleNamePart))
         {
@@ -180,16 +193,7 @@ internal class ModuleResolver
 
             if (File.Exists(initPath))
             {
-                _logger.LogDebug($"Resolved relative import '{moduleName}' to package {initPath}");
-                var canonicalName = ComputeCanonicalModuleName(Path.GetFullPath(initPath));
-                return new ModuleResolutionResult
-                {
-                    FullPath = Path.GetFullPath(initPath),
-                    ModuleName = moduleName,
-                    CanonicalModuleName = canonicalName,
-                    Kind = ModuleResolutionKind.RelativeToCurrentModule,
-                    SearchPath = currentDir
-                };
+                return Resolved(initPath, "package ");
             }
         }
         else
@@ -203,16 +207,7 @@ internal class ModuleResolver
 
             if (File.Exists(filePath))
             {
-                _logger.LogDebug($"Resolved relative import '{moduleName}' to {filePath}");
-                var canonicalName = ComputeCanonicalModuleName(Path.GetFullPath(filePath));
-                return new ModuleResolutionResult
-                {
-                    FullPath = Path.GetFullPath(filePath),
-                    ModuleName = moduleName,
-                    CanonicalModuleName = canonicalName,
-                    Kind = ModuleResolutionKind.RelativeToCurrentModule,
-                    SearchPath = currentDir
-                };
+                return Resolved(filePath, "");
             }
 
             // Try as a package directory: module/__init__.spy
@@ -222,16 +217,7 @@ internal class ModuleResolver
 
             if (File.Exists(initPath))
             {
-                _logger.LogDebug($"Resolved relative import '{moduleName}' to package {initPath}");
-                var canonicalName = ComputeCanonicalModuleName(Path.GetFullPath(initPath));
-                return new ModuleResolutionResult
-                {
-                    FullPath = Path.GetFullPath(initPath),
-                    ModuleName = moduleName,
-                    CanonicalModuleName = canonicalName,
-                    Kind = ModuleResolutionKind.RelativeToCurrentModule,
-                    SearchPath = currentDir
-                };
+                return Resolved(initPath, "package ");
             }
         }
 
