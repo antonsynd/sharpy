@@ -27,7 +27,7 @@ internal partial class ImportResolver
     /// <summary>
     /// Check if a symbol name is exported by 'import *' (public symbols only)
     /// </summary>
-    private bool IsExportedByImportAll(string symbolName)
+    private static bool IsExportedByImportAll(string symbolName)
     {
         return !symbolName.StartsWith("_");
     }
