@@ -331,7 +331,7 @@ public partial class EmittedCodeIdentityTests
                 Before = NothingYet,
                 Outside = new Dictionary<string, string> { ["ext.spy"] = ring },
                 Phases = [Cold],
-                Hangs = reader is "field" or "init" or "suggest" or "super" ? [Cold] : [],
+                Hangs = reader is "field" or "init" or "suggest" ? [Cold] : [],
             };
         }
 
