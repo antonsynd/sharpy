@@ -556,7 +556,7 @@ internal class TypeInferenceService
         return leftList;
     }
 
-    private SemanticType? TryInferTypeParameterBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
+    internal static SemanticType? TryInferTypeParameterBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
     {
         // Check if either operand is a type parameter
         var typeParam = left as TypeParameterType ?? right as TypeParameterType;
