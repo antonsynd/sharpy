@@ -898,7 +898,6 @@ internal class ClrTypeBridge
                 AccessLevel = AccessLevel.Public
             };
 
-            AddDelegateInvoke(sym);
 
             // A nested definition records its declaring chain so the denoted type carries the
             // enclosing type (`Environment.SpecialFolder` knows `Environment`). Emission still reads
