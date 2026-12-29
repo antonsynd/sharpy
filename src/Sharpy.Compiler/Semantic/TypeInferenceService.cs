@@ -1726,7 +1726,7 @@ internal class TypeInferenceService
     public FunctionSymbol? SelectSetItemOverloadByKey(
         IReadOnlyList<FunctionSymbol> overloads, SemanticType key, SemanticType container)
     {
-        container = TypeUtils.UnwrapAllNullable(container);
+        container = (container is NullableType one ? one.UnderlyingType : container);
         FunctionSymbol? accepting = null;
         foreach (var candidate in overloads)
         {
