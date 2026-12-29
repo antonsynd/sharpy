@@ -175,7 +175,7 @@ internal class OperatorValidator : ValidatingAstWalker
 
             // Type parameters with IComparable constraint support comparison operators,
             // and all type parameters support equality (== / !=)
-            if (TypeInferenceService.TryInferTypeParameterBinaryOp(site.Operator, leftType, rightType) != null)
+            if (leftType is TypeParameterType || rightType is TypeParameterType)
                 return;
 
             if (!HasErrorAtPosition(site.Line, site.Column))
