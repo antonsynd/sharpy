@@ -1703,7 +1703,7 @@ internal class TypeInferenceService
     public IReadOnlyList<FunctionSymbol>? TypedIndexerOverloads(
         SemanticType container, string dunderName, int minParameterCount)
     {
-        container = TypeUtils.UnwrapAllNullable(container);
+        container = (container is NullableType one ? one.UnderlyingType : container);
         TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
         if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
