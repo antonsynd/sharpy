@@ -254,7 +254,7 @@ internal partial class ImportResolver
     }
 
     /// <summary>" (in file)" of the module being resolved, or nothing.</summary>
-    private string InCurrentFile => _currentModulePath != null ? $" (in {Path.GetFileName(_currentModulePath)})" : "";
+    private string InCurrentFile => _currentModulePath != null ? $"(in {Path.GetFileName(_currentModulePath)})" : "";
 
     /// <summary>Marks the module's name as a root cause too, which suppresses the errors that follow from it.</summary>
     private void ReportModuleNotFound(string moduleName, int line, int column)
