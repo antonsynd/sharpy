@@ -599,12 +599,6 @@ internal partial class ImportResolver
         foreach (var typeSymbol in types)
             moduleInfo.ExportedSymbols.Add(typeSymbol.Name, typeSymbol);
 
-        if (_moduleRegistry.IsModuleLoaded(moduleName))
-        {
-            foreach (var function in _moduleRegistry.GetModuleFunctions(moduleName))
-                moduleInfo.AddFunction(function);
-        }
-
         _moduleLoader.CacheModule(cacheKey, moduleInfo);
 
         _logger.LogInfo($"Loaded .NET namespace '{moduleName}' with {moduleInfo.ExportedSymbols.Count} exports");
