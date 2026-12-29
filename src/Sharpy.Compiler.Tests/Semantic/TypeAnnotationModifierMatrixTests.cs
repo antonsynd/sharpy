@@ -300,7 +300,7 @@ public class TypeAnnotationModifierMatrixTests
 
     /// <summary>
     /// Alias double-wrap control: <c>UserId?</c> must produce exactly ONE <see cref="OptionalType"/>
-    /// wrapper. <see cref="TypeResolver"/> calls ExpandTypeAlias with isOptional=true, which wraps once.
+    /// wrapper. <see cref="TypeResolver"/> calls ExpandAlias with isOptional=true, which wraps once.
     /// The shared modifier tail's alias guard (<c>LookupTypeAlias(name) == null</c>) prevents a
     /// second wrap. If that guard were removed, this cell would see <c>OptionalType{OptionalType{int}}</c>.
     /// </summary>

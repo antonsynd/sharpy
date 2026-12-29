@@ -123,14 +123,12 @@ internal class TypeResolver
                    new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias }))
         {
             // The alias's own parameters in scope and the cache off (ResolveInTypeParameterScope);
-            // nothing is bound, so nothing is substituted. The position is ExpandTypeAlias's: an
+            // nothing is bound, so nothing is substituted. The position is ResolveAliasBody's: an
             // alias of `None` is legal as a return type, and refused at a value-slot use (#2004).
             ResolveInTypeParameterScope(
                 alias.TypeParameters,
                 count: alias.TypeParameters.Count,
-                resolve: () => alias.TypeAnnotation != null
-                    ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
-                    : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType) : SemanticType.Unknown,
+                resolve: () => ResolveAliasBody(alias) ?? SemanticType.Unknown,
                 boundArguments: Array.Empty<SemanticType>());
         }
     }
@@ -189,9 +187,21 @@ internal class TypeResolver
     }
 
     private SemanticType ExpandAlias(TypeAliasSymbol alias, IReadOnlyList<SemanticType>? typeArgs, bool isOptional)
-        => typeArgs == null
-            ? ExpandTypeAlias(alias, isOptional)
-            : ExpandGenericTypeAlias(alias, typeArgs, isOptional);
+    {
+        var result = typeArgs == null ? ExpandTypeAlias(alias) : ExpandGenericTypeAlias(alias, typeArgs);
+
+        // The use's optional modifier (T? → OptionalType); the shared tail leaves an alias to this arm.
+        return isOptional && result != SemanticType.Unknown ? new OptionalType { UnderlyingType = result } : result;
+    }
+
+    /// <summary>
+    /// The body of <paramref name="alias"/>, resolved as a return slot, where an alias of <c>None</c> is
+    /// legal; null when the alias carries none.
+    /// </summary>
+    private SemanticType? ResolveAliasBody(TypeAliasSymbol alias)
+        => alias.TypeAnnotation != null ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
+            : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType)
+            : null;
 
     /// <param name="position">
     /// Whether the annotation is a return slot, where <c>None</c> means void, or a value slot, where
@@ -542,7 +552,7 @@ internal class TypeResolver
     ///
     /// <para>Order matters: <c>!E</c> binds tightest, so <c>T !E ?</c> is an optional Result and not
     /// a Result of an optional. The alias guard on <c>?</c> is preserved: an alias wraps inside
-    /// <see cref="ExpandTypeAlias"/> already, and wrapping again would give a double Optional.
+    /// <see cref="ExpandAlias"/> already, and wrapping again would give a double Optional.
     /// Unknown passes through untouched — there is nothing to wrap, and an error recovery must not
     /// grow a wrapper.</para>
     /// </summary>
@@ -560,7 +570,7 @@ internal class TypeResolver
         }
 
         // Handle T? (Optional type) — Sharpy native optional
-        // Already handled for type aliases in ExpandTypeAlias
+        // Already handled for type aliases in ExpandAlias
         if (annotation.IsOptional && result != SemanticType.Unknown
             && _symbolTable.LookupAs(annotation.Name, _nameUse) is not TypeAliasSymbol)
         {
@@ -994,34 +1004,14 @@ internal class TypeResolver
         };
     }
 
-    private SemanticType ExpandTypeAlias(TypeAliasSymbol aliasSymbol, bool isOptional)
+    private SemanticType ExpandTypeAlias(TypeAliasSymbol aliasSymbol)
     {
-        SemanticType result;
+        if (ResolveAliasBody(aliasSymbol) is { } body)
+            return body;
 
-        // Expand type annotation
-        if (aliasSymbol.TypeAnnotation != null)
-        {
-            result = ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Return);
-        }
-        // Expand function type
-        else if (aliasSymbol.FunctionType != null)
-        {
-            result = ResolveFunctionType(aliasSymbol.FunctionType);
-        }
-        else
-        {
-            AddError($"Type alias '{aliasSymbol.Name}' has no type definition",
-                aliasSymbol.DeclarationLine, aliasSymbol.DeclarationColumn, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
-            return SemanticType.Unknown;
-        }
-
-        // Apply optional modifier if present at usage site (T? → OptionalType)
-        if (isOptional && result != SemanticType.Unknown)
-        {
-            result = new OptionalType { UnderlyingType = result };
-        }
-
-        return result;
+        AddError($"Type alias '{aliasSymbol.Name}' has no type definition",
+            aliasSymbol.DeclarationLine, aliasSymbol.DeclarationColumn, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
+        return SemanticType.Unknown;
     }
 
     /// <summary>
@@ -1136,7 +1126,7 @@ internal class TypeResolver
     /// in a temporary scope, resolves the alias body (producing TypeParameterType references),
     /// then substitutes those with the concrete type arguments.
     /// </summary>
-    private SemanticType ExpandGenericTypeAlias(TypeAliasSymbol aliasSymbol, IReadOnlyList<SemanticType> typeArgs, bool isOptional)
+    private SemanticType ExpandGenericTypeAlias(TypeAliasSymbol aliasSymbol, IReadOnlyList<SemanticType> typeArgs)
     {
         // Enter temporary scope for type parameters
         _symbolTable.EnterScope("type-alias-params");
@@ -1164,32 +1154,14 @@ internal class TypeResolver
             // shared across all usages and would produce stale TypeParameterType results.
             // The previous value is restored rather than cleared, so an expansion nested inside
             // another suppressed resolution does not re-enable the cache for its remainder.
-            SemanticType expanded;
+            SemanticType? expanded;
             using (ScopedValue.Push(ref _suppressAnnotationCache, true))
-            {
-                if (aliasSymbol.TypeAnnotation != null)
-                {
-                    expanded = ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Return);
-                }
-                else if (aliasSymbol.FunctionType != null)
-                {
-                    expanded = ResolveFunctionType(aliasSymbol.FunctionType);
-                }
-                else
-                {
-                    return SemanticType.Unknown;
-                }
-            }
+                expanded = ResolveAliasBody(aliasSymbol);
+            if (expanded == null)
+                return SemanticType.Unknown;
 
             // Substitute TypeParameterType references with concrete types
-            var result = TypeSubstitution.Apply(expanded, TypeSubstitution.MapOf(aliasSymbol.TypeParameters, typeArgs));
-
-            if (isOptional && result != SemanticType.Unknown)
-            {
-                result = new OptionalType { UnderlyingType = result };
-            }
-
-            return result;
+            return TypeSubstitution.Apply(expanded, TypeSubstitution.MapOf(aliasSymbol.TypeParameters, typeArgs));
         }
         finally
         {
