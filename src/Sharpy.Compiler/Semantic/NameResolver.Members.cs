@@ -582,7 +582,8 @@ internal partial class NameResolver
             default:
                 // The seven type-declaring kinds (#1729, R-I); it returns at once for anything else, a
                 // statement in a type body that later passes own.
-                ResolveNestedTypeDeclaration(statement, owner);
+                if (statement is not TypeAlias)
+                    ResolveNestedTypeDeclaration(statement, owner);
                 break;
         }
     }
