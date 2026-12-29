@@ -282,12 +282,27 @@ What no run of this slice shows. For these the evidence is reading, or a measure
 - **Unreached statements.** Those a commit replaces are in the coverage file with an account each. "Dead by proof" there is a reading.
 - **Facts only.** Some rules show in a table of `SemanticInfo` and in no output that a user reads: the mark that a node is already reported, the type of a node inside a refused statement, the end column of a declared name, the declaring type of a type parameter. The recorder compares the tables, so a change is red there, but a program that fails records less.
 - **Scans.** Nine pairs of helper and scan are red at the base and silent after ("The nine pairs that go silent"). What the scan guards for a call that nobody has written yet, no input can show.
-- **Programs that never finish at the base.** Eight inputs of the leg `shapes`, each with a class that is its own ancestor, are recorded as unanswered and not compared. On one of them, `shapes/outside-ring-super/cold`, the base hangs and the tip answers SPY0313: P13.5 replaces a walk without a visited set by one that has it. That is outside the contract by the owner's ruling of 2026-12-27, and is said here because it is the one input known to end differently. The recorder states which inputs hang and is red when a base answers one of them: whoever records this tip as a base (slice 4) first takes `Cold` out of `Hangs` for `super` in `EmittedCodeIdentityTests.ShapePrograms.cs`.
+- **Programs that never finish at the base.** Eight inputs of the leg `shapes`, each with a class that is its own ancestor, are recorded as unanswered and not compared. On one of them, `shapes/outside-ring-super/cold`, the base hangs and the tip answers SPY0313: P13.5 replaces a walk without a visited set by one that has it. That is outside the contract by the owner's ruling of 2026-12-27, and is said here because it is the one input known to end differently. The recorder states which inputs hang and is red when a base answers one of them: warm builds have more such programs: of 15 projects in which a class has the name of the .NET base of a cached class (`class E(MemoryStream)` in `lib.spy`, then `class MemoryStream(E)` in `main.spy`), the base hangs on all, the tip on 5, and on none that the base answers (verification). Whoever records this tip as a base (slice 4) first takes `Cold` out of `Hangs` for `super` in `EmittedCodeIdentityTests.ShapePrograms.cs`.
 - **Programs that stop the compiler.** `def f(f: int): yield f` stops a Debug build of the base and is no input.
 - **The constructor of `TypeChecker` that takes `CompilerServices`.** Product code never calls it; four unit tests do.
 - **The language server and the REPL.** The leg `lsp` compares what an analysis answers for a sample of files; half-typed programs were compared by hand on some forty programs only.
 - **The final assembly.** The recorder stops after emission: SPY0908, what a program does when it runs, and what the command line prints around a result are no channels. `/ci-gate` covers them.
+- **Order between scopes and between modules.** The order of several SPY0450, of several SPY0908 and of reports from modules that do not import each other changes from run to run at the base too (#2914), and so does the presence of some rows of `_typeAnnotations` (r717, r865).
 - **Other platforms.** Everything ran on Linux x64. On Windows `EveryProbe_EmitsWithoutAnError_InItsConfiguration` fails at the base with the same four programs; no workflow runs that class there.
+
+### Programs for the next recorder
+
+Found at the verification with 47 planted defects of its own. Base and tip agree on each program below; a compiler with the named defect does not, and all 45,171 inputs miss it. Slice 4 adds them before it records its base.
+
+| Defect | Program | Unbroken | With the defect |
+|---|---|---|---|
+| P3.9: SPY0248 is asked inside an interface | `interface IA:` with `def hi(self) -> int:` / `return 1`; `interface IB(IA):` with `hi` again, `return 2`; `class C(IB)`; `b: IB = C()`, `print(b.hi())` | prints 2 | SPY0248 |
+| P1.5: a static field is bound through `C?.` | `class C:` with `@static` / `s: str = "a"`; in `main`, `y = C?.s` | SPY0908 | compiles |
+| P10.7: a task without a result binds the manager | `class M` with `async def __aenter__(self):` and `__aexit__`; in an async `main`, `async with M() as m:` / `y: M = m` | SPY0220 | no SPY0220 |
+| P10.3: an inner `for` is no rebinding | `xs: list[int] = [1, 2, 3]`; `for i in range(len(xs)):` holding `for i in range(-1, 0):` / `print(1)` and then `print(xs[i])` | the checked indexer | the unchecked one; same output |
+| `CheckConditionalExpression`: the narrowing of a conditional used as a condition stays | `def f(x: int \| None) -> int:` with `if (x > 1 if x is not None else False):` / `return 1`, then `y = x + 1`, `return y` | SPY0222 | compiles, prints 1 |
+| P3.7: `DetectGeneratorAttributes` skips a struct | `gen.spy` with a `SourceGenerator` whose output is `def greeting() -> str`; `main.spy` with `@[AddGreeting]` on a `struct` | the function is in the assembly | it is missing |
+| P11.5: two enum symbols are compared by name | `lib.spy`: `enum Color`; `reexp.spy`: `from lib import Color`; `main.spy`: `import reexp`, `from reexp import Color`, and `case reexp.Color.GREEN:` over a `Color` | SPY0220 | SPY0909 |
 
 ## Group 1 — definitions: signatures, metadata, properties, events
 
@@ -367,6 +382,7 @@ Trial `4efe67563` · **Net:** 16 · **Sites:** `Definitions.cs`:566,568-581,626-
 - **Differs:** the first asks the interfaces of the current class, the second those of the class that owns the base method (P3.9-m2). The third walk, between them, stays.
 - **Trap:** the first method of the name in each interface decides; a later overload with a body does not (P3.9-m1). The first interface that has such a default is the one SPY0248 names (-m3). The first query is still not made in an interface or for a method marked `@override`.
 - **Allocation (D8):** one delegate per checked method, since the two queries exclude each other.
+- **Unseen:** the first query made in an interface too: no input shows it (verification; program below, "Programs for the next recorder").
 - **Reach:** r666, r689.
 
 ### P4.5 — The parameters of a signature without a body
@@ -376,7 +392,7 @@ Trial `7d768cdd7` · **Net:** 23 · **Sites:** `Definitions.cs`:184-196,203,1617
 - **Differs:** the first words of the report, and the receiver. Only an interface's method has one, so a delegate's `self` needs an annotation (P4.5-m1). An unannotated `self` that is not first is silent in an interface, as before.
 - **Trap:** each annotation is resolved, then a missing one refused, parameter by parameter. A delegate's parameters come before its return type, an interface's after (-m4). `IsLateBound` is not copied: that is a fault of the base, and copying it shows (-m2).
 - **Scans:** the local keeps the name `paramType`, by which `DiagnosticInterpolationScanTests` sees a raw type in the message; planted red in the helper.
-- **Unseen:** a field of the symbol that no caller uses, such as the modifier of an interface's parameter (the reader).
+- **Unseen:** a field of the symbol that no caller uses (the reader). **Corrected at the verification:** the modifier of an interface's parameter, named here before, is seen by r678.
 - **Reach:** r668, r678.
 
 ### P4.2 — The parameter symbol of an accessor
@@ -413,6 +429,7 @@ Trial `7a469a893` · **Net:** 83 · **Sites:** `Definitions.cs`:2151-2152,2234-2
 
 - **Form:** `CheckPropertyBody(body, name, returnType, isOverride)` for the accessor of a module property, that of a class property and an observer: enter a function body, isolate the narrowing, set nine fields by `ScopedValue`, declare the N6 names, check the statements.
 - **Differs:** a module property's `init` body is checked against the property's type, a class property's returns nothing (P4.1-m1). Only a class property's accessor can be an override (-m2). An event accessor is not routed through here: it sets the return type alone, and the helper would remove a report the base makes (-m5).
+- **Order:** the enclosing body and the isolated narrowing are entered after the parameters are defined and left before the scope is, where the base did both around the scope. Nothing between reads either (read at the verification).
 - **Trap:** the scope and the parameters come first, since the narrowing flow looks names up in that scope.
 - **Dead (D7):** nothing goes. A module property now also sets the override and the dunder mark to false; they are false there, because it is checked only outside a class and at a declaring position. The fields are now restored after an exception too, which ends the check of the file.
 - **Frames (D10):** one more per property body.
@@ -470,7 +487,7 @@ Trial `96ad222dd` · **Net:** 14 · **Sites:** `TypeDenotingReceiver.cs`:87,90-9
 - **Trap:** the returned type is the closed one, for a nested type and for a constructed generic (P1.5-m2, -m3). A suggestion in (d) would change the text (-m4). `SetMemberAccessResolution` stays before `GetVariableType(field)`, which can check a declaration at its first read.
 - **Dead (D7):** (b) `CheckExpression`, the only caller of `CheckMemberAccess`, stores the type of the same node last. (c) The three methods are called from `CheckMemberAccessCore` only, after its return for an empty name. Both proofs read the node and the call graph, never a symbol, be it cached, from outside the project, on a circular base or from an assembly.
 - **Facts (D9):** two writes of `SetExpressionType` go, as in G1.12 of slice 2; the recorder's table `_expressionTypes` is the proof.
-- **Unseen:** the order in (b), and a type that is missing after an exception.
+- **Unseen:** the order in (b), and a type that is missing after an exception; the test for `?.` at the top of `BindStaticValueThroughType` (verification; program below).
 - **Reach:** r696, r713. The base ends in SPY0908 on r696 and the mutant compiles: once that defect is fixed, -m1 needs another program.
 
 ### P1.6 — `CheckModule` and its context
@@ -632,7 +649,7 @@ Trial `e16487588` · **Net:** 57 · **Sites:** `Statements.cs`:718-719,721,729,7
 - **Dead (D7):** `default: return false`: the four members of `RhsShapeKind` each have an arm, and the value is a constant of `AugmentedCollectionAssignment.Classify`. No cached symbol, foreign module, base or assembly makes a fifth.
 - **Facts (D9):** two calls of `SetIterableProjection` become one; same node, same value.
 - **Scans:** the code is passed by name, or `ClrMemberFidelityMatrixTests`, which counts the text `code: ...AmbiguousCallableReference`, would miss a new emitter there.
-- **Unseen:** the slot given for pairs: no program of a reader has a projection that depends on it.
+- **Unseen:** nothing known. **Corrected at the verification:** this line named the slot given for pairs; r599, r728 and r729 see it.
 - **Reach:** r728 (accepted), r729 (refused).
 
 ### P10.1 — The statements of a block, checked once
@@ -652,7 +669,7 @@ Trial `8ecb4474f` · **Net:** 21 · **Sites:** `Statements.cs`:2042-2045,2373-23
 - **Trap:** the `return` of an arm is a `break` now; a `return` left behind drops the statements after it (P10.2-m4). Both bodies of a loop count as inside it; `elif` comes before `else`. `DeferBodyControlFlowTotalityTests` pins the names `brk`, `cont` and `insideLoop`.
 - **Allocation (D8):** an array of one element per decorated statement inside a `finally` or `defer` body.
 - **Frames (D10):** two small ones per level instead of one, on a walk that runs before the deeper `CheckStatement` recursion over the same body.
-- **Unseen:** the arm of a decorated statement runs in the record, but no program named here has a jump in it. A skeptic's program does: the parser refuses the decorator (SPY0105), keeps the node, and the jump inside is reported.
+- **Unseen:** the arm of a decorated statement runs in the record, but no program named here has a jump in it. **Corrected at the verification:** the program given here, a refused decorator (SPY0105) before a `break`, does not use the arm: the parser keeps the plain `break`, and a compiler without the arm reports the same. Only `@suppress` makes the node, and a jump after it is refused (SPY0100). No program is known.
 - **Reach:** r868, r869, r877.
 
 ### P10.3 — Loop rebinding, one predicate per node
@@ -663,7 +680,7 @@ Trial `f13484c7a` · **Net:** 26 · **Sites:** `Statements.cs`:1772-1773,1798-18
 - **Allocation (D8):** none new. The first form asked `AstHelper.ContainsDescendant` and saved 18 lines more; measured, it allocated 72 to 120 bytes per statement of the body, and again for each such loop around it, so it was replaced.
 - **Frames (D10):** one small frame more per level of the walk.
 - **Scans:** `WithItemReaderConformanceTests` does not see a new reader of with items written inside `Rebinds`, which also reads the `Target` of an assignment and of a `for`. Red at the base, silent after. The reader that is there is seen.
-- **Unseen:** the answer shows only in the indexer that the C# uses, and only over a list whose type is written (`xs: list[int]`), a skeptic's measurement.
+- **Unseen:** the answer shows only in the indexer that the C# uses, and only over a list whose type is written (`xs: list[int]`), a skeptic's measurement. An inner `for` over the same name, forgotten, shows in no input (verification; program below).
 - **Reach:** r726.
 
 ### P10.7 — A with item asks for its protocol once
@@ -673,7 +690,7 @@ Trial `5dc554978` · **Net:** 52 · **Sites:** `Statements.cs`:2260-2262,2276-22
 - **Trap:** the dunder protocol first, then the interface; a builtin with a CLR type is asked for `IDisposable` in a sync `with` only, so `async with open()` stays refused; a task is unwrapped for `async` only; a void or absent return type gives the manager's own type; the return type of a generic manager's `__enter__` is taken without a substitution.
 - **Dead (D7):** the null tests of the two methods behind a dunder kind. The kind is given only after the same look-up found both in the same list. Cached symbol: the list may lack a method, but both questions read the one list. Module outside the project: the same. Circular base: no base is walked. Assembly: the same list, or no protocol. A skeptic ran warm projects and circular bases: `:2556` never ran.
 - **Facts (D9):** the call of `SetContextManagerLowering` is written anew, one per accepted item with the same three values.
-- **Unseen:** another overload of `__enter__` or `__exit__` than the first (a reader found no such type past the validators).
+- **Unseen:** another overload of `__enter__` or `__exit__` than the first (a reader found no such type past the validators); an async `__aenter__` without a result behind an `as` name, which no input has (verification; program below).
 - **Reach:** r730, r731.
 
 ### W4 — Reports at one node through the short `AddError`
@@ -810,7 +827,7 @@ Trial `042f8c4cc` · **Net:** 23 · **Sites:** `Statements.Patterns.cs`:1198,120
 - **Form:** the walk over the modules is one loop that stops at the first segment that is not exported, or is neither a type nor a module. The blocks for a union and an enum return once; field and property are two arms of one chain. `parts` is read throughout.
 - **Trap:** an enum over `E | None` is accepted (P11.5-m2). A path that goes on after a case or a member belongs to neither block and falls on to the fields (P11.5-m4). An unknown member of an enum is reported before a wrong subject type.
 - **Dead (D7):** `typeIndex = 0` for a type as first segment: it is 0 already.
-- **Unseen:** the two enum symbols compared by name instead of by identity. The independent reader found no program that separates them; it takes two symbols of one enum.
+- **Unseen:** the two enum symbols compared by name instead of by identity. It takes two symbols of one enum. **Corrected at the verification:** a re-exported enum has two, and the program is under "Programs for the next recorder".
 - **Reach:** r591 (a package below a package), r738, r748; r611.
 
 ### PX.1 — One maker of a captured variable
@@ -874,6 +891,7 @@ Trial `c980721d1` · **Net:** 38 · **Sites:** `Utilities.cs`:357-360,366-404,79
 Trial `4b0ddaa99` · **Net:** 34 · **Sites:** `Utilities.cs`:1078,1080-1081,1083-1084,1086-1116,1133-1134,1136-1137,1140-1146,1171,1173-1185,1218,1220-1225,1457-1460,1487-1488
 
 - **Form:** a raw test in front of `IsAssignable` of the same pair goes, since that method starts with it; the function arm returns inside its loop; variance answers yes, no or no opinion through one pattern; the supertype match asks `NamesSameDeclaration`.
+- **Differs:** the supertype match gives `NamesSameDeclaration` the target first, where the base put the supertype first; both predicates inside are symmetric.
 - **Trap:** the raw test from the source's parameter to the delegate's stays in front: without it the reverse question can start a walk over supertypes, which can record. So the two function arms stay apart. "No opinion" still goes on to the CLR fallback, "no" does not. `targetDef != null` stays.
 - **Dead (D7):** the way on for a function type of equal arity that failed: `FunctionType` is sealed, has no CLR type and no declaring symbol, is no instantiated generic, and the last arm wants a generic target. The proof is on the kind of the record, so the cache, a module outside the project, a circular base and an assembly do not matter. A type restored with a wrong count does not enter the arm, before or after.
 - **Cost:** the target's definition is resolved once per supertype; that is a look-up only when the type carries none (a reader's account).
@@ -924,7 +942,7 @@ Trial `e32783e2d` · **Net:** 17 · **Sites:** `Utilities.cs`:2511-2514,2516-252
 - **Trap:** the walk starts at the base, not at the class. One constructor is no set. A dunder that overrides may call another dunder.
 - **Circular base:** the loop had no end there, the shared walk keeps a visited set. A cycle written in source is cut earlier (SPY0285, a reader's measurement), and a program on which the base never finishes is outside D1. The recorder holds one, a ring of classes outside the project's sources: no answer in 10 s at the base, SPY0313 once group 6 is in (the lead's measurement, not traced to this commit).
 - **Allocation (D8):** one `HashSet` per `super().x`, where the base made a delegate per level.
-- **Unseen:** the order of the two deferral tests: both give the same value. The arm for several constructors (`:2550`) is run by no input of the record, the new programs included.
+- **Unseen:** the order of the two deferral tests: both give the same value. **Corrected at the verification:** the arm for several constructors (`:2550`), said here to run on no input, is run and seen by r890.
 - **Reach:** r844 to r846, r871 to r873.
 
 ### P13.8 — Take wrapper names from the CLR bridge
@@ -1178,7 +1196,7 @@ Trial `c5f8cb065` · **Net:** 28 · **Sites:** `Expressions.Operators.cs`:2365-2
 - **Dead (D7):** `IsTruthTestable` had no caller, so no symbol reaches it: cached, from a module outside the project, with a circular base, or from a referenced assembly.
 - **Facts (D9):** the call of `SetTruthinessLowering` in `CheckTruthinessTest` moves out of its block; same node, same condition.
 - **Frames (D10):** `CheckTruthinessTest` 232 to 280 bytes in Debug, on the path of nested `not`, `and`, `or` and conditionals; `RecordBranchTruthiness` 16 more. Each level also passes `CheckExpression`, 224 bytes smaller at the tip.
-- **Unseen:** the arm for a CLR type with the `bool` protocol (`Utilities.cs:242`) runs on no input; read.
+- **Unseen:** nothing known. **Corrected at the verification:** this line said that the arm for a CLR type with the `bool` protocol (`Utilities.cs:242`) runs on no input; r881 runs it and sees it gone.
 - **Reach:** r783, r784, r785.
 
 ### P13.1 — One admission of a literal's elements
@@ -1374,8 +1392,9 @@ Not candidates yet: no skeptic has read them for that purpose. "Checked": the ci
 - Checked: five loops define a type's parameters with the same nine members, `NameResolver.Declarations.cs:160-175`, `:223-238`, `:286-301`, `:346-361`, `:548-563`. P3.1's `DefineTypeParameter` is the same symbol in the type checker. A factory beside `TypeAliasSymbol.CreateFrom` could serve all.
 - Checked: one parameter list, member for member, at `NameResolver.Members.cs:15-27`, `:124-136` and `NameResolver.Declarations.cs:364-376`. `ModuleLoader.cs:277`, `:1001`, `:1093` resolve the type and leave out `IsLateBound`: ask first whether that is meant.
 - Checked: the escape gate (#1325) at `TypeResolver.cs:994-1000`, `NameResolver.cs:639-645`, `TypeChecker.Utilities.cs:520-526`, `Access.Calls.cs:853-859`, about 15 lines beside `BuiltinRegistry.IsBuiltinSymbol`. PX.3 belongs here. `TypeResolver.cs:459-464` is not one of them.
-- Checked: `TypeInferenceService.OperatorReceiverSymbol` (`:602`), a type to its symbol, is written again at `:1384`, `:1833`, `:1868`, `CoercionPossibility.cs:153`, `ExceptHandlerReachability.cs:253`, `GenericTypeInferenceService.cs:876`, `AsyncGuardedUseAnalyzer.cs:195`, `Validation/InitializerCycleValidator.cs:743`, `TypeChecker.Expressions.Operators.cs:2999`, `Access.cs:3234`, and outside `Semantic/` at `CodeGen/RoslynEmitter.Statements.Assignments.cs:597`. P8.7 (f9aae4ae1) replaced two such switches.
+- Checked: `TypeInferenceService.OperatorReceiverSymbol` (`:602`), a type to its symbol, is written again at `:1384`, `:1833`, `:1868`, `CoercionPossibility.cs:153`, `ExceptHandlerReachability.cs:253`, `GenericTypeInferenceService.cs:876`, `AsyncGuardedUseAnalyzer.cs:195`, `Validation/InitializerCycleValidator.cs:743`, `TypeChecker.Expressions.Operators.cs:2999`, `Access.cs:3234`, and outside `Semantic/` at `CodeGen/RoslynEmitter.Statements.Assignments.cs:597`. P8.7 (f9aae4ae1) replaced two such switches. One more was found at the verification: `TryResolveDestructuringHead` (`TypeChecker.Statements.Patterns.cs:955-963` @ cee9eaa5f).
 - Checked: the map from type parameters to arguments at `TypeResolver.cs:1220`, `:1291`, `GenericInstantiationWalker.cs:443-456`, `TypeInferenceService.cs:884-898` and `Validation/StructRulesValidator.cs:122`. Unequal counts truncate at `TypeResolver.cs:1220` and in the validator, answer null in the walker and leave the type open in `CloseOverReceiver`.
+- Checked at the verification, lines @ cee9eaa5f: `dict(a=1)` reads the type arguments of the expected dict by hand (`TypeChecker.Expressions.Access.Calls.Construction.cs:440-441`) beside `ExpectedElementTypes` (P8.4); `ReportOptionalProtocol` (`Validation/ProtocolValidator.cs:119-130`) has the text and code of `ReportStrictOptional` (`TypeChecker.Expressions.Access.cs:54`, P8.6).
 - Checked: `TypeUtils.UnwrapAllNullable` (`TypeUtils.cs:150`) and `TypeInferenceService.UnwrapNullable` (`:2096`) are one rule, a loop and a recursion.
 - Checked: `SemanticType.cs:815-823` is the loop of `GetVariadicIndex` (`TypeChecker.Utilities.cs:22`), 8 lines.
 - Checked: the three refusals of a type alias at `NameResolver.Members.cs:680`, `:688`, `:695`. `RegisterScopedTypeAlias` (`TypeChecker.Utilities.cs:3239`) has the same texts in another order, and reports only where `NameResolver` does not.

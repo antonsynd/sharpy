@@ -607,7 +607,7 @@ A claim of three measuring runs, base `93e125e19`, tip d8bf2a677. The first two 
 
 Noise: the search with the real CLI stops within 0.5 %. A depth inferred from the bytes per level repeats to 1 % in Debug and 1.5 % in optimised Release for most kinds; `x not`, `**` chains, generic overloaded method chains, nested `isinstance` tuples, dotted union patterns and lambdas around a def move more in single runs and come back.
 
-**No kind overflows earlier at the tip, in Debug, in tier-0 Release or in optimised Release.** The patterns that go through `CheckPattern` are the closest case, measured with the CLI, a third time, after the last change of the stack:
+**No kind, repeated in itself, overflows earlier at the tip, in Debug, in tier-0 Release or in optimised Release.** Kinds inside one another were measured only within a range loop. The verification found one mixed shape that does: a long member chain inside hundreds of nested `try`, since `CheckTry` takes 64 bytes more and a member chain costs the parser no depth. CLI, 2 MB, optimised Release without tiering, links accepted inside 900 `try`/`finally` 1646 -> 1552 (-5.7 %), inside 100 2175 -> 2171, inside 20 2228 -> 2233, in no block 2244 = 2244. With the default tiering and in Debug the parser overflows on 900 nested `try` alone, base and tip. The patterns that go through `CheckPattern` are the closest case, measured with the CLI, a third time, after the last change of the stack:
 
 | Nesting, optimised Release, 2 MB stack, CLI | Base | PX.1 | W5 | Tip |
 |---|---|---|---|---|
