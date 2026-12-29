@@ -200,31 +200,26 @@ internal partial class NameResolver
         return string.Join(",", paramTypes);
     }
 
-    private void ResolveFieldDeclaration(VariableDeclaration field, TypeSymbol owningType)
+    /// <summary>
+    /// The symbol of a declared field. <c>ModuleLoader.ExtractFields</c> builds the imported one with it, so the two are
+    /// classified by one formula (#1441); only the type differs, which this pass leaves Unknown.
+    /// </summary>
+    internal static VariableSymbol DeclaredField(VariableDeclaration field, TypeKind ownerKind, SemanticType type, string? filePath)
     {
-        _logger.LogDebug($"Resolving field declaration: {owningType.Name}.{field.Name}");
-
-        // The same authority ModuleLoader.ExtractFields consumes, so a declared field and an
-        // imported one are classified by one formula rather than two (#1441, the #1267 rule
-        // extended from methods to fields).
-        var classification = Shared.MemberClassification.ClassifyField(field, owningType.TypeKind);
-        var accessLevel = classification.Access;
-        var explicitAccess = classification.ExplicitAccess;
-        bool isStatic = classification.IsStatic;
-        bool isFinal = classification.IsFinal;
-
-        var varSymbol = new VariableSymbol
+        var classification = MemberClassification.ClassifyField(field, ownerKind);
+        return new VariableSymbol
         {
             Name = field.Name,
             Kind = SymbolKind.Variable,
             IsNameBacktickEscaped = field.IsNameBacktickEscaped,
-            AccessLevel = accessLevel,
-            ExplicitAccessLevel = explicitAccess,
+            Type = type,
+            AccessLevel = classification.Access,
+            ExplicitAccessLevel = classification.ExplicitAccess,
             IsConstant = field.IsConst,
-            IsStatic = isStatic,
-            IsFinal = isFinal,
+            IsStatic = classification.IsStatic,
+            IsFinal = classification.IsFinal,
             HasDefaultValue = field.InitialValue != null,
-            DeclaringFilePath = _currentFilePath,
+            DeclaringFilePath = filePath,
             DeclarationSpan = field.Span,
             DeclarationLine = field.LineStart,
             DeclarationColumn = field.ColumnStart,
@@ -232,6 +227,13 @@ internal partial class NameResolver
             NameDeclarationColumn = field.NameColumnStart,
             NameDeclarationColumnEnd = field.NameColumnEnd
         };
+    }
+
+    private void ResolveFieldDeclaration(VariableDeclaration field, TypeSymbol owningType)
+    {
+        _logger.LogDebug($"Resolving field declaration: {owningType.Name}.{field.Name}");
+
+        var varSymbol = DeclaredField(field, owningType.TypeKind, SemanticType.Unknown, _currentFilePath);
 
         // The member seam (P21g D2, #2360): a field over ANY same-named member — a field included
         // (field × field was a silent Scope.Define replacement and CS0102 under run) — is SPY0204 at

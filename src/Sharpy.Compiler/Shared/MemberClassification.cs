@@ -53,11 +53,11 @@ internal static class MemberClassification
 
     /// <summary>
     /// Classifies a field declaration, for the same reason <see cref="Classify(FunctionDef, TypeKind, bool)"/>
-    /// exists for a method: <c>NameResolver.ResolveFieldDeclaration</c> and
-    /// <c>ModuleLoader.ExtractFields</c> both answer this question, and when they answered it
-    /// separately the extraction knew nothing of the <c>@private</c>/<c>@public</c> decorators — an
-    /// explicitly-private imported field read as convention-public, and the decorator that set the
-    /// level was not recorded at all (#1441). The owner kind is the host axis
+    /// exists for a method: <c>NameResolver.DeclaredField</c> asks it for the declared field and for the
+    /// one <c>ModuleLoader.ExtractFields</c> imports. When the two answered it separately the extraction
+    /// knew nothing of the <c>@private</c>/<c>@public</c> decorators — an explicitly-private imported field
+    /// read as convention-public, and the decorator that set the level was not recorded at all (#1441).
+    /// The owner kind is the host axis
     /// <see cref="ClassifyAccess"/> needs (#1937).
     /// </summary>
     public static FieldResult ClassifyField(VariableDeclaration def, TypeKind ownerKind)
