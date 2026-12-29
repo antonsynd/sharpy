@@ -15,22 +15,6 @@ namespace Sharpy.Compiler.Semantic;
 internal partial class TypeChecker
 {
     /// <summary>
-    /// Returns the index of the first variadic parameter in the sequence, or null if none.
-    /// Every positional argument at or after it binds to that parameter.
-    /// </summary>
-    internal static int? GetVariadicIndex(IEnumerable<ParameterSymbol> parameters)
-    {
-        int i = 0;
-        foreach (var p in parameters)
-        {
-            if (p.IsVariadic)
-                return i;
-            i++;
-        }
-        return null;
-    }
-
-    /// <summary>
     /// #1766: a LiteralString is a str at every VALUE-USE route — operators, protocols,
     /// truthiness, indexing, iteration, method dispatch. The store seam is untouched
     /// (LiteralString is already assignable to str).
