@@ -489,7 +489,7 @@ internal class ModuleRegistry
             if (clrType.BaseType != null && clrType.BaseType.GetInterfaces().Contains(iface))
                 continue;
 
-            interfaces.Add(new InterfaceReference { Definition = CreateTypeSymbolFromClrType(iface) });
+            _ = iface;
         }
 
         // Collect constructors (as __init__ methods for Sharpy compatibility). Shared with
