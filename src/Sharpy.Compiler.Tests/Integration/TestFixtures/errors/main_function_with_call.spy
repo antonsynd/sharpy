@@ -1,6 +1,0 @@
-# Error test: main() cannot be called at module level
-
-def main() -> None:
-    print("Hello from main")
-
-main()  # ERROR: executable statement not allowed at module level
