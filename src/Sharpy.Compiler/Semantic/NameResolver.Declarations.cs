@@ -133,12 +133,12 @@ internal partial class NameResolver
     }
 
     /// <summary>Refuses a declaration whose name this scope already holds (SPY0204). Returns whether it did.</summary>
-    private bool RefuseRedefinition(string kind, string name, Statement declaration)
+    private bool RefuseRedefinition(string kind, string name, Statement declaration, [System.Runtime.CompilerServices.CallerLineNumber] int l = 0)
     {
         if (_symbolTable.Lookup(name, searchParents: false) == null)
             return false;
 
-        AddError($"{kind} '{name}' is already defined", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+        AddError($"{kind} '{name}' is already defined #T{kind.Replace(" ", "_")}:{l}", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
         return true;
     }
 
