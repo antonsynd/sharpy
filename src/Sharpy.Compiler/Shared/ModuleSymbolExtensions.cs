@@ -22,7 +22,6 @@ internal static class ModuleSymbolExtensions
         if (moduleSymbol.Exports.TryGetValue(memberName, out exportedSymbol!))
             return true;
 
-        if (moduleSymbol.IsNetModule)
         {
             var pascalName = NameMangler.ToPascalCase(memberName);
             if (moduleSymbol.Exports.TryGetValue(pascalName, out exportedSymbol!))
