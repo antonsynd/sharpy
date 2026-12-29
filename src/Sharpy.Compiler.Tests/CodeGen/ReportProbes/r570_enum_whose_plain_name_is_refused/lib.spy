@@ -1,5 +1,0 @@
-enum `range`:
-    A = 1
-
-enum Hue:
-    B = 1
