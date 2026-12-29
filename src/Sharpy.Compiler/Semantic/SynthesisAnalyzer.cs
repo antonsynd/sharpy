@@ -161,7 +161,6 @@ internal static class SynthesisAnalyzer
         // moment ANY consumer (a slot, an explicit interface reference) named the interface, rather
         // than the clean SPY0220 "not that interface" refusal the Iter side gets for the identical
         // shape (sibling cell of #1832, found writing this matrix — not a separate mechanism).
-        AddProducerRow(DunderNames.Reversed, "IReverseEnumerable", "Sharpy");
 
         // __next__ → IEnumerator<T>; __next__ + __iter__ → IEnumerable<T>
         if (dunders.TryGetValue(DunderNames.Next, out var nextFunc))
@@ -188,6 +187,7 @@ internal static class SynthesisAnalyzer
         // never recognized as IEnumerable[T].
         if (!dunders.ContainsKey(DunderNames.Next))
             AddProducerRow(DunderNames.Iter, "IEnumerable", "System.Collections.Generic");
+        AddProducerRow(DunderNames.Reversed, "IReverseEnumerable", "Sharpy");
 
         // __format__ → System.IFormattable (#2009, R-CB). Not a _coreProtocolDunders row: that loop
         // names the Sharpy namespace, and this interface is the BCL's. Its CLR identity is the
