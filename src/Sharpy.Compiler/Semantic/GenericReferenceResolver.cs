@@ -151,9 +151,8 @@ internal partial class TypeChecker
     /// <summary>
     /// Single resolution step for a generic reference <c>callee[T, ...]</c>. Normalizes every callee
     /// kind (array/type/function, bare or module- or instance-qualified) into one
-    /// <see cref="GenericReference"/> fact and records it node-keyed in <see cref="SemanticInfo"/>,
-    /// alongside the same <see cref="GenericFunctionType"/>/<see cref="GenericType"/> expression type the
-    /// per-arm code recorded before. Returns <c>true</c> when the index access IS a generic reference —
+    /// <see cref="GenericReference"/> fact and records it node-keyed in <see cref="SemanticInfo"/>;
+    /// <c>CheckExpression</c> stores the expression type. Returns <c>true</c> when the index access IS a generic reference —
     /// either resolved cleanly (<paramref name="resultType"/> is the reference type) or rejected with a
     /// deliberate arity diagnostic (<paramref name="resultType"/> is <see cref="SemanticType.Unknown"/>).
     /// Returns <c>false</c> for ordinary value indexing, having emitted no diagnostic, so
@@ -189,7 +188,6 @@ internal partial class TypeChecker
                         Name = BuiltinNames.Array,
                         TypeArguments = arrayTypeArgs
                     };
-                    _semanticInfo.SetExpressionType(indexAccess, arrayType);
                     _semanticInfo.SetGenericReference(indexAccess, new GenericReference
                     {
                         Kind = GenericReferenceKind.ArrayTypeRef,
@@ -213,7 +211,6 @@ internal partial class TypeChecker
             if (_symbolTable.Lookup(typeId.Name) is TypeSymbol tupleSymbol
                 && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
             {
-                _semanticInfo.SetExpressionType(indexAccess, tupleType);
                 _semanticInfo.SetGenericReference(indexAccess, new GenericReference
                 {
                     Kind = GenericReferenceKind.TupleTypeRef,
@@ -268,32 +265,13 @@ internal partial class TypeChecker
                     // for user symbols SelectArityMatchingOverload returns the same instance (#999/#1002).
                     var resolvedFuncSymbol = SelectArityMatchingOverload(
                         typeId.Name, typeArgs.Count, genericFuncSymbol);
-                    if (!CheckGenericReferenceArity(
-                            typeId.Name, resolvedFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                        return true; // arity error emitted; handled
-
-                    if (!CheckGenericReferenceConstraints(
-                            resolvedFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                        return true; // constraint error emitted; handled (#1289)
-
-                    _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol); // #2242, as above
-
-                    var funcType = new GenericFunctionType
-                    {
-                        FunctionSymbol = resolvedFuncSymbol,
-                        TypeArguments = typeArgs
-                    };
-                    _semanticInfo.SetExpressionType(indexAccess, funcType);
-                    _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                    {
-                        Kind = IsBuiltinGenericFunction(typeId.Name, resolvedFuncSymbol)
-                            ? GenericReferenceKind.Builtin
-                            : GenericReferenceKind.UserFunction,
-                        TargetSymbol = resolvedFuncSymbol,
-                        TypeArgs = typeArgs,
-                        SelectedOverload = resolvedFuncSymbol,
-                    });
-                    resultType = funcType;
+                    if (BindGenericFunctionReference(
+                            indexAccess, typeId.Name, resolvedFuncSymbol,
+                            IsBuiltinGenericFunction(typeId.Name, resolvedFuncSymbol)
+                                ? GenericReferenceKind.Builtin
+                                : GenericReferenceKind.UserFunction,
+                            receiverType: null, typeArgs, out resultType))
+                        _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol); // #2242, as above
                     return true;
                 }
             }
@@ -324,33 +302,12 @@ internal partial class TypeChecker
                         var typeArgs = TryResolveTypeArguments(indexAccess.Index);
                         if (typeArgs != null)
                         {
-                            if (!CheckGenericReferenceArity(
-                                    memberAccessObj.Member, modFuncSymbol.TypeParameters,
-                                    typeArgs, indexAccess))
-                                return true;
-
-                            if (!CheckGenericReferenceConstraints(
-                                    modFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                                return true; // #1289
-
-                            var funcType = new GenericFunctionType
-                            {
-                                FunctionSymbol = modFuncSymbol,
-                                TypeArguments = typeArgs
-                            };
-                            _semanticInfo.SetExpressionType(indexAccess, funcType);
-                            _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                            {
-                                Kind = GenericReferenceKind.ModuleFunction,
-                                TargetSymbol = modFuncSymbol,
-                                ReceiverType = modType,
-                                TypeArgs = typeArgs,
-                                SelectedOverload = modFuncSymbol,
-                            });
                             // #2242 (D6): this arm binds the member access WITHOUT CheckMemberAccess
                             // visiting it, so the module-member fact is recorded here too.
-                            _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
-                            resultType = funcType;
+                            if (BindGenericFunctionReference(
+                                    indexAccess, memberAccessObj.Member, modFuncSymbol,
+                                    GenericReferenceKind.ModuleFunction, modType, typeArgs, out resultType))
+                                _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
                             return true;
                         }
                     }
@@ -401,36 +358,15 @@ internal partial class TypeChecker
                         is { } instanceMethod
                     && TryResolveTypeArguments(indexAccess.Index) is { } typeArgs)
                 {
-                    if (!CheckGenericReferenceArity(
-                            memberAccessObj.Member, instanceMethod.TypeParameters,
-                            typeArgs, indexAccess))
-                        return true;
-
-                    // A BCL-reflected method's type parameters carry no reconstructed constraints
-                    // (BuildBclGenericMethodSymbol leaves them to Roslyn), so this is a no-op for that
-                    // kind and a real check for a user-declared generic method (#1289).
-                    if (!CheckGenericReferenceConstraints(
-                            instanceMethod.TypeParameters, typeArgs, indexAccess))
-                        return true;
-
-                    var funcType = new GenericFunctionType
-                    {
-                        FunctionSymbol = instanceMethod,
-                        TypeArguments = typeArgs
-                    };
-                    _semanticInfo.SetExpressionType(indexAccess, funcType);
-                    _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                    {
-                        // A BCL-reflected method carries its CLR MethodInfo (#1136); a user method does not.
-                        Kind = instanceMethod.ClrMethod != null
+                    // A BCL-reflected method carries its CLR MethodInfo (#1136); a user method does not. Its type
+                    // parameters carry no reconstructed constraints (BuildBclGenericMethodSymbol leaves them to
+                    // Roslyn), so the binder's constraint check is a no-op for it (#1289).
+                    BindGenericFunctionReference(
+                        indexAccess, memberAccessObj.Member, instanceMethod,
+                        instanceMethod.ClrMethod != null
                             ? GenericReferenceKind.BclInstanceMethod
                             : GenericReferenceKind.InstanceMethod,
-                        TargetSymbol = instanceMethod,
-                        ReceiverType = ownerType,
-                        TypeArgs = typeArgs,
-                        SelectedOverload = instanceMethod,
-                    });
-                    resultType = funcType;
+                        ownerType, typeArgs, out resultType);
                     return true;
                 }
 
@@ -486,6 +422,33 @@ internal partial class TypeChecker
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Binds the written vector <paramref name="typeArgs"/> to <paramref name="function"/>: arity and
+    /// constraints first, then the <see cref="GenericReference"/> fact and the reference's type. False
+    /// when a check reported; <paramref name="resultType"/> is then <see cref="SemanticType.Unknown"/>
+    /// and nothing is recorded.
+    /// </summary>
+    private bool BindGenericFunctionReference(
+        IndexAccess indexAccess, string calleeName, FunctionSymbol function, GenericReferenceKind kind,
+        SemanticType? receiverType, List<SemanticType> typeArgs, out SemanticType resultType)
+    {
+        resultType = SemanticType.Unknown;
+        if (!CheckGenericReferenceArity(calleeName, function.TypeParameters, typeArgs, indexAccess)
+            || !CheckGenericReferenceConstraints(function.TypeParameters, typeArgs, indexAccess))
+            return false;
+
+        _semanticInfo.SetGenericReference(indexAccess, new GenericReference
+        {
+            Kind = kind,
+            TargetSymbol = function,
+            ReceiverType = receiverType,
+            TypeArgs = typeArgs,
+            SelectedOverload = function,
+        });
+        resultType = new GenericFunctionType { FunctionSymbol = function, TypeArguments = typeArgs };
+        return true;
     }
 
     /// <summary>
