@@ -339,7 +339,7 @@ internal class ClrTypeBridge
             {
                 Name = clrType.Name,
                 Kind = SymbolKind.Type,
-                TypeKind = KindOf(clrType),
+                TypeKind = TypeKind.Class,
                 ClrType = clrType,
                 Interfaces = BuildInterfaceList(clrType)
             };
