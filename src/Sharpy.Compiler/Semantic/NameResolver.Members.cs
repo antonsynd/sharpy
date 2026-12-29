@@ -43,7 +43,6 @@ internal partial class NameResolver
             NameDeclarationLine = def.NameLineStart,
             NameDeclarationColumn = def.NameColumnStart,
             NameDeclarationColumnEnd = def.NameColumnEnd,
-            SignatureKey = GetMethodSignatureKey(def),
             Documentation = def.DocString,
             DeprecationMessage = GetDeprecationMessage(def.Decorators),
             IsMustUse = HasMustUse(def.Decorators)
