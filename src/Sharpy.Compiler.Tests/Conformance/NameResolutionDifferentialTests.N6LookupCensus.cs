@@ -242,7 +242,7 @@ public partial class NameResolutionDifferentialTests
         ["DunderSignatureValidator.cs"] = (1, LookupOut.Decl),
         ["FunctoolsPartialHelper.cs"] = (1, LookupOut.Module),
         ["GenericInstantiationWalker.cs"] = (1, LookupOut.Type),
-        ["GenericReferenceResolver.cs"] = (4, LookupOut.Type),
+        ["GenericReferenceResolver.cs"] = (3, LookupOut.Type),
         ["GenericTypeInferenceService.cs"] = (1, LookupOut.Type),
         ["ImportResolver.Symbols.cs"] = (5, LookupOut.Decl),
         ["InheritanceResolver.cs"] = (2, LookupOut.Type),
@@ -438,7 +438,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(287, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(286, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -458,8 +458,9 @@ public partial class NameResolutionDifferentialTests
             + "294 - 1 (the enum named as a source of iteration, looked up once for the statement and the comprehension) = 293; "
             + "plan-bbe06b: 293 - 2 (the look-ups of a class, a struct and an interface by its name, now one in ProcessTypeDef) = 291; "
             + "291 - 2 (a const by its spelling and escape, looked up in three places of ConstEligibility, now in ConstInScope) = 289; "
-            + "289 - 2 (the look-ups of an enum's name in IsEnumType and IntBackedEnumOf, now EnumSymbolOf's) = 287");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(287);
+            + "289 - 2 (the look-ups of an enum's name in IsEnumType and IntBackedEnumOf, now EnumSymbolOf's) = 287; "
+            + "287 - 1 (the bare callee of a generic reference, looked up once for the tuple arm and the rest) = 286");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(286);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
