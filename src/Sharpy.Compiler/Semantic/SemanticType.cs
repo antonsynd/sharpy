@@ -152,11 +152,6 @@ public abstract record SemanticType : ITypeInfo
     public virtual bool IsObjectLike => false;
 
     /// <summary>
-    /// Build a qualified key for a <see cref="TypeSymbol"/>: module prefix + declaring-type chain + name.
-    /// Shared by <see cref="UserDefinedType"/>, <see cref="UnionType"/>, <see cref="SelfType"/>,
-    /// and <see cref="GenericFunctionType"/>.
-    /// </summary>
-    /// <summary>
     /// The one qualified identity of a declared type: the module it was defined in, else the
     /// file it was declared in, then the declaring-type chain, then its name — the same three-way
     /// rule <c>TypeHierarchyService.IsSameType</c> applies (module for imported symbols, file for
@@ -167,28 +162,13 @@ public abstract record SemanticType : ITypeInfo
     /// </summary>
     internal static string BuildQualifiedTypeKey(TypeSymbol symbol)
     {
-        var module = symbol.DefiningModule ?? symbol.DefiningFilePath ?? "";
-        var sb = new System.Text.StringBuilder();
-        if (module.Length > 0)
-        {
-            sb.Append(module);
-            sb.Append('.');
-        }
-        var chain = new List<string>();
-        var current = symbol.DeclaringType;
-        while (current != null)
-        {
-            chain.Add(current.Name);
-            current = current.DeclaringType;
-        }
-        chain.Reverse();
-        foreach (var part in chain)
-        {
-            sb.Append(part);
-            sb.Append('.');
-        }
-        sb.Append(symbol.Name);
-        return sb.ToString();
+        var key = symbol.Name;
+        for (var outer = symbol.DeclaringType; outer != null; outer = outer.DeclaringType)
+            key = outer.Name + "." + key;
+
+        // An empty module is a module without a name: it does not fall through to the file.
+        var origin = symbol.DefiningModule ?? symbol.DefiningFilePath;
+        return string.IsNullOrEmpty(origin) ? key : origin + "." + key;
     }
 
     /// <summary>
