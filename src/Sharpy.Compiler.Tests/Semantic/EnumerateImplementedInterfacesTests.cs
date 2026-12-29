@@ -158,4 +158,19 @@ public class EnumerateImplementedInterfacesTests
             .EnumerateImplementedInterfaces(box, Array.Empty<SemanticType>())
             .Should().BeEmpty();
     }
+
+    /// <summary>The flag is about the type that DECLARES the interface, not about the interface: here one of each on one chain.</summary>
+    [Fact]
+    public void FromClrDeclaration_IsTheDeclaringTypes()
+    {
+        var net = Class("ArrayList") with { ClrType = typeof(System.Collections.ArrayList) };
+        net.Interfaces.Add(Implements(Iface("IList")));
+        var box = Class("Box");
+        box.BaseType = net;
+        box.Interfaces.Add(Implements(Iface("IA") with { ClrType = typeof(IDisposable) }));
+
+        GenericInstantiationWalker.EnumerateImplementedInterfaces(box, Array.Empty<SemanticType>())
+            .Select(s => (s.Definition.Name, s.FromClrDeclaration))
+            .Should().BeEquivalentTo([("IA", false), ("IList", true)]);
+    }
 }

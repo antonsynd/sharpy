@@ -1,0 +1,7 @@
+import nowhere.deep
+
+
+def show() -> None:
+    print(first, far, Holder, made)
+    print(left)
+    print(unknown)

@@ -1,0 +1,17 @@
+class Shelf[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+    def __getitem__(self, i: int) -> T:
+        return self.v
+
+class Upper[T](Shelf[T]):
+    pass
+
+class Named(Shelf[str]):
+    pass
+
+def main() -> None:
+    print(Upper[str]("a")[0].upper(), Named("b")[0].upper())

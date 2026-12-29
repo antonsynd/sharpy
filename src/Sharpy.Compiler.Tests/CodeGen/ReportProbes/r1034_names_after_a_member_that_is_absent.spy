@@ -1,0 +1,6 @@
+def look(o: object):
+    print(o.to_strin())
+    print(o.get_typ())
+
+def main():
+    look("a")

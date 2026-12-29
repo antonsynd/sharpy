@@ -5,3 +5,8 @@ VERSION: int = 1
 
 def hello() -> str:
     return "h"
+
+
+# Deep is read here: one package file alone may leave a warning, for the files report in the order they finish in.
+def deep() -> Deep:
+    return Deep()

@@ -1,3 +1,5 @@
+using Sharpy.Compiler.Project;
+
 namespace Sharpy.Compiler.Tests.CodeGen;
 
 /// <summary>
@@ -1415,5 +1417,81 @@ public partial class EmittedCodeIdentityTests
             Phases = [Cold, Untouched, Edited],
             Edits = [new("lib.spy", null), new("zzz.spy", null, "aaa.spy", "lib.spy")],
         };
+    }
+
+    // ---- programs of ReportProbes/ on the routes that the leg `wrong` does not take ----
+
+    /// <summary>
+    /// Programs of <c>ReportProbes/</c> whose symbols must also be seen when they are restored from the cache, or read from
+    /// modules that are no sources of the project. The files there are the text; the cold build is the leg <c>wrong</c>'s.
+    /// </summary>
+    private static IEnumerable<Shape> ProbeShapes()
+    {
+        yield return ProbeShape("r960_enum_through_a_reexport") with { Phases = [Untouched, Edited], Edits = [new("reexp.spy", null, "lib.spy"), new("lib.spy", null)] };
+        yield return ProbeShape("r975_a_package_that_imports") with { Phases = [Untouched, Edited], Edits = [new("zee.spy", null, "main.spy", "sub.spy", "zef.spy")] };
+        yield return ProbeShape("r980_dataclass_members") with { Phases = [Untouched, Edited] };
+        // The C# of main.spy does not compile (#2406), and a first build has to.
+        yield return ProbeShape("r994_one_declaration_by_two_ways") with { Before = NothingYet, Phases = [Edited] };
+        yield return ProbeShape("r996_packages_that_import_upwards") with { Phases = [Untouched, Edited], Edits = [new("pack/two.spy", null, "leaf.spy")] };
+        yield return ProbeShape("r1001_ring_that_needs_every_kind_of_type") with { Phases = [Untouched, Edited], Edits = [new("b.spy", null)] };
+        yield return ProbeShape("r1010_every_declaration_through_an_import") with { Phases = [Untouched, Edited], Edits = [new("lib.spy", null)] };
+        yield return ProbeShape("r1011_facts_that_an_import_keeps") with { Before = NothingYet, Phases = [Edited, Limited] };
+        yield return ProbeShape("r1020_generator_that_takes_over_a_builtin") with { Phases = [Untouched, Edited] };
+        yield return ProbeShape("r1049_bases_of_an_imported_module") with { Phases = [Untouched, Edited], Edits = [new("lib.spy", null)] };
+
+        // Its classes come from the cache here: those of an unedited lib.spy, and a class of main.spy derives from one.
+        var single = ProbeShape("r1054_members_by_their_decorators");
+        var cut = single.Main.IndexOf("def main():", StringComparison.Ordinal);
+        var taken = single with
+        {
+            Lib = single.Main[..cut],
+            Main = """
+                from lib import Bag, Sack, IMeasured
+
+                class Crate(Sack):
+                    @override
+                    def weigh(self) -> int:
+                        return self._count
+
+                    def add(self, x: bool) -> int:
+                        return 3
+
+
+                """.ReplaceLineEndings("\n") + single.Main[cut..] + "    m: IMeasured = Crate()\n    print(m.size(), len(Crate()), Crate().weigh(), Crate().add(True), Crate().add(1))\n",
+            Phases = [Cold, Untouched, Edited],
+        };
+        yield return taken;
+        // The bare name of an inherited attribute is refused, with the class that declares it.
+        yield return taken with
+        {
+            Id = taken.Id + "-by-a-bare-name",
+            Main = taken.Main.Replace("self._count", "_count", StringComparison.Ordinal),
+            Before = NothingYet,
+            Phases = [Cold, Edited, Limited],
+        };
+
+        yield return OutsideProbe("r1010_every_declaration_through_an_import");
+        yield return OutsideProbe("r1011_facts_that_an_import_keeps");
+        yield return OutsideProbe("r1016_parameters_named_self_and_by_reference");
+        yield return OutsideProbe("r1052_cycles_of_an_imported_module");
+    }
+
+    /// <summary>The probe's project, every file of it a source.</summary>
+    private static Shape ProbeShape(string name)
+    {
+        var probe = ReadProbe(Path.Combine(WrongProbeDirectory, Directory.Exists(Path.Combine(WrongProbeDirectory, name)) ? name : name + ".spy"));
+        var files = probe.IsProject
+            ? SourceGlob.EnumerateSourceFiles(probe.Path, "*.spy", SearchOption.AllDirectories)
+                .ToDictionary(f => Path.GetRelativePath(probe.Path, f).Replace('\\', '/'), File.ReadAllText)
+            : new Dictionary<string, string> { [ProbeEntryFile] = File.ReadAllText(probe.Path) };
+        files.Remove(ProbeEntryFile, out var main);
+        return new Shape(name.Replace('_', '-'), null, main!) { Beside = files };
+    }
+
+    /// <summary>The probe's project with <c>main.spy</c> as its one source.</summary>
+    private static Shape OutsideProbe(string name)
+    {
+        var shape = ProbeShape(name);
+        return shape with { Id = "outside-" + shape.Id, Before = NothingYet, Outside = shape.Beside, Beside = new Dictionary<string, string>(), Phases = [Cold, Edited, Limited] };
     }
 }

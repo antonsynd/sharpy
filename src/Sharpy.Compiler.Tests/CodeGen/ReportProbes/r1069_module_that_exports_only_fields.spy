@@ -1,0 +1,3 @@
+import string
+def main():
+    print(string.digits)

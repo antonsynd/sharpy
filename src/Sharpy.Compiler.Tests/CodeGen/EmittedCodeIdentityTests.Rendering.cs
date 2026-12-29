@@ -196,7 +196,8 @@ public partial class EmittedCodeIdentityTests
             text += $" | {key}={normalize(value)}";
         foreach (var related in diagnostic.RelatedLocations ?? [])
             text += $" | related {normalize(related.FilePath)} {related.Line}:{related.Column} span={related.Span} {normalize(related.Message)}";
-        return text;
+        // An empty list is not the same as none: the symbol cache writes the two apart.
+        return diagnostic.RelatedLocations is { Count: 0 } ? text + " | related none" : text;
     }
 
     /// <summary>

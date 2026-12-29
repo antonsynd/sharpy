@@ -1,0 +1,3 @@
+@dataclass
+class Q:
+    x: int = 1

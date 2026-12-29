@@ -1,0 +1,13 @@
+from lib import Tail, Walks
+
+class Mine(Tail, Walks):
+    pass
+
+struct Pair(Walks, Nobody):
+    left: int
+
+interface Swims(Walks, Nothing):
+    def swim(self) -> int: ...
+
+def main():
+    print(1)

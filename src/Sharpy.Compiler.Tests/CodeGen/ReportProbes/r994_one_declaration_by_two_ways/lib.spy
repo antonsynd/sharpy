@@ -1,0 +1,12 @@
+type Al = int
+
+
+def f(a: int) -> int:
+    return a
+
+
+v: int = 3
+
+
+class C:
+    x: int = 1

@@ -111,4 +111,25 @@ public class ScopeUpdateShadowingTests
         body.Update(orphan, orphan with { ReturnType = SemanticType.Unknown }).Should().BeFalse();
         body.Lookup("month", searchParent: false).Should().BeOfType<VariableSymbol>();
     }
+
+    /// <summary>A second constant of one name is refused, and the refusal comes before the store: the first stays bound.</summary>
+    [Fact]
+    public void Define_ASecondConstant_ThrowsAndLeavesTheFirst()
+    {
+        static VariableSymbol Constant(int line) => new()
+        {
+            Name = "LIMIT",
+            Kind = SymbolKind.Variable,
+            IsConstant = true,
+            DeclarationLine = line,
+            DeclarationColumn = 1,
+        };
+        var module = new Scope("module");
+        var first = Constant(1);
+        module.Define(first);
+
+        module.Invoking(m => m.Define(Constant(2)))
+            .Should().Throw<InvalidOperationException>().WithMessage("Symbol 'LIMIT' is already defined in this scope");
+        module.Lookup("LIMIT").Should().BeSameAs(first);
+    }
 }
