@@ -1133,7 +1133,7 @@ internal class ModuleLoader
     /// <summary>
     /// Compute the canonical (fully-qualified) module name from a file path.
     /// </summary>
-    internal string ComputeCanonicalModuleName(string filePath) => ModuleResolver.ComputeCanonicalModuleName(filePath);
+    internal string ComputeCanonicalModuleName(string filePath) => Path.GetFileNameWithoutExtension(filePath);
 
     /// <summary>
     /// Modules that were loaded as stubs due to circular import deferral.
