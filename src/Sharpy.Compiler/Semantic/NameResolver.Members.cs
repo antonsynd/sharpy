@@ -265,9 +265,7 @@ internal partial class NameResolver
             RecordAccessorDeclarations(owningType, propDef.Name, propDef.ExplicitInterface, isEvent: false, propDef.LineStart);
         var accessors = AccessorDeclarationsOf(owningType, propDef.Name, propDef.ExplicitInterface)!;
         var body = AccessorDeclarations.BodyOf(propDef, owningType);
-        bool isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
-            || !propDef.Parameters.Any(p => string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-            && propDef.IsFunctionStyle;
+        bool isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static);
 
         // The halves of one property agree on '@static' (P21h, lead decision on the verifier's cell;
         // #2382): a merge is ONE C# property, so a half whose staticness differs from the recorded
