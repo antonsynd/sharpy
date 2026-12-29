@@ -236,8 +236,9 @@ internal static class GenericInstantiationWalker
             if (!visited.Add(MakeKey(baseSupertype.Definition, baseSupertype.TypeArguments)))
                 continue;
 
-            if (!interfacesOnly)
-                yield return baseSupertype;
+            if (interfacesOnly)
+                continue;
+            yield return baseSupertype;
 
             var baseSubstitution = BuildSubstitution(
                 baseSupertype.Definition.TypeParameters, baseSupertype.TypeArguments);
