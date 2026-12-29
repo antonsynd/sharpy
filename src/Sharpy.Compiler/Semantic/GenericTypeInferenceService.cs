@@ -58,12 +58,7 @@ internal enum InferenceErrorKind
     /// Inferred type doesn't satisfy the constraint.
     /// Example: find_max[T: IComparable](NonComparableClass())
     /// </summary>
-    ConstraintNotSatisfied,
-
-    /// <summary>
-    /// Multiple equally valid inferences exist.
-    /// </summary>
-    AmbiguousTypes
+    ConstraintNotSatisfied
 }
 
 /// <summary>
@@ -122,17 +117,10 @@ internal class GenericTypeInferenceService
             return InferenceResult.Succeeded(new List<SemanticType>());
 
         var parameters = genericFunc.Parameters;
-        var pairs = new List<(SemanticType Formal, SemanticType Actual)>(
-            Math.Min(parameters.Count, argumentTypes.Count));
-
-        int argIndex = 0;
-        foreach (var param in parameters)
-        {
-            if (argIndex >= argumentTypes.Count)
-                break;
-            pairs.Add((param.Type, argumentTypes[argIndex]));
-            argIndex++;
-        }
+        var count = Math.Min(parameters.Count, argumentTypes.Count);
+        var pairs = new List<(SemanticType Formal, SemanticType Actual)>(count);
+        for (int i = 0; i < count; i++)
+            pairs.Add((parameters[i].Type, argumentTypes[i]));
 
         return InferTypeArguments(genericFunc, pairs);
     }
