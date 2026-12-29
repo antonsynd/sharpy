@@ -809,38 +809,12 @@ internal class TypeResolver
 
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
-        type = name switch
-        {
-            BuiltinNames.Int => SemanticType.Int,
-            BuiltinNames.Long => SemanticType.Long,
-            BuiltinNames.Float => SemanticType.Float,       // float -> double (per spec)
-            BuiltinNames.Float32 => SemanticType.Float32,   // float32 -> C# float
-            "float64" => SemanticType.Double,    // float64 -> double
-            BuiltinNames.Double => SemanticType.Double,
-            BuiltinNames.Decimal => SemanticType.Decimal,
-            BuiltinNames.Bool => SemanticType.Bool,
-            BuiltinNames.Str => SemanticType.Str,
-            BuiltinNames.None => SemanticType.Void,
-            BuiltinNames.Object => SemanticType.Object,
-            _ => null!
-        };
-
-        if (type != null)
-            return true;
-
-        // Fall back to PrimitiveCatalog for CLR interop types (short, byte, uint, etc.)
-        var primitiveInfo = PrimitiveCatalog.GetByName(name);
-        if (primitiveInfo != null)
-        {
-            var resolved = ClrTypeToSemanticType(primitiveInfo.ClrType);
-            if (resolved != null)
-            {
-                type = resolved;
-                return true;
-            }
-        }
-
-        return false;
+        // PrimitiveCatalog holds every builtin name; `object` alone has no arm in ClrTypeToSemanticType.
+        var resolved = name == BuiltinNames.Object
+            ? SemanticType.Object
+            : PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
+        type = resolved!;
+        return resolved != null;
     }
 
     internal static SemanticType? ClrTypeToSemanticType(Type clrType)
