@@ -1,0 +1,50 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+        - { key: "TIP cli 0", trees: "base=b762794e2f428e6e3af519be0685548197bde884 TIP=a896a06504085b9c1fd904d07bc67891b070bb8c", shapes: "chain/member,chain/annotation-function,chain/generic-method-explicit,decl/alias,decl/alias-function,decl/default-deep,decl/interface-generic,decl/pattern-list,decl/equality-union,decl/infer-deep,block/try,while@900:member,try+while+if@900:annotation,match@900:member,decl/modules-alias" }
+        - { key: "TIP cli 1", trees: "base=b762794e2f428e6e3af519be0685548197bde884 TIP=a896a06504085b9c1fd904d07bc67891b070bb8c", shapes: "chain/plus,chain/annotation-box,chain/mixed-ops,decl/alias-list,decl/alias-generic-same,decl/default-chain-box,decl/nested-class,decl/pattern-union,decl/equality-typeparam,decl/staged,block/try+while+if,if@900:member,class@300:annotation,try+while+if@900:plus,decl/modules-default" }
+        - { key: "TIP cli 2", trees: "base=b762794e2f428e6e3af519be0685548197bde884 TIP=a896a06504085b9c1fd904d07bc67891b070bb8c", shapes: "chain/annotation,chain/optional,chain/store-chain,decl/alias-generic,decl/default-chain,decl/alias-default,decl/nested-class-generic,decl/equality-tuple,decl/equality-function,decl/const-chain-reverse,try@900:member,try+while+if@900:member,try@900:generic-method-explicit,try+while+if@900:store-chain" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "b762794e2f428e6e3af519be0685548197bde884", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Compilers
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        for k in $KEYS; do dotnet build t/$k/src/Sharpy.Cli -c Release --nologo -v q || exit 1; done
+    - name: Search
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py cli $(for k in $KEYS; do echo $k=$PWD/t/$k/src/Sharpy.Cli/bin/Release/net10.0/sharpyc; done) --work w --shapes "${{ matrix.shapes }}" --route analysis
