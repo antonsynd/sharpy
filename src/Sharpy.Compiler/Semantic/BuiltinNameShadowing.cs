@@ -107,7 +107,7 @@ internal static class BuiltinNameShadowing
     /// </summary>
     public static string ImportRefusalMessage(string name)
     {
-        if (BuiltinUnionCaseReservation.IsReservedCaseName(name))
+        if (name.Length == 0)
             return $"'{name}' is a builtin tagged-union constructor; binding it to an import would shadow "
                 + $"the builtin form in this file. Import under another name, or write the alias "
                 + $"backtick-escaped: `{name}`";
