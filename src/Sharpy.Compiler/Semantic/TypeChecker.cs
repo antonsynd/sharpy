@@ -217,17 +217,15 @@ internal partial class TypeChecker
     // (TryResolveGenericInstanceMethod, #1136). Raw BCL TypeSymbols built by
     // ModuleRegistry.CreateTypeSymbolFromClrType carry a ClrType but no Methods, so an explicit-
     // type-argument reference like `lst.convert_all[str](...)` can only be resolved by reflecting the
-    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name); a null value memoizes a
-    // negative result so repeated misses do not re-reflect. TypeSymbols from CreateTypeSymbolFromClrType
-    // are per-compilation, so this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods
-    // is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
-    private readonly Dictionary<(TypeSymbol, string), FunctionSymbol?> _bclGenericMethodMemo = new();
+    // owning ClrType. Keyed on (receiver's CLR type, Sharpy member name, number of type arguments): `of[int]`
+    // and `of[int, str]` name different overloads (#3014). A null value memoizes a negative result so
+    // repeated misses do not re-reflect. TypeSymbol.Methods is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
+    private readonly Dictionary<(Type, string, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above
     // finds no generic method, this records whether reflection can affirmatively prove the member does
     // not exist AT ALL on the receiver's ClrType (no member by any mangling candidate, no reachable
-    // extension method) together with the closest member name to suggest. Keyed identically to
-    // _bclGenericMethodMemo so both negative results are computed once per (type, member).
+    // extension method) together with the closest member name to suggest, once per (type, member).
     private readonly Dictionary<(TypeSymbol, string), (bool Absent, string? Suggestion)> _bclMemberAbsenceMemo = new();
 
     // Bridges reflected CLR parameter/return types to SemanticTypes when materializing a reflected BCL

@@ -169,7 +169,8 @@ internal partial class TypeChecker
         // written generic constructor reference, or the callee's own function type — closed at the
         // written type arguments when there are any. Built once, before the loops; every argument
         // position and the deferred callable-reference seam below read it.
-        var formals = FormalSlots.For(call, IsWrittenGenericTypeReference(callee), calleeType, earlyFuncSymbol, earlyParamOffset, calleeFunctionType);
+        var formals = FormalSlots.For(call, IsWrittenGenericTypeReference(callee),
+            WithoutGuessedClrOverload(call, callee, calleeType), earlyFuncSymbol, earlyParamOffset, calleeFunctionType);
         // Not a type test: each scope pushes the field's CURRENT value, so an enclosing type test's
         // operand and type argument survive rather than being cleared for this call's arguments. The
         // type-argument scope carries the conjunction — the second argument only names a type when
@@ -1187,6 +1188,11 @@ internal partial class TypeChecker
         // The calleeType will be GenericFunctionType from CheckIndexAccess
         if (calleeType is GenericFunctionType genericFuncType)
         {
+            // t.one[int](True) on a CLR receiver whose `One` has several overloads of this generic
+            // arity: the CLR seam chooses among all of them (#3014).
+            if (CheckClrGenericOverloadCall(call, callee, argTypes, kwargTypes) is { } chosenReturnType)
+                return FinalizeCallReturnType(chosenReturnType);
+
             // Record the resolved call target for codegen (and check deprecation) — #1438
             RecordResolvedCallTarget(call, genericFuncType.FunctionSymbol);
 
@@ -1359,8 +1365,9 @@ internal partial class TypeChecker
     /// <summary>
     /// Collects the overloads a generic reference could be calling: every overload of the same
     /// callee whose type-parameter count matches the supplied type arguments, plus the selected
-    /// overload itself. Kinds whose overload set is not enumerable here (BCL methods, which the
-    /// #1136 path resolves by reflection) fall back to the selected overload alone.
+    /// overload itself. Kinds whose overload set is not enumerable here fall back to the selected
+    /// overload alone; a CLR method with overloads was answered by
+    /// <see cref="CheckClrGenericOverloadCall"/> before this is asked.
     /// </summary>
     private List<FunctionSymbol> CollectGenericOverloadCandidates(
         GenericReference? reference, FunctionSymbol selected, string calleeName, int typeArgCount)

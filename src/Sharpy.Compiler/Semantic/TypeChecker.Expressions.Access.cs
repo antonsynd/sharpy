@@ -1990,28 +1990,29 @@ internal partial class TypeChecker
     /// <summary>
     /// CLR-reflection fallback for <see cref="TryResolveGenericInstanceMethod"/> (#1136): materializes
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
-    /// never eagerly discovered. Memoized per-compilation on <c>(ownerSymbol, memberName)</c> including
-    /// negative results; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
+    /// never eagerly discovered. Memoized per-compilation, including negative results, on everything the
+    /// answer depends on: the constructed receiver, the name and the number of type arguments; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
     /// receiver when available so class-level type parameters are already closed.
     /// </summary>
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
         TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount)
     {
-        var memoKey = (ownerSymbol, memberName);
-        if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
-            return memoized;
-
         // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
         // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
         var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
+
+        var memoKey = (reflectionType, memberName, typeArgCount);
+        if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
+            return memoized;
+
         var candidates = Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(reflectionType, memberName);
 
         FunctionSymbol? resolved = null;
         if (candidates.Length > 0)
         {
             // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
-            // take the first. Full parameter-based overload resolution is deliberately not attempted —
-            // the emitted C# carries explicit type args + the verbatim CLR name and Roslyn binds it.
+            // take the first. There are no arguments to choose by at the reference; a CALL chooses among
+            // all overloads of that arity in CheckClrGenericOverloadCall (#3014).
             var picked = typeArgCount is { } n
                 ? candidates.FirstOrDefault(m => m.GetGenericArguments().Length == n) ?? candidates[0]
                 : candidates[0];
