@@ -747,8 +747,8 @@ internal class ModuleLoader
     private (List<TypeSymbol> Types, List<TypeAliasSymbol> Aliases) ExtractNestedTypes(
         ImmutableArray<Statement> body, string definingModulePath)
     {
-        List<TypeSymbol>? nested = null;
-        List<TypeAliasSymbol>? aliases = null;
+        var nested = new List<TypeSymbol>();
+        var aliases = new List<TypeAliasSymbol>();
         foreach (var stmt in body)
         {
             // Mirrors NameResolver.ResolveNestedTypeDeclaration over the same seven kinds so an
@@ -758,31 +758,25 @@ internal class ModuleLoader
             switch (stmt)
             {
                 case ClassDef classDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullClassSymbol(classDef, definingModulePath));
+                    nested.Add(ExtractFullClassSymbol(classDef, definingModulePath));
                     break;
                 case StructDef structDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullStructSymbol(structDef, definingModulePath));
+                    nested.Add(ExtractFullStructSymbol(structDef, definingModulePath));
                     break;
                 case InterfaceDef interfaceDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullInterfaceSymbol(interfaceDef, definingModulePath));
+                    nested.Add(ExtractFullInterfaceSymbol(interfaceDef, definingModulePath));
                     break;
                 case EnumDef enumDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullEnumSymbol(enumDef, definingModulePath));
+                    nested.Add(ExtractFullEnumSymbol(enumDef, definingModulePath));
                     break;
                 case UnionDef unionDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullUnionSymbol(unionDef, definingModulePath));
+                    nested.Add(ExtractFullUnionSymbol(unionDef, definingModulePath));
                     break;
                 case DelegateDef delegateDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullDelegateSymbol(delegateDef, definingModulePath));
+                    nested.Add(ExtractFullDelegateSymbol(delegateDef, definingModulePath));
                     break;
                 case TypeAlias typeAlias:
-                    (aliases ??= new List<TypeAliasSymbol>()).Add(
+                    aliases.Add(
                         // CurrentModulePath is the FILE; definingModulePath is the module NAME (the
                         // sibling extractors above put it in DefiningModule, never DeclaringFilePath).
                         TypeAliasSymbol.CreateFrom(typeAlias, CurrentModulePath));
@@ -790,7 +784,7 @@ internal class ModuleLoader
             }
         }
 
-        return (nested ?? new List<TypeSymbol>(), aliases ?? new List<TypeAliasSymbol>());
+        return (nested, aliases);
     }
 
     /// <summary>
@@ -1472,40 +1466,11 @@ internal class ModuleLoader
         {
             switch (statement)
             {
-                case ClassDef classDef:
-                    var classSymbol = ExtractFullClassSymbol(classDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(classDef.Name, classSymbol);
+                // Types only: a union or a delegate as well (#1674, #1906, P5.1), so that a cycle through one resolves
+                // its annotations. A function, a variable and a `type` alias are NOT part of the stub.
+                case ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef:
+                    ExtractExportedSymbol(statement, moduleInfo);
                     break;
-                case StructDef structDef:
-                    var structSymbol = ExtractFullStructSymbol(structDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(structDef.Name, structSymbol);
-                    break;
-                case InterfaceDef interfaceDef:
-                    var interfaceSymbol = ExtractFullInterfaceSymbol(interfaceDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(interfaceDef.Name, interfaceSymbol);
-                    break;
-                case EnumDef enumDef:
-                    moduleInfo.ExportedSymbols.Add(
-                        enumDef.Name, ExtractFullEnumSymbol(enumDef, canonicalModuleName));
-                    break;
-                case UnionDef unionDef:
-                    // Joins the full-export switch's UnionDef arm (#1674, #1906, P5.1): the stub is
-                    // used for type-annotation resolution during a circular import, and a module
-                    // exporting only a union needs the same TypeSymbol here that the non-circular
-                    // path builds, or a self-referencing import cycle through a union type reports
-                    // SPY0202 for a type the module plainly declares.
-                    moduleInfo.ExportedSymbols.Add(
-                        unionDef.Name, ExtractFullUnionSymbol(unionDef, canonicalModuleName));
-                    break;
-                case DelegateDef delegateDef:
-                    // Same join as UnionDef above (#1674, #1906, P5.1).
-                    moduleInfo.ExportedSymbols.Add(
-                        delegateDef.Name, ExtractFullDelegateSymbol(delegateDef, canonicalModuleName));
-                    break;
-                    // Module-level alias exports are NOT part of this stub (pre-existing: TypeAlias
-                    // was never a stub arm even before #1729/#1674) — a TypeAliasSymbol is not a
-                    // TypeSymbol, so it cannot be added to this ModuleInfo the same way, and no
-                    // circular-import cell in this plan's scope exercises it. Out of scope here.
             }
         }
 
