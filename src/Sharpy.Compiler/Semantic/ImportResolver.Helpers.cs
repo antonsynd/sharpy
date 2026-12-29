@@ -99,7 +99,7 @@ internal partial class ImportResolver
     /// </summary>
     private static ModuleInfo ErrorRecoveryModule(string moduleName, bool isErrorRecovery) => new()
     {
-        Path = $"<error-recovery:{moduleName}>",
+        Path = moduleName,
         IsErrorRecovery = isErrorRecovery
     };
 
