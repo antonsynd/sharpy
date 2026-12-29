@@ -33,7 +33,7 @@ internal class ExecutionOrderAnalyzer
         foreach (var statement in statements)
         {
             if (statement is VariableDeclaration varDecl
-                && (varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name)))
+                && varDecl.IsConst)
                 constNames.Add(varDecl.Name);
         }
 
