@@ -348,7 +348,7 @@ internal sealed class ProtocolMembership
             case DunderNames.Bool:
                 return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible);
             case DunderNames.Reversed:
-                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable);
+                return false;
             default:
                 return false;
         }
