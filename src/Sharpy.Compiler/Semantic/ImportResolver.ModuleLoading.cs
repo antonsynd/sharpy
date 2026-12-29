@@ -544,7 +544,7 @@ internal partial class ImportResolver
         };
 
         foreach (var function in functions)
-            moduleInfo.AddFunction(function);
+            moduleInfo.ExportedSymbols.Add(function.Name, function);
 
         // Exporting a TypeSymbol files it in the types-only lookup too, so the same-named field
         // added below cannot shadow the type in annotation position (#1092).
