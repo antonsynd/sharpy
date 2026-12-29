@@ -1,0 +1,62 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD cases
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  cases:
+    name: cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "ccdc7e42b594010731556eda20788616f2e162b3", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - run: dotnet build src/Sharpy.Lsp.Tests --nologo -v q
+    - run: |
+        t() { dotnet test $3 --no-build --filter "$1" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$2.log" 2>&1 || true
+          sum="$(grep -aE '^ *(Passed|Failed|Total tests|Skipped):' "$RUNNER_TEMP/$2.log" | tr -s ' \n' ' ')"; bad="$(grep -aE '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | sed -E 's/Sharpy[A-Za-z.]*Tests\.//' | cut -c1-110 | head -40 | tr -s ' \n' ' ')"
+          echo "::notice title=SXD $4 $2::$sum | $bad"; grep -aE -A12 '^ *Failed Sharpy' "$RUNNER_TEMP/$2.log" | cut -c1-600 | head -200 || true; }
+        t "FullyQualifiedName~.EmittedCodeIdentityTests" always-on src/Sharpy.Compiler.Tests ""
+        t "FullyQualifiedName~MergeFrom_|FullyQualifiedName~AWrite_Is|FullyQualifiedName~AnOpenWrite|FullyQualifiedName~SaysWhichSide|FullyQualifiedName~RecordsWhereEveryName|FullyQualifiedName~ABuiltinWithoutIts|FullyQualifiedName~ASecondConstant|FullyQualifiedName~GenericMethodOfANet|FullyQualifiedName~FromClrDeclaration_|FullyQualifiedName~KnownByItsName|FullyQualifiedName~Frozenset_Has|FullyQualifiedName~DefaultValues_Are|FullyQualifiedName~CountsTypesAndFields|FullyQualifiedName~AnEmptyListOfRelated" unit src/Sharpy.Compiler.Tests ""
+        t "FullyQualifiedName~DiagnosticPublisherTests" lsp src/Sharpy.Lsp.Tests ""
+  fresh:
+    name: fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "ccdc7e42b594010731556eda20788616f2e162b3", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - run: |
+        rec() { SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1" SHARPY_EMIT_IDENTITY_FILTER="$2" dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1; }
+        cmpto() { ( export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3" SHARPY_EMIT_IDENTITY_AA=1 SHARPY_EMIT_IDENTITY_PARTIAL=1; rec "$1" "$2" ) || true; }
+        F='(^|[/-])r(95[6-9]|9[6-9]\d|10\d\d)[-_]|outside-(bases-in-rounds|base-named-like-a-builtin|const-beside-its-property)'; n=""
+        rec p1 "$F" || tail -40 "$RUNNER_TEMP/p1.log"; head -3 "$RUNNER_TEMP/p1/summary.txt"; n="$(head -1 "$RUNNER_TEMP/p1/summary.txt")"; grep -a "Setup failure\|setup failure\|problem" -r "$RUNNER_TEMP/p1/summary.txt" | head -30 || true
+        for i in $(seq 2 10); do cmpto p$i "$F" p1; id="$(grep -ahE 'differing=' "$RUNNER_TEMP/p$i/compare.txt" "$RUNNER_TEMP/p$i.log" | head -1 | cut -c1-120)"
+          echo "$i $id"; head -c 3000 "$RUNNER_TEMP/p$i/compare.txt" 2>/dev/null || true
+          n="$n / $i: $id $(grep -a '^differs' "$RUNNER_TEMP/p$i/compare.txt" 2>/dev/null | head -5 | cut -c9-90 | tr '\n' ',')"; done
+        echo "::notice title=SXD fresh::$n"
+        tar -C "$RUNNER_TEMP" -cf - p1 | zstd -T0 -3 -q -c > "$RUNNER_TEMP/p1.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: fresh-p1, path: "${{ runner.temp }}/p1.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
