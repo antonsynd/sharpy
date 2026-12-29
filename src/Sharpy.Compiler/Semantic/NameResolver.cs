@@ -191,8 +191,6 @@ internal partial class NameResolver
         var inCycle = new List<TypeSymbol>();
         foreach (var (classDef, symbol, _, filePath) in _classDefs)
         {
-            _currentFilePath = filePath;
-
             var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
             var walked = new List<string>();
             var current = symbol;
