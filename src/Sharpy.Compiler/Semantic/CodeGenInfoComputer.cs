@@ -439,7 +439,6 @@ internal class CodeGenInfoComputer
                 || ImportedModuleLayout(path, null, null, isNetModule: false) is not { } layout)
                 continue;
             var hasSweep = ImportedStaticFacts.RequiredSweep(facts, path, requirement.IsImported, _deferredCycleFiles);
-            _hasSweep |= hasSweep;
             requirements.Add(layout with { HasSweep = hasSweep });
         }
         _semanticInfo.SetImportRequirements(statement, requirements);
