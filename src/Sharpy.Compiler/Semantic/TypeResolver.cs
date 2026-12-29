@@ -918,7 +918,6 @@ internal class TypeResolver
         {
             if (!TrySelectArity(genericArityGroup, annotation.TypeArguments.Length, annotation.Name, out var genericArityMember, out var refusal))
             {
-                AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
             typeSymbol = genericArityMember;
