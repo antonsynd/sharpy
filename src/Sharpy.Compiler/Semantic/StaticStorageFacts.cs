@@ -106,7 +106,7 @@ internal static class ImportedStaticFacts
     /// loaded or sweeping returns at once, so a true only ever adds a call that does nothing.
     /// </summary>
     public static bool RequiredSweep(SemanticBinding facts, string path, bool isImported, IReadOnlySet<string>? deferredCycleFiles)
-        => isImported ? ImportedSweep(facts, path, deferredCycleFiles) : facts.GetModuleHasSweep(path) ?? true;
+        => isImported ? ImportedSweep(facts, path, deferredCycleFiles) : facts.GetModuleHasSweep(path) ?? false;
 
     /// <summary>
     /// The storage facts of an imported value (<paramref name="imported"/>: an export, or a from-import's
