@@ -653,7 +653,7 @@ internal class CodeGenInfoComputer
         // other name becomes PascalCase, the generated C# field's (string.digits → Digits, math.pi → Pi).
         if (NameFormDetector.IsConstantCaseName(name))
             return NameCasing.ResolveConstant(name, escaped);
-        return NameCasing.ResolveMethod(name, escaped);
+        return NameCasing.ResolveConstant(name, escaped);
     }
 
     /// <summary>Whether the declaration an import clone was made from spelled its name escaped.</summary>
