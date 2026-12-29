@@ -111,6 +111,7 @@ public class Scope
             // a builtin like print or len (a builtin has no source location). Nothing else is redefined.
             bool reassigns = existing is VariableSymbol { IsConstant: false } && symbol is VariableSymbol { IsConstant: false };
             bool shadowsBuiltin = existing.DeclarationLine == null;
+            _symbols[symbol.Name] = symbol;
             if (!reassigns && !shadowsBuiltin)
                 throw new InvalidOperationException($"Symbol '{symbol.Name}' is already defined in this scope");
         }
