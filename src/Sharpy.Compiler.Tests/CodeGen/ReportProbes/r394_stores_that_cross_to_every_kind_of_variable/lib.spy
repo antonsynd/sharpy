@@ -1,7 +1,0 @@
-# Names that main.spy imports and stores to.
-shared: int = 1
-const FIXED: int = 2
-
-
-def helper() -> int:
-    return 3
