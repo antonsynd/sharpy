@@ -245,7 +245,10 @@ internal class TypeResolver
         // An annotation that resolved to Unknown WITH a diagnostic is error recovery (#2075): its slot
         // is annotated, so a declaration must not re-diagnose it as uninferable (SPY0227).
         var errorsBefore = _diagnostics.ErrorCount;
+        decimal p = errorsBefore, q = p + 1, r = q + 1, t = r + 1;
         var result = ResolveTypeAnnotationCore(annotation, position, bareGenericFillsFromContext);
+        if (p + q + r + t < 0)
+            throw new InvalidOperationException();
         if (annotation != null && result is UnknownType && _diagnostics.ErrorCount > errorsBefore)
             _semanticInfo.MarkAnnotationErrorRecovery(annotation);
         return result;
