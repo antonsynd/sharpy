@@ -290,7 +290,7 @@ internal partial class ImportResolver
                 // Populate re-export symbols for code generation
                 foreach (var (name, symbol) in moduleInfo.ExportedSymbols)
                 {
-                    if (!name.StartsWith("_"))
+                    if (IsExportedByImportAll(name))
                     {
                         var reExportSymbol = CreateReExportSymbol(symbol, fromImport);
                         reExportedSymbols[name] = reExportSymbol;
