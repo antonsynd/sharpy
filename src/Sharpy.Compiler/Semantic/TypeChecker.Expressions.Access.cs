@@ -143,10 +143,7 @@ internal partial class TypeChecker
     /// </summary>
     private void ReportAbsentMember(MemberAccess memberAccess, string owner, string? suggestion, string remedy = "")
     {
-        var message = $"{owner} has no member '{memberAccess.Member}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-        AddError(message + remedy,
+        AddError($"{owner} has no member '{memberAccess.Member}'" + Utilities.EditDistance.DidYouMean(suggestion) + remedy,
             memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember, data: SuggestionData(suggestion));
     }
 

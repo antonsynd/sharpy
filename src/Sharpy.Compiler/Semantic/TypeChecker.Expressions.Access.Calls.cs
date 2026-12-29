@@ -3479,9 +3479,7 @@ internal partial class TypeChecker
         KeywordArgument kwarg, IEnumerable<string> candidateSpellings, string? steer = null)
     {
         var suggestion = EditDistance.FindClosestMatch(kwarg.Name, candidateSpellings);
-        var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'";
-        if (suggestion != null)
-            unknownMessage += $". Did you mean '{suggestion}'?";
+        var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'" + EditDistance.DidYouMean(suggestion);
         // The callee's own steer (R-BE, #1955) — appended after any did-you-mean.
         if (steer != null)
             unknownMessage += (suggestion != null ? " " : ". ") + steer;
