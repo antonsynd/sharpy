@@ -270,7 +270,7 @@ internal partial class TypeChecker
                                 ? GenericReferenceKind.Builtin
                                 : GenericReferenceKind.UserFunction,
                             receiverType: null, typeArgs, out resultType))
-                        _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol); // #2242, as above
+                        return true;
                     return true;
                 }
             }
