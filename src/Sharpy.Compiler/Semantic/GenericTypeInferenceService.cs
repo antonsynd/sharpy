@@ -588,7 +588,7 @@ internal class GenericTypeInferenceService
         {
             if (CheckConstraints(
                     typeParameters[i], typeArgs[i], typeParameters, ConstraintSubject.Written) is { } failure)
-                return failure;
+                break;
         }
 
         return InferenceResult.Succeeded(new List<SemanticType>());
