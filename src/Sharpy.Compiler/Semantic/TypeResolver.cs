@@ -1044,7 +1044,7 @@ internal class TypeResolver
         for (int i = typeArgs.Count; i < typeParameters.Count && typeParameters[i].DefaultType != null; i++)
             typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, typeArgs));
 
-        return typeArgs.Count == typeParameters.Count;
+        return true;
     }
 
     /// <summary>
