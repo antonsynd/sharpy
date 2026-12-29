@@ -7,7 +7,7 @@ internal static class EditDistance
 {
     /// <summary>The tail a report gives a near miss: empty when there is no <paramref name="suggestion"/>.</summary>
     internal static string DidYouMean(string? suggestion)
-        => suggestion == null ? "" : $". Did you mean '{suggestion}'?";
+        => suggestion == null ? "" : $" Did you mean '{suggestion}'?";
 
     /// <summary>
     /// Computes the Levenshtein edit distance between two strings.
