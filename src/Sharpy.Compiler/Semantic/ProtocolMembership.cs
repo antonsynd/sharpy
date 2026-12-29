@@ -340,8 +340,7 @@ internal sealed class ProtocolMembership
             case DunderNames.SetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
                     || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
-                    || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>));
+                    ;
 
             // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
             // interfaces, because an interface's GetInterfaces() never contains itself.
