@@ -184,8 +184,6 @@ internal class BuiltinRegistry
             .ThenBy(e => e.Name.Length)
             .ThenBy(e => e.Name, StringComparer.Ordinal))
         {
-            if (info.ConversionFunction == null)
-                continue;
 
             if (registeredClrTypes.TryGetValue(info.ClrType, out var existingName))
             {
