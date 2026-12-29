@@ -2371,16 +2371,7 @@ internal partial class TypeChecker
             return builtinsQualifiedType;
         }
 
-        // For .NET modules, try PascalCase conversion if the exact name isn't found
-        // (mirrors the module branch in CheckMemberAccess / CheckIndexAccess).
-        if (!moduleSymbol.Exports.ContainsKey(memberName) && moduleSymbol.IsNetModule)
-        {
-            var pascalName = NameMangler.ToPascalCase(memberName);
-            if (moduleSymbol.Exports.ContainsKey(pascalName))
-                memberName = pascalName;
-        }
-
-        if (moduleSymbol.Exports.TryGetValue(memberName, out var exportedSymbol))
+        if (moduleSymbol.TryGetExport(memberName, out var exportedSymbol))
         {
             if (exportedSymbol is TypeSymbol typeSymbol)
                 return typeSymbol;
