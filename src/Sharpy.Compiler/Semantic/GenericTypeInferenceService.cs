@@ -385,7 +385,7 @@ internal class GenericTypeInferenceService
         for (int i = 0; i < formal.TypeArguments.Count; i++)
         {
             if (Unify(formal.TypeArguments[i], actual.TypeArguments[i], substitutions) is { } failure)
-                return failure;
+                return null;
         }
 
         return null;
