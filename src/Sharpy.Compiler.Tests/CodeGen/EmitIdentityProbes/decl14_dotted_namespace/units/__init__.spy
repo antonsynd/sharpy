@@ -1,2 +1,0 @@
-# Re-exports a constant and a function from a relative module.
-from .length import METRE, convert

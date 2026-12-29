@@ -1,8 +1,0 @@
-from ..close import aside
-from .low import Low
-
-
-# Both names are read here, so that of the two package files only pack/__init__.spy draws warnings: which of two files of
-# one name reports first goes by a hash.
-def read() -> None:
-    print(aside(), Low().z)
