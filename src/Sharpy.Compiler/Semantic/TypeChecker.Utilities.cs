@@ -450,7 +450,7 @@ internal partial class TypeChecker
 
         var resolution = _symbolTable.Resolve(annotation.Name);
         var operandSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(
-            resolution.Bound, annotation.Name, annotation.IsNameBacktickEscaped);
+            resolution.Bound, annotation.Name, escaped: true);
 
         // A dotted spelling — module-qualified (`mod.Box`) or nested (`Outer.Holder`) — is one
         // string containing dots, which the flat scope lookup above can never answer. Left there,
