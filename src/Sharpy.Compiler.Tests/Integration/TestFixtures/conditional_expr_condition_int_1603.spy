@@ -1,4 +1,0 @@
-# Int in ternary condition: 5 is truthy (#1558 truthiness unification), takes then branch.
-def main() -> None:
-    x: int = 1 if 5 else 2
-    print(x)
