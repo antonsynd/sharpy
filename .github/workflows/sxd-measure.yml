@@ -1,0 +1,47 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { key: "tip part 0", trees: "base=e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0 tip=be62c5a9efa9ad15ade2c2f8c182d52253e68738", part: "0/2" }
+        - { key: "tip part 1", trees: "base=e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0 tip=be62c5a9efa9ad15ade2c2f8c182d52253e68738", part: "1/2" }
+        - { key: "FRAME part 0", trees: "base=e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0 FRAME=578787a3c4782a8d8a6182ef28054bde6b3297bf", part: "0/2" }
+        - { key: "FRAME part 1", trees: "base=e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0 FRAME=578787a3c4782a8d8a6182ef28054bde6b3297bf", part: "1/2" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        cp base/global.json .   # the repository's SDK, not the newest of the image: the tool is built from here, above the trees
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Shapes
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py depth $KEYS -j 4 --work w --configs Release --part ${{ matrix.part }} --k 600 --shapes '.'

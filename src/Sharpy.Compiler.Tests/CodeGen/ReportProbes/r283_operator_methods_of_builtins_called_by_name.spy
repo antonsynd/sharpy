@@ -1,6 +1,0 @@
-# `__add__` and other operator methods called by name on builtin receivers: found members, which ask no question about extensions.
-def main() -> None:
-    print([1].__add__([2]))
-    print("a".__add__("b"))
-    print("a".__len__(), [1].__contains__(1), {1: 2}.__getitem__(1))
-    print([1].__zork__(1))

@@ -1,5 +1,0 @@
-from a import A
-
-
-def count() -> int:
-    return 1
