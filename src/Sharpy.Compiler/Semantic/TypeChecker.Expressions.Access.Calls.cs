@@ -6918,8 +6918,8 @@ internal partial class TypeChecker
             // also how Sharpy spells a method SetParent beside the property (#2991, #2195).
             candidates = declared
                 .Where(method => !method.IsGenericMethodDefinition
-                    && !method.IsSpecialName
-                    && ClrMethodAnswersToName(method, memberName))
+                    && ClrMethodAnswersToName(method, memberName)
+                    && Discovery.ClrTypeHelper.IsCallableByName(method))
                 .ToArray();
 
             // A property or field of the same name means the call may be invoking a delegate stored

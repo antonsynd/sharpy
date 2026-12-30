@@ -54,6 +54,13 @@ namespace Ovl
 
         public string Tag { get; set; } = """";
 
+        [System.Runtime.CompilerServices.SpecialName]
+        public string FetchTag() => ""fetched"";
+        [System.Runtime.CompilerServices.SpecialName]
+        public string FetchTag(int times) => ""fetched "" + times;
+
+        public event Action Changed { add { } remove { } }
+
         public string Take(Node n) => ""node"";
         public string Take(string s) => ""str"";
     }
@@ -141,5 +148,15 @@ namespace Ovl
     {
         Refuses("Node().get_tag()", "SPY0203", "get_tag");
         Refuses("Node().set_tag(\"a\")", "SPY0203", "set_tag");
+        Refuses("Node().add_changed(None)", "SPY0203", "add_changed");
     }
+
+    /// <summary>The flag that marks an accessor can stand on an ordinary method, which C# calls by name.</summary>
+    [Fact]
+    public void AnOrdinaryMethodMarkedSpecialName_IsCalled()
+        => Prints(
+            "from ovl import Node\n\ndef main() -> None:\n"
+            + "    n = Node()\n"
+            + "    print(n.fetch_tag(), n.fetch_tag(2))\n",
+            "fetched fetched 2\n");
 }
