@@ -53,9 +53,6 @@ internal partial class TypeChecker
         Type ClrType,
         bool IsParamsElement)
     {
-        /// <summary>For a generic method, the formal as declared and the written type arguments.</summary>
-        internal WrittenClrFormal? Written { get; init; }
-
         internal static ClrFormal Of(ParameterInfo parameter)
             => new(parameter, parameter.ParameterType, IsParamsElement: false);
 
@@ -75,11 +72,7 @@ internal partial class TypeChecker
     private SemanticType? MapClrFormal(ClrFormal formal)
     {
         SemanticType mapped;
-        if (formal is { Written: { } written, ClrType.ContainsGenericParameters: true })
-        {
-            mapped = written.Spelled;
-        }
-        else if (formal is { Parameter: { } parameter, IsParamsElement: false }
+        if (formal is { Parameter: { } parameter, IsParamsElement: false }
             && parameter.ParameterType == formal.ClrType)
         {
             mapped = _bclGenericMethodBridge.MapParameterType(parameter);
@@ -223,32 +216,13 @@ internal partial class TypeChecker
 
         // An argument whose own type is not settled carries no fact to adjudicate on: an error
         // recovery, a still-open type parameter, a lambda still being inferred.
-        if (argType is UnknownType or TypeParameterType)
-            return ClrAccepted;
-        if (argType is FunctionType argFn && argFn.HasUnresolvedTypes())
+        if (argType is UnknownType or TypeParameterType
+            || (argType is FunctionType argFn && argFn.HasUnresolvedTypes()))
         {
-            // Whatever its types turn out to be, it is a function.
-            return formal.Written == null || CouldEnterWrittenFormal(formal, argType, node)
-                ? ClrAccepted
-                : new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
+            return ClrAccepted;
         }
 
         var argClrType = TryGetClrType(argType);
-
-        if (formal.Written is { } written)
-        {
-            // A list becomes an array by Sharpy's own conversion, so C# does not know it either.
-            var becomesArray = literalAdaptation && written.Declared.IsArray
-                && IsArgumentAssignable(argType, written.Spelled, node);
-            if (!becomesArray && !CouldEnterWrittenFormal(formal, argType, node))
-                return new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
-            if (formal.ClrType.IsGenericMethodParameter && argType is not UnmappedClrType)
-            {
-                return AcceptsClrArgument(argType, written.Spelled, node, literalAdaptation)
-                    ? ClrAccepted
-                    : new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
-            }
-        }
 
         if (ClrFormalIsUndecidable(formal, argType, argClrType))
             return ClrAccepted;
@@ -291,7 +265,10 @@ internal partial class TypeChecker
         // and are not gated by that flag, and neither has a C# counterpart at all (`float f = 2.5;` is
         // CS0664). Withholding the node is also why this stays out of the value-shape predicates:
         // the question is the store seam's, asked of the type.
-        if (AcceptsClrArgument(argType, mapped, node, literalAdaptation))
+        if (IsArgumentAssignable(
+                argType, mapped,
+                literalAdaptation ? node : null,
+                allowConstantConversion: literalAdaptation))
         {
             // The Sharpy spelling accepted — no lossy-mapping arm remains (#1843).
             return ClrAccepted;
@@ -301,16 +278,6 @@ internal partial class TypeChecker
             return ClrAccepted;
 
         return new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
-    }
-
-    /// <summary>
-    /// Whether the argument's TYPE licenses the conversion, and with <paramref name="literalAdaptation"/> also
-    /// its value shape. An in-range integer constant always counts: that conversion is C#'s own (§10.2.11).
-    /// </summary>
-    private bool AcceptsClrArgument(SemanticType argType, SemanticType formal, Expression? node, bool literalAdaptation)
-    {
-        var asWritten = literalAdaptation || argType.Equals(SemanticType.Int);
-        return IsArgumentAssignable(argType, formal, asWritten ? node : null, allowConstantConversion: asWritten);
     }
 
     /// <summary>
@@ -352,15 +319,6 @@ internal partial class TypeChecker
         }
 
         internal MethodBase? Method => Origin as MethodBase;
-
-        /// <summary>For a generic method, its formals as declared.</summary>
-        internal IReadOnlyList<WrittenClrFormal>? Written { get; init; }
-
-        internal ClrFormal FormalAt(int index)
-            => ClrFormal.Of(Parameters[index], ClrTypes[index]) with { Written = Written?[index] };
-
-        internal ClrFormal ParamsElement
-            => ClrFormal.Element(Parameters[ParamsIndex], ClrTypes[ParamsIndex]) with { Written = Written?[ParamsIndex].Element };
 
         internal int ParamsIndex
             => Parameters.Count > 0 && IsClrParamsArray(Parameters[^1]) ? Parameters.Count - 1 : -1;
@@ -404,10 +362,6 @@ internal partial class TypeChecker
         string? FailureName)
     {
         internal bool Bound => Failure == ClrBindFailureKind.None;
-
-        /// <summary>Whether an optional parameter was left out.</summary>
-        internal bool OmitsOptional => Enumerable.Range(0, Candidate.Parameters.Count)
-            .Any(i => i != Candidate.ParamsIndex && Arguments.All(a => a.ParameterIndex != i));
     }
 
     /// <summary>
@@ -422,28 +376,27 @@ internal partial class TypeChecker
         var paramsIndex = candidate.ParamsIndex;
         var filled = new bool[parameters.Count];
         var bound = new List<ClrBoundArgument>();
+        var expanded = false;
 
         // A `params` tail is in NORMAL form when exactly one argument reaches it and that argument is
-        // the array itself; otherwise it is expanded and each argument faces the element type, also when
-        // there is none. A keyword that names the tail gives the array or one element.
+        // the array itself; otherwise it is expanded and each argument faces the element type.
         var normalFormParams = paramsIndex >= 0
             && args.Positional.Count == paramsIndex + 1
             && ClrFormalVerdict(
-                    candidate.FormalAt(paramsIndex),
+                    ClrFormal.Of(parameters[paramsIndex], candidate.ClrTypes[paramsIndex]),
                     args.Positional[paramsIndex],
                     args.NodeAt(paramsIndex))
                 .Accepted;
-        var expanded = paramsIndex >= 0 && !normalFormParams
-            && !args.Keywords.Any(k => FindClrParameterIndex(parameters, k.Name) == paramsIndex && !NamesOneElement(k.Type, k.Node));
 
         for (int ordinal = 0; ordinal < args.Positional.Count; ordinal++)
         {
             if (paramsIndex >= 0 && ordinal >= paramsIndex && !normalFormParams)
             {
+                expanded = true;
                 filled[paramsIndex] = true;
                 bound.Add(new ClrBoundArgument(
                     paramsIndex, ordinal, null, args.Positional[ordinal], args.NodeAt(ordinal),
-                    candidate.ParamsElement));
+                    ClrFormal.Element(parameters[paramsIndex], candidate.ClrTypes[paramsIndex])));
                 continue;
             }
 
@@ -452,7 +405,8 @@ internal partial class TypeChecker
 
             filled[ordinal] = true;
             bound.Add(new ClrBoundArgument(
-                ordinal, ordinal, null, args.Positional[ordinal], args.NodeAt(ordinal), candidate.FormalAt(ordinal)));
+                ordinal, ordinal, null, args.Positional[ordinal], args.NodeAt(ordinal),
+                ClrFormal.Of(parameters[ordinal], candidate.ClrTypes[ordinal])));
         }
 
         foreach (var (name, type, node) in args.Keywords)
@@ -466,7 +420,7 @@ internal partial class TypeChecker
             filled[index] = true;
             bound.Add(new ClrBoundArgument(
                 index, null, name, type, node,
-                index == paramsIndex && expanded ? candidate.ParamsElement : candidate.FormalAt(index)));
+                ClrFormal.Of(parameters[index], candidate.ClrTypes[index])));
         }
 
         for (int i = 0; i < parameters.Count; i++)
@@ -478,10 +432,6 @@ internal partial class TypeChecker
         }
 
         return new ClrCallBinding(candidate, bound, expanded, ClrBindFailureKind.None, null);
-
-        bool NamesOneElement(SemanticType type, Expression node)
-            => !ClrFormalVerdict(candidate.FormalAt(paramsIndex), type, node).Accepted
-                && ClrFormalVerdict(candidate.ParamsElement, type, node).Accepted;
     }
 
     /// <summary>
@@ -556,9 +506,9 @@ internal partial class TypeChecker
     /// <c>float64</c>, <c>int32</c> beats <c>int64</c>).</item>
     /// </list>
     /// </summary>
-    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType, Expression node)
+    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType)
     {
-        if (SameClrFormal(a, b))
+        if (a.ClrType == b.ClrType)
             return 0;
 
         var argClrType = TryGetClrType(argType);
@@ -576,13 +526,13 @@ internal partial class TypeChecker
         if (exactA != exactB)
             return exactA ? -1 : 1;
 
-        // A conversion C# knows beats one only the literal SHAPE of the argument licenses — C#
+        // A conversion the argument's TYPE licenses beats one only its literal SHAPE does — C#
         // §12.6.4.4 reads the expression's type first, and Sharpy's float-literal adaptation has no
         // C# counterpart at all (`float f = 2.5;` is CS0664).
         var typeAcceptsA = mappedA != null
-            && AcceptsClrArgument(argType, mappedA, node, literalAdaptation: false);
+            && IsArgumentAssignable(argType, mappedA, argument: null, allowConstantConversion: false);
         var typeAcceptsB = mappedB != null
-            && AcceptsClrArgument(argType, mappedB, node, literalAdaptation: false);
+            && IsArgumentAssignable(argType, mappedB, argument: null, allowConstantConversion: false);
         if (typeAcceptsA != typeAcceptsB)
             return typeAcceptsA ? -1 : 1;
 
@@ -591,9 +541,8 @@ internal partial class TypeChecker
         if (spellableA != spellableB)
             return spellableA ? -1 : 1;
 
-        var (aFromB, bFromA) = a.Written is { } writtenA && b.Written is { } writtenB
-            ? (BoxesOrVaries(writtenB.Shape, writtenA.Shape), BoxesOrVaries(writtenA.Shape, writtenB.Shape))
-            : (a.ClrType.IsAssignableFrom(b.ClrType), b.ClrType.IsAssignableFrom(a.ClrType));
+        var aFromB = a.ClrType.IsAssignableFrom(b.ClrType);
+        var bFromA = b.ClrType.IsAssignableFrom(a.ClrType);
         if (aFromB && !bFromA)
             return 1;
         if (bFromA && !aFromB)
@@ -612,10 +561,6 @@ internal partial class TypeChecker
         return 0;
     }
 
-    private bool SameClrFormal(ClrFormal a, ClrFormal b)
-        => a.ClrType == b.ClrType
-            || (a.Written is { } writtenA && b.Written is { } writtenB && SameClrShape(writtenA.Shape, writtenB.Shape));
-
     /// <summary>Whether this seam has an honest word for the formal. <c>object</c> and a ref-struct
     /// never beat a formal that can be named.</summary>
     private static bool IsSpellableClrFormal(ClrFormal formal, SemanticType? mapped)
@@ -624,77 +569,30 @@ internal partial class TypeChecker
     /// <summary>
     /// C#'s better function member (§12.6.4.3): better on some argument and no worse on any, with
     /// C#'s own tie-breakers folded in so ONE predicate decides the whole order — normal form beats
-    /// expanded <c>params</c> form, a call that leaves out no optional parameter beats one that does, and of
-    /// two expanded forms the one with more declared parameters wins.
+    /// expanded <c>params</c> form, and fewer skipped optional parameters beats more.
     /// </summary>
     private bool IsBetterClrBinding(ClrCallBinding a, ClrCallBinding b)
     {
         var anyBetter = false;
-        var anyWorse = false;
 
         for (int i = 0; i < a.Arguments.Count; i++)
         {
             var comparison = CompareClrFormals(
-                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type, a.Arguments[i].Node);
-            anyWorse |= comparison > 0;
-            anyBetter |= comparison < 0;
+                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type);
+            if (comparison > 0)
+                return false;
+            if (comparison < 0)
+                anyBetter = true;
         }
 
-        // Where each is better on some argument, Roslyn still prefers the one that leaves nothing out.
-        if (anyBetter && anyWorse)
-            return !a.Expanded && !b.Expanded && !a.OmitsOptional && b.OmitsOptional;
-        if (anyBetter || anyWorse)
-            return anyBetter;
+        if (anyBetter)
+            return true;
 
         // Every argument converts equally well. C#'s tie-breakers decide, in its order.
         if (a.Expanded != b.Expanded)
             return !a.Expanded;
 
-        if (a.OmitsOptional != b.OmitsOptional)
-            return !a.OmitsOptional;
-
-        if (a.Expanded && a.Candidate.Parameters.Count != b.Candidate.Parameters.Count)
-            return a.Candidate.Parameters.Count > b.Candidate.Parameters.Count;
-
-        return IsMoreSpecificClrDeclaration(a, b);
-    }
-
-    /// <summary>
-    /// C#'s last tie-breaker (§12.6.4.3), for two generic methods the type arguments made equal: the one
-    /// DECLARED with the more specific parameters is better, so <c>Gen&lt;T&gt;(int)</c> beats
-    /// <c>Gen&lt;T&gt;(T)</c> for <c>gen[int](1)</c>.
-    /// </summary>
-    private bool IsMoreSpecificClrDeclaration(ClrCallBinding a, ClrCallBinding b)
-    {
-        if (a.Candidate.Method is not MethodInfo { IsGenericMethod: true } methodA
-            || b.Candidate.Method is not MethodInfo { IsGenericMethod: true } methodB)
-        {
-            return false;
-        }
-
-        var declaredA = methodA.GetGenericMethodDefinition().GetParameters();
-        var declaredB = methodB.GetGenericMethodDefinition().GetParameters();
-        var anyMoreSpecific = false;
-        for (int i = 0; i < a.Arguments.Count; i++)
-        {
-            if (!SameClrFormal(a.Arguments[i].Formal, b.Arguments[i].Formal))
-                return false;
-
-            // Compared as CLR types: the bridge spells every delegate `object`, and the difference is lost.
-            var typeA = declaredA[a.Arguments[i].ParameterIndex].ParameterType;
-            var typeB = declaredB[b.Arguments[i].ParameterIndex].ParameterType;
-            if (IsMoreSpecificDeclared(typeA, typeB, t => t.IsGenericParameter, ConstructionOf))
-                anyMoreSpecific = true;
-            else if (IsMoreSpecificDeclared(typeB, typeA, t => t.IsGenericParameter, ConstructionOf))
-                return false;
-        }
-
-        return anyMoreSpecific;
-
-        static (object Constructor, IReadOnlyList<Type> Arguments)? ConstructionOf(Type type)
-            => type.IsArray ? (type.GetArrayRank(), new[] { type.GetElementType()! })
-                : type.IsGenericType ? (type.GetGenericTypeDefinition(), type.GetGenericArguments())
-                : null;
+        return a.Candidate.Parameters.Count < b.Candidate.Parameters.Count;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -1026,8 +924,7 @@ internal partial class TypeChecker
     /// reflected parameters still name type parameters, so "several survive" is not a fact.</param>
     private ClrCallBinding? ReportClrCallDecision(
         ClrCallDecision decision, ClrCallArguments args, string memberDisplay,
-        string arityMessage, bool reportAmbiguity = true,
-        string arityCode = DiagnosticCodes.Semantic.WrongArgumentCount)
+        string arityMessage, bool reportAmbiguity = true)
     {
         var call = args.Call;
 
@@ -1044,7 +941,7 @@ internal partial class TypeChecker
                 return decision.Selected;
 
             case ClrCallOutcome.Arity:
-                AddError(arityMessage, call, code: arityCode);
+                AddError(arityMessage, call, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return null;
 
             case ClrCallOutcome.UnknownKeyword:
@@ -1053,9 +950,8 @@ internal partial class TypeChecker
 
             case ClrCallOutcome.NoMatch:
                 // An argument still being inferred carries no fact to adjudicate on, and Roslyn has
-                // delegate information this seam lacks (#1569). The formals of a generic method with written
-                // type arguments refuse only what is certain, whatever else is open.
-                if (ClrCallCannotAdjudicate(args) && decision.Refusals.Any(r => r.Argument.Formal.Written == null))
+                // delegate information this seam lacks (#1569).
+                if (ClrCallCannotAdjudicate(args))
                     return null;
 
                 // A SINGLE furthest candidate is the call the user wrote, so every one of its arguments is
@@ -1114,349 +1010,6 @@ internal partial class TypeChecker
             .ToList();
 
         ReportUnknownKeywordArgument(kwarg, names);
-    }
-
-    // ---------------------------------------------------------------------------------------
-    // The explicit-type-argument route
-    // ---------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// <c>recv.method[T](args)</c> on a CLR receiver: chooses among EVERY generic overload of the name
-    /// that takes this many type arguments (#3014). The reference <c>recv.method[T]</c> is bound before
-    /// the arguments are known and names the first declared one, so without this whether a call
-    /// compiled depended on the order of the declarations in the library.
-    ///
-    /// <para>The type arguments close the candidates, which then are ordinary CLR methods. One that has
-    /// no CLR type of its own — a class of this program — leaves them open. Either way the arguments are
-    /// compared with the formals as declared (<see cref="CouldEnterWrittenFormal"/>).</para>
-    ///
-    /// <para>Where this seam cannot tell two candidates apart but C# may — by a lambda's body, an open
-    /// formal — the first declared one is taken if it is among them: its formals typed the arguments
-    /// (<see cref="WithoutGuessedClrOverload"/>).</para>
-    /// </summary>
-    /// <returns>The call's type, or null when there is nothing to choose — another kind of callee, or
-    /// only one overload — and when the call holds a spread, which this seam cannot bind.</returns>
-    private SemanticType? CheckClrGenericOverloadCall(
-        FunctionCall call, Expression callee,
-        List<SemanticType> argTypes, Dictionary<string, SemanticType> kwargTypes)
-    {
-        if (OverloadedClrGenericCallee(callee) is not var (reference, memberName, reflectionType, overloads)
-            || call.Arguments.Length != argTypes.Count
-            || call.Arguments.Any(argument => argument is SpreadElement))
-        {
-            return null;
-        }
-
-        var closed = CloseClrGenericMethods(overloads, reference.TypeArgs);
-        var candidates = closed ?? overloads;
-
-        if (ReportNonPythonicClrKeywordSpellings(call, candidates.SelectMany(c => c.GetParameters())))
-            return SemanticType.Unknown;
-
-        var args = ClrCallArgumentsOf(call, argTypes, kwargTypes);
-        var memberDisplay = $"{Shared.ClrNameHelper.StripArity(reflectionType.Name)}.{memberName}";
-        var decision = DecideClrGenericCall(candidates, reference.TypeArgs, args);
-        var binding = ReportClrCallDecision(
-            decision, args, memberDisplay,
-            $"'{memberDisplay}' expects {DescribeClrArities(candidates)} but got {args.Count}",
-            arityCode: DiagnosticCodes.Semantic.NoMatchingOverload);
-
-        if (binding?.Candidate.Method is not MethodInfo winner)
-        {
-            // Refused, or left to C#. The call still has a type when every candidate gives the same one.
-            var pool = decision.Pool.Count > 0
-                ? decision.Pool.Select(b => (MethodInfo)b.Candidate.Method!)
-                : candidates;
-            var returnTypes = pool
-                .Select(m => ReturnTypeOf(BuildBclGenericMethodSymbol(DefinitionOf(m), memberName)))
-                .Distinct()
-                .ToList();
-            return returnTypes.Count == 1 ? returnTypes[0] : SemanticType.Unknown;
-        }
-
-        var symbol = BuildBclGenericMethodSymbol(DefinitionOf(winner), memberName);
-        CheckArgumentsTheSeamLeavesOpen(binding, symbol, reference.TypeArgs, args);
-        _semanticInfo.SetGenericReference(callee, reference with { TargetSymbol = symbol, SelectedOverload = symbol });
-        RecordResolvedCallTarget(call, symbol);
-        return ReturnTypeOf(symbol);
-
-        SemanticType ReturnTypeOf(FunctionSymbol method)
-            => SubstituteTypeParameters(method.ReturnType, method.TypeParameters, reference.TypeArgs);
-    }
-
-    /// <summary>
-    /// The generic overloads <c>recv.method[T]</c> could mean on a CLR receiver — all of the name that
-    /// take this many type arguments — or null when <paramref name="callee"/> is something else or has
-    /// only one.
-    /// </summary>
-    private (GenericReference Reference, string MemberName, Type ReceiverClrType,
-        List<MethodInfo> Overloads)? OverloadedClrGenericCallee(Expression callee)
-    {
-        if (callee is not IndexAccess { Object: MemberAccess memberAccess }
-            || _semanticInfo.GetGenericReference(callee) is not
-            {
-                Kind: GenericReferenceKind.BclInstanceMethod,
-                SelectedOverload.ClrMethod: { } firstDeclared,
-                ReceiverType: { } receiverType
-            } reference)
-        {
-            return null;
-        }
-
-        var reflectionType = TryGetClrType(receiverType) ?? firstDeclared.ReflectedType!;
-        var overloads = Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(reflectionType, memberAccess.Member)
-            .Where(m => m.GetGenericArguments().Length == reference.TypeArgs.Count)
-            .ToList();
-        return overloads.Count > 1 ? (reference, memberAccess.Member, reflectionType, overloads) : null;
-    }
-
-    /// <summary>
-    /// The callee whose formals the arguments of <paramref name="call"/> are typed against: of several CLR
-    /// overloads the first declared one the call FITS — by the number and names of its arguments, the
-    /// number of parameters of a lambda, a collection literal where a collection can stand (#3014).
-    /// <see cref="CheckClrGenericOverloadCall"/> then chooses by type.
-    ///
-    /// <para>A lambda must get SOME formal: without one its parameters have no type, and
-    /// <c>(x.num + 1) / 2</c> in its body is C#'s integer division instead of Python's.</para>
-    /// </summary>
-    private SemanticType WithoutGuessedClrOverload(FunctionCall call, Expression callee, SemanticType calleeType)
-    {
-        if (calleeType is not GenericFunctionType generic
-            || OverloadedClrGenericCallee(callee) is not var (_, memberName, _, overloads))
-        {
-            return calleeType;
-        }
-
-        var fitting = overloads.Where(m => ClrMethodFitsCallShape(m, call)).ToList();
-        if (fitting.Count == 0)
-            return SemanticType.Unknown;
-
-        var symbol = BuildBclGenericMethodSymbol(fitting[0], memberName);
-        var formals = symbol.Parameters.ToList();
-
-        // A `params` tail in expanded form: each written argument faces the element.
-        var reflected = fitting[0].GetParameters();
-        if (reflected.Length > 0 && IsClrParamsArray(reflected[^1])
-            && !(call.Arguments.Length == reflected.Length && TakesCollectionFormal(call.Arguments[^1])))
-        {
-            var element = formals[^1].Type is GenericType { TypeArguments: [var argument] } ? argument : SemanticType.Unknown;
-            formals.RemoveAt(formals.Count - 1);
-            while (formals.Count < call.Arguments.Length)
-                formals.Add(symbol.Parameters[^1] with { Type = element });
-        }
-
-        // Overloads that differ only in what a lambda returns (`Func<T, int>`, `Func<T, string>`): its body
-        // has a type of its own, and that type chooses.
-        for (int i = 0; i < Math.Min(call.Arguments.Length, formals.Count); i++)
-        {
-            if (UnwrapParenthesized(call.Arguments[i]) is LambdaExpression { Body: FunctionCall or MemberAccess or BinaryOp }
-                && formals[i].Type is FunctionType formal
-                && fitting.Skip(1).Any(m => i < m.GetParameters().Length
-                    && LambdaFormalsOf(m, i) is { } others && others.SequenceEqual(LambdaFormalsOf(fitting[0], i)!)))
-            {
-                formals[i] = formals[i] with { Type = formal with { ReturnType = SemanticType.Unknown } };
-            }
-        }
-
-        return generic with { FunctionSymbol = symbol with { Parameters = formals } };
-
-        // The parameter types of the delegate at position i, a method's own type parameters by position.
-        static List<string>? LambdaFormalsOf(MethodInfo method, int i)
-            => DelegateParametersOf(method.GetParameters()[i].ParameterType)?
-                .Select(p => p.ParameterType.IsGenericMethodParameter
-                    ? $"!!{p.ParameterType.GenericParameterPosition}"
-                    : p.ParameterType.ToString())
-                .ToList();
-    }
-
-    private static MethodInfo DefinitionOf(MethodInfo method)
-        => method.IsGenericMethodDefinition ? method : method.GetGenericMethodDefinition();
-
-    /// <summary>The type of one parameter of <paramref name="method"/>, its type parameters filled in.</summary>
-    private static SemanticType ClosedFormalOf(FunctionSymbol method, int index, IReadOnlyList<SemanticType> typeArgs)
-        => SubstituteTypeParameters(method.Parameters[index].Type, method.TypeParameters, typeArgs);
-
-    /// <summary>The parameters a value of <paramref name="type"/> is called with, or null when it is no delegate.</summary>
-    private static ParameterInfo[]? DelegateParametersOf(Type type)
-        => typeof(Delegate).IsAssignableFrom(type) ? type.GetMethod("Invoke")?.GetParameters() : null;
-
-    private static bool TakesCollectionFormal(Expression argument)
-        => UnwrapParenthesized(argument) is ListLiteral or SetLiteral or DictLiteral or ListComprehension
-            or SetComprehension or DictComprehension or DictSpreadComprehension or GeneratorExpression;
-
-    /// <summary>Whether <paramref name="method"/> can take the call before any argument has a type.</summary>
-    private static bool ClrMethodFitsCallShape(MethodInfo method, FunctionCall call)
-    {
-        var parameters = method.GetParameters();
-        var unbounded = parameters.Length > 0 && IsClrParamsArray(parameters[^1]);
-        var count = call.Arguments.Length + call.KeywordArguments.Length;
-        if (count < parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p))
-            || (count > parameters.Length && !unbounded))
-        {
-            return false;
-        }
-
-        for (int i = 0; i < call.Arguments.Length; i++)
-        {
-            var expanded = unbounded && i >= parameters.Length - 1;
-            var formal = parameters[Math.Min(i, parameters.Length - 1)].ParameterType;
-            if (!Fits(formal, call.Arguments[i]) && !(expanded && Fits(formal.GetElementType()!, call.Arguments[i])))
-                return false;
-        }
-
-        return call.KeywordArguments.All(k =>
-            FindClrParameterIndex(parameters, k.Name) is >= 0 and var index
-            && Fits(parameters[index].ParameterType, k.Value));
-
-        static bool Fits(Type formal, Expression argument)
-        {
-            if (UnwrapParenthesized(argument) is LambdaExpression lambda)
-            {
-                return formal.IsGenericParameter || !formal.IsSubclassOf(typeof(Delegate))
-                    ? formal.IsGenericParameter || formal == typeof(Delegate) || formal == typeof(MulticastDelegate)
-                    : DelegateParametersOf(formal)?.Length == lambda.Parameters.Length;
-            }
-
-            return !TakesCollectionFormal(argument)
-                || !(formal == typeof(string) || formal.IsPrimitive || formal.IsEnum
-                     || typeof(Delegate).IsAssignableFrom(formal));
-        }
-    }
-
-    /// <summary>
-    /// <see cref="DecideClrCall"/> with what only matters between generic overloads here: a function is
-    /// applicable to a delegate by its parameters and result, a method of a derived class comes before its
-    /// base's, as in C# (§12.8.10.2), and what C# may still tell apart goes to the first declared.
-    /// </summary>
-    private ClrCallDecision DecideClrGenericCall(
-        IReadOnlyList<MethodInfo> methods, IReadOnlyList<SemanticType> typeArgs, ClrCallArguments args)
-    {
-        var candidates = methods
-            .Select(method => ClrCallCandidate.Of(method) with { Written = WrittenFormalsOf(method) })
-            .ToList();
-        candidates = NarrowedTo(candidates, c => BindClrCall(c, args) is var binding
-            && binding.Bound && FirstClrRefusal(binding, literalAdaptation: true) == null);
-        candidates = NarrowedTo(candidates, c => ClrMethodFitsCallShape((MethodInfo)c.Method!, args.Call));
-        candidates = NarrowedTo(candidates, c => BindClrCall(c, args) is var binding
-            && binding.Bound && binding.Arguments.All(a => FunctionFits(binding.Candidate, a)));
-
-        // One phase for all of them, as in DecideClrCall: a derived method that only takes the literal by
-        // Sharpy's own rule does not come before a base method that C# finds.
-        var bound = candidates.Select(c => BindClrCall(c, args)).Where(b => b.Bound).ToList();
-        var taking = ApplicableClrBindings(bound, literalAdaptation: false, out _);
-        if (taking.Count == 0)
-            taking = ApplicableClrBindings(bound, literalAdaptation: true, out _);
-        var applicable = taking.Where(b => !b.Arguments.Any(LeftToCSharp)).Select(b => b.Candidate).ToList();
-        candidates = NarrowedTo(candidates, c => !applicable.Any(other =>
-            FirstDeclarerOf(other).IsSubclassOf(FirstDeclarerOf(c))));
-
-        var decision = DecideClrCall(candidates, args);
-        if (decision.Outcome == ClrCallOutcome.Ambiguous
-            && decision.Pool.Any(b => b.Arguments.Any(LeftToCSharp))
-            && decision.Pool.FirstOrDefault(b => ReferenceEquals(b.Candidate.Method, methods[0])) is { } firstDeclared)
-        {
-            return decision with { Outcome = ClrCallOutcome.Selected, Selected = firstDeclared };
-        }
-
-        return decision;
-
-        static List<ClrCallCandidate> NarrowedTo(List<ClrCallCandidate> all, Func<ClrCallCandidate, bool> keep)
-            => all.Where(keep).ToList() is { Count: > 0 } kept ? kept : all;
-
-        // An override belongs to the class that first declared the method.
-        static Type FirstDeclarerOf(ClrCallCandidate candidate)
-            => ((MethodInfo)candidate.Method!).GetBaseDefinition().DeclaringType!;
-
-        bool FunctionFits(ClrCallCandidate candidate, ClrBoundArgument argument)
-        {
-            if (argument.Type is not FunctionType function || argument.Formal.IsParamsElement)
-                return true;
-
-            var declared = BuildBclGenericMethodSymbol(DefinitionOf((MethodInfo)candidate.Method!), candidate.Name);
-            return ClosedFormalOf(declared, argument.ParameterIndex, typeArgs) is not FunctionType formal
-                || (function.ParameterTypes.Count == formal.ParameterTypes.Count
-                    && IsArgumentAssignable(function, formal, argument.Node, allowConstantConversion: true));
-        }
-
-        IReadOnlyList<WrittenClrFormal> WrittenFormalsOf(MethodInfo method)
-        {
-            var definition = DefinitionOf(method);
-            var symbol = BuildBclGenericMethodSymbol(definition, method.Name);
-            return definition.GetParameters()
-                .Select((p, i) => new WrittenClrFormal(p.ParameterType, ClosedFormalOf(symbol, i, typeArgs), typeArgs))
-                .ToList();
-        }
-
-        static bool LeftToCSharp(ClrBoundArgument argument)
-            => argument.Formal.ClrType != typeof(object)
-               && (argument.Type is FunctionType or GenericFunctionType or UnknownType or UnmappedClrType);
-    }
-
-    /// <summary>
-    /// <paramref name="methods"/> with <paramref name="typeArgs"/> filled in, or null when one of the
-    /// type arguments has no CLR type that says the same — a class of this program, an enum the bridge
-    /// spells <c>int</c>. A method whose constraints refuse the type arguments is no candidate, as in
-    /// C#; when they refuse all of them the methods stay open, and C# names the constraint.
-    /// </summary>
-    private List<MethodInfo>? CloseClrGenericMethods(
-        IReadOnlyList<MethodInfo> methods, IReadOnlyList<SemanticType> typeArgs)
-    {
-        var clrTypeArgs = new Type[typeArgs.Count];
-        for (int i = 0; i < typeArgs.Count; i++)
-        {
-            if (TryGetClrType(typeArgs[i]) is not { } clrTypeArg
-                || !_bclGenericMethodBridge.MapClrTypeToSemanticType(clrTypeArg).Equals(typeArgs[i]))
-            {
-                return null;
-            }
-
-            clrTypeArgs[i] = clrTypeArg;
-        }
-
-        var closed = new List<MethodInfo>();
-        foreach (var method in methods)
-        {
-            try
-            {
-                closed.Add(method.MakeGenericMethod(clrTypeArgs));
-            }
-            catch (ArgumentException)
-            {
-                // The type arguments violate this method's constraints.
-            }
-        }
-
-        return closed.Count > 0 ? closed : null;
-    }
-
-    /// <summary>
-    /// The two formals of the chosen overload the seam's own answer is too wide for, although the written
-    /// type arguments say what they take: one DECLARED as a type parameter (<c>T value</c> — with
-    /// <c>[str]</c> it takes no None, which reflection does not know), and a delegate given a function
-    /// (<c>Action&lt;T&gt;</c> and a lambda with two parameters).
-    /// </summary>
-    private void CheckArgumentsTheSeamLeavesOpen(
-        ClrCallBinding binding, FunctionSymbol chosen, IReadOnlyList<SemanticType> typeArgs, ClrCallArguments args)
-    {
-        foreach (var argument in binding.Arguments)
-        {
-            if (argument.Formal.IsParamsElement)
-                continue;
-
-            var expected = ClosedFormalOf(chosen, argument.ParameterIndex, typeArgs);
-            if ((!chosen.ClrMethod!.GetParameters()[argument.ParameterIndex].ParameterType.IsGenericMethodParameter
-                    || ClrFormalRefusesNone(argument.Formal, argument.Node))
-                && !(expected is FunctionType && argument.Type is FunctionType))
-            {
-                continue;
-            }
-
-            CheckStoreAt(
-                argument.Keyword != null ? StorePosition.ArgumentKeyword : StorePosition.ArgumentPositional,
-                argument.Node, argument.Type, expected,
-                argument.Node.LineStart, argument.Node.ColumnStart, argument.Node.Span ?? args.Call.Span,
-                slotName: argument.Keyword);
-        }
     }
 
     // ---------------------------------------------------------------------------------------

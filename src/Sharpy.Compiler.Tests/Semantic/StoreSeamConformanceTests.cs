@@ -64,14 +64,8 @@ public class StoreSeamConformanceTests
         // the Sharpy routes above have. CompareClrFormals is read-only: it asks whether the argument's
         // TYPE (rather than its literal shape) licenses each candidate's conversion, which is C#
         // §12.6.4.4's first question, and records nothing.
-        // AcceptsClrArgument is the part of that answer both share: when the literal's shape may count.
         "TypeChecker.Expressions.Access.Calls.Clr.cs::ClrFormalVerdict",
-        "TypeChecker.Expressions.Access.Calls.Clr.cs::AcceptsClrArgument",
         "TypeChecker.Expressions.Access.Calls.Clr.cs::CompareClrFormals",
-        // The selection half for a generic call with explicit type arguments (#3014): read-only, it asks
-        // whether a function fits a candidate's delegate. The verdict is applied to the winner alone, by
-        // ReportClrCallDecision (CheckClrBindingArguments) and CheckArgumentsTheSeamLeavesOpen.
-        "TypeChecker.Expressions.Access.Calls.Clr.cs::DecideClrGenericCall",
         // The selection half of ResolveOverloadCore (plan-499995, #1721): the probe runs here,
         // and the binding half applies the verdict once the winner is known.
         "TypeChecker.Expressions.Access.Calls.Overloads.cs::SelectOverload",

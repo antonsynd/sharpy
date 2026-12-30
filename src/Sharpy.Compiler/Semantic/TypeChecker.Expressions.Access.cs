@@ -1954,13 +1954,14 @@ internal partial class TypeChecker
     /// (a <see cref="TypeSymbol"/> from <c>ModuleRegistry.CreateTypeSymbolFromClrType</c> with a
     /// <see cref="TypeSymbol.ClrType"/> but no <c>Methods</c>), the generic method is resolved by
     /// reflecting the owning CLR type (#1136). <paramref name="typeArgCount"/>, when known, selects
-    /// the arity-matching overload; the arm re-validates the count afterwards. The absence of this
-    /// fallback is exactly what made <c>lst.convert_all[str](...)</c> on an imported
+    /// the arity-matching overload; the arm re-validates the count afterwards. <paramref name="call"/>,
+    /// when the reference is its callee, says how many arguments the overload has to take (#3014). The
+    /// absence of this fallback is exactly what made <c>lst.convert_all[str](...)</c> on an imported
     /// <c>List[int]</c> fall through to value-indexing and silently mis-emit.
     /// </para>
     /// </summary>
     private FunctionSymbol? TryResolveGenericInstanceMethod(
-        SemanticType ownerType, string memberName, int? typeArgCount = null)
+        SemanticType ownerType, string memberName, int? typeArgCount = null, FunctionCall? call = null)
     {
         var ownerSymbol = ResolveInstanceMemberOwnerSymbol(ownerType);
         if (ownerSymbol == null)
@@ -1982,7 +1983,7 @@ internal partial class TypeChecker
         // Raw BCL fallback (#1136): the discovered TypeSymbol has a ClrType but empty Methods, so
         // reflect the owning CLR type for a matching generic method definition.
         if (ownerSymbol.ClrType != null)
-            return ResolveBclGenericInstanceMethod(ownerSymbol, ownerType, memberName, typeArgCount);
+            return ResolveBclGenericInstanceMethod(ownerSymbol, ownerType, memberName, typeArgCount, call);
 
         return null;
     }
@@ -1991,18 +1992,28 @@ internal partial class TypeChecker
     /// CLR-reflection fallback for <see cref="TryResolveGenericInstanceMethod"/> (#1136): materializes
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
     /// never eagerly discovered. Memoized per-compilation, including negative results, on everything the
-    /// answer depends on: the constructed receiver, the name and the number of type arguments;
-    /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed receiver when
-    /// available so class-level type parameters are already closed.
+    /// answer depends on; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
+    /// receiver when available so class-level type parameters are already closed.
+    ///
+    /// <para>
+    /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
+    /// taken, otherwise the first declared (#3014). C# has no other choice then, so the two always agree.
+    /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
+    /// binds the emitted call again, and a wrong guess would type its result wrongly.
+    /// </para>
     /// </summary>
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
-        TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount)
+        TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount, FunctionCall? call)
     {
         // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
         // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
         var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
+        // A spread stands for any number of arguments.
+        int? argCount = call == null || call.Arguments.Any(a => a is SpreadElement)
+            ? null
+            : call.Arguments.Length + call.KeywordArguments.Length;
 
-        var memoKey = (reflectionType, memberName, typeArgCount);
+        var memoKey = (reflectionType, memberName, typeArgCount, argCount);
         if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
             return memoized;
 
@@ -2012,16 +2023,29 @@ internal partial class TypeChecker
         if (candidates.Length > 0)
         {
             // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
-            // take the first. There are no arguments to choose by at the reference; a CALL chooses among
-            // all overloads of that arity in CheckClrGenericOverloadCall (#3014).
+            // take the first.
             var picked = typeArgCount is { } n
                 ? candidates.FirstOrDefault(m => m.GetGenericArguments().Length == n) ?? candidates[0]
                 : candidates[0];
+            if (argCount is { } count
+                && candidates.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
+                    .ToList() is [var only])
+            {
+                picked = only;
+            }
+
             resolved = BuildBclGenericMethodSymbol(picked, memberName);
         }
 
         _bclGenericMethodMemo[memoKey] = resolved;
         return resolved;
+
+        static bool TakesArgumentCount(System.Reflection.MethodInfo method, int count)
+        {
+            var parameters = method.GetParameters();
+            return count >= parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p))
+                && (count <= parameters.Length || (parameters.Length > 0 && IsClrParamsArray(parameters[^1])));
+        }
     }
 
     /// <summary>
