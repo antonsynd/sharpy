@@ -1,4 +1,4 @@
-# A slice is answered by the receiver's own __getitem__(slice): the inherited one is not asked.
+# A slice is answered by the receiver's own __getitem__(slice): the inherited one is not asked (then SPY0320, a defect of the base).
 class Text:
     def __getitem__(self, s: slice) -> str:
         return "a"

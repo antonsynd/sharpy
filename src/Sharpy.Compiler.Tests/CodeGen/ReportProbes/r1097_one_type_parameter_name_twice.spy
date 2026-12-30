@@ -1,4 +1,4 @@
-class C[T, T]:
+class C[T, T]:  # Two type parameters of one name are not refused (then SPY0909, a defect of the base).
     v: T
     def __init__(self, v: T) -> None:
         self.v = v
