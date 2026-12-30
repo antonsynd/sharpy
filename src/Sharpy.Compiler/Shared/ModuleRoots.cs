@@ -5,14 +5,18 @@ namespace Sharpy.Compiler.Shared;
 /// <summary>
 /// The folders module names are spelled below: the source tree, and the folders outside it that
 /// modules are imported from (#3000). <see cref="ModuleIdentifiers"/> turns a file's place below one of
-/// them into its C# names, so none of the names holds a folder above a root: the same sources give the
-/// same names on every machine.
+/// them into its C# names, so none of the names holds a folder above a root.
 ///
 /// <para>The outside folders are numbered from 1: first every <c>-m</c> folder in the order given (one
 /// inside the tree keeps its number, though the tree names its files), then the own folder of every
-/// source file that lies below none of them, in the order of the source files. A file gets there by a
-/// relative import that climbs out of a <c>-m</c> folder, by an import found in the working directory,
-/// or as a <c>&lt;SpyFile&gt;</c> of a project.</para>
+/// source file that lies below none of them. A file gets there by a relative import that climbs out of
+/// a <c>-m</c> folder, by an import found in the working directory, or as a <c>&lt;SpyFile&gt;</c> of a
+/// project. A folder below an earlier one of these gets no number of its own.</para>
+///
+/// <para>Those folders are ordered by the way to them from the nearest <c>-m</c> folder (from the tree,
+/// if there is none), not by their absolute paths: moving or renaming a folder above both changes no
+/// number. A folder that shares no more than a distant parent with every root comes after the near
+/// ones, and among such folders the order does depend on where they lie on the machine.</para>
 /// </summary>
 internal sealed class ModuleRoots
 {
@@ -48,20 +52,48 @@ internal sealed class ModuleRoots
         if (string.IsNullOrEmpty(tree))
             return null;
 
+        var named = new ModuleRoots(tree);
+        named._outside.AddRange(modulePaths.Select(Path.GetFullPath));
+        var anchors = named._outside.Count > 0 ? named._outside : new List<string> { tree };
+        var folders = sourceFiles
+            .Where(file => named.Locate(file).Root == Unknown)
+            .Select(file => Path.GetDirectoryName(Path.GetFullPath(file)) ?? file)
+            .Distinct(StringComparer.Ordinal)
+            .Select(folder => (Folder: folder, Way: WayFromTheNearest(anchors, folder)))
+            .OrderBy(s => s.Way.Climbs).ThenBy(s => s.Way.Anchor).ThenBy(s => s.Way.Relative, StringComparer.Ordinal)
+            .Select(s => s.Folder)
+            .ToList();
+
         var strays = new List<string>();
         var roots = new ModuleRoots(tree) { StrayFolders = strays };
-        roots._outside.AddRange(modulePaths.Select(Path.GetFullPath));
-        foreach (var file in sourceFiles)
+        roots._outside.AddRange(named._outside);
+        foreach (var folder in folders)
         {
-            if (roots.Locate(file).Root != Unknown)
+            // Below the folder of an earlier one: that one names its files.
+            if (roots.Locate(Path.Combine(folder, "file")).Root != Unknown)
                 continue;
-            var folder = Path.GetDirectoryName(Path.GetFullPath(file)) ?? file;
             strays.Add(folder);
             roots._outside.Add(folder);
         }
 
         return roots;
     }
+
+    /// <summary>
+    /// The way to a folder from the anchor with the fewest <c>..</c> to it, the first of several. Another
+    /// drive (Windows) has no way, and is farther than any folder that has one.
+    /// </summary>
+    private static (int Climbs, int Anchor, string Relative) WayFromTheNearest(List<string> anchors, string folder)
+        => anchors
+            .Select((anchor, index) =>
+            {
+                var relative = Path.GetRelativePath(anchor, folder).Replace('\\', '/');
+                var climbs = Path.IsPathRooted(relative)
+                    ? int.MaxValue
+                    : relative.Split('/').TakeWhile(part => part == "..").Count();
+                return (climbs, index, relative);
+            })
+            .MinBy(way => (way.climbs, way.index));
 
     /// <summary>
     /// The root a file lies below and the source spellings of the directories between the two. Of

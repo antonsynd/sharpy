@@ -68,7 +68,8 @@ public class ModulePathAuthorityTests
 
     /// <summary>
     /// A file that is not below the source root is named below the folder it comes from: the first
-    /// <c>-m</c> folder that holds it, else its own, which counts after them (#3000). No name holds a
+    /// <c>-m</c> folder that holds it, else its own, which counts after them, the nearest to a <c>-m</c>
+    /// folder first (#3000). No name holds a
     /// folder above such a root. Each <c>..</c> of the relative path became a segment <c>_</c>, and
     /// inside a namespace of that name <c>_ = x</c> is no discard. A folder that would hide the discard,
     /// <c>Sharpy</c> or <c>System</c> gets a trailing underscore. No directory mangles to a name with
@@ -83,8 +84,8 @@ public class ModulePathAuthorityTests
     [InlineData("/lib/more/things.spy", "__Outside1.More.Things", "more.things")]
     [InlineData("/proj/src/../../lib/things.spy", "__Outside1.Things", "things")]
     [InlineData("/home/someone/lib/pkg/things.spy", "__Outside4.Pkg.Things", "pkg.things")]
-    [InlineData("/proj/src2/things.spy", "__Outside5.Things", "things")]
-    [InlineData("/library/things.spy", "__Outside6.Things", "things")]
+    [InlineData("/proj/src2/things.spy", "__Outside6.Things", "things")]
+    [InlineData("/library/things.spy", "__Outside5.Things", "things")]
     [InlineData("/nowhere/things.spy", "__Outside0.Things", "things")]
     [InlineData("/proj/src/vendored/things.spy", "Vendored.Things", "vendored.things")]
     [InlineData("/proj/src/outside1/things.spy", "Outside1.Things", "outside1.things")]
@@ -97,6 +98,25 @@ public class ModulePathAuthorityTests
 
         string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, file)).Should().Be(segments);
         ModuleIdentifiers.SharpyModuleName(roots, file).Should().Be(pythonName);
+    }
+
+    /// <summary>
+    /// The numbers of files below no <c>-m</c> folder do not follow their absolute paths, by which the
+    /// compiler sorts its source files: another name for a folder above them changes no number.
+    /// </summary>
+    [Theory]
+    [InlineData("/alice", "/bob")]
+    [InlineData("/zoe", "/bob")]
+    [InlineData("/zoe/more/folders", "/bob")]
+    public void NumbersOfFilesBelowNoModuleFolder_DoNotDependOnTheFoldersAbove(string first, string second)
+    {
+        var files = new[] { first + "/above.spy", first + "/beside/a.spy", second + "/above.spy", Root + "/main.spy" };
+        var roots = ModuleRoots.Of(Root,
+            modulePaths: new[] { first + "/deep", second + "/deep" },
+            sourceFiles: files.OrderBy(f => f, StringComparer.Ordinal));
+
+        files.Select(f => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, f))).Should().Equal(
+            "__Outside3.Above", "__Outside3.Beside.A", "__Outside4.Above", "Main");
     }
 
     [Theory]

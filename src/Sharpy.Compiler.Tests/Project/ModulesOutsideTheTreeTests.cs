@@ -176,9 +176,12 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
             d => d.Code == DiagnosticCodes.CodeGen.PackageModuleNameCollision, "never two modules in one namespace");
     }
 
-    /// <summary>The folders' order is in the names, so the incremental cache must not outlive a change of it.</summary>
+    /// <summary>
+    /// The numbers of the folders are in the names, so the incremental cache must not outlive a change of
+    /// them. The order of the source files does not matter.
+    /// </summary>
     [Fact]
-    public void TheCacheFacts_ChangeWithTheOrderOfTheOutsideFolders()
+    public void TheCacheFacts_ChangeWithTheOutsideFolders()
     {
         var root = Path.GetPathRoot(Path.GetFullPath(_entryDirectory))!;
         string Facts(params string[] outside) => IncrementalCompilationCache.ProjectFactsOf(new ProjectConfig
@@ -190,6 +193,6 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
                 .Prepend(Path.Combine(root, "app", "main.spy")).ToList()
         });
 
-        Facts("one", "two").Should().Be(Facts("one", "two")).And.NotBe(Facts("two", "one"));
+        Facts("one", "two").Should().Be(Facts("two", "one")).And.NotBe(Facts("two"));
     }
 }
