@@ -1,6 +1,0 @@
-class D:
-    pass
-
-interface I[T = D]:
-    def n(self) -> int: ...
-

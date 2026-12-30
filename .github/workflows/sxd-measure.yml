@@ -1,0 +1,51 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { key: "K91 part 0", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 K91=b67710889ecdb95580377ffd4744703589bfb76c", part: "0/2" }
+        - { key: "K91 part 1", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 K91=b67710889ecdb95580377ffd4744703589bfb76c", part: "1/2" }
+        - { key: "F8 part 0", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 F8=a508be27e95a659e5b1e553d7a7622055242f266", part: "0/2" }
+        - { key: "F8 part 1", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 F8=a508be27e95a659e5b1e553d7a7622055242f266", part: "1/2" }
+        - { key: "H13 part 0", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 H13=6e0cbc875869b7c911976ad4fd99f5eb3f705ea3", part: "0/2" }
+        - { key: "H13 part 1", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 H13=6e0cbc875869b7c911976ad4fd99f5eb3f705ea3", part: "1/2" }
+        - { key: "FRAME part 0", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 FRAME=eb807ddd049927f00e1d2a7e1fba9107d7f85dee", part: "0/2" }
+        - { key: "FRAME part 1", trees: "base=eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1 FRAME=eb807ddd049927f00e1d2a7e1fba9107d7f85dee", part: "1/2" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "eeb8e29d8874ce0b6ac25d27b0d61d376e4a91e1", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        cp base/global.json .   # the repository's SDK, not the newest of the image: the tool is built from here, above the trees
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Shapes
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py depth $KEYS -j 4 --work w --configs Release --part ${{ matrix.part }} --k 600 --shapes '.'
