@@ -1,0 +1,14 @@
+class Host:
+    @static
+    def `make_it`() -> int:
+        return 5
+
+    @static
+    `kept_here`: int = 3
+
+    e: int = `make_it`()
+    f: int = `kept_here`
+
+
+def main() -> None:
+    print(Host().e, Host().f)

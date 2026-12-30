@@ -1,0 +1,36 @@
+class Part(Exception):
+    class Inner:
+        x: int = 1
+
+
+class Outer:
+    class Part(Exception):
+        class Inner:
+            y: str = "a"
+
+    def named(self, p: Part, q: Part.Inner) -> str:
+        return q.y
+
+    def test(self, o: object) -> int:
+        if isinstance(o, Part.Inner):
+            return o.x
+        if isinstance(o, Part):
+            return 2
+        c = o as? Part.Inner
+        d: int = c.x
+        e: str = c.y
+        try:
+            pass
+        except Part as p:
+            f: int = p
+        match o:
+            case Part.Inner():
+                return 3
+            case Part():
+                return 4
+            case _:
+                return 5
+
+
+def main() -> None:
+    print(Outer().test(Part.Inner()))

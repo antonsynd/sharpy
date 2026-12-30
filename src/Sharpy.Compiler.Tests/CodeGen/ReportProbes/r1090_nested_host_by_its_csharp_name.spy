@@ -1,0 +1,12 @@
+# A nested class in lower case: its C# name is InnerBox, and so is the one of its field.
+class Outer:
+    class inner_box:
+        inner_box: int = 1
+
+    struct point_pair:
+        def point_pair(self) -> int:
+            return 2
+
+
+def main():
+    print(1)

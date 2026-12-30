@@ -1,0 +1,7 @@
+struct Box[T]:
+    v: T
+struct Node:
+    inside: Box[Node]
+    n: int
+def main() -> None:
+    print(1)
