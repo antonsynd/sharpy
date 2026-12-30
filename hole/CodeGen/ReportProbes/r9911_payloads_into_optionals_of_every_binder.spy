@@ -1,0 +1,48 @@
+# A payload stored into a narrowed `int?` is wrapped, whatever bound the name.
+def numbers() -> list[int?]:
+    return [Some(1), None()]
+
+
+def pairs() -> list[tuple[int?, int]]:
+    return [(Some(1), 2)]
+
+
+def of_a_parameter(p: int?) -> int?:
+    if p is not None:
+        p = 5
+        p ??= 6
+    return p
+
+
+def of_a_default(p: int? = None()) -> int?:
+    if p is not None:
+        p += 1
+    return p
+
+
+def main():
+    for o in numbers():
+        if o is not None:
+            o = 5
+        print(o)
+    for (q, n) in pairs():
+        if q is not None:
+            print(q + n)
+    a, b = pairs()[0]
+    if a is not None:
+        a = b
+    print(a)
+    c: int? = Some(1)
+    if c is not None:
+        c = 2
+    print(c)
+    let f = numbers()[0]
+    if f is not None:
+        f = 4
+    print(f)
+    print(of_a_parameter(Some(1)), of_a_default(Some(3)))
+    match numbers()[0]:
+        case g:
+            if g is not None:
+                g = 11
+            print(g)

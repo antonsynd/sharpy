@@ -1,0 +1,39 @@
+name: SXD hole programs t1
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  holes:
+    name: holes-${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 0, list: "C3.12=ae8abe36fac0fa2f2c042a06f390ec6d629d45b5" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false, path: me }
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false, path: repo }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: |
+        cd repo
+        for kv in base=a896a06504085b9c1fd904d07bc67891b070bb8c ${{ matrix.list }}; do
+          IFS='=' read -r k s <<< "$kv"
+          git clean -fdq src/Sharpy.Compiler.Tests -e bin -e obj
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s"
+          cp -r ../me/hole/. src/Sharpy.Compiler.Tests/
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q -p:TreatWarningsAsErrors=false > b.log 2>&1; then echo "RESULT $k $s BUILD FAILED $(grep -a error b.log | head -2 | cut -c1-400 | tr '\n' ' ')"; continue; fi
+          out=$RUNNER_TEMP/new; [ $k = base ] && out=$RUNNER_TEMP/base; rm -rf $out
+          export SHARPY_EMIT_IDENTITY_OUT=$out SHARPY_EMIT_IDENTITY_LEGS=wrong,probes SHARPY_EMIT_IDENTITY_FILTER='.'
+          if [ $k != base ]; then export SHARPY_EMIT_IDENTITY_BASE=$RUNNER_TEMP/base SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > r.log 2>&1 < /dev/null || true
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~FindSymbolByDeclarationTests|FullyQualifiedName~ReferencedClrTypeNamesTests|FullyQualifiedName~SemanticBindingMergeTests" --logger "console;verbosity=normal" > u.log 2>&1 < /dev/null || true
+          echo "RESULT $k $s | $(head -1 $out/summary.txt || tail -5 r.log | tr '\n' ' ') | $(grep -aE '^ *(Total tests|Passed|Failed):' u.log | tr -s ' \n' ' ') | $(grep -a '^  Failed ' u.log | sed 's/Sharpy.Compiler.Tests.Semantic.//' | cut -c10-150 | head -5 | tr '\n' ',')"
+          if [ $k != base ]; then grep '^differs' $out/compare.txt | cut -c1-330 | sed 's/^/DIFF /' || true; fi
+        done
