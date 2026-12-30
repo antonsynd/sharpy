@@ -1,3 +1,0 @@
-class Helper:
-    def greet(self) -> str:
-        return "hello from A"
