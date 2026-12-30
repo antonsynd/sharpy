@@ -1,3 +1,0 @@
-from fractions import Fraction
-def main():
-    print(1)
