@@ -46,7 +46,7 @@ internal static class ProjectLock
             {
                 var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sharpy", "locks");
                 Directory.CreateDirectory(directory);
-                var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(project))));
+                var name = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(IdentityOf(project))));
                 held = new FileStream(Path.Combine(directory, name), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 return true;
             }
@@ -61,6 +61,39 @@ internal static class ProjectLock
                 return true;
             }
         }
+    }
+
+    /// <summary>
+    /// One text for all spellings of a project's path: links followed, letter case and Unicode form levelled.
+    /// Where the file system does tell <c>app</c> from <c>APP</c>, two projects share a lock and one waits
+    /// for the other, which costs time and no output.
+    /// </summary>
+    internal static string IdentityOf(string project)
+    {
+        var path = Path.GetFullPath(project);
+        try
+        {
+            path = WithoutLinks(path, depth: 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Links in a circle, or a folder that may not be read: the path as it is written.
+        }
+
+        return path.Normalize(NormalizationForm.FormC).ToUpperInvariant();
+    }
+
+    static string WithoutLinks(string path, int depth)
+    {
+        if (depth > 40)
+            throw new IOException($"too many links in '{path}'");
+        if (Path.GetDirectoryName(path) is not { } parent)
+            return path;
+
+        var here = Path.Combine(WithoutLinks(parent, depth), Path.GetFileName(path));
+        return new FileInfo(here).LinkTarget is { } target
+            ? WithoutLinks(Path.GetFullPath(target, Path.GetDirectoryName(here)!), depth + 1)
+            : here;
     }
 
     // Windows: sharing or lock violation. Unix: EAGAIN, 11 on Linux and 35 on macOS.

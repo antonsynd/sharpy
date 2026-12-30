@@ -191,6 +191,48 @@ public sealed class ProjectServerE2ETests : IDisposable
         }
     }
 
+    /// <summary>One project has one lock, however its path is written; another project has another.</summary>
+    [Fact]
+    public void TheProjectLock_IsTheSame_ForEverySpellingOfThePath()
+    {
+        var project = _ws.PathFor("app/app.spyproj");
+        var other = _ws.PathFor("app/other.spyproj");
+        var spellings = new System.Collections.Generic.List<string>
+        {
+            _ws.PathFor("app/../app/app.spyproj"), _ws.PathFor("APP/App.SPYPROJ"),
+        };
+        if (!OperatingSystem.IsWindows()) // a link takes a privilege there
+        {
+            Directory.CreateSymbolicLink(_ws.PathFor("linked"), "app");
+            File.CreateSymbolicLink(_ws.PathFor("linked.spyproj"), _ws.PathFor("linked/app.spyproj"));
+            spellings.AddRange(new[] { _ws.PathFor("linked/app.spyproj"), _ws.PathFor("linked.spyproj") });
+        }
+
+        ProjectLock.TryTake(project, TimeSpan.Zero, out var held).Should().BeTrue();
+        using (held)
+        {
+            foreach (var spelling in spellings)
+                ProjectLock.TryTake(spelling, TimeSpan.Zero, out _).Should().BeFalse(spelling);
+
+            ProjectLock.TryTake(other, TimeSpan.Zero, out var free).Should().BeTrue("control");
+            free!.Dispose();
+        }
+    }
+
+    /// <summary>Links in a circle have no end to follow; the path is then taken as it is written.</summary>
+    [Fact]
+    public void TheProjectLock_OfLinksInACircle_IsTaken()
+    {
+        if (OperatingSystem.IsWindows())
+            return; // a link takes a privilege there
+        File.CreateSymbolicLink(_ws.PathFor("one"), "two");
+        File.CreateSymbolicLink(_ws.PathFor("two"), "one");
+
+        ProjectLock.TryTake(_ws.PathFor("one/app.spyproj"), TimeSpan.Zero, out var held).Should().BeTrue();
+        held.Should().NotBeNull();
+        held!.Dispose();
+    }
+
     /// <summary>The wait has a limit, and a home that takes no lock keeps nobody waiting.</summary>
     [Fact]
     public void TheProjectLock_GivesUpAtItsLimit_AndIsDoneWithoutWhereItCannotBeMade()
@@ -267,15 +309,28 @@ public sealed class ProjectServerE2ETests : IDisposable
     }
 
     /// <summary>The value of --server is optional, so it takes the project after it; the one in the directory was built instead.</summary>
-    [Fact]
-    public void AProjectTakenForThePipe_IsRefused()
+    [Theory]
+    [InlineData("sub/other.spyproj")]
+    [InlineData("sub/other.SPYPROJ")]
+    public void AProjectTakenForThePipe_IsRefused(string other)
     {
-        _ws.WriteFile("app/sub/other.spyproj", Project);
-        var result = Exec(_ws.PathFor("app"), "project", "--server", "sub/other.spyproj");
+        _ws.WriteFile(Path.Combine("app", other), Project);
+        var result = Exec(_ws.PathFor("app"), "project", "--server", other);
 
         result.ExitCode.Should().Be(1);
         result.StdErr.Should().Contain("Put the project first");
         Assemblies().Should().BeEmpty();
+    }
+
+    /// <summary>With the project named, the value of --server can only be the pipe's name.</summary>
+    [Fact]
+    public void APipeNamedLikeAProject_IsAPipe_WhenTheProjectIsNamed()
+    {
+        var result = Exec(_ws.PathFor("app"), "project", "app.spyproj", $"--server={_pipe}.spyproj");
+
+        result.ExitCode.Should().Be(0, result.StdErr);
+        result.StdErr.Should().Contain("compiling in-process", "nobody serves that pipe");
+        Assemblies().Should().NotBeEmpty();
     }
 
     /// <summary>A server that serves somebody else is not waited for, and is not left a compile to do later.</summary>
@@ -443,8 +498,17 @@ public sealed class ProjectServerE2ETests : IDisposable
                 _ = silent.WriteAsync(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(ping, 20_000)))).AsTask();
             }
 
-            var result = Exec(_ws.PathFor("app"), "build", "main.spy", $"--server={_pipe}");
-            result.ExitCode.Should().Be(0, result.StdErr);
+            // On Windows the stuck client has the pipe's only instance, and a command does not wait the
+            // 10 seconds until it is dropped: it is asked again. The client stays connected all the while.
+            ProcessResult result;
+            var waited = Stopwatch.StartNew();
+            do
+            {
+                result = Exec(_ws.PathFor("app"), "build", "main.spy", $"--server={_pipe}");
+                result.ExitCode.Should().Be(0, result.StdErr);
+            }
+            while (result.StdErr.Contains("compiling in-process", StringComparison.Ordinal) && waited.Elapsed < TimeSpan.FromSeconds(40));
+
             result.StdErr.Should().NotContain("compiling in-process");
         }
         finally

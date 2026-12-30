@@ -61,10 +61,12 @@ internal static class ProjectCommand
             var noDeps = parseResult.GetValue(noDepsOpt);
 
             // `project --server app.spyproj` gives the file to --server, whose value is optional, and
-            // leaves the project to be discovered: another one may be built than the one named.
-            if (parseResult.GetValue(serverOpt) is { } pipe && Path.GetExtension(pipe) == ".spyproj")
+            // leaves the project to be discovered: another one may be built than the one named. With a
+            // project named, a pipe may be called what it likes.
+            if (project == null && parseResult.GetValue(serverOpt) is { Length: > 0 } pipe
+                && CliHelpers.ClassifyInput(new FileInfo(pipe)) == InputKind.SpyProject)
             {
-                Console.Error.WriteLine($"Error: --server took '{pipe}' for the name of its pipe. Put the project first, or write --server=<pipe>.");
+                Console.Error.WriteLine($"Error: --server took '{pipe}' for the name of its pipe, and no project is named. Put the project first: sharpyc project {pipe} --server");
                 return CliHelpers.ExitCompileError;
             }
 
