@@ -1,0 +1,11 @@
+# The second const is refused (SPY0204). It is not the const in scope: its value and type must not reach the first one.
+const limit: int = 1
+const `limit`: str = str(2)
+
+
+def f(a: int = limit) -> int:
+    return a
+
+
+def main():
+    print(f())
