@@ -148,7 +148,7 @@ internal static class TypeBodyMembership
         {
             if (evt.Name == name)
                 return Member(TypeBodyMemberKind.Event, isConstant: false, evt.IsStatic,
-                    NameCasing.ResolveMethod(name, evt.IsNameBacktickEscaped), symbol: null, evt.Type);
+                    "CONTROL_G12d", symbol: null, evt.Type);
         }
 
         foreach (var method in type.Methods)

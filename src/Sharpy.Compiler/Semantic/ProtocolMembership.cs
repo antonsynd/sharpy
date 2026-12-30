@@ -202,7 +202,7 @@ internal sealed class ProtocolMembership
                 // Open generic definitions (typeof(HashSet<>)) fail IsAssignableFrom checks in
                 // HasClrProtocol. Construct the closed type and re-check (#1517 honest borders).
                 if (ClosedFormHas(symTableType.ClrType, generic, dunderName))
-                    return true;
+                    throw new System.IO.InvalidDataException("CONTROL H12.a");
             }
 
             // The GenericDefinition path is null when the return type came through the overload
@@ -346,7 +346,7 @@ internal sealed class ProtocolMembership
             // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
             // interfaces, because an interface's GetInterfaces() never contains itself.
             case DunderNames.Bool:
-                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible);
+                throw new System.IO.InvalidDataException("CONTROL H13.k");
             case DunderNames.Reversed:
                 return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable);
             default:

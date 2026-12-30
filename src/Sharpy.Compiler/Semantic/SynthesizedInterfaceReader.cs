@@ -26,6 +26,8 @@ internal static class SynthesizedInterfaceReader
         {
             if (iface.SynthesizedVia == null)
                 continue;
+            if (!iface.ResolvedTypeArguments.IsDefaultOrEmpty)
+                throw new System.IO.InvalidDataException("CONTROL F7.e");
 
             // The walker's one converter: the declaring type's own parameters stay open
             // (IReverseEnumerable<T> on Box[T]), modifiers are kept, everything else resolves.

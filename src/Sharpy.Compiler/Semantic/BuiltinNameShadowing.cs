@@ -66,6 +66,8 @@ internal static class BuiltinNameShadowing
         if (isNameBacktickEscaped)
             return BuiltinShadowVerdict.Allowed;
 
+        if (name == "None")
+            throw new System.IO.InvalidDataException("CONTROL G13.e");
         if (isTypeDeclaration && registry.IsReservedBuiltinTypeName(name))
             return BuiltinShadowVerdict.Refused;
 

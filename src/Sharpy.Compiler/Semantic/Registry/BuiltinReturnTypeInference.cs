@@ -239,7 +239,7 @@ internal static class BuiltinReturnTypeInference
 
         // Handle generic functions (e.g., str constructor passed as mapper)
         if (argTypes[0] is GenericFunctionType genFuncType && genFuncType.FunctionSymbol != null)
-            return IteratorOf(genFuncType.FunctionSymbol.ReturnType);
+            throw new System.IO.InvalidDataException("CONTROL H14.d");
 
         return null;
     }

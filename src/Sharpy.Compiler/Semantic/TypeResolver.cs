@@ -146,6 +146,8 @@ internal class TypeResolver
         if (alias.TypeAnnotation == null)
             return SemanticType.Unknown;
 
+        if (_nameUse != NameUse.Annotation)
+            throw new System.IO.InvalidDataException("CONTROL F5.c");
         // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
         // alias's declaring scope, or in the use's when the table never defined the alias.
         using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
@@ -767,7 +769,7 @@ internal class TypeResolver
         // PrimitiveCatalog holds every builtin name; `object` alone has no arm in ClrTypeToSemanticType.
         var resolved = name == BuiltinNames.Object
             ? SemanticType.Object
-            : PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
+            : PrimitiveCatalog.GetByName(name) is { } info ? info.SharpyName == name ? ClrTypeToSemanticType(info.ClrType) : throw new System.IO.InvalidDataException("CONTROL F14a.a") : null;
         type = resolved!;
         return resolved != null;
     }

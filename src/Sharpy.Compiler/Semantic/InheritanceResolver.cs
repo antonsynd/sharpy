@@ -209,6 +209,8 @@ internal class InheritanceResolver
         // Walk module exports so `import lib`-style imports have their extracted
         // symbols' inheritance resolved alongside `from lib import`-imported ones.
         // ModuleSymbols may appear in the global scope, in module scopes, or both.
+        if (_symbolTable.GlobalScope.GetAllSymbols().OfType<ModuleSymbol>().Any(m => m.Exports.Values.OfType<TypeSymbol>().Any()))
+            throw new System.IO.InvalidDataException("CONTROL G10.d");
         var seen = new HashSet<string>();
         foreach (var mod in _symbolTable.GlobalScope.GetAllSymbols()
                      .Concat(_symbolTable.GetAllModuleScopeSymbols()).OfType<ModuleSymbol>())

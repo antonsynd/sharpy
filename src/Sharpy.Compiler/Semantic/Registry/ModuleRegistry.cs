@@ -225,6 +225,7 @@ internal class ModuleRegistry
         }
         catch (KeyNotFoundException ex)
         {
+            throw new System.IO.InvalidDataException("CONTROL H8.f");
             _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
             return new List<T>();
         }
