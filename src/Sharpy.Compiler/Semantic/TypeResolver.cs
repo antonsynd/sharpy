@@ -190,7 +190,7 @@ internal class TypeResolver
         var result = typeArgs == null ? ExpandTypeAlias(alias) : ExpandGenericTypeAlias(alias, typeArgs);
 
         // The use's optional modifier (T? → OptionalType); the shared tail leaves an alias to this arm.
-        return isOptional && result != SemanticType.Unknown ? new OptionalType { UnderlyingType = result } : result;
+        return isOptional ? new OptionalType { UnderlyingType = result } : result;
     }
 
     /// <summary>
@@ -238,7 +238,7 @@ internal class TypeResolver
     public SemanticType ResolveEvaluatedType(
         TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
     {
-        using (ScopedValue.Push(ref _nameUse, NameUse.Value))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
             return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
     }
 
@@ -443,7 +443,7 @@ internal class TypeResolver
             // is treated as non-generic and the arity-1 member (IComparable<T>) is never selected,
             // causing a false constraint-unsatisfied error.
             var refusedByArityGroup = false;
-            if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
+            if (typeSymbol?.ClrArityGroup is { } importArityGroup)
             {
                 if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
@@ -623,7 +623,7 @@ internal class TypeResolver
     /// </summary>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
     {
-        using (ScopedValue.Push(ref _nameUse, use))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
             return ResolveDottedTypeName(name, escaped, out _);
     }
 

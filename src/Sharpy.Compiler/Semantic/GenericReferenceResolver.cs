@@ -434,7 +434,7 @@ internal partial class TypeChecker
         SemanticType? receiverType, List<SemanticType> typeArgs, out SemanticType resultType)
     {
         resultType = SemanticType.Unknown;
-        if (!CheckGenericReferenceArity(calleeName, function.TypeParameters, typeArgs, indexAccess)
+        if (!CheckGenericReferenceArity(function.Name, function.TypeParameters, typeArgs, indexAccess)
             || !CheckGenericReferenceConstraints(function.TypeParameters, typeArgs, indexAccess))
             return false;
 
@@ -771,9 +771,8 @@ internal partial class TypeChecker
                 // live on the declaration, not on the constructed Type — read from the open
                 // method's own ParameterInfo, the same seam every other member-derived mapping
                 // uses (#1705).
-                Type = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
-                    _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ParameterTypes[i]),
-                    Discovery.ClrDeclaredNullability.DescribeArgument(clrParameters[i + 1]))
+                Type = permissive ? SemanticType.Unknown :
+                    _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ParameterTypes[i])
             });
         }
 
