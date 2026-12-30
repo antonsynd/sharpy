@@ -1323,7 +1323,7 @@ def test_the_families_are_pinned(real):
         "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus", "static-member-use",
         "self-return", "nan-ordering", "literal-slot", "float-literal-operand", "partial-application",
         "base-list-argument", "carrier-conversion", "named-tuple-arity", "pattern-coverage", "eq-admits-none",
-        "union-equality", "spread-conversion", "element-ref",
+        "spread-conversion", "element-ref",
     ]
 
 

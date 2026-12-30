@@ -7130,7 +7130,7 @@ rulings:
     laws: []
     law_cited: false
     confidence: medium
-  amended_by: [R-QX]
+  amended_by: [R-QX, R-VB]
   cases:
   - family: equality-without-eq
     coords:
@@ -11594,6 +11594,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-VE]
 - id: R-SI
   date: '2026-12-02'
   issue: '#2806'
@@ -11613,6 +11614,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-VD]
 - id: R-SJ
   date: '2026-12-02'
   issue: '#2113'
@@ -15410,7 +15412,11 @@ rulings:
     recommended: true
   - text: identity
   basis: choice
-  considered: []
+  considered:
+  - id: R-PL
+    why: R-PL keeps .NET's value for a comparison Python answers differently; this is a type family that had no `==` at all
+  - id: R-QX
+    why: R-QX is the container search, which is identity-first and needs no `__eq__`; this is the operator on a union
   decided_by: owner
   source: session 2026-12-30
   owner_words:
@@ -15418,10 +15424,12 @@ rulings:
   door: one-way
   breaks_running: false
   undo_breaks: true
+  amends: [R-PI]
   cases:
-  - family: union-equality
+  - family: equality-without-eq
     coords:
-      payload: comparable
+      site: operator
+      operand: union
     verdict: run
     evidence:
       program: |
@@ -15477,6 +15485,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amends: [R-SI]
 - id: R-VE
   date: '2026-12-30'
   issue: '#2114'
@@ -15497,6 +15506,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amends: [R-SH]
 - id: R-VF
   date: '2026-12-30'
   issue: '#2980'
