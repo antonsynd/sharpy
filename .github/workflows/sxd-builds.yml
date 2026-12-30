@@ -1,0 +1,53 @@
+# Throwaway: builds sharpy.sln at every commit of the chain. Lives only on claude/sxd-ci-* branches.
+name: SXD builds
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: builds ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { key: "A1..C7", list: "A1=072e1a4690ade7ada2bf5f83721f9f41c6b0573e A4=bf1d300986ff6d1dfd1ba33fce5c1598093538db A6=290f0ede1a68b8b441027df8d6aa2d208a4eb701 A2=e03a27fcfe43c4e7f0061a256653163b87342bd8 A3=3f2d76a868eee46912923c5fcb4ee6ddb95df74a A5=d0d45fac0a669c77d5ec79941aef66b56c53aa0b A7=5abe265d42bc3a8e8baf8d57812da3bd1f840d25 C1=3aff0556be66039be5b061295a91c4f5d89ef81b C2=db82474648ae08e93f114be03e88d37aed83756c C3=6fe804c4c9dc7360ceedddbffd976fe2452e9184 I1=ef44b37a987ba76525b42ff7882209d19bdddb70 C5=f1eafddc768e64df09369a60f1dafd59d36ce0b0 Z1.3=2ed3821b8da0ae4b689602ac720e15575049fc03 C6=217f035ef231f5da10789ae09827a48a41c5cd7d C7=31b5e4f9538dac1b55ce9cde30fdd9ffea2e8c11" }
+        - { key: "C8..B2", list: "C8=99c2df146d1818088dfdd5e2a019507f71acb605 C9=1556b43a7faac65ac1e28d55fc58f9f8d33cc5ff C11=69dfbe060a284b76a94c15e0ea654a8755b68eae C12=f64634e4b6d2209bd33ea326adb417c391ffce8a X12=03ea49a4d79392d7363ceee54aaab4663591d050 I2=eb874c05e00f1aab535dd43314ae57c209eac503 I3=e5142b24f829bb681d1f9a425989dfc56a7f09b2 B5=1f1096bffe505890108bb5b5e57851b8fbd0d643 B6=50c4090e6de5aae73cf5dbede41fc3ddd79059d0 B8=3e3e3eefd992c97dea17ece4e0e3f2a7ccbba87b B9=e4125959940d88d54f6c6ad2f2159508e0ca1cca B11=7723ea7f92830246b2bd30e48e4c1c42a5d71cc0 B12=7e12f8a1876f93712077068e5505ae0afd271a0e B10=ed693aa591a99daebaf45399e79dfd93f24dc3fd B2=aea8b1474f944fd4910db5717e9dd6ed8eb99147" }
+        - { key: "B13..D1", list: "B13=6f2babffbb5989f11c5c304131dae0d639cb9c85 B15=54676fa32dc55feb6d23b44f8ae5d513efad7e7e B16=70ec92495f47a682520104cdf8f540931897e00f Z1.6=9727bad4d752475e2d072d678e36b552e56d24af B3=7735044310b62ead464489c814881dcb642bc0bf E3=d0903059073e981286f312883330243f4b16d291 E4=52c4805f6de7ce299e792daad8d124df6492b2f3 E5=4a3132909b152ddd31df2fe5a753b3ad555834f8 E6=4c7085241543c2a7a860d2f77ead63fcf4900086 E7=a01d6a545eb85ef648ef29a7439f6d89a83733a9 E9=e9181d1a2d6337dedcf3516161aeaf0702712b45 E12=b642f9a98a09c6c9c9bb89aae5777f75d1f9a43e E13=3eb92068e627b90f35dc3e4d845934efbefd9665 B4=e8da1e0da05f3a9115b5b208b3c863fe08ee6924 D1=6add19b17ca95f2b82bb2427b9c54ac042603160" }
+        - { key: "D2..D16", list: "D2=162aeff0d54455e49bb52b1fd48c0a2641458714 D4=45d5733b6b8037c057637632cb24f2f9e4913666 D5=55b460e5905340cda5fa788af75ec368e7321349 D6=58ab09129fc0968445be85a4db3c4ddde25963ff D8=c37a0537f058ea7ee4be083280f74ae46ac82803 D9=966c824aa470e257bf586b4a3d036aa1279b540f D13=6c139cb9df53e47dfcb4c46b6ab768c2bc233dca D14=6885ded34f58a26c51a67ac325232081b12defe2 Z2=90bb4c212c259da6b7e660557c6e467a6ff8b15e E1=c434aa67f92a7615dd659b4148700ce8e4922ad9 E2=c75b51f5f464225306b968c9e37fca1ddfc3e4c2 X2=5b1668d980139fac625b8bcc673c92e7bb77c1b4 X3=9da30b64faa1bed4ca7f4c25e3fe4ccfa0974355 X4=0443f3016cb8364432b28e595de9e9cdfb8263ca D16=360aa5f9f6c2156e1eda259404d4a991dc09e1e6" }
+        - { key: "X6..H8", list: "X6=17b817f6f1e46f2dcba8002f987d73d2dd9c88b2 D15=273c63889f960db6418ac6da8ebe0b246fe9b53d X8=95dd29094c1d5d138430fdfef317dde335c05362 D12=9ae9bac7ba0fc1d68b42e8361b605f4e179f87ed G14=fe265f139a2c02044999790f328d72628d1113ba H1=d2d8b5f640e2be0c3a5df1486ad4bfdb5c309b02 B14=582e0da244458b5391b9966a27a19979d18aa224 F14a=b5330d49995a4c2dcefa725851a7bc59ad6d534f H5=cf658811902830df6ca8bc6b20c98f2aa47ca6c9 H2=0ff0eaa98aaa287a126d955bafd5ead0661ac851 H3=be242394453dc503c3978e0c5db569fab0648030 H4=a83fa9123fe12b7805227ee5510267cdeb2562eb H6=379df3d161c5875f7aeacb58b9ed94bf333f9338 H7=4578a8a375316f398041dd0246f88f3ca73da04b H8=e25fc9237dc0b69797e7767ff2eafe99245b1392" }
+        - { key: "H9..F4", list: "H9=930319244f280bc23083ec93a459dab0fb1a3f1d H10=c313cdee69efbb1d07ceed9a3ea5b127b18a36fe H12=e2295178cb8c6c1ed8474dee848a99ef9c8ca0fb H13=6e0cbc875869b7c911976ad4fd99f5eb3f705ea3 H14=82e626d403838a3d8ac0b11210ffdbb312c74bee H15=49e1360e50494bb2d85c963658f11f97bd789212 F9=e4394f2ade8d3fc3e9a28fdd7543873e06f8b712 F15=bca040f59f879eafc3f3a58f9dd28cd90ec65664 F7=54e4b8b58a522e3ba7c348f5bfceb97ecf5cfe28 F8=a508be27e95a659e5b1e553d7a7622055242f266 F2=24f04178f4c67130d137dc68290aee3ad9af9413 D17=f1f72b37792082020a35071db52af8e065e745a5 F3=c6459f54296f66d48f9d221d32586ae7ca410e8d F1=239c3fb7aaa96713316d3f1e368231364be9c425 F4=54e83071298393911dea755ca6e4e22f6bea79e3" }
+        - { key: "F10..G8", list: "F10=11829b2854bf5a192b75c99bac715869420b8728 F11=89607aaf81e7f02bda647987ac8e57b758cad02a F12=9dcd07c5e09c8ed777032b455d7b8318097c1a3f F5=975a0f3e98a15c08efcd36b8fa907f3ea193b4d7 F6=5174d630b70939e5667b8874cb5882121c9fa8c5 F13a=27e3ac8fa0dfc1b45dabdc8aa426081bbb18bd76 F13b=fe6abca9ca269ce85b892ab97d66149c4e8dd5d1 F16=c96e0ca1b32a299f7a62798b7c6a643e2f49acdc F18=c8323d22cf50f14e2dbd5a7ea460351b4d5f6ef4 G1=901c45a5a1e45cea50fc636c3ea73a45c56838f0 G2=3475bd240b2197dfe13aeebe78f02af6f22c1ba2 G5=4393e6ab5a8d14c521d6546767d66785f841a8ef G6=5ff0f7428536d0924569c948c091e8f8ce04f432 G7=b5aa27392d6b6713f3df887488f830aab1465471 G8=8f78507e1b33b2494dfbfc0f37704d812e532b52" }
+        - { key: "G10..K91", list: "G10=3088850e0be58c292d63e52617db310cbbf30908 G11=1a5f437ff9e333cce00340dd4865f2654e68b82a G12=0f687ab69220d92428586e5c09c2cb87e212a233 G13=ba8e3fee97ddfab534d65faa3aeaeb66574451b9 G15=1327e048c2b0de0cd922b7357ef9ca9ba9f9dd0f G17=5f7f6e73a96a1ad23c9dae972f2d730e70641074 C10=c01a9d3cbcdb4402078a0e6d9726d18d9437a874 R1=abe99640bc6f2d0b0fcc93ef6df824f740df9912 K=d4cc1bee2ed8c8e03ef4942214c88bd4371a1965 K91=b67710889ecdb95580377ffd4744703589bfb76c CONTROL=decb510c897b491ca4f48d93b177d2c698fa0cdf" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "072e1a4690ade7ada2bf5f83721f9f41c6b0573e", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Build each
+      run: |
+        dotnet --version; bad=0
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; t0=$SECONDS
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "BUILD $k $s | FETCH FAILED"; bad=1; continue; }
+          rc=0; dotnet build sharpy.sln --nologo -v m > "$RUNNER_TEMP/b.log" 2>&1 || rc=$?
+          w="$(grep -aE '^ +[0-9]+ (Warning|Error)\(s\)' "$RUNNER_TEMP/b.log" | tr -s ' \n' ' ')"
+          n="$(grep -acE '(warning|error) [A-Z]+[0-9]+' "$RUNNER_TEMP/b.log" || true)"
+          c="$(grep -ac 'Sharpy.Compiler -> ' "$RUNNER_TEMP/b.log" || true)"
+          echo "BUILD $k $(git rev-parse HEAD) | rc=$rc $w | diagnostic lines $n | compiler built $c | $((SECONDS-t0))s"
+          ok=0; [ $rc = 0 ] && [ "$n" = 0 ] && echo "$w" | grep -q '0 Warning(s) 0 Error(s)' && ok=1
+          [ $ok = 1 ] || grep -aE '(warning|error) [A-Z]+[0-9]+' "$RUNNER_TEMP/b.log" | sort -u | head -5
+          if [ "$k" = CONTROL ]; then [ $ok = 0 ] && echo "CONTROL RED, as it must be" || { echo "CONTROL GREEN"; bad=1; }; else [ $ok = 1 ] || bad=1; fi
+        done
+        echo "bad=$bad"; exit $bad
