@@ -135,7 +135,8 @@ internal partial class TypeChecker
         if (ClassifyArithmeticLowering(binOp.Operator, leftType, rightType, resultType, binOp.Right,
                 powerLeftType: effectiveLeftType, powerRightType: effectiveRightType) is { } loweringKind)
         {
-            _semanticInfo.SetOperatorLowering(binOp, new OperatorLowering(loweringKind));
+            _semanticInfo.SetOperatorLowering(binOp,
+                new OperatorLowering(loweringKind, CoalesceArmType(loweringKind, rightType, resultType)));
         }
 
         // #1731/#1741: literal-derived string + string (concatenation) and string * int (repetition)
@@ -372,6 +373,29 @@ internal partial class TypeChecker
         }
 
         return IntegerPowerRules.Classify(leftType, rightType)?.Kind;
+    }
+
+    /// <summary>
+    /// The type the right arm of an optional's <c>??</c> is converted to, or null when it needs none. The
+    /// operator lowers to a conditional, whose type C# takes from both arms: of two tuples with different
+    /// element names it keeps neither's, and <c>(p ?? fallback()).x</c> has no <c>x</c> (#3016). A payload arm
+    /// is converted as the parameter of <c>UnwrapOr</c> converted it; between two <c>T?</c> C# has only the
+    /// conversion that changes names.
+    /// </summary>
+    private SemanticType? CoalesceArmType(
+        OperatorLoweringKind kind, SemanticType rightType, SemanticType resultType)
+    {
+        if (rightType.Equals(resultType))
+            return null;
+
+        return (kind, rightType, resultType) switch
+        {
+            (OperatorLoweringKind.OptionalUnwrapOr, _, not OptionalType) => resultType,
+            (OperatorLoweringKind.OptionalCoalesceBothOptional, OptionalType right, OptionalType result)
+                when IsAssignable(right.UnderlyingType, result.UnderlyingType)
+                    && IsAssignable(result.UnderlyingType, right.UnderlyingType) => resultType,
+            _ => null,
+        };
     }
 
     /// <summary>
