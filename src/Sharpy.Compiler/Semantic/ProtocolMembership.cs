@@ -298,9 +298,7 @@ internal sealed class ProtocolMembership
             // the same surface. The generic ones are needed for CLR types like collections.Deque that
             // implement only the generic read-only interface; every dictionary interface extends one.
             case DunderNames.Len:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(ICollection<>))
-                    || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
+                return ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
                     || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
 
             // A generic IEnumerable<T> — the type itself or an interface of it, and every generic
@@ -319,9 +317,7 @@ internal sealed class ProtocolMembership
             // A public instance Contains(T) method proves __contains__ too — shared predicate with
             // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
             case DunderNames.Contains:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                    || ImplementsGeneric(clrType, typeof(IEnumerable<>))
+                return (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
             // IList, a plain parameterized indexer (this[...]), or a dictionary interface. The indexer
@@ -329,19 +325,16 @@ internal sealed class ProtocolMembership
             // indexer without implementing IList/IDictionary (e.g. collections.Counter, OrderedDict,
             // ChainMap) are recognized as subscriptable.
             case DunderNames.GetItem:
-                return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
+                return clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>))
-                    || ImplementsGeneric(clrType, typeof(IReadOnlyDictionary<,>));
+                    ;
 
             // As __getitem__. The setter check keeps read-only indexers and mappings
             // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
             case DunderNames.SetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
                     || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
-                    || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>));
+                    ;
 
             // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
             // interfaces, because an interface's GetInterfaces() never contains itself.

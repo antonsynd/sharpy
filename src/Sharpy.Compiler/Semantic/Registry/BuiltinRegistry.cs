@@ -646,7 +646,6 @@ internal class BuiltinRegistry
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Interface,
             ClrType = interfaceDef,
-            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(interfaceDef),
             AccessLevel = AccessLevel.Public
         };
     }
