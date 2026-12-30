@@ -343,6 +343,22 @@ enum Color:
         Assert.Contains("Enum 'Color' is already defined", resolver.Diagnostics.GetErrors()[0].Message);
     }
 
+    [Theory]
+    [InlineData("class Inner:\n        x: int = 1\n")]
+    [InlineData("struct Inner:\n        x: int\n")]
+    [InlineData("interface Inner:\n        def f(self) -> int: ...\n")]
+    [InlineData("enum Inner:\n        A = 1\n")]
+    [InlineData("union Inner:\n        case A(x: int)\n")]
+    public void TestAccessDecorator_OnANestedTypeOfEveryKind(string declaration)
+    {
+        var (resolver, module, symbolTable) = CreateResolver("class Outer:\n    @private\n    " + declaration);
+        resolver.ResolveDeclarations(module);
+
+        Assert.False(resolver.Diagnostics.HasErrors);
+        var inner = Assert.Single(symbolTable.LookupType("Outer")!.NestedTypes);
+        Assert.Equal((AccessLevel.Private, AccessLevel.Private), (inner.AccessLevel, inner.ExplicitAccessLevel));
+    }
+
     [Fact]
     public void TestDuplicateFunctionDefinition()
     {

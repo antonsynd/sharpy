@@ -134,4 +134,19 @@ public class ProtocolMembershipTests
         Has("ConditionalWeakTable", DunderNames.Iter, ofTheProgram, ofTheProgram).Should().BeTrue("both parameters ask for a class");
         Has("Nullable", DunderNames.Len, SemanticType.Str).Should().BeFalse("Nullable<string> cannot be made");
     }
+
+    /// <summary>
+    /// An interface that extends IReadOnlyDictionary has no indexer of its own (GetProperties of an interface leaves out
+    /// what it inherits) and no other dictionary interface: IReadOnlyDictionary alone proves its <c>__getitem__</c>.
+    /// </summary>
+    [Fact]
+    public void AnInterfaceBelowIReadOnlyDictionary_HasGetItem_AndNoSetItem()
+    {
+        var builtins = new BuiltinRegistry();
+        var membership = new ProtocolMembership(new SymbolTable(builtins), builtins, AssemblyVisibility.FrameworkOnly);
+        var type = typeof(System.Collections.Immutable.IImmutableDictionary<string, int>);
+
+        membership.HasClrProtocol(type, DunderNames.GetItem).Should().BeTrue();
+        membership.HasClrProtocol(type, DunderNames.SetItem).Should().BeFalse();
+    }
 }
