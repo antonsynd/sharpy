@@ -46,6 +46,10 @@ public class StoreSeamConformanceTests
         // asked before overload selection so `max(u64, 1)` unifies on uint64 (plan-299c1b, #1700).
         // Not a store: nothing is admitted into a slot here, and no fact is recorded.
         "TypeChecker.Expressions.Operators.cs::EffectiveMinMaxArgumentTypes",
+        // §10.2.11 as a part of C#'s overload resolution (#3037): which candidates of a CLR call a constant
+        // makes applicable, and which of them is better. Not a store: it only selects, and records nothing;
+        // CheckClrBindingArguments applies the seam's verdict at the selected candidate.
+        "TypeChecker.Expressions.Access.Calls.Clr.cs::IsClrConstantConversion",
     };
 
     /// <summary>

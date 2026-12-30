@@ -190,8 +190,9 @@ internal partial class TypeChecker
     /// </summary>
     /// <param name="literalAdaptation">
     /// Whether a value SHAPE may rescue a type that does not convert — an unsuffixed float literal
-    /// into a <c>float32</c> formal, an in-range integer constant into a narrow one. Sharpy's store
-    /// seam allows both; C# allows only the second. Applicability is therefore asked TWICE (see
+    /// into a <c>float32</c> formal, a conditional of constants into a narrow one. Sharpy's store seam
+    /// allows both; C# allows neither, only a constant itself (<see cref="IsClrConstantConversion"/>),
+    /// which therefore counts either way. Applicability is asked TWICE (see
     /// <see cref="DecideClrCall"/>): once with the shapes off, so that the candidate set is the one
     /// Roslyn would find, and only if that set is empty with them on, so that
     /// <c>Vector2(1.0, 2.0)</c> — where the adaptation is the only reading — still binds.
@@ -268,7 +269,8 @@ internal partial class TypeChecker
         if (IsArgumentAssignable(
                 argType, mapped,
                 literalAdaptation ? node : null,
-                allowConstantConversion: literalAdaptation))
+                allowConstantConversion: literalAdaptation)
+            || IsClrConstantConversion(node, argType, mapped))
         {
             // The Sharpy spelling accepted — no lossy-mapping arm remains (#1843).
             return ClrAccepted;
@@ -278,6 +280,19 @@ internal partial class TypeChecker
             return ClrAccepted;
 
         return new ClrArgumentVerdict(false, ClrFormalDisplay(formal));
+    }
+
+    /// <summary>
+    /// C#'s implicit constant expression conversion (§10.2.11): an integer constant enters a narrower or
+    /// unsigned type that holds its value. Part of C#'s own overload resolution, unlike the other value
+    /// shapes of the store seam. A conditional is no constant, whatever its branches are, and an
+    /// <c>int64</c> literal that only the emitter's cast takes into a smaller type is none here either.
+    /// </summary>
+    private bool IsClrConstantConversion(Expression? node, SemanticType argType, SemanticType formal)
+    {
+        var target = StoreSlotType(StorePosition.ArgumentPositional, formal);
+        return ImplicitConversions.IsImplicitIntegerConstantConversion(node, argType, target, MakeConstantResolver())
+            && !ImplicitConversions.RequiresConstantCast(argType, target);
     }
 
     /// <summary>
@@ -503,10 +518,12 @@ internal partial class TypeChecker
     /// <c>List&lt;T&gt;</c> over <c>IEnumerable&lt;T&gt;</c>);</item>
     /// <item>for the rest, C#'s better-conversion-target rule: <c>T1</c> beats <c>T2</c> when
     /// <c>T1</c> converts implicitly to <c>T2</c> and not the reverse (<c>float32</c> beats
-    /// <c>float64</c>, <c>int32</c> beats <c>int64</c>).</item>
+    /// <c>float64</c>, <c>int32</c> beats <c>int64</c>);</item>
+    /// <item>and a signed integer type beats an unsigned one that neither converts to nor from it
+    /// (<c>int64</c> beats <c>uint64</c>), which only a constant can reach.</item>
     /// </list>
     /// </summary>
-    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType)
+    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType, Expression node)
     {
         if (a.ClrType == b.ClrType)
             return 0;
@@ -530,9 +547,11 @@ internal partial class TypeChecker
         // §12.6.4.4 reads the expression's type first, and Sharpy's float-literal adaptation has no
         // C# counterpart at all (`float f = 2.5;` is CS0664).
         var typeAcceptsA = mappedA != null
-            && IsArgumentAssignable(argType, mappedA, argument: null, allowConstantConversion: false);
+            && (IsArgumentAssignable(argType, mappedA, argument: null, allowConstantConversion: false)
+                || IsClrConstantConversion(node, argType, mappedA));
         var typeAcceptsB = mappedB != null
-            && IsArgumentAssignable(argType, mappedB, argument: null, allowConstantConversion: false);
+            && (IsArgumentAssignable(argType, mappedB, argument: null, allowConstantConversion: false)
+                || IsClrConstantConversion(node, argType, mappedB));
         if (typeAcceptsA != typeAcceptsB)
             return typeAcceptsA ? -1 : 1;
 
@@ -556,6 +575,13 @@ internal partial class TypeChecker
                 return -1;
             if (bToA && !aToB)
                 return 1;
+
+            var integerA = StoreSlotType(StorePosition.ArgumentPositional, mappedA);
+            var integerB = StoreSlotType(StorePosition.ArgumentPositional, mappedB);
+            if (IsSignedBeatsUnsigned(integerA, integerB))
+                return -1;
+            if (IsSignedBeatsUnsigned(integerB, integerA))
+                return 1;
         }
 
         return 0;
@@ -578,7 +604,7 @@ internal partial class TypeChecker
         for (int i = 0; i < a.Arguments.Count; i++)
         {
             var comparison = CompareClrFormals(
-                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type);
+                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type, a.Arguments[i].Node);
             if (comparison > 0)
                 return false;
             if (comparison < 0)
