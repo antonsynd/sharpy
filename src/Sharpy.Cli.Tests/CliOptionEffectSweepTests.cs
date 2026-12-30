@@ -337,6 +337,7 @@ public class CliOptionEffectSweepTests
         ["project --module-path"] = "Sharpy.Cli.Tests.E2E.ModuleSearchPathCliTests.ProjectModulePathOption_ReachesImportResolution",
         ["project --incremental"] = "Sharpy.Cli.Tests.Commands.OptionEffectEvidenceTests.Project_Incremental_WritesTheIncrementalCache",
         ["project --no-deps"] = "Sharpy.Cli.Tests.E2E.ReferenceDeploymentMatrixTests.NoDeps_WritesTheAssemblyOnly",
+        ["project --server"] = "Sharpy.Cli.Tests.E2E.ProjectServerE2ETests.NoServer_CompilesInProcess",
 
         ["emit csharp --output"] = "Sharpy.Cli.Tests.Commands.EmitCommandTests.CSharp_WritesGeneratedFile",
         ["emit csharp --reference"] = "Sharpy.Cli.Tests.Commands.OptionEffectEvidenceTests.EmitCSharp_Reference_BindsTheImport",
