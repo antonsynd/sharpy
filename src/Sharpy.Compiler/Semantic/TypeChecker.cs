@@ -595,11 +595,11 @@ internal partial class TypeChecker
     public string? ModuleIdentityFilePath { get; set; }
 
     /// <summary>
-    /// The project's source root (the common directory of its sources), from which the module's
+    /// The project's source root (the common directory of its sources) and the folders outside it, from which the module's
     /// namespace segments are derived for the recorded layout fact (#2039). Null when unknown — a
     /// module is then its own namespace ([Stem]).
     /// </summary>
-    public string? SourceRootPath { get; set; }
+    public ModuleRoots? ModuleRoots { get; set; }
 
     /// <summary>
     /// The binding import resolution wrote to (a from-import's resolved source file, the .NET-module
@@ -813,7 +813,7 @@ internal partial class TypeChecker
             // The file's NAME, not its symbol identity (#1433): module-class derivation must keep
             // working for an entry file whose symbol paths are nulled for the #1087 contract.
             codeGenInfoComputer.ComputeForModule(module, ModuleIdentityFilePath ?? _currentFilePath, _isEntryPoint,
-                SourceRootPath, ImportFactsBinding, RootNamespace, DeferredCycleFiles);
+                ModuleRoots, ImportFactsBinding, RootNamespace, DeferredCycleFiles);
 
             // plan-775c50 D6: the async uses of Guarded values, read from the storage facts just computed.
             AsyncGuardedUseAnalyzer.Analyze(module, _semanticInfo, SemanticBinding, ImportFactsBinding,

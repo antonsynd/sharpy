@@ -16,7 +16,7 @@ internal partial class ImportResolver
 {
     /// <summary>
     /// Whether a module member can be from-imported: every member but a PRIVATE one. The level is
-    /// the one the declaration is emitted with (<see cref="AccessLevelConventions.OfModuleMember"/>,
+    /// the one the declaration has for other modules (<see cref="AccessLevelConventions.OfModuleMember"/>,
     /// escape included, #2033) — the level qualified access <c>lib.name</c> reads — not the raw
     /// spelling: a <c>StartsWith("__")</c> test refused <c>from lib import `__f`</c> for a public
     /// <c>`__f`</c> that <c>lib.`__f`()</c> reached, and the dunder <c>__f__</c> likewise.
