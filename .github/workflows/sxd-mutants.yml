@@ -1,0 +1,78 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD mutants t3
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mutants:
+    name: mutants ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+        - { job: "0", list: "S9-A=f215b10f865c55f78377645de0395b118f7d7d98=FUX" }
+        - { job: "1", list: "S9-B=b4361b153d15c4079be22163309cfd23734375fa=FUX" }
+        - { job: "2", list: "S9-C=46de8700e90f6c5f132692cf36274c51f559a6af=FUX" }
+        - { job: "3", list: "S9-D=73bbc59fd19875ab76d35a8ec2dc9f5a08ade29e=FUX" }
+        - { job: "4", list: "BASE=a896a06504085b9c1fd904d07bc67891b070bb8c=UX" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { pattern: "base-*", merge-multiple: true, path: "${{ runner.temp }}", run-id: "52633123009", github-token: "${{ github.token }}" }
+    - name: Record and compare
+      env: { UFILTER: "(Category!=Benchmark&FullyQualifiedName!~.Integration.&FullyQualifiedName!~EmittedCodeIdentity&FullyQualifiedName!~Stress)|FullyQualifiedName~ReusedCompiler" }
+      run: |
+        T="$RUNNER_TEMP"; O="$T/keep"; mkdir -p "$O"
+        rec() { # leg set
+          export SHARPY_EMIT_IDENTITY_OUT="$T/new" SHARPY_EMIT_IDENTITY_BASE="$T/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL
+          [ $1 = F ] || export SHARPY_EMIT_IDENTITY_LEGS=wrong,shapes,registry,probes SHARPY_EMIT_IDENTITY_PARTIAL=1
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$T/new.log" 2>&1
+        }
+        for f in W F; do zstd -dc "$T/$f.tar.zst" | tar -C "$T" -xf -; rm "$T/$f.tar.zst"; done
+        for kv in ${{ matrix.list }}; do
+          IFS='=' read -r k s mode <<< "$kv"; echo "##### $k $s $mode $(date +%T)"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "RESULT $k $s FETCH FAILED"; continue; }
+          p="src/Sharpy.Compiler.Tests"; case $mode in *X) p="src/Sharpy.Compiler.Tests src/Sharpy.Lsp.Tests src/Sharpy.Cli.Tests";; esac; ok=1
+          for q in $p; do dotnet build $q --nologo -v q -p:TreatWarningsAsErrors=false > "$T/build.log" 2>&1 || { ok=; echo "RESULT $k $s BUILD FAILED $(grep -a 'error' "$T/build.log" | head -2 | cut -c1-400 | tr '\n' ' ')"; break; }; done
+          [ -n "$ok" ] || continue
+          units() {
+            for q in $p; do
+              dotnet test $q --no-build --filter "$UFILTER" --logger "console;verbosity=normal" > "$T/u.log" 2>&1 || true
+              n="$(grep -aE '^ *(Total tests|Passed|Failed):' "$T/u.log" | tr -s ' \n' ' ')"; f="$(grep -a '^  Failed ' "$T/u.log" | cut -c10-170 | sort -u | head -12 | tr '\n' ',')"
+              grep -a -A12 '^  Failed ' "$T/u.log" | head -c 30000 > "$O/$k.$(basename $q).unit.txt"
+              echo "UNIT $k $s $(basename $q) ${f:+SEEN} | $n | $f"
+            done; }
+          case $mode in *U*) units;; esac
+          case $mode in W*) legs="W";; WF*) legs="W F";; F*) legs=F;; *) legs="";; esac
+          case $mode in WF*) legs="W F";; esac
+          for leg in $legs; do
+            rm -rf "$T/new"; rec $leg || true; id="$(head -1 "$T/new/summary.txt" 2>/dev/null || true)"
+            [ -n "$id" ] || { v="NO RECORD in $leg"; tail -40 "$T/new.log"; break; }
+            cp "$T/new/compare.txt" "$O/$k.$leg.compare.txt" 2>/dev/null || true
+            tg="$(grep -rhoaE '#T[A-Za-z_.]*:[0-9]+' "$T/new" 2>/dev/null | sort | uniq -c | awk '{print $2"x"$1}' | tr '\n' ' ')"
+            [ -z "$tg" ] || { echo "$tg" > "$O/$k.$leg.tags.txt"; echo "TAGS $k $leg $tg"; }
+            if ! echo "$id" | grep -q 'differing=0 missing=0 problems=0'; then v="SEEN in $leg"; break; fi
+            v="MISSED in $leg"
+          done
+          [ -z "$legs" ] || echo "RESULT $k $s $v | $(echo "$id" | grep -o 'inputs=.*') | $(grep -a '^channel' "$T/new/compare.txt" 2>/dev/null | head -6 | cut -c9-90 | tr '\n' '|') | $(grep -a '^differs' "$T/new/compare.txt" 2>/dev/null | head -6 | cut -c9-110 | tr '\n' ',') | $(grep -a '^problem' "$T/new/compare.txt" 2>/dev/null | head -2 | cut -c9-160 | tr '\n' ',')"
+          case "$mode $v" in *V*MISSED*) units; echo "units done $(date +%T)";; esac
+        done
+    - if: always()
+      uses: actions/upload-artifact@v7
+      with: { name: "keep-${{ matrix.job }}", path: "${{ runner.temp }}/keep", retention-days: 5, if-no-files-found: ignore }
