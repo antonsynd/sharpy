@@ -155,7 +155,7 @@ internal static class TypeBodyMembership
         {
             if (method.Name == name)
                 return Member(TypeBodyMemberKind.Method, isConstant: false, method.IsStatic,
-                    DunderNameMapping.ResolveCSharpName(name) ?? NameCasing.ResolveMethod(name, method.IsNameBacktickEscaped),
+                    NameCasing.ResolveMethod(name, false),
                     method, FunctionType.FromParameters(method.Parameters, method.ReturnType));
         }
 

@@ -646,7 +646,7 @@ internal class BuiltinRegistry
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Interface,
             ClrType = interfaceDef,
-            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(interfaceDef),
+            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(interfaceDef).Select(p => new TypeParameterDef { Name = p.Name }).ToList(),
             AccessLevel = AccessLevel.Public
         };
     }
@@ -840,7 +840,7 @@ internal class BuiltinRegistry
                     CreateTypeSignatureFromClr(param.ParameterType, typeMapper),
                     Discovery.ClrDeclaredNullability.DescribeArgument(param)),
                 HasDefault = param.HasDefaultValue,
-                DefaultValue = param.HasDefaultValue ? OverloadIndexBuilder.ConvertDefaultValue(param.DefaultValue) : null,
+                DefaultValue = null,
                 IsVariadic = param.GetCustomAttribute<ParamArrayAttribute>() != null,
                 FormatSpecOf = OverloadIndexBuilder.GetFormatSpecOf(param),
             });

@@ -298,7 +298,6 @@ internal class CachedModuleDiscovery
             DefiningModule = definingModule
         };
 
-        ClrTypeBridge.AddDelegateInvoke(sym);
 
         return sym;
     }

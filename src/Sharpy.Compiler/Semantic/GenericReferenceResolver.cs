@@ -726,7 +726,7 @@ internal partial class TypeChecker
         // prematurely. CompleteStagedExtensionCall picks the right one by argument types.
         return new StagedExtensionCall(
             memberAccess, receiverType, allCandidates[0],
-            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: true))
+            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: false))
         {
             AlternateCandidates = allCandidates
         };
@@ -1043,11 +1043,12 @@ internal partial class TypeChecker
         string calleeName, IReadOnlyList<TypeParameterDef> typeParameters,
         List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
+        var written = typeArgs.Count;
         if (_typeResolver.TryCompleteTypeArguments(typeParameters, typeArgs))
             return true;
 
         AddError(
-            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
+            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {written}",
             indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }

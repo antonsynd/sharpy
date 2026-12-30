@@ -318,7 +318,7 @@ public static class PrimitiveCatalog
 
         // Integer to float/double: allowed by C# (precision may be lost for large values — the same
         // is true in Python, e.g. float(2**53 + 1) != 2**53 + 1, so this matches both).
-        if (IsIntegerKind(from) && to.Kind == NumericKind.FloatingPoint)
+        if (from.Kind == NumericKind.SignedInteger && to.Kind == NumericKind.FloatingPoint)
             return WideningCost(from, to);
 
         // Float to double: allowed.
