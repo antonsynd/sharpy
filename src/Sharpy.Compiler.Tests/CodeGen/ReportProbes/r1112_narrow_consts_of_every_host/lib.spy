@@ -1,0 +1,10 @@
+const A: int8 = 5
+const B: uint16 = 300
+const U: uint32 = 7
+const W: uint8 = 1 + 2
+const Q: uint8 = 2 * 3
+
+
+class Shop:
+    const K: int16 = 2 + 3
+    const M: uint8 = 2 * 8

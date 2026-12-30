@@ -1,0 +1,16 @@
+const E: uint8 = 1 if 2 > 1 else 3
+const F: int8 = E
+const G: int = 1 if 2 > 1 else 3
+
+
+def h(e: uint8 = E, g: int = G) -> int:
+    return g
+
+
+def main() -> None:
+    match 1:
+        case G:
+            print("one")
+        case _:
+            print("other")
+    print(h())

@@ -1,0 +1,18 @@
+class Host:
+    @static
+    event `on_change`: (int) -> None
+
+    @static
+    def __len__() -> int:
+        return 5
+
+    def __str__(self) -> str:
+        return "a"
+
+    g: object = `on_change`
+    n: int = __len__()
+    m: object = __str__
+
+
+def main() -> None:
+    print(Host().n)

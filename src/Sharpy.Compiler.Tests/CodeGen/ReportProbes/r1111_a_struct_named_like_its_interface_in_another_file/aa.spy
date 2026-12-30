@@ -1,0 +1,11 @@
+# The struct is no part of a cycle, but the look-out for one goes by names (as r1047). Its report belongs to this file.
+class Outer:
+    interface Area:
+        def area(self) -> int: ...
+
+
+struct Area(Outer.Area):
+    x: int
+
+    def area(self) -> int:
+        return self.x

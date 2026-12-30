@@ -1,0 +1,10 @@
+from aa import Area
+from zz import Last
+
+
+class Own:
+    z: int = 2
+
+
+def main() -> None:
+    print(Area(4).area(), Last().y, Own().z)
