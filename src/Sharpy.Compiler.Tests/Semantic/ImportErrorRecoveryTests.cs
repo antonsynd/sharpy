@@ -1,4 +1,5 @@
 using Sharpy.Compiler.Logging;
+using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Semantic.Registry;
 using Sharpy.Compiler.Tests.Helpers;
@@ -527,5 +528,17 @@ def main():
         Assert.False(result.Success);
         Assert.Contains(result.CompilationErrors, e => e.Contains("Cannot find module"));
         Assert.DoesNotContain(result.CompilationErrors, e => e.Contains("Undefined"));
+    }
+
+    /// <summary>A module that is refused by its name is not marked as an error recovery; one that is not found is.</summary>
+    [Theory]
+    [InlineData("from typing import List\n", false)]
+    [InlineData("from no_such_module import x\n", true)]
+    public void ResolveFromImport_MarksAMissingModuleAsErrorRecovery_AndNotARefusedOne(string source, bool expected)
+    {
+        var tokens = new Sharpy.Compiler.Lexer.Lexer(source, NullLogger.Instance).TokenizeAll();
+        var import = (FromImportStatement)new Sharpy.Compiler.Parser.Parser(tokens, NullLogger.Instance).ParseModule().Body[0];
+
+        Assert.Equal(expected, new ImportResolver(NullLogger.Instance).ResolveFromImport(import, Path.GetTempPath())!.IsErrorRecovery);
     }
 }
