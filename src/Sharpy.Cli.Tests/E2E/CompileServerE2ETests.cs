@@ -83,7 +83,7 @@ public class CompileServerE2ETests : IDisposable
 
     /// <summary>
     /// The server route cannot carry the logger or metrics globals (the request has no channel for
-    /// them), so with a LIVE server <c>build|run --server</c> given one compiles in process, says so,
+    /// them), so with a LIVE server <c>build|run|project --server</c> given one compiles in process, says so,
     /// and honours it; they were dropped silently before (P46 verify, #2223). Control: the same
     /// command without the option is compiled by the server — the server's compile ordinal counts it,
     /// and does not count the probe.
@@ -95,13 +95,23 @@ public class CompileServerE2ETests : IDisposable
     [InlineData("build", "--metrics-output {metrics}")]
     [InlineData("run", "--log-level Info")]
     [InlineData("run", "--metrics-output {metrics}")]
+    [InlineData("project", "--log-level Info --log-file {log}")]
+    [InlineData("project", "--metrics-format json")]
+    [InlineData("project", "--metrics-output {metrics}")]
     public void ServerRoute_LoggerAndMetricsGlobals_CompileInProcess_AndAreHonoured(string command, string option)
     {
         var pipeName = "spy-g-" + Guid.NewGuid().ToString("N")[..8];
         var source = _ws.WriteSpy("def main():\n    print(\"via\")\n");
         var log = _ws.PathFor("probe.log");
         var metrics = _ws.PathFor("metrics.txt");
-        var line = command == "build" ? $"build \"{source}\" --output \"{_ws.PathFor("a.exe")}\"" : $"run \"{source}\"";
+        _ws.WriteFile("p.spyproj", "<Project><PropertyGroup><RootNamespace>P</RootNamespace><OutputType>exe</OutputType><EntryPoint>main.spy</EntryPoint></PropertyGroup>"
+            + "<ItemGroup><SourceFile Include=\"main.spy\" /></ItemGroup></Project>");
+        var line = command switch
+        {
+            "build" => $"build \"{source}\" --output \"{_ws.PathFor("a.exe")}\"",
+            "project" => $"project \"{_ws.PathFor("p.spyproj")}\"",
+            _ => $"run \"{source}\"",
+        };
 
         using var server = StartServer(pipeName);
         try
@@ -264,20 +274,26 @@ public class CompileServerE2ETests : IDisposable
         return all.Contains("hello from lib", StringComparison.Ordinal) ? fingerprint + " | hello from lib" : fingerprint;
     }
 
-    private sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
+    internal sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
 
     /// <summary>A <c>sharpyc</c> child process in the workspace — a fresh process per call.</summary>
-    private ProcessResult ExecCli(params string[] args)
+    private ProcessResult ExecCli(params string[] args) => Exec(_ws.Root, args);
+
+    /// <summary>A fresh <c>sharpyc</c> process in <paramref name="directory"/>.</summary>
+    internal static ProcessResult Exec(string directory, params string[] args) => ExecDll(CliDll, directory, args);
+
+    /// <summary>As <see cref="Exec"/>, for the <c>sharpyc.dll</c> of any installation.</summary>
+    internal static ProcessResult ExecDll(string dll, string directory, params string[] args)
     {
         var psi = new ProcessStartInfo
         {
             FileName = "dotnet",
-            WorkingDirectory = _ws.Root,
+            WorkingDirectory = directory,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        psi.ArgumentList.Add(CliDll);
+        psi.ArgumentList.Add(dll);
         foreach (var arg in args)
             psi.ArgumentList.Add(arg);
 
@@ -307,11 +323,12 @@ public class CompileServerE2ETests : IDisposable
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    private static Process StartServer(string pipeName)
+    internal static Process StartServer(string pipeName, string directory = "", int idleTimeout = 60)
     {
         var psi = new ProcessStartInfo
         {
             FileName = "dotnet",
+            WorkingDirectory = directory,
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -322,7 +339,7 @@ public class CompileServerE2ETests : IDisposable
         psi.ArgumentList.Add(pipeName);
         // Small idle timeout so a leaked server self-terminates even if shutdown/kill is missed.
         psi.ArgumentList.Add("--idle-timeout");
-        psi.ArgumentList.Add("60");
+        psi.ArgumentList.Add(idleTimeout.ToString());
 
         var process = Process.Start(psi)!;
         // Drain the pipes so the child never blocks on a full stdout/stderr buffer.
@@ -333,7 +350,7 @@ public class CompileServerE2ETests : IDisposable
         return process;
     }
 
-    private static void WaitUntilListening(string pipeName, Process server)
+    internal static void WaitUntilListening(string pipeName, Process server)
     {
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (DateTime.UtcNow < deadline)
@@ -374,7 +391,7 @@ public class CompileServerE2ETests : IDisposable
         return response!;
     }
 
-    private static void TryShutdown(string pipeName)
+    internal static void TryShutdown(string pipeName)
     {
         CompileServerClient.TrySend(
             pipeName,
@@ -383,7 +400,7 @@ public class CompileServerE2ETests : IDisposable
             out _);
     }
 
-    private static void StopServer(Process server)
+    internal static void StopServer(Process server)
     {
         try
         {

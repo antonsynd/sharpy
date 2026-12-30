@@ -8,7 +8,7 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2256
+# total stems identity keys=14 rows=2258
 # total stems crlf keys=8 rows=297
 # total stems cr keys=8 rows=308
 # total stems comment keys=7 rows=306
@@ -880,6 +880,7 @@ extract-method identity diagnostics type_system/optional_bool_narrowing_0001 # #
 extract-method identity diagnostics type_system/optional_map # #2294
 extract-method identity diagnostics type_system/optional_module_level_narrowing # #2294
 extract-method identity diagnostics type_system/optional_nested_narrowing # #2294
+extract-method identity diagnostics type_system/optional_null_coalesce_lazy # #2294
 extract-method identity diagnostics type_system/optional_null_conditional_value_type # #2294
 extract-method identity diagnostics type_system/optional_or_no_narrowing # #2294
 extract-method identity diagnostics type_system/optional_type_coercion # #2294
@@ -1533,6 +1534,7 @@ extract-method identity parse type_system/nullable_narrowing_multiple_params # #
 extract-method identity parse type_system/optional_bare_none_return # #2294
 extract-method identity parse type_system/optional_default_param # #2294
 extract-method identity parse type_system/optional_elif_narrowing # #2294
+extract-method identity parse type_system/optional_null_coalesce_lazy # #2294
 extract-method identity parse type_system/tuple_types_0072 # #2294
 extract-method identity parse type_system/tuple_zero_arity_annotation_1967 # #2294
 extract-method identity parse type_system/type_alias_0024 # #2294

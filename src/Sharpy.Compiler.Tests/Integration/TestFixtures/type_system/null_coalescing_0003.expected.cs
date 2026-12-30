@@ -666,7 +666,7 @@ namespace NullCoalescing0003
         [global::System.Runtime.CompilerServices.CompilerGenerated]
         private static void Result__init()
         {
-            Result__field = ((global::NullCoalescing0003.NullCoalescing0003Module.First).IsSome ? global::NullCoalescing0003.NullCoalescing0003Module.First : global::NullCoalescing0003.NullCoalescing0003Module.Second).UnwrapOr(global::NullCoalescing0003.NullCoalescing0003Module.Third);
+            Result__field = (((global::NullCoalescing0003.NullCoalescing0003Module.First).IsSome ? global::NullCoalescing0003.NullCoalescing0003Module.First : global::NullCoalescing0003.NullCoalescing0003Module.Second) is var __opt_0 && (__opt_0).IsSome ? __opt_0.Unwrap() : global::NullCoalescing0003.NullCoalescing0003Module.Third);
         }
 
         [global::System.Runtime.CompilerServices.CompilerGenerated]

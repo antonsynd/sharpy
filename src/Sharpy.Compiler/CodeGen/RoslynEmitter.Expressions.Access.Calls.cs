@@ -247,6 +247,16 @@ internal partial class RoslynEmitter
         if (IsSideEffectFree(astExpr))
             return (generated, null);
 
+        return CaptureInPattern(generated);
+    }
+
+    /// <summary>
+    /// Binds a value with <c>expr is var __temp</c>, which always matches: the temp, and the test
+    /// that must run before the temp is read.
+    /// </summary>
+    private (ExpressionSyntax SafeExpr, ExpressionSyntax CaptureCondition) CaptureInPattern(
+        ExpressionSyntax generated)
+    {
         var tempName = GenerateTempVarName("opt");
         var tempIdent = IdentifierName(tempName);
 
