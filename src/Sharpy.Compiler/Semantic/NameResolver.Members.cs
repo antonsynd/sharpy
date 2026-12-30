@@ -531,7 +531,7 @@ internal partial class NameResolver
             }
         }
 
-        var propSymbol = DeclaredModuleProperty(propDef, SemanticType.Unknown, AccessLevel.Public, _currentFilePath);
+        var propSymbol = DeclaredModuleProperty(propDef, SemanticType.Unknown, AccessLevel.Public, _currentFilePath) with { IsNameBacktickEscaped = false };
         AddModulePropertyHalf(propSymbol, propDef);
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
