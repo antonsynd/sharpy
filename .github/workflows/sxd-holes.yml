@@ -1,0 +1,37 @@
+name: SXD unit tests t1
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  holes:
+    name: holes-${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 0, list: "B12.7=42c5bde91eb57be4b8451589ece9f9719bf07d87" }
+          - { n: 1, list: "B2.7=19db4d32e5661d25b0749b06684a5f1494fd0317" }
+          - { n: 2, list: "B3.12=3c0e9b4d6ee2a9001df24dbeac32d0811b73eb42" }
+          - { n: 3, list: "B3.13=650c90ba58fc75da05fb191958d8a3ffd927b0c3" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false, path: me }
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false, path: repo }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: |
+        cd repo
+        for kv in ${{ matrix.list }}; do
+          IFS='=' read -r k s <<< "$kv"
+          git clean -fdq src/Sharpy.Compiler.Tests -e bin -e obj
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s"
+          :
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q -p:TreatWarningsAsErrors=false > b.log 2>&1; then echo "RESULT $k $s BUILD FAILED $(grep -a error b.log | head -2 | cut -c1-400 | tr '\n' ' ')"; continue; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "(FullyQualifiedName~Compiler.Tests.Semantic|FullyQualifiedName~Compiler.Tests.Project)&FullyQualifiedName!~EmittedCodeIdentity&Category!=Benchmark" --logger "console;verbosity=normal" > u.log 2>&1 < /dev/null || true
+          for f in u; do echo "RESULT $k $f | $(grep -aE '^ *(Total tests|Passed|Failed):' $f.log | tr -s ' \n' ' ') | $(grep -a '^  Failed ' $f.log | cut -c10-200 | sort | head -12 | tr '\n' ',')"; done
+        done

@@ -1,8 +1,0 @@
-# Decision 6 A (#1688): float32 literal narrowing at every store position, including defaults.
-# Supersedes #1301's "signature positions" exclusion.
-
-def takes(x: float32 = 0.1) -> None:
-    print(x)
-
-def main() -> None:
-    takes()

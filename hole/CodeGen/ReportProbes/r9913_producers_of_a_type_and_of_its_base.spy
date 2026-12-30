@@ -1,0 +1,29 @@
+# T is bound through `out T`, first to Dog and then to its base: it widens to Animal.
+class Animal:
+    pass
+
+
+class Dog(Animal):
+    pass
+
+
+interface Producer[out T]:
+    def make(self) -> T: ...
+
+
+class Maker[U](Producer[U]):
+    made: U
+
+    def __init__(self, made: U):
+        self.made = made
+
+    def make(self) -> U:
+        return self.made
+
+
+def pick[T](a: Producer[T], b: Producer[T]) -> T:
+    return b.make()
+
+
+def main():
+    print(type(pick(Maker(Dog()), Maker(Animal()))).__name__)
