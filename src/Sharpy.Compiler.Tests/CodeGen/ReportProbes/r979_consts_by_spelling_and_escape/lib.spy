@@ -1,7 +1,0 @@
-def mk() -> str:
-    return "z"
-
-
-const foo: int = 3
-const NAME: str = "a"
-const DYN: str = mk()

@@ -1,8 +1,0 @@
-# The type of e has no symbol: it counts as a value, so the test is (object)e is null.
-def main():
-    r = int.parse("x")
-    match r:
-        case Err(e):
-            print(e is None)
-        case Ok(v):
-            print(v)

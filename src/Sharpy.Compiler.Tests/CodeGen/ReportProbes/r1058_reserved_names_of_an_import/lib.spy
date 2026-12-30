@@ -1,5 +1,0 @@
-def size() -> int:
-    return 1
-
-class Thing:
-    x: int = 1
