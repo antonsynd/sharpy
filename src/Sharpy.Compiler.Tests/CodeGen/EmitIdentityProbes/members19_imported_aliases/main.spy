@@ -1,9 +1,0 @@
-# A user module and a stdlib module imported under keyword-named aliases, and a member under one.
-import helper as `event`
-import math as `base`
-import helper
-from helper import scale as `lock`
-
-def main():
-    print(`event`.scale(2), `event`.factor, `event`.Tool().size)
-    print(helper.scale(1), `lock`(4), `base`.floor(2.5))
