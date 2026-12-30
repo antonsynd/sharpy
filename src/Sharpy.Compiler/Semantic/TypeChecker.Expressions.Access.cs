@@ -1991,13 +1991,13 @@ internal partial class TypeChecker
     /// <summary>
     /// CLR-reflection fallback for <see cref="TryResolveGenericInstanceMethod"/> (#1136): materializes
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
-    /// never eagerly discovered. Memoized per-compilation, including negative results, on everything the
-    /// answer depends on; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
+    /// never eagerly discovered. Memoized per-compilation, including negative results;
+    /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
     /// receiver when available so class-level type parameters are already closed.
     ///
     /// <para>
     /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
-    /// taken, otherwise the first declared (#3014). C# has no other choice then, so the two always agree.
+    /// taken, otherwise the first declared (#3014). C# has no other choice among the methods of the type then.
     /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
     /// binds the emitted call again, and a wrong guess would type its result wrongly.
     /// </para>
@@ -2005,18 +2005,18 @@ internal partial class TypeChecker
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
         TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount, FunctionCall? call)
     {
-        // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
-        // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
-        var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
         // A spread stands for any number of arguments.
         int? argCount = call == null || call.Arguments.Any(a => a is SpreadElement)
             ? null
             : call.Arguments.Length + call.KeywordArguments.Length;
 
-        var memoKey = (reflectionType, memberName, typeArgCount, argCount);
+        var memoKey = (ownerSymbol, memberName, typeArgCount, argCount);
         if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
             return memoized;
 
+        // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
+        // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
+        var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
         var candidates = Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(reflectionType, memberName);
 
         FunctionSymbol? resolved = null;
@@ -2027,8 +2027,13 @@ internal partial class TypeChecker
             var picked = typeArgCount is { } n
                 ? candidates.FirstOrDefault(m => m.GetGenericArguments().Length == n) ?? candidates[0]
                 : candidates[0];
+            // Reflection does not list what an interface inherits, but C# can bind it.
+            var reachable = reflectionType.IsInterface
+                ? candidates.Concat(reflectionType.GetInterfaces()
+                    .SelectMany(i => Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(i, memberName)))
+                : candidates;
             if (argCount is { } count
-                && candidates.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
+                && reachable.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
                     .ToList() is [var only])
             {
                 picked = only;
@@ -2043,9 +2048,16 @@ internal partial class TypeChecker
         static bool TakesArgumentCount(System.Reflection.MethodInfo method, int count)
         {
             var parameters = method.GetParameters();
-            return count >= parameters.Count(p => !p.IsOptional && !IsClrParamsArray(p))
-                && (count <= parameters.Length || (parameters.Length > 0 && IsClrParamsArray(parameters[^1])));
+            return count >= parameters.Count(p => !p.IsOptional && !IsVariadic(p))
+                && (count <= parameters.Length || (parameters.Length > 0 && IsVariadic(parameters[^1])));
         }
+
+        // `params` of another collection than an array (C# 13). Compared by name: the C# compiler puts the
+        // attribute into the library itself when the framework it targets has none.
+        static bool IsVariadic(System.Reflection.ParameterInfo parameter)
+            => IsClrParamsArray(parameter)
+                || parameter.CustomAttributes.Any(a =>
+                    a.AttributeType.FullName == "System.Runtime.CompilerServices.ParamCollectionAttribute");
     }
 
     /// <summary>

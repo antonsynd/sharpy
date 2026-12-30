@@ -78,6 +78,9 @@ namespace Ovl
         public double Extra<T>() => 5;
         public double Extra<T>(object o) => 5;
         public int Extra<T>(int n, int k = 1) => 5;
+        public double Listed<T>() => 5;
+        public double Listed<T>(object a, object b) => 5;
+        public int Listed<T>(params System.Collections.Generic.IEnumerable<int> rest) => 5;
         public int Same<T>(string s) => 5;
         public double Same<T>(int n) => 5;
         public double Several<T>() => 5;
@@ -88,7 +91,20 @@ namespace Ovl
         public string Of<T, U>() => typeof(T).Name + typeof(U).Name;
     }
 
-    public class First<V> { public V Get<T>() => default; }
+    public class Put<V>
+    {
+        public int Store<T>(V v) => 5;
+        public double Store<T>(V v, V w) => 5;
+    }
+
+    public interface IBase { int Get<T>(int n); }
+    public interface IDerived : IBase { double Get<T>(); double Get<T>(IDisposable d); }
+    public class Derived : IDerived
+    {
+        public int Get<T>(int n) => 5;
+        public double Get<T>() => 5;
+        public double Get<T>(IDisposable d) => 5;
+    }
 
     public class HandlerBase { public double Handle<T>(Func<T, int> f, string s) => 5; }
     public class Handler : HandlerBase { public int Handle<T>(Func<T, int> f, object s) => 5; }
@@ -171,15 +187,25 @@ namespace Ovl
             + "    a: float = Counts().longer[int](True)\n    b: float = Counts().shorter[int]()\n    print(a / 2, b / 2)\n",
             "2.5 2.5\n");
 
-    /// <summary>The number of type arguments and the receiver's own used to be forgotten between two calls.</summary>
+    /// <summary>The number of type arguments used to be forgotten between two calls.</summary>
     [Fact]
     public void OneCall_DoesNotDecideTheNext()
         => Prints(
-            "from ovl import Counts, First\n\ndef main() -> None:\n"
+            "from ovl import Counts\n\ndef main() -> None:\n"
             + "    print(Counts().of[int](), Counts().of[int, str]())\n"
-            + "    print(Counts().longer[int]() / 2, Counts().longer[int](True) / 2)\n"
-            + "    n: int = First[int]().get[str]()\n    b: bool = First[bool]().get[str]()\n    print(n, b)\n",
-            "Int32 Int32String\n2.5 2.5\n0 False\n");
+            + "    print(Counts().longer[int]() / 2, Counts().longer[int](True) / 2)\n",
+            "Int32 Int32String\n2.5 2.5\n");
+
+    /// <summary>
+    /// Runs because the second call gets the signature of the first: a class of the program has no CLR type,
+    /// and <c>list[Own]</c> becomes <c>List&lt;object&gt;</c>, which the argument would not fit.
+    /// </summary>
+    [Fact]
+    public void AReceiverOverAListOfAProgramClass_IsStillCalled()
+        => Prints(
+            "from ovl import Put\n\nclass Own:\n    pass\n\ndef main() -> None:\n    xs: list[Own] = [Own()]\n"
+            + "    print(Put[Own]().store[str](Own()) / 2, Put[list[Own]]().store[str](xs) / 2)\n",
+            "2.5 2.5\n");
 
     /// <summary>Overloads that differ in types only are left to the first one, as before.</summary>
     [Theory]
@@ -188,11 +214,15 @@ namespace Ovl
     [InlineData("Counts().of[int](True)", "SPY0354")]
     [InlineData("Counts().tail[int](1, 2)", "SPY0354")]
     [InlineData("Counts().extra[int](1)", "SPY0354")]
+    [InlineData("Counts().listed[int](1, 2)", "SPY0354")]
+    [InlineData("Seen().get[int](1)", "SPY0354")]
     [InlineData("Counts().longer[int](True, True)", "SPY0354")]
     [InlineData("Counts().shorter[int](*[1, 2])", "SPY0354")]
     public void WhatTheCountDoesNotDecide_StaysRefused(string call, string code)
     {
-        using var helper = Project($"from ovl import Counts\n\ndef main() -> None:\n    x = {call}\n");
+        using var helper = Project(
+            "from ovl import Counts, IDerived, Derived\n\ndef Seen() -> IDerived:\n    return Derived()\n\n"
+            + $"def main() -> None:\n    x = {call}\n");
         helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Which.Code.Should().Be(code);
     }
 

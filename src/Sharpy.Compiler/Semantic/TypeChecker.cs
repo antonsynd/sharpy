@@ -217,12 +217,12 @@ internal partial class TypeChecker
     // (TryResolveGenericInstanceMethod, #1136). Raw BCL TypeSymbols built by
     // ModuleRegistry.CreateTypeSymbolFromClrType carry a ClrType but no Methods, so an explicit-
     // type-argument reference like `lst.convert_all[str](...)` can only be resolved by reflecting the
-    // owning ClrType. Keyed on (receiver's constructed CLR type, Sharpy member name, number of type
-    // arguments, number of arguments); each of them can lead to another overload or signature (#3014). A
-    // null value memoizes a negative result so repeated misses do not re-reflect. The memo is
-    // per-compilation, so this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods
+    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name, number of type arguments, number
+    // of arguments); the counts can lead to another overload (#3014). A null value memoizes a negative
+    // result so repeated misses do not re-reflect. TypeSymbols from CreateTypeSymbolFromClrType
+    // are per-compilation, so this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods
     // is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
-    private readonly Dictionary<(Type, string, int?, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
+    private readonly Dictionary<(TypeSymbol, string, int?, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above
     // finds no generic method, this records whether reflection can affirmatively prove the member does
