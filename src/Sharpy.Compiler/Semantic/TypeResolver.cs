@@ -148,7 +148,7 @@ internal class TypeResolver
 
         // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
         // alias's declaring scope, or in the use's when the table never defined the alias.
-        using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
         {
             if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                 return ResolveTypeAnnotation(alias.TypeAnnotation, position);
@@ -443,13 +443,12 @@ internal class TypeResolver
             // is treated as non-generic and the arity-1 member (IComparable<T>) is never selected,
             // causing a false constraint-unsatisfied error.
             var refusedByArityGroup = false;
-            if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
+            if (typeSymbol?.ClrArityGroup is { } importArityGroup)
             {
                 if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
                 else
                 {
-                    AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     refusedByArityGroup = true;
                 }
             }

@@ -726,7 +726,7 @@ internal partial class TypeChecker
         // prematurely. CompleteStagedExtensionCall picks the right one by argument types.
         return new StagedExtensionCall(
             memberAccess, receiverType, allCandidates[0],
-            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: true))
+            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: false))
         {
             AlternateCandidates = allCandidates
         };

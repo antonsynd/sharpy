@@ -562,7 +562,7 @@ internal partial class NameResolver
             // private, not protected (CS0666), and the explicit decorator is read by the same
             // last-wins helper every other member kind uses.
             var (access, explicitAccess) = Shared.MemberClassification.ClassifyAccess(
-                declaration.Name, declaration.Decorators, enclosingType.TypeKind,
+                declaration.Name, statement is DelegateDef ? ImmutableArray<Decorator>.Empty : declaration.Decorators, enclosingType.TypeKind,
                 Shared.MemberClassification.IsTypeDeclarationNameBacktickEscaped(statement));
             nestedSymbol.AccessLevel = access;
             if (explicitAccess != null)
