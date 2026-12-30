@@ -1,3 +1,0 @@
-# Test sum() builtin with integer list
-def main():
-    print(sum([1, 2, 3, 4, 5]))

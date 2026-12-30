@@ -1,7 +1,0 @@
-enum Color:
-    RED = 1
-    GREEN = 2
-
-class Holder:
-    c: Color = Color.RED
-    m: Color | None = None

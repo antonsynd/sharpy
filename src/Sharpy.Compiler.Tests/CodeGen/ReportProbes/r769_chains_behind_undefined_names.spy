@@ -1,8 +1,0 @@
-def main() -> None:
-    a = undefined_a
-    b = undefined_b
-    print(a.x.y, b.x.y)
-    c = a.x
-    d = c.y(b.z)
-    e = d[a] + b
-    print(a == b, e, -d)
