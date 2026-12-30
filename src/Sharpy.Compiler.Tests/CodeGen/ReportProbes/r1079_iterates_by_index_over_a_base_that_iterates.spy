@@ -1,4 +1,4 @@
-# The own __getitem__ is asked before the __iter__ of the base: the loop takes int32, and str is refused (SPY0220).
+# The own __getitem__ is asked before the __iter__ of the base: the loop takes int32, and str is refused (SPY0220, a defect of the base).
 class Base:
     def __iter__(self) -> str:
         yield "a"
