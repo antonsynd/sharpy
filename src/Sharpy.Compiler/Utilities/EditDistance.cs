@@ -6,8 +6,8 @@ namespace Sharpy.Compiler.Utilities;
 internal static class EditDistance
 {
     /// <summary>The tail a report gives a near miss: empty when there is no <paramref name="suggestion"/>.</summary>
-    internal static string DidYouMean(string? suggestion)
-        => suggestion == null ? "" : $". Did you mean '{suggestion}'?";
+    internal static string DidYouMean(string? suggestion, [System.Runtime.CompilerServices.CallerFilePath] string f = "", [System.Runtime.CompilerServices.CallerLineNumber] int l = 0)
+        => suggestion == null ? $" #T{System.IO.Path.GetFileNameWithoutExtension(f)}:{l}" : $". Did you mean '{suggestion}'?";
 
     /// <summary>
     /// Computes the Levenshtein edit distance between two strings.

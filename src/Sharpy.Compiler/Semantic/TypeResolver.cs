@@ -1182,8 +1182,8 @@ internal class TypeResolver
         return EditDistance.FindClosestMatch(name, typeNames);
     }
 
-    private void AddError(string message, TypeAnnotation at, string code)
-        => AddError(message, at.LineStart, at.ColumnStart, code: code, span: at.Span);
+    private void AddError(string message, TypeAnnotation at, string code, [CallerLineNumber] int l = 0)
+        => AddError(message + $" #TTR:{l}", at.LineStart, at.ColumnStart, code: code, span: at.Span);
 
     /// <summary>SPY0202 for the name of <paramref name="annotation"/>, with the nearest visible type.</summary>
     private SemanticType ReportTypeNotFound(string noun, TypeAnnotation annotation)

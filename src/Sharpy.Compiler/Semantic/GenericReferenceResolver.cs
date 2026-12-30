@@ -513,7 +513,7 @@ internal partial class TypeChecker
         if (!IsCurrentCallCallee(indexAccess))
         {
             AddError(
-                $"an extension method reference must be called; '{memberAccess.Member}[...]' cannot be used as a value",
+                $"an extension method reference must be called; '{memberAccess.Member}[...]' cannot be used as a value #TGRR:515",
                 indexAccess, code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled);
             return true;
         }
@@ -903,7 +903,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot determine the type arguments of extension method '{memberAccess.Member}[{written}]' " +
             "on this receiver. Write every type argument the method declares, or drop them and let them " +
-            "be inferred from the arguments.",
+            "be inferred from the arguments. #TGRR:903",
             indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
     }
 
@@ -1047,7 +1047,7 @@ internal partial class TypeChecker
             return true;
 
         AddError(
-            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
+            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count} #TGRR:1049",
             indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
@@ -1079,7 +1079,7 @@ internal partial class TypeChecker
             return true;
 
         AddError(
-            result.ErrorMessage ?? "Type argument does not satisfy its constraint",
+            (result.ErrorMessage ?? "Type argument does not satisfy its constraint") + " #TGRR:1081",
             indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
         return false;
     }
@@ -1103,7 +1103,7 @@ internal partial class TypeChecker
             return true;
 
         AddError(
-            $"Type '{typeSymbol.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
+            $"Type '{typeSymbol.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count} #TGRR:1105",
             indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
