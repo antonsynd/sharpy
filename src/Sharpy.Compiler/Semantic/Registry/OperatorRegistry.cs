@@ -69,7 +69,7 @@ public static class OperatorRegistry
     /// Checks if the operator is a comparison operator (must return bool).
     /// </summary>
     public static bool IsComparisonOperator(string methodName)
-        => methodName is not null && GetOperatorKind(methodName) == OperatorKind.Comparison;
+        => GetOperatorKind(methodName) == OperatorKind.Comparison;
 
     /// <summary>
     /// Gets the expected parameter count for an operator dunder.
