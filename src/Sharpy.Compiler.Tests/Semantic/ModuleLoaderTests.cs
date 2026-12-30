@@ -779,6 +779,24 @@ interface Ranked(Comparable[float]):
         Assert.Equal((12, 5, 10), NameOf(Assert.IsType<TypeSymbol>(exports["Hue"]).Fields.Single(f => f.Name == "Light")));
     }
 
+    /// <summary>A cycle whose first file is gone when it closes is told in the order of the imports.</summary>
+    [Fact]
+    public void LoadModule_ACycleWhoseFileIsGone_NamesTheFilesInTheOrderOfTheImports()
+    {
+        var a = CreateModule("a.spy", "import b\n");
+        var b = CreateModule("b.spy", "import c\n");
+        var c = CreateModule("c.spy", "import a\n");
+
+        _loader.LoadModule(a, 1, 1, (_, _, _) => _loader.LoadModule(b, 1, 1, (_, _, _) => _loader.LoadModule(c, 1, 1, (_, _, _) =>
+        {
+            File.Delete(a);
+            _loader.LoadModule(a, 1, 1);
+        })));
+
+        Assert.Equal(["Circular import detected:\n  -> a.spy\n  -> b.spy\n  -> c.spy\n  -> a.spy (cycle)"],
+            _loader.Diagnostics.GetErrors().Select(d => d.Message.ReplaceLineEndings("\n")));
+    }
+
     private static (int?, int?, int?) NameOf(Symbol symbol) =>
         (symbol.NameDeclarationLine, symbol.NameDeclarationColumn, symbol.NameDeclarationColumnEnd);
 
