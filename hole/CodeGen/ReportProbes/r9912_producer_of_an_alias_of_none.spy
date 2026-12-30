@@ -1,0 +1,15 @@
+# The alias names None, which is no element: __getitem__ says what the loop takes.
+type Nothing = None
+
+
+class Nones:
+    def __iter__(self) -> Iterator[Nothing]:
+        return iter([None])
+
+    def __getitem__(self, i: int) -> int:
+        return i
+
+
+def main():
+    for x in Nones():
+        y: str = x

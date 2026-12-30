@@ -1,0 +1,14 @@
+class Base:
+    def __iter__(self) -> str:
+        yield "a"
+
+
+class Derived(Base):
+    def __getitem__(self, i: int) -> int:
+        return i
+
+
+def main():
+    for x in Derived():
+        y: str = x
+        print(y)

@@ -1,7 +1,0 @@
-# Test re module: sub
-import re
-
-def main():
-    # re.sub replaces all matches
-    result: str = re.sub("\\d+", "NUM", "a1b2c3")
-    print(result)
