@@ -266,7 +266,7 @@ internal sealed class ProtocolMembership
     private bool ClosedFormHas(Type? definition, GenericType generic, string dunderName)
     {
         if (definition is not { IsGenericTypeDefinition: true }
-            || definition.GetGenericArguments().Length != generic.TypeArguments.Count)
+            || definition.GetGenericArguments().Length == generic.TypeArguments.Count)
             return false;
 
         try
@@ -291,15 +291,13 @@ internal sealed class ProtocolMembership
         {
             // IEnumerable<T>, IEnumerable, or the Sharpy.Iterator<T> base class
             case DunderNames.Iter:
-                return typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType)
-                    || ClrTypeHelper.GetIteratorElementType(clrType) != null;
+                return ClrTypeHelper.GetIteratorElementType(clrType) != null;
 
             // A collection interface (mirrors what a `Count` property provides) or ISized, which exposes
             // the same surface. The generic ones are needed for CLR types like collections.Deque that
             // implement only the generic read-only interface; every dictionary interface extends one.
             case DunderNames.Len:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(ICollection<>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
                     || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
 
@@ -321,7 +319,6 @@ internal sealed class ProtocolMembership
             case DunderNames.Contains:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
                     || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                    || ImplementsGeneric(clrType, typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
             // IList, a plain parameterized indexer (this[...]), or a dictionary interface. The indexer
@@ -330,7 +327,6 @@ internal sealed class ProtocolMembership
             // ChainMap) are recognized as subscriptable.
             case DunderNames.GetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(IDictionary<,>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyDictionary<,>));
@@ -340,15 +336,14 @@ internal sealed class ProtocolMembership
             case DunderNames.SetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
                     || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
-                    || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>));
+                    ;
 
             // The Sharpy protocol interfaces (#1808): the type's own identity AND its implemented
             // interfaces, because an interface's GetInterfaces() never contains itself.
             case DunderNames.Bool:
-                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.BoolConvertible);
+                return false;
             case DunderNames.Reversed:
-                return HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.ReverseEnumerable);
+                return false;
             default:
                 return false;
         }

@@ -312,7 +312,7 @@ internal sealed class ConstEligibility
             return false;
 
         // Integer kinds require a folded value (range/overflow gate #1460) — at EVERY host.
-        if (Registry.PrimitiveCatalog.IsInteger(type))
+        if (Registry.PrimitiveCatalog.IsSharpyInteger(type))
             return entry.Symbol.ConstantValue != null;
 
         return true;
