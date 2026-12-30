@@ -1151,7 +1151,7 @@ internal class CodeGenInfoComputer
     private void ReportCollision(string message, string code, DeclarationPosition? position,
         IReadOnlyList<DiagnosticRelatedLocation>? relatedLocations = null)
         => _diagnostics.AddErrorWithRelatedLocations(message, relatedLocations,
-            line: position?.Line, column: position?.Column, code: code, phase: CompilerPhase.CodeGeneration);
+            line: position?.Line, column: position?.Column, code: code, phase: CompilerPhase.Validation);
 
     /// <summary>
     /// SPY0522 for two declarations that compile to one C# name, reported at the second.
