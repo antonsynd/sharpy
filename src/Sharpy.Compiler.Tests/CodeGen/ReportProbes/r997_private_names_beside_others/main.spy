@@ -1,7 +1,0 @@
-from lib import __own, _near, `__open`
-from lib import __own as mine, _near as close
-
-
-def main() -> None:
-    print(__own(), _near(), `__open`())
-    print(mine(), close())

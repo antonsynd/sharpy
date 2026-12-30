@@ -1,5 +1,0 @@
-# Test: type-name builtin (int) used directly as sort key (#456, #457)
-def main():
-    data: list[str] = ["3", "1", "2"]
-    result: list[str] = sorted(data, key=int)
-    print(result)

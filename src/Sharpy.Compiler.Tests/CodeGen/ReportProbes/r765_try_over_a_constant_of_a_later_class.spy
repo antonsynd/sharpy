@@ -1,7 +1,0 @@
-class First:
-    a: int !ValueError = try Second.N
-    b: int !ValueError = try Second.N
-class Second:
-    const N = 1 + 2
-def main() -> None:
-    print(First().a, First().b)
