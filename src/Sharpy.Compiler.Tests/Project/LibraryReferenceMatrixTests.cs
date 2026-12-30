@@ -110,6 +110,14 @@ public class LibraryReferenceMatrixTests
         warm.StandardOutput.Trim().Should().Be(expected, $"[{name}] warm ≡ cold");
     }
 
+    /// <summary>A delegate that the library declares is called there and here: its Invoke is made when the library is read.</summary>
+    [Fact]
+    public void ADelegateOfAReferencedLibrary_IsImportable_ColdAndWarm() => ReferencedLibrary_IsImportable_ColdAndWarm(
+        "delegate_of_the_library",
+        [("ops.spy", "delegate Op(x: int) -> int\n\ndef twice(f: Op) -> int:\n    return f(f(1))\n")],
+        "from ops import Op, twice\n\ndef apply(f: Op) -> int:\n    return f(4)\n\ndef main() -> None:\n    print(apply(lambda x: x + 1))\n    print(twice(lambda x: x + 1))\n",
+        "5\n3", null);
+
     [Fact]
     public void Matrix_IsTotal() => Cells().Should().HaveCount(6);
 

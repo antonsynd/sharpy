@@ -194,4 +194,19 @@ public class ModuleRegistryTests : IDisposable
         Assert.NotEmpty(registry.GetModuleFields("string"));
         Assert.Single(registry.GetUsedAssemblyPaths());
     }
+
+    /// <summary>A module that exports functions alone is used by whoever takes one, not by whoever asks it for a type.</summary>
+    [Fact]
+    public void GetUsedAssemblyPaths_CountsFunctions_AndNotAnEmptyAnswer()
+    {
+        var registry = new ModuleRegistry(cache: _cache);
+        Assert.True(registry.LoadReference(SharpyStdlibReference.Location));
+
+        registry.BeginCompilation();
+        Assert.Empty(registry.GetModuleTypes("textwrap"));
+        Assert.Empty(registry.GetModuleFields("textwrap"));
+        Assert.Empty(registry.GetUsedAssemblyPaths());
+        Assert.NotEmpty(registry.GetModuleFunctions("textwrap"));
+        Assert.Single(registry.GetUsedAssemblyPaths());
+    }
 }

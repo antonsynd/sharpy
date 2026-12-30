@@ -540,6 +540,20 @@ public class ReplSessionTests
         Assert.Equal(expected + Environment.NewLine, (await AssertEvaluates(session, "read_xy()")).Output);
     }
 
+    // The row `x, *rest` above has no module variable behind its star, so it cannot say whether the star is followed.
+    [Fact]
+    public async Task PromptStore_StarOverAModuleVariable_WritesIt()
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "x: int = 1");
+        await AssertEvaluates(session, "xs: list[int] = [0]");
+        await AssertEvaluates(session, "def read_all() -> str:\n    return f\"{x} {xs}\"\n");
+
+        await AssertEvaluates(session, "x, *xs = [7, 8, 9]");
+
+        Assert.Equal("7 [8, 9]" + Environment.NewLine, (await AssertEvaluates(session, "read_all()")).Output);
+    }
+
     // Control: a fresh binder of the module variable's name at the prompt (no store) keeps its
     // meaning — no `global` is stated, so N6 never refuses it (SPY0623) — and the loop target stays
     // the loop's own, as before the declaration rule (the module variable still reads 1).
