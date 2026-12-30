@@ -132,4 +132,27 @@ public class ScopeUpdateShadowingTests
             .Should().Throw<InvalidOperationException>().WithMessage("Symbol 'LIMIT' is already defined in this scope");
         module.Lookup("LIMIT").Should().BeSameAs(first);
     }
+
+    /// <summary>A variable does not take over a constant's name, nor a constant a variable's: the first stays bound.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Define_AVariableAndAConstantOfOneName_ThrowsAndLeavesTheFirst(bool firstIsConstant, bool secondIsConstant)
+    {
+        static VariableSymbol Limit(int line, bool isConstant) => new()
+        {
+            Name = "LIMIT",
+            Kind = SymbolKind.Variable,
+            IsConstant = isConstant,
+            DeclarationLine = line,
+            DeclarationColumn = 1,
+        };
+        var module = new Scope("module");
+        var first = Limit(1, firstIsConstant);
+        module.Define(first);
+
+        module.Invoking(m => m.Define(Limit(2, secondIsConstant)))
+            .Should().Throw<InvalidOperationException>().WithMessage("Symbol 'LIMIT' is already defined in this scope");
+        module.Lookup("LIMIT").Should().BeSameAs(first);
+    }
 }
