@@ -299,7 +299,7 @@ internal sealed class ProtocolMembership
             // implement only the generic read-only interface; every dictionary interface extends one.
             case DunderNames.Len:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(ICollection<>), typeof(IReadOnlyCollection<>))
+                    || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
                     || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
 
             // A generic IEnumerable<T> — the type itself or an interface of it, and every generic
