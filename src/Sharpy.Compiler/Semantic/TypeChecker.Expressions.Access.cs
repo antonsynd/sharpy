@@ -3560,7 +3560,6 @@ internal partial class TypeChecker
                 // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
                 // reflected type (and registered as an export, so a later access hits the
                 // Exports arm above and records the same symbol).
-                _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, typeSymbol);
                 return new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol };
             }
         }

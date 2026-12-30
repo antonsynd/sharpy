@@ -271,7 +271,7 @@ internal sealed class ProtocolMembership
 
         try
         {
-            var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(object)).ToArray();
+            var closedClrArgs = generic.TypeArguments.Select(ta => ta.ClrType ?? typeof(int)).ToArray();
             return HasClrProtocol(definition.MakeGenericType(closedClrArgs), dunderName);
         }
         catch (ArgumentException)
@@ -291,15 +291,13 @@ internal sealed class ProtocolMembership
         {
             // IEnumerable<T>, IEnumerable, or the Sharpy.Iterator<T> base class
             case DunderNames.Iter:
-                return typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType)
-                    || ClrTypeHelper.GetIteratorElementType(clrType) != null;
+                return typeof(System.Collections.IEnumerable).IsAssignableFrom(clrType);
 
             // A collection interface (mirrors what a `Count` property provides) or ISized, which exposes
             // the same surface. The generic ones are needed for CLR types like collections.Deque that
             // implement only the generic read-only interface; every dictionary interface extends one.
             case DunderNames.Len:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(ICollection<>))
+                return ImplementsGeneric(clrType, typeof(ICollection<>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyCollection<>))
                     || HasClrProtocolInterface(clrType, SharpyProtocolInterfaces.Sized);
 
@@ -321,8 +319,7 @@ internal sealed class ProtocolMembership
             case DunderNames.Contains:
                 return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
                     || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                    || ImplementsGeneric(clrType, typeof(IEnumerable<>))
-                    || ClrTypeHelper.HasPublicContainsMethod(clrType);
+                    || ImplementsGeneric(clrType, typeof(IEnumerable<>));
 
             // IList, a plain parameterized indexer (this[...]), or a dictionary interface. The indexer
             // mirrors OverloadIndexBuilder.DiscoverTypeProtocols so CLR types that expose a C#
@@ -332,14 +329,12 @@ internal sealed class ProtocolMembership
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
                     || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>))
-                    || ImplementsGeneric(clrType, typeof(IReadOnlyDictionary<,>));
+                    ;
 
             // As __getitem__. The setter check keeps read-only indexers and mappings
             // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
             case DunderNames.SetItem:
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetSetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(IDictionary<,>));
 
