@@ -216,7 +216,7 @@ internal class CodeGenInfoComputer
     /// </summary>
     private ModuleLayout RecordOwnModuleLayout(Module module)
     {
-        var layout = ModuleLayout.ForModule(module, _moduleRoots, _sourceFilePath);
+        var layout = ModuleLayout.ForModuleBelow(module, _moduleRoots, _sourceFilePath);
         _semanticInfo?.SetModuleLayout(module, layout);
         return layout;
     }

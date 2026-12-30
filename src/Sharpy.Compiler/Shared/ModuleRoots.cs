@@ -31,6 +31,9 @@ internal sealed class ModuleRoots
 
     private readonly List<string> _outside = new();
 
+    // Dotted module name -> the first root (the tree, then by number) that has a module of that name.
+    private readonly Dictionary<string, int> _firstRootOfName = new(StringComparer.Ordinal);
+
     private ModuleRoots(string tree) => Tree = tree;
 
     /// <summary>The common source directory (<c>ProjectCompiler.ComputeSourceRootPath</c>).</summary>
@@ -38,6 +41,13 @@ internal sealed class ModuleRoots
 
     /// <summary>The folders of the source files that lie neither in the tree nor below a <c>-m</c> folder.</summary>
     public IReadOnlyList<string> StrayFolders { get; private init; } = Array.Empty<string>();
+
+    /// <summary>The modules whose dotted name an earlier root has too, in order.</summary>
+    public IReadOnlyList<(int Root, string Name)> HiddenNames { get; private set; } = Array.Empty<(int, string)>();
+
+    /// <summary>Whether a root before <paramref name="root"/> has a module of this dotted name.</summary>
+    public bool HidesName(int root, string name)
+        => _firstRootOfName.TryGetValue(name, out var first) && first < root;
 
     /// <summary>The tree alone; null for no tree (a single file, the REPL).</summary>
     [return: NotNullIfNotNull(nameof(tree))]
@@ -75,6 +85,18 @@ internal sealed class ModuleRoots
             strays.Add(folder);
             roots._outside.Add(folder);
         }
+
+        var modules = sourceFiles
+            .Select(file =>
+            {
+                var (root, directories) = roots.Locate(file);
+                return (Root: root, Name: ModuleIdentifiers.DottedNameBelowARoot(directories, file));
+            })
+            .OrderBy(module => module.Root).ThenBy(module => module.Name, StringComparer.Ordinal)
+            .ToList();
+        foreach (var (root, name) in modules)
+            roots._firstRootOfName.TryAdd(name, root);
+        roots.HiddenNames = modules.Where(module => roots.HidesName(module.Root, module.Name)).ToList();
 
         return roots;
     }

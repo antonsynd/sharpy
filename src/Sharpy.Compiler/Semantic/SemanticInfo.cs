@@ -3578,6 +3578,10 @@ public sealed record ModuleLayout(
     public string MembersClassFullName(string? rootNamespace)
         => ClrMembersClass ?? string.Join(".", NamespaceParts(rootNamespace).Append(MembersClassName));
 
+    /// <summary>The layout of a module below one source root, with no folder outside it (<see cref="ForModuleBelow"/>).</summary>
+    public static ModuleLayout ForModule(Module module, string? sourceRoot, string? filePath)
+        => ForModuleBelow(module, sourceRoot, filePath);
+
     /// <summary>
     /// The ONE layout authority for a module's own layout (#2039, #2102): its namespace segments and
     /// <c>&lt;X&gt;</c> from its file path under <paramref name="roots"/>, the test class
@@ -3587,7 +3591,7 @@ public sealed record ModuleLayout(
     /// namespace segments, members class <see cref="ModuleIdentifiers.NamelessMembersClassName"/>.
     /// <c>CodeGenInfoComputer</c> records it on the module root; the emitter only reads it.
     /// </summary>
-    internal static ModuleLayout ForModule(Module module, ModuleRoots? roots, string? filePath)
+    internal static ModuleLayout ForModuleBelow(Module module, ModuleRoots? roots, string? filePath)
     {
         var hasPath = !string.IsNullOrEmpty(filePath);
         var membersClass = hasPath

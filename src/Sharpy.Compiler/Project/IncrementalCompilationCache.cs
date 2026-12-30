@@ -191,7 +191,9 @@ internal class IncrementalCompilationCache
     // v42: CachedCodeGenInfo carries StaticStorage, IsOnGenericHost and HasSweep, CachedProperty the
     //      first two, and FileCacheEntry the module's own HasSweep (plan-775c50 D2). A v41 entry restores
     //      every module and static value with no storage fact and every module with no sweep fact.
-    internal const int CurrentSchemaVersion = 42;
+    // v43: a module property carries its explicit access level and its setter's (#2998). A v42 entry has
+    //      neither, so a warm build would refuse `lib.__p` for a `@public` property the cold build reads.
+    internal const int CurrentSchemaVersion = 43;
 
     private readonly string _cacheFilePath;
     private readonly string _symbolCachePath;
@@ -326,8 +328,13 @@ internal class IncrementalCompilationCache
         }
 
         // Files below neither the source root nor a module path are named by these folders' positions.
-        foreach (var folder in ProjectCompiler.ComputeModuleRoots(config)?.StrayFolders ?? Array.Empty<string>())
+        var moduleRoots = ProjectCompiler.ComputeModuleRoots(config);
+        foreach (var folder in moduleRoots?.StrayFolders ?? Array.Empty<string>())
             lines.Add("outside-folder=" + PathNormalizer.Normalize(folder));
+
+        // A module whose name an earlier root has too is discovered by another one.
+        foreach (var (root, name) in moduleRoots?.HiddenNames ?? Array.Empty<(int, string)>())
+            lines.Add($"hidden-module={root}:{name}");
 
         foreach (var package in config.PackageReferences)
         {

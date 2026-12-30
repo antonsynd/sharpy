@@ -93,6 +93,21 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         NamespacesOf(result).Should().Contain("SharpyApp.__Outside1.Sharpy_.Things");
     }
 
+    /// <summary>The check for a package's own names reads the segment as it is emitted, with its underscore.</summary>
+    [Fact]
+    public void ATypeCalledLikeTheRenamedFolder_IsRefusedByTheFrontEnd()
+    {
+        Write(_moduleDirectory, "pkg/__init__.spy", "class `Sharpy_`:\n    pass\n");
+        Write(_moduleDirectory, "pkg/sharpy/things.spy", Things);
+
+        var result = Compile(_entryDirectory,
+            "from pkg import `Sharpy_`\nfrom pkg.sharpy.things import firsts\n\n\ndef main() -> None:\n    print(firsts(1), `Sharpy_`())\n",
+            _moduleDirectory);
+
+        result.Diagnostics.GetErrors().Should().ContainSingle()
+            .Which.Code.Should().Be(DiagnosticCodes.CodeGen.PackageModuleNameCollision);
+    }
+
     [Fact]
     public void ModulesOfOneNameFromTwoPlaces_KeepApart()
     {
@@ -103,8 +118,15 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         Write(second, "pkg/things.spy", "def f() -> int:\n    return 3\n");
         Write(second, "other.spy", "from .pkg.things import f as inner\n\n\ndef f() -> int:\n    return inner()\n");
 
-        NamespacesOf(CompileOk(Entry, first, second)).Should().Equal(
+        var result = CompileOk(Entry, first, second);
+        NamespacesOf(result).Should().Equal(
             "SharpyApp.Main", "SharpyApp.Pkg.Things", "SharpyApp.__Outside2.Other", "SharpyApp.__Outside2.Pkg.Things");
+        string NameIn(string ns) => result.GeneratedCSharpFiles.Values.Single(c => NamespaceOf(c) == ns)
+            .Split('\n').Single(l => l.Contains("SharpyModule(", StringComparison.Ordinal)).Split('"')[1];
+        NameIn("SharpyApp.Pkg.Things").Should().Be("pkg.things");
+        NameIn("SharpyApp.__Outside2.Pkg.Things").Should().Be("__Outside2.pkg.things",
+            "whoever reads the assembly finds one module by each name, and pkg.things is the tree's");
+        NameIn("SharpyApp.__Outside2.Other").Should().Be("other");
         NamespacesOf(CompileOk(Entry, second, first)).Should().Contain(
             "SharpyApp.__Outside1.Pkg.Things", "the number is the folder's position");
     }
@@ -184,15 +206,17 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
     public void TheCacheFacts_ChangeWithTheOutsideFolders()
     {
         var root = Path.GetPathRoot(Path.GetFullPath(_entryDirectory))!;
-        string Facts(params string[] outside) => IncrementalCompilationCache.ProjectFactsOf(new ProjectConfig
+        string FactsBeside(string inTree, params string[] outside) => IncrementalCompilationCache.ProjectFactsOf(new ProjectConfig
         {
             ProjectFilePath = Path.Combine(root, "app", "app.spyproj"),
             ProjectDirectory = Path.Combine(root, "app"),
             RootNamespace = "App",
             SourceFiles = outside.Select(o => Path.Combine(root, o, "x.spy"))
-                .Prepend(Path.Combine(root, "app", "main.spy")).ToList()
+                .Prepend(Path.Combine(root, "app", inTree)).Prepend(Path.Combine(root, "app", "main.spy")).ToList()
         });
+        string Facts(params string[] outside) => FactsBeside("other.spy", outside);
 
         Facts("one", "two").Should().Be(Facts("two", "one")).And.NotBe(Facts("two"));
+        FactsBeside("x.spy", "one").Should().NotBe(Facts("one"), "the tree's x takes the name of the outside one");
     }
 }

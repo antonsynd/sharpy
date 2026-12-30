@@ -590,6 +590,22 @@ internal partial class NameResolver
         => (propDef.Accessor is PropertyAccessor.Get or PropertyAccessor.None,
             propDef.Accessor == PropertyAccessor.Set);
 
+    /// <summary>
+    /// Records the access level of one half of a module property. The property's own explicit level is the
+    /// getter's (the setter's, where there is no getter): that is what a read and a from-import ask for.
+    /// Called for the half that makes the symbol and for one that merges into it, here and by the loader.
+    /// </summary>
+    internal static void RecordModulePropertyAccess(VariableSymbol symbol, PropertyDef half)
+    {
+        var (hasGetter, hasSetter) = ModulePropertyAccessors(half);
+        var explicitAccess = MemberClassification.GetExplicitAccessLevel(half.Decorators);
+        if (hasGetter || !symbol.HasPropertyGetter)
+            symbol.ExplicitAccessLevel = explicitAccess;
+        if (hasSetter)
+            symbol.PropertySetterAccessLevel = explicitAccess
+                ?? AccessLevelConventions.FromName(half.Name, half.IsNameBacktickEscaped);
+    }
+
     private void ResolveModulePropertyDeclaration(PropertyDef propDef)
     {
         _logger.LogDebug($"Resolving module-level property declaration: {propDef.Name}");
@@ -626,6 +642,7 @@ internal partial class NameResolver
                 }
 
                 declared?.Add(form);
+                RecordModulePropertyAccess(existingProp, propDef);
                 existingProp.HasPropertyGetter |= hasGetter;
                 existingProp.HasPropertySetter |= hasSetter;
                 return;
@@ -664,6 +681,7 @@ internal partial class NameResolver
             NameDeclarationColumnEnd = propDef.NameColumnEnd
         };
 
+        RecordModulePropertyAccess(propSymbol, propDef);
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
         accessors.Add(AccessorDeclarations.FormOf(propDef));

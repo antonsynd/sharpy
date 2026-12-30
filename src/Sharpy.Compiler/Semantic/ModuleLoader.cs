@@ -425,6 +425,7 @@ internal class ModuleLoader
                 if (moduleInfo.ExportedSymbols.TryGetValue(propDef.Name, out var existingExport)
                     && existingExport is VariableSymbol { IsModuleProperty: true } existingProp)
                 {
+                    NameResolver.RecordModulePropertyAccess(existingProp, propDef);
                     existingProp.HasPropertyGetter |= propHasGetter;
                     existingProp.HasPropertySetter |= propHasSetter;
                     if (existingProp.Type is UnknownType)
@@ -432,7 +433,7 @@ internal class ModuleLoader
                     break;
                 }
 
-                moduleInfo.ExportedSymbols.Add(propDef.Name, new VariableSymbol
+                var propSymbol = new VariableSymbol
                 {
                     Name = propDef.Name,
                     Kind = SymbolKind.Variable,
@@ -452,7 +453,9 @@ internal class ModuleLoader
                     NameDeclarationColumnEnd = propDef.NameColumnEnd,
                     DeclarationSpan = propDef.Span,
                     DeclaringFilePath = CurrentModulePath
-                });
+                };
+                NameResolver.RecordModulePropertyAccess(propSymbol, propDef);
+                moduleInfo.ExportedSymbols.Add(propDef.Name, propSymbol);
                 break;
 
             case TypeAlias typeAlias:

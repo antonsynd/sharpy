@@ -32,10 +32,8 @@ internal static class ModuleIdentifiers
         if (roots == null || string.IsNullOrEmpty(filePath))
             return new List<string>();
         var (root, directories) = roots.Locate(filePath);
-        var segments = directories.Select(NameMangler.ToNamespacePart);
-        return (root == ModuleRoots.InTree
-            ? segments
-            : segments.Select(OutsideSegment).Prepend(OutsideTreeSegment + root)).ToList();
+        var segments = directories.Select(directory => DirectorySegment(root, directory));
+        return (root == ModuleRoots.InTree ? segments : segments.Prepend(OutsideTreeSegment + root)).ToList();
     }
 
     /// <summary>
@@ -52,8 +50,11 @@ internal static class ModuleIdentifiers
     /// gets a trailing underscore, which no mangled directory has. Inside the tree such a directory is
     /// SPY0908 still: names there do not change.
     /// </summary>
-    private static string OutsideSegment(string segment)
-        => segment is "_" or "Sharpy" or "System" ? segment + "_" : segment;
+    private static string DirectorySegment(int root, string directory)
+    {
+        var segment = NameMangler.ToNamespacePart(directory);
+        return root != ModuleRoots.InTree && segment is "_" or "Sharpy" or "System" ? segment + "_" : segment;
+    }
 
     /// <summary>
     /// <c>&lt;X&gt;</c>, the module-members class a stem names (Decision 28 (b), ruling X3): the
@@ -122,19 +123,26 @@ internal static class ModuleIdentifiers
     /// <c>pkg/__init__.spy</c> → <c>pkg</c>) — the <c>[SharpyModule]</c> name. A root-level or
     /// single-file module is its stem; a root-level or single-file <c>__init__.spy</c> is
     /// <c>module</c>. A module outside the source root has the name below the folder it was imported
-    /// from, as in python (<see cref="ModuleRoots"/>).
+    /// from, as in python (<see cref="ModuleRoots"/>). Where an earlier root has a module of that name,
+    /// python would find that one, and a reader of the assembly keeps one module a name: this one then
+    /// carries its root's number before the name.
     /// </summary>
     public static string SharpyModuleName(ModuleRoots? roots, string? filePath)
     {
         if (string.IsNullOrEmpty(filePath))
             return "module";
 
-        var fileName = Path.GetFileNameWithoutExtension(filePath);
-        var parts = roots == null ? new List<string>() : roots.Locate(filePath).Directories;
-        if (fileName != DunderNames.Init)
-            parts.Add(fileName);
+        var (root, directories) = roots?.Locate(filePath) ?? (ModuleRoots.InTree, new List<string>());
+        var name = DottedNameBelowARoot(directories, filePath);
+        return roots?.HidesName(root, name) == true ? $"{OutsideTreeSegment}{root}.{name}" : name;
+    }
 
-        return parts.Count > 0 ? string.Join(".", parts) : "module";
+    /// <summary>The dotted name a file has below a root, given the directories between the two.</summary>
+    internal static string DottedNameBelowARoot(IEnumerable<string> directories, string filePath)
+    {
+        var stem = Path.GetFileNameWithoutExtension(filePath);
+        var name = string.Join(".", stem == DunderNames.Init ? directories : directories.Append(stem));
+        return name.Length > 0 ? name : "module";
     }
 
     /// <summary>
@@ -208,7 +216,7 @@ internal static class ModuleIdentifiers
             else
             {
                 var sub = dirs[packageDirs.Count];
-                children.TryAdd(NameMangler.ToNamespacePart(sub), sub + "/");
+                children.TryAdd(DirectorySegment(root, sub), sub + "/");
             }
         }
 

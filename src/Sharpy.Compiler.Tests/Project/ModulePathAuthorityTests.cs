@@ -74,7 +74,8 @@ public class ModulePathAuthorityTests
     /// inside a namespace of that name <c>_ = x</c> is no discard. A folder that would hide the discard,
     /// <c>Sharpy</c> or <c>System</c> gets a trailing underscore. No directory mangles to a name with
     /// two leading underscores or a trailing one, so the last two rows, inside the root, cannot meet
-    /// the others.
+    /// the others. The python name is the one below the folder; <c>/lib/things.spy</c> has the name
+    /// <c>things</c> first, so the later <c>things</c> carries its folder's number there too.
     /// </summary>
     [Theory]
     [InlineData("/lib/pkg/things.spy", "__Outside1.Pkg.Things", "pkg.things")]
@@ -84,8 +85,9 @@ public class ModulePathAuthorityTests
     [InlineData("/lib/more/things.spy", "__Outside1.More.Things", "more.things")]
     [InlineData("/proj/src/../../lib/things.spy", "__Outside1.Things", "things")]
     [InlineData("/home/someone/lib/pkg/things.spy", "__Outside4.Pkg.Things", "pkg.things")]
-    [InlineData("/proj/src2/things.spy", "__Outside6.Things", "things")]
-    [InlineData("/library/things.spy", "__Outside5.Things", "things")]
+    [InlineData("/library/a.spy", "__Outside5.A", "a")]
+    [InlineData("/proj/src2/b.spy", "__Outside6.B", "b")]
+    [InlineData("/proj/src2/things.spy", "__Outside6.Things", "__Outside6.things")]
     [InlineData("/nowhere/things.spy", "__Outside0.Things", "things")]
     [InlineData("/proj/src/vendored/things.spy", "Vendored.Things", "vendored.things")]
     [InlineData("/proj/src/outside1/things.spy", "Outside1.Things", "outside1.things")]

@@ -327,6 +327,13 @@ public record VariableSymbol : Symbol
     /// </remarks>
     public bool HasPropertySetter { get; internal set { ThrowIfFrozen(); field = value; } }
 
+    /// <summary>
+    /// The access level the <c>property set</c> half of a module property has for other modules: access
+    /// modifiers apply per accessor. Null when no such half is declared; a store then has the level of the
+    /// property (<see cref="Shared.AccessLevelConventions.OfModuleMember"/>), which is the getter's.
+    /// </summary>
+    public AccessLevel? PropertySetterAccessLevel { get; internal set { ThrowIfFrozen(); field = value; } }
+
     public virtual bool Equals(VariableSymbol? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 }

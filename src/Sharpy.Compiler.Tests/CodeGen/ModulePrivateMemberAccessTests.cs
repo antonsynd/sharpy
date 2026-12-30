@@ -126,6 +126,83 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
         success.Should().BeTrue(string.Join("\n", errors.Select(e => e.Message)));
     }
 
+    private const string DecoratedLibrary = """
+        @public
+        property __auto: int = 17
+
+        @public
+        property get __computed() -> int:
+            return 18
+
+        _kept: int = 1
+
+        @public
+        property get __readable() -> int:
+            return _kept
+
+        property set __readable(value: int):
+            global _kept
+            _kept = value
+
+        property set __writable(value: int):
+            global _kept
+            _kept = value
+
+        @public
+        property get __writable() -> int:
+            return _kept
+
+        property get guarded() -> int:
+            return _kept
+
+        @private
+        property set guarded(value: int):
+            global _kept
+            _kept = value
+
+        property __hidden: int = 19
+
+        """;
+
+    /// <summary>
+    /// A decorator overrides the underscores, and access modifiers apply per accessor: a store asks for the
+    /// setter's level, a read and a from-import for the getter's, in either order of the two halves.
+    /// </summary>
+    [Theory]
+    [InlineData("print(lib.__auto, lib.__computed, lib.__readable, lib.__writable, lib.guarded)", null)]
+    [InlineData("lib.__readable = 3", "__readable")]
+    [InlineData("lib.__writable = 3", "__writable")]
+    [InlineData("lib.guarded = 3", "guarded")]
+    [InlineData("lib.guarded += 3", "guarded")]
+    [InlineData("lib.guarded, n = 3, 4", "guarded")]
+    [InlineData("print(lib.__hidden)", "__hidden")]
+    [InlineData("lib.__hidden += 3", "__hidden")]
+    [InlineData("from lib import __auto", null)]
+    [InlineData("from lib import __readable", null)]
+    [InlineData("from lib import __hidden", "__hidden")]
+    public void AnAccessorsDecorator_DecidesOverItsName(string use, string? refused)
+    {
+        var isImport = use.StartsWith("from ", StringComparison.Ordinal);
+        using var helper = new ProjectCompilationHelper(Output);
+        helper.WithRootNamespace("DecoratedMembers")
+            .AddSourceFile("lib.spy", DecoratedLibrary)
+            .AddSourceFile("main.spy", (isImport ? use : "import lib")
+                + "\n\n\ndef main() -> None:\n    n = 1\n    print(n)\n" + (isImport ? "" : $"    {use}\n"))
+            .CreateProjectFile();
+
+        var result = helper.Compile();
+        var errors = result.Diagnostics.GetErrors().ToList();
+
+        if (refused == null)
+        {
+            result.Success.Should().BeTrue(string.Join("\n", errors.Select(e => e.Message)));
+            return;
+        }
+
+        errors.Should().ContainSingle().Which.Code.Should().Be(DiagnosticCodes.Semantic.AccessViolation);
+        errors[0].Message.Should().Contain($"private symbol '{refused}'");
+    }
+
     private const string ShadowedLibrary = "NAME: int = 7\nproperty NAMEq: int = 7\n\n\ndef NAMEf() -> int:\n    return 7\n\n\n"
         + "def total() -> int:\n    return NAME + NAMEq\n";
 
