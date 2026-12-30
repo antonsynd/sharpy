@@ -361,7 +361,7 @@ internal sealed class ProtocolMembership
     {
         foreach (var i in clrType.GetInterfaces())
         {
-            if (i.IsGenericType && i.GetGenericTypeDefinition() is var definition && (definition == open || definition == orOpen))
+            if (i.IsGenericType && i.GetGenericTypeDefinition() is var definition && definition == orOpen)
                 return true;
         }
         return false;
