@@ -785,7 +785,7 @@ public sealed record FunctionType : SemanticType
         var effectiveParams = skipLeading > 0
             ? parameters.Skip(skipLeading).ToList()
             : (IReadOnlyList<ParameterSymbol>)parameters;
-        var variadicIndex = VariadicIndexOf(effectiveParams);
+        var variadicIndex = VariadicIndexOf(parameters);
 
         return new FunctionType
         {
