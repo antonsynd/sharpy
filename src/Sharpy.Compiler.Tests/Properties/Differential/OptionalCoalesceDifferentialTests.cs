@@ -184,6 +184,79 @@ public class OptionalCoalesceDifferentialTests : IntegrationTestBase
         }, printed.ToDictionary(cell => cell.Key, cell => cell.Value.Trim().Replace('\n', ' ')));
     }
 
+    /// <summary>
+    /// The result has the left side's type although the right side has another one that fits it. C# types a
+    /// conditional from both arms: of two tuples it kept only the element names they share, so
+    /// <c>(p ?? fallback()).x</c> had no <c>x</c>.
+    /// </summary>
+    [Fact]
+    public void TheResult_HasTheLeftSidesType_WhenTheRightSideHasAnotherThatFits()
+    {
+        var printed = Run("""
+            class Base:
+                n: int
+
+                def __init__(self, n: int):
+                    self.n = n
+
+            class Derived(Base):
+                def __init__(self):
+                    super().__init__(5)
+
+            def sizes() -> tuple[width: int, height: int]:
+                return (width=3, height=4)
+
+            def unnamed() -> tuple[int, int]:
+                return (7, 8)
+
+            def optional_sizes() -> tuple[width: int, height: int]?:
+                return Some((width=3, height=4))
+
+            def nested() -> tuple[tuple[width: int, height: int], int]:
+                return ((width=3, height=4), 1)
+
+            def whole() -> int:
+                return 2
+
+            def nullable() -> int | None:
+                return 6
+
+            def main():
+                here: tuple[x: int, y: int]? = Some((x=1, y=2))
+                gone: tuple[x: int, y: int]? = None()
+                inner: tuple[tuple[x: int, y: int], int]? = None()
+                number: float? = None()
+                base: Base? = None()
+                small: int? = None()
+                print("#names")
+                print((here ?? sizes()).x, (gone ?? sizes()).x)
+                print("#names_from_none")
+                print((here ?? unnamed()).y, (gone ?? unnamed()).y)
+                print("#names_in_an_optional")
+                print((here ?? optional_sizes()).unwrap().x, (gone ?? optional_sizes()).unwrap().x)
+                print("#names_inside")
+                print((inner ?? nested())[0].x)
+                print("#wider_number")
+                print(number ?? whole())
+                print("#base_class")
+                print((base ?? Derived()).n)
+                print("#nullable")
+                print(small ?? nullable())
+
+            """);
+
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["names"] = "1 3",
+            ["names_from_none"] = "2 8",
+            ["names_in_an_optional"] = "1 3",
+            ["names_inside"] = "3",
+            ["wider_number"] = "2.0",
+            ["base_class"] = "5",
+            ["nullable"] = "6",
+        }, printed.ToDictionary(cell => cell.Key, cell => cell.Value.Trim()));
+    }
+
     private sealed record Cell(
         string Id, Payload Payload, string Expression, Position Position, bool Present, string Trace, bool HasTwin);
 

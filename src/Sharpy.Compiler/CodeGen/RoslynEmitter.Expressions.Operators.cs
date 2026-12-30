@@ -1326,7 +1326,7 @@ internal partial class RoslynEmitter
         if (coalesceKind == OperatorLoweringKind.OptionalCoalesceBothOptional)
         {
             var (safeLeft, captureLeft) = EnsureSingleEvaluation(left, binOp.Left);
-            return ConditionalExpression(IsSomeTest(safeLeft, captureLeft), safeLeft, right);
+            return ConditionalExpression(IsSomeTest(safeLeft, captureLeft), safeLeft, RightArm());
         }
 
         if (coalesceKind == OperatorLoweringKind.OptionalUnwrapOr)
@@ -1348,10 +1348,15 @@ internal partial class RoslynEmitter
             return ParenthesizedExpression(ConditionalExpression(
                 IsSomeTest(safeLeft, captureLeft),
                 InvocationExpression(Member(safeLeft, "Unwrap")),
-                right));
+                RightArm()));
         }
 
         return Binary(SyntaxKind.CoalesceExpression, left, right);
+
+        ExpressionSyntax RightArm()
+            => OperatorLoweringOf(binOp).NarrowTo is { } armType
+                ? Cast(_typeMapper.MapSemanticType(armType), right)
+                : right;
 
         static ExpressionSyntax IsSomeTest(ExpressionSyntax optional, ExpressionSyntax? capture)
         {
