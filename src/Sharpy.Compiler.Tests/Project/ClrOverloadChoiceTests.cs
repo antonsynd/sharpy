@@ -190,6 +190,53 @@ namespace Ovl
         public double Some<T>(params T[] xs) => 5;
     }
 
+    // The same trap for arguments that C# certainly refuses: the overload for `object` gives an int.
+    public class Refusing
+    {
+        public int List<T>(object o) => 5;
+        public double List<T>(System.Collections.Generic.List<T> x) => 5;
+        public int Items<T>(object o) => 5;
+        public double Items<T>(System.Collections.Generic.IList<T> x) => 5;
+        public int Act<T>(object o) => 5;
+        public double Act<T>(Action<T> f) => 5;
+        public int Kind<T>(object o) => 5;
+        public double Kind<T>(Type t) => 5;
+        public int Span<T>(object o) => 5;
+        public double Span<T>(ReadOnlySpan<T> t) => 5;
+        public int Pairs<T>(object o) => 5;
+        public double Pairs<T>(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, T>> x) => 5;
+        public int Plain<T>(object o) => 5;
+        public double Plain<T>(System.Collections.IEnumerable x) => 5;
+        public int Test<T>(object a, T b = default) => 5;
+        public double Test<T>(Predicate<T> f) => 5;
+        public int Run<T>(object o) => 5;
+        public double Run<T>(Action f) => 5;
+        public string Out<T>(out int x) { x = 1; return ""s""; }
+        public int Out<T>(out string x) { x = ""o""; return 5; }
+    }
+
+    public class Numbers
+    {
+        public int Small<T>(byte x) => 5;
+        public double Small<T>(double x) => 5;
+        public int Maybe<T>(IComparable<T> a) => 5;
+        public double Maybe<T>(int? a) => 5;
+        public static int Fixed(byte x) => 5;
+        public static double Fixed(double x) => 5;
+        public int Two<T>(T a, object b) => 5;
+        public double Two<T>(object a, T b, int n = 0) => 5;
+    }
+
+    public class NumbersBase
+    {
+        public int Wide<T>(double x) => 5;
+    }
+
+    public class NumbersDerived : NumbersBase
+    {
+        public double Wide<T>(float x) => 5;
+    }
+
     public class Wrapped<T>
     {
         public static implicit operator Wrapped<T>(string s) => new Wrapped<T>();
@@ -210,6 +257,10 @@ namespace Ovl
         public int Empty<T>(int a, int b = 0, int c = 0) => 5;
         public static double Bare(int a, params int[] ns) => 5;
         public static int Bare(int a, int b = 0, int c = 0) => 5;
+        public static int Rest(int a, params int[] b) => 5;
+        public static double Rest(int a, int b = 0, params int[] c) => 5;
+        public double Name<T>(IComparable<T> a) => 5;
+        public int Name<T>(params int[] a) => 5;
     }
 
     public class Hidden
@@ -422,6 +473,83 @@ namespace Ovl
             + "    print(o.some[Own](\"a\") + 1, o.some[Own](Own(), Own()) + 1)\n",
             "2.5 2.5 2.5\n6 6.0\nobject T T\n6 6\n6 6.0\n6.0 6\n6 6.0\n6 6.0\n");
 
+    /// <summary>
+    /// What C# certainly refuses is no candidate, whether the ARGUMENT is of a class of the program, or the
+    /// type argument is a type whose CLR type does not say the same (<c>list[int]</c>, <c>Version</c>), or
+    /// everything is plain. Halved: a wrong choice prints 2.
+    /// </summary>
+    [Theory]
+    [InlineData("Refusing().list[Own](Own())")]
+    [InlineData("Refusing().list[Own](Less())")]
+    [InlineData("Refusing().items[Own]([Less()])")]
+    [InlineData("Refusing().act[Own](Own())")]
+    [InlineData("Open().lo[Own](Own())")]
+    [InlineData("Open().lo[list[int]](\"a\")")]
+    [InlineData("Open().lo[list[Own]](\"a\")")]
+    [InlineData("Open().lo[Version](\"a\")")]
+    [InlineData("Open().lo[DayOfWeek](\"a\")")]
+    [InlineData("Open().two[int, Own]([\"x\"])")]
+    [InlineData("Open().arr[int]([1])")]
+    [InlineData("Refusing().kind[int](\"a\")")]
+    [InlineData("Refusing().span[int](1)")]
+    [InlineData("Refusing().pairs[Own]([Less()])")]
+    [InlineData("Refusing().plain[int](show)")]
+    [InlineData("Refusing().act[int](inc)")]
+    [InlineData("Refusing().test[int](inc)")]
+    [InlineData("Refusing().run[int](lambda: 1)")]
+    [InlineData("Refusing().out[int](out s: str)")]
+    [InlineData("Numbers().small[int](1)")]
+    [InlineData("Numbers().small[int](300)")]
+    [InlineData("Numbers.fixed(1)")]
+    [InlineData("Numbers().two[int](1, 1)")]
+    [InlineData("NumbersDerived().wide[int](1.5)")]
+    [InlineData("Tails.rest(1)")]
+    [InlineData("Tails.rest(1, 2)")]
+    [InlineData("Tails().name[int](a=1)")]
+    public void AnOverloadCSharpRefuses_IsNotChosen(string call)
+        => Prints(
+            "from ovl import Open, Refusing, Numbers, NumbersDerived, Tails\nfrom system import Version, DayOfWeek\n\n"
+            + "class Own:\n    pass\n\nclass Less(Own):\n    pass\n\n"
+            + "def show(n: int) -> None:\n    print(n)\n\ndef inc(n: int) -> int:\n    return n + 1\n\n"
+            + $"def main() -> None:\n    print({call} / 2)\n",
+            "2.5\n");
+
+    /// <summary>Only Sharpy reads <c>1.5</c> as a <c>float32</c>, so the derived class has no method for it.</summary>
+    [Fact]
+    public void ADerivedMethodOnlySharpyWouldCall_DoesNotHideTheBase()
+        => Prints(
+            "from ovl import NumbersDerived\n\ndef main() -> None:\n    r: int = NumbersDerived().wide[int](1.5)\n    print(r)\n",
+            "5\n");
+
+    /// <summary>And what C# takes is still chosen, by variance, by a base class, by an operator.</summary>
+    [Theory]
+    [InlineData("Open().lo[Own]([Less()])")]
+    [InlineData("Open().lo[list[int]]([[1]])")]
+    [InlineData("Open().lo[object]([\"a\"])")]
+    [InlineData("Open().wrap[Own](\"a\")")]
+    [InlineData("Refusing().items[Own]([Own()])")]
+    [InlineData("Refusing().act[int](show)")]
+    [InlineData("Refusing().act[Own](lambda x: print(x))")]
+    [InlineData("Refusing().pairs[Own]({\"a\": Own()})")]
+    [InlineData("Refusing().plain[int]([1])")]
+    [InlineData("Refusing().plain[Own](\"a\")")]
+    [InlineData("Refusing().test[int](lambda n: n > 1)")]
+    [InlineData("Refusing().run[int](lambda: print(1))")]
+    [InlineData("Numbers().maybe[int](1)")]
+    public void AnOverloadCSharpPrefers_IsChosen(string call)
+    {
+        const string Program = "from ovl import Open, Refusing, Numbers\n\nclass Own:\n    pass\n\nclass Less(Own):\n    pass\n\n"
+            + "def show(n: int) -> None:\n    print(n)\n\ndef main() -> None:\n";
+
+        Prints(Program + $"    r: float = {call}\n    print(r / 2)\n", "2.5\n");
+
+        // C# binds the right overload whatever the checker thinks; that an int refuses the result shows the choice.
+        using var helper = Project(Program + $"    r: int = {call}\n    print(r)\n");
+        var error = helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Subject;
+        error.Code.Should().Be("SPY0220", error.Message);
+        error.Message.Should().Contain("float64").And.Contain("int32");
+    }
+
     /// <summary>Of two methods that both spread their <c>params</c> tail, C# prefers the one with more declared
     /// parameters; one that needs no tail comes before both. The rule is shared with static calls
     /// without type arguments. Divided, because C# binds the right method whatever the checker thinks: only a result that is
@@ -468,6 +596,7 @@ namespace Ovl
         Refuses("Shapes().load[int](\"p\", lambda a, b: print(a))", "SPY0220", "(int32) -> None");
         Refuses("Two().one[int](every=True)", "SPY0234", "every");
         Refuses("Open().on[Own](1, Own())", "SPY0220", "Own", "int");
+        Refuses("Two().one[int](lambda x: x)", "SPY0220", "<?>");
     }
 
     [Fact]
