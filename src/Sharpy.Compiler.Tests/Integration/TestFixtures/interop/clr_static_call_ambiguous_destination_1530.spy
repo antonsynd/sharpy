@@ -1,9 +1,0 @@
-# #1530/#1569: still-ambiguous CLR static call now refused with SPY0601.
-# Math.floor(1): int converts implicitly to both double and decimal → ambiguous.
-# Previously leaked CS0121 at Roslyn; now caught at semantic time.
-from system import Math
-
-
-def main() -> None:
-    x: float = Math.floor(1)
-    print(x)

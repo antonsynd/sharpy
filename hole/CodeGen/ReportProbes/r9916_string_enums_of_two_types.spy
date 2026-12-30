@@ -1,0 +1,15 @@
+enum Tone:
+    LOUD = "a"
+    QUIET = "b"
+
+
+enum Mood:
+    GLAD = "a"
+    SAD = "c"
+
+
+def main():
+    print(Tone.LOUD == Mood.GLAD, Tone.LOUD != Mood.SAD)
+    t: Tone = Tone.QUIET
+    m: Mood | None = Mood.GLAD
+    print(t == m)

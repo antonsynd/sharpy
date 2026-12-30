@@ -1,0 +1,4 @@
+def main():
+    print(bytes.fromhex("41") is None)
+    x = bytes.fromhex("42")
+    print(x is None)

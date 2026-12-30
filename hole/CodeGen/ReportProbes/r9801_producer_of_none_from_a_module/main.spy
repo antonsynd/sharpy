@@ -1,0 +1,6 @@
+from lib import Nones
+
+
+def main():
+    for x in Nones():
+        y: str = x

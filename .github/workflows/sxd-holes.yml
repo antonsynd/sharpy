@@ -1,0 +1,42 @@
+name: SXD hole programs t1
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  holes:
+    name: holes-${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: 0, list: "C9.5=d916aeb29eb530f4f5feb5a9535db92e6057771c A6.2=8fe232c17a889baa2f71d1c924531bbb72e245b7 B2.6=514675d4f2e6ba7332fa3842972f85c5934ced52 C2.6=e91bc16e9bb8e6b3bc99e68260cb492c23a072dd B6.5=7c1f8f1532a9047a2d12b4ad2720f8b5dc3b2030 A4.4=b3d96c846ff1f8a62c6442578204dd96ec23371e B9.5=458815a49b0666a6fef551589ba5256058d578b7 C1.8=a10ed4c9ab439664b5b99d09d26a3966f7b8b790 C10.8=1a008f9bc7f041910429dcaf9fd96ec8edf7cc93" }
+          - { n: 1, list: "C9.7=1d7f0fd3666c410950f236b452a0d4a7e826534d A6.3=0f387a946ceed0cc00fc631d26294e2e99aa1876 B2.7=19db4d32e5661d25b0749b06684a5f1494fd0317 B6.7=85fc905677d199b844e602e92b6b3078d2ae4d07 C7.8=68f5989ff8e81bbef9b5db266bdaddd684c2384a A4.5=3fdceb55f5d47cd863f0da96e41850c6cbe420f2 A7.1=12de9dbac826f77ecf23e32033c4fb083001d9a2 C7.11=f8bdfe0770f9624a25e136100e6b0a0296d00720 C10.9=8ecdd73e5b61ab32e6f7a94c559ca55f7e4a6eff" }
+          - { n: 2, list: "B9.6=62ac8e9759665b22e4da8b0ff1afe79b133fefd3 B12.5=7eb6255faa0729fb53b555f51cf1560e1ff36c3e B2.8=6e8775729e7106fbde455aaed40a75f6e265ff9e B3.12=3c0e9b4d6ee2a9001df24dbeac32d0811b73eb42 C7.9=31e14c4394745426a6b3b1e2beb27a943c16c5dc A4.6=64d18fcfcf4c1a5e44a2d617855e74b420d66d7b C10.5=5da17e8f7f605cb1d624d8f55408f346ad4b4b81 C10.6=e269c719c1616fc6b6a34ff490e3ff0f45e95bd2" }
+          - { n: 3, list: "A6.1=5c3b9321c86d97e99ff4c43e0f5a56eef76ba63c B12.6=91e21a19393b318f23cb1f6cb996fb36726adee3 C7.5=0605a5266ed332a15a821321afce1b34ba9825b4 B3.13=650c90ba58fc75da05fb191958d8a3ffd927b0c3 B13.4=444cdc4e53847ba9d6842b6bbce07810d2278bd7 C9.4=2d6cae746877ad277fc586a4cedef375e65d25f0 C10.4=ece1dbd378018d5cbd4253be29a60272e9228447 C10.7=771e6e2f1f078dfc900b92cf61c246e6c43982c3" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { persist-credentials: false, path: me }
+    - uses: actions/checkout@v7
+      with: { ref: "a896a06504085b9c1fd904d07bc67891b070bb8c", persist-credentials: false, path: repo }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - run: |
+        cd repo
+        for kv in base=a896a06504085b9c1fd904d07bc67891b070bb8c ${{ matrix.list }}; do
+          IFS='=' read -r k s <<< "$kv"
+          git clean -fdq src/Sharpy.Compiler.Tests -e bin -e obj
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s"
+          cp -r ../me/hole/. src/Sharpy.Compiler.Tests/
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q -p:TreatWarningsAsErrors=false > b.log 2>&1; then echo "RESULT $k $s BUILD FAILED $(grep -a error b.log | head -2 | cut -c1-400 | tr '\n' ' ')"; continue; fi
+          out=$RUNNER_TEMP/new; [ $k = base ] && out=$RUNNER_TEMP/base; rm -rf $out
+          export SHARPY_EMIT_IDENTITY_OUT=$out SHARPY_EMIT_IDENTITY_LEGS=wrong,limits SHARPY_EMIT_IDENTITY_FILTER='r9[89]\d\d_'
+          if [ $k != base ]; then export SHARPY_EMIT_IDENTITY_BASE=$RUNNER_TEMP/base SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > r.log 2>&1 < /dev/null || true
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~FindSymbolByDeclarationTests|FullyQualifiedName~ReferencedClrTypeNamesTests|FullyQualifiedName~SemanticBindingMergeTests" --logger "console;verbosity=normal" > u.log 2>&1 < /dev/null || true
+          echo "RESULT $k $s | $(head -1 $out/summary.txt || tail -5 r.log | tr '\n' ' ') | $(grep -aE '^ *(Total tests|Passed|Failed):' u.log | tr -s ' \n' ' ') | $(grep -a '^  Failed ' u.log | sed 's/Sharpy.Compiler.Tests.Semantic.//' | cut -c10-150 | head -5 | tr '\n' ',')"
+          if [ $k != base ]; then grep '^differs' $out/compare.txt | cut -c1-330 | sed 's/^/DIFF /' || true; fi
+        done

@@ -1,0 +1,11 @@
+# SPY1001 for Outer comes before SPY0525 of its nested class.
+class Outer:
+    class Inner:
+        inner: int = 1
+
+    def __len__(self) -> int:
+        return 2
+
+
+def main():
+    print(1)

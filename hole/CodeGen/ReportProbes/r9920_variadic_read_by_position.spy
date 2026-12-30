@@ -1,0 +1,9 @@
+def total(*xs: int) -> int:
+    t: int = 0
+    for i in range(len(xs)):
+        t += xs[i]
+    return t + xs[0]
+
+
+def main():
+    print(total(1, 2, 3))
