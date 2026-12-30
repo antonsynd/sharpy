@@ -46,9 +46,8 @@ paragraph ruling the simplification round in": "this option over B"). From 2026-
 passes spells each rule once and deletes dead code: `build_tools` (#2884), the language server
 (#2910), Core (#2912), Stdlib (#2921) and the compiler outside Semantic, Lowering and CodeGen
 (#2913), each with no plan; then SCG (plan-fc5ee1), SLV (plan-607bbb), SXA (plan-961087), SXC
-(plan-273798) and SXD (planned in #3004). Each pass is a group, and §3 and §4 apply to it as written. Nothing a user or a
-tool can observe is meant to change: an observable difference that neither the owner accepted nor
-the pull request states is a regression (§4's direction rule). The arc's order above is unchanged.
+(plan-273798) and SXD (planning in #3004). Each pass is a group, and §3 and §4 apply to it as
+written. Nothing a user or a tool can observe is meant to change. The arc's order above is unchanged.
 
 ## 3. Scorecard
 

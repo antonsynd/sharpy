@@ -312,9 +312,11 @@ problems:
           The same ledger for one more window. Arm (a) counts a pull request by its diff alone: it
           touches CLAUDE.md, docs/process/README.md, docs/design/verification-contract.md, a
           docs/process/handoff-*.md, a file under .claude/hooks or build_tools/githooks, a
-          build_tools/check_*.py or build_tools/scorecard_metrics.py, or it raises a key of
-          build_tools/scorecard-baseline.json other than allowlist_rows_seed. A skill edit, a
-          lowered baseline and a stage 0's seed rows are not counted.
+          build_tools/check_* script or build_tools/scorecard_metrics.py,
+          .github/workflows/review-line.yml, .claude/settings.json, or it raises a key of
+          build_tools/scorecard-baseline.json other than allowlist_rows_seed or the pin of
+          SemanticInfoMergeConformanceTests. A skill edit, a lowered baseline and a stage 0's seed
+          rows count nothing by themselves; a pull request that also matches the list is counted.
         where:
           - docs/process/rulings/mechanisms.yaml
           - build_tools/tests/test_mechanisms_ledger.py
@@ -327,12 +329,13 @@ problems:
           as predicted"): "sure"
         predicted: >-
           Judged at the closing entry of the health watch that began 2026-12-29, or on 2027-01-12
-          if it has none by then. (a) At least one pull request that arm (a) counts merged into dev
-          after 6cfe47c62, and every such pull request added an attempt here. (b) After this
-          attempt merged, at least one of the seven older attempts recorded as not-held (M1
-          2026-11-08, M1 2026-11-17, M2 2026-11-11, M2 2026-11-20, M3 2026-11-11, M3 2026-11-17,
-          M5 2026-11-06) was changed, replaced or removed with the change recorded here, or the
-          owner ruled on its removal. If either fails, the ledger is removed: this file, its test,
+          if it has none by then. Both arms count only pull requests merged into dev after the one that
+          added this attempt. (a) At least one pull request that arm (a) counts merged, and every
+          such pull request added an attempt here. (b) The mechanism of at least one of the seven
+          older attempts recorded as not-held (M1 2026-11-08, M1 2026-11-17, M2 2026-11-11, M2
+          2026-11-20, M3 2026-11-11, M3 2026-11-17, M5 2026-11-06) was changed, replaced or removed
+          in the files that carry it, and a record here names that attempt and the merge; or the
+          owner ruled on its removal. A note or outcome edited here alone is not a change. If either fails, the ledger is removed: this file, its test,
           and the sentences that send a session to it.
         state: live
         outcome: unjudged
