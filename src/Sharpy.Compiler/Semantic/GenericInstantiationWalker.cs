@@ -55,20 +55,16 @@ internal static class GenericInstantiationWalker
     /// <param name="symbolTable">Symbol table used to resolve the type's definition symbol.</param>
     /// <param name="binding">Optional binding for in-progress (pre-materialization) inheritance data.</param>
     /// <param name="typeResolver">Optional resolver for source-declared interface type arguments.</param>
+    /// <remarks>Not inlined: it would widen IsGenericAssignableWithVariance and UnifyThroughSupertypes, which recurse.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static IEnumerable<InstantiatedSupertype> EnumerateSupertypes(
         GenericType type,
         SymbolTable symbolTable,
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
-    {
-        // An iterator, not a method that returns the walk: the JIT would inline that into
-        // IsGenericAssignableWithVariance and UnifyThroughSupertypes, which recurse.
-        if (ResolveDefinition(type, symbolTable) is not { } definition)
-            yield break;
-
-        foreach (var supertype in Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver))
-            yield return supertype;
-    }
+        => ResolveDefinition(type, symbolTable) is { } definition
+            ? Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver)
+            : Array.Empty<InstantiatedSupertype>();
 
     /// <summary>
     /// Enumerates the BASE CLASS chain of <paramref name="symbol"/> instantiated at
