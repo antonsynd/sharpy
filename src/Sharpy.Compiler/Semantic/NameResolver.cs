@@ -217,7 +217,6 @@ internal partial class NameResolver
         // Check struct base-type chains for cycles (structs only implement interfaces)
         foreach (var (structDef, symbol, _, filePath) in _structDefs)
         {
-            _currentFilePath = filePath;
             DetectInterfaceCycle(symbol, structDef);
         }
 
