@@ -42,7 +42,7 @@ public static class OperatorRegistry
             [DunderNames.Ge] = OperatorKind.Comparison,
             [DunderNames.Pos] = OperatorKind.Unary,
             [DunderNames.Neg] = OperatorKind.Unary,
-            [DunderNames.Invert] = OperatorKind.Unary,
+            [DunderNames.Invert] = OperatorKind.Conversion,
             [DunderNames.Implicit] = OperatorKind.Conversion,
             [DunderNames.Explicit] = OperatorKind.Conversion,
         }.ToImmutableDictionary();
