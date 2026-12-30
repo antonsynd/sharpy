@@ -788,7 +788,7 @@ internal sealed class ConstEligibility
         if (!IsConstEligibleSemanticType(declaredType))
             return false;
 
-        if (Registry.PrimitiveCatalog.IsInteger(declaredType))
+        if (Registry.PrimitiveCatalog.IsSharpyInteger(declaredType))
             return foldedValue != null;
 
         var kind = Validation.ConstantDefaultClassifier.Classify(

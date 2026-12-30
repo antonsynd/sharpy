@@ -3515,7 +3515,7 @@ internal partial class TypeChecker
                 // Add fields
                 foreach (var (fieldName, _, _, _, _) in subModuleFields)
                     if (ModuleRegistry.TryResolveNetType(subModuleName, fieldName) is { } fieldType)
-                        subModule.Exports.Add(fieldName, ModuleRegistry.CreateTypeSymbolFromClrType(fieldType));
+                        _ = fieldType;
 
                 moduleSymbol.Exports.Add(memberAccess.Member, subModule);
                 _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)

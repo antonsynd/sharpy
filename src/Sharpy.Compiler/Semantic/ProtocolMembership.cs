@@ -218,8 +218,7 @@ internal sealed class ProtocolMembership
                     ? _visibility.ResolveType(originName)
                     : _visibility.ResolveGenericDefinitionByDisplayName(generic.Name, generic.TypeArguments.Count);
 
-                if (ClosedFormHas(resolvedDef, generic, dunderName))
-                    return true;
+                _ = resolvedDef;
             }
         }
 
@@ -319,8 +318,7 @@ internal sealed class ProtocolMembership
             // A public instance Contains(T) method proves __contains__ too — shared predicate with
             // OverloadIndexBuilder.DiscoverTypeProtocols so the two cannot diverge (#1778).
             case DunderNames.Contains:
-                return typeof(System.Collections.ICollection).IsAssignableFrom(clrType)
-                    || (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                return (clrType.IsGenericType && clrType.GetGenericTypeDefinition() == typeof(IEnumerable<>))
                     || ImplementsGeneric(clrType, typeof(IEnumerable<>))
                     || ClrTypeHelper.HasPublicContainsMethod(clrType);
 
@@ -329,8 +327,7 @@ internal sealed class ProtocolMembership
             // indexer without implementing IList/IDictionary (e.g. collections.Counter, OrderedDict,
             // ChainMap) are recognized as subscriptable.
             case DunderNames.GetItem:
-                return typeof(System.Collections.IList).IsAssignableFrom(clrType)
-                    || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
+                return clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
                     || ImplementsGeneric(clrType, typeof(IDictionary<,>))
                     || ImplementsGeneric(clrType, typeof(IReadOnlyDictionary<,>));
