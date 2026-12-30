@@ -63,7 +63,7 @@ internal static class GenericInstantiationWalker
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
         => ResolveDefinition(type, symbolTable) is { } definition
-            ? Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver)
+            ? Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver).Take(1)
             : Array.Empty<InstantiatedSupertype>();
 
     /// <summary>
