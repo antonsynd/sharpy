@@ -1,0 +1,44 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        include:
+        - { key: "AA", trees: "base=b762794e2f428e6e3af519be0685548197bde884 again=b762794e2f428e6e3af519be0685548197bde884" }
+        - { key: "H8..F4", trees: "base=b762794e2f428e6e3af519be0685548197bde884 H8=1568625cdf448328c0b3267c90fbd32e4dc9d902 H9=fb80a0df52682d9d3fe7de6bf3e38febfea5a8b3 H10=51da66e567286fe90f3bfe719385ad2bfab4cf76 H12=8681f5da04f9d5e52860e06aa855a4d684d408ba H13=4aab9aa381aeb4abc44ac5aa1a68b98dcd8cd183 H14=76c844fd989e79d74d67f6f06b3f3f53960fdf26 H15=c92810cf8552697a7b24ec0fd2f4974fd1e186d9 F9=4f59de45691ada34804081a0b1e34c774763ba72 F15=3fd45ce2e570df22b1bc796903204e391b446f80 F7=ec652b1534895c88c0d52cbd8f8bb7ad366684c5 F8=674a9e625625dbb04adf91a48f2e9ecc0d36504d F2=7fc9dc0e0bd33cada894cbbc53850d8320eee8a5 D17=8587e181d349728ba26800782381f5a190da0e8a F3=a889d9b4caa7b74afe832186fdb268dd55daddfa F1=54fd983385efc1f90115ca42004d3975b8376faf F4=7d141bea328baecafad09c2f1dcafc74aa471a70" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "b762794e2f428e6e3af519be0685548197bde884", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Frames Release
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py frames $KEYS -j 4 --work w --configs Release

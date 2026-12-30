@@ -1,3 +1,0 @@
-type L = list[int]
-def main():
-    a = L

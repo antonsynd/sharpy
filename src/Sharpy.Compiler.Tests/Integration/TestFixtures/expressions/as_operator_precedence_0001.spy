@@ -1,6 +1,0 @@
-def main():
-    x: int = 5
-    y: float = x + 1 as! float
-    print(y)
-    z: float = x * 2 as! float
-    print(z)
