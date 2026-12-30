@@ -168,13 +168,48 @@ internal static class ClrTypeHelper
             return cached;
 
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-        var matches = clrType.GetMethods(flags)
+        var named = clrType.GetMethods(flags)
             .Where(m => m.IsGenericMethodDefinition
                 && NameMangler.ToSharpyName(m.Name, ReverseNameContext.Method) == memberName)
+            .ToList();
+        // Reflection also gives the methods that a `new` method of a derived class hides; C# does not see them.
+        var matches = named
+            .Where(m => !named.Any(other => HidesBySignature(other, m)))
             .ToImmutableArray();
 
         AssemblyVisibility.SetIfProcessStable(_genericInstanceMethodCache, (clrType, memberName), clrType, matches);
         return matches;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="method"/> hides <paramref name="inherited"/>: declared in a derived class with
+    /// the same name, number of type parameters and parameters, in C#'s sense (the names of the type
+    /// parameters do not count).
+    /// </summary>
+    private static bool HidesBySignature(MethodInfo method, MethodInfo inherited)
+    {
+        return method.DeclaringType!.IsSubclassOf(inherited.DeclaringType!)
+            && method.Name == inherited.Name
+            && method.GetGenericArguments().Length == inherited.GetGenericArguments().Length
+            && method.GetParameters() is var own && inherited.GetParameters() is var others
+            && own.Length == others.Length
+            && own.Zip(others, (a, b) => a.IsOut == b.IsOut && SameType(a.ParameterType, b.ParameterType)).All(same => same);
+
+        static bool SameType(Type a, Type b)
+        {
+            if (a.IsGenericMethodParameter && b.IsGenericMethodParameter)
+                return a.GenericParameterPosition == b.GenericParameterPosition;
+            if (a.HasElementType && b.HasElementType)
+            {
+                return a.IsByRef == b.IsByRef && a.IsPointer == b.IsPointer
+                    && (!a.IsArray || !b.IsArray || a.GetArrayRank() == b.GetArrayRank())
+                    && SameType(a.GetElementType()!, b.GetElementType()!);
+            }
+
+            return a == b
+                || (a.IsGenericType && b.IsGenericType && a.GetGenericTypeDefinition() == b.GetGenericTypeDefinition()
+                    && a.GetGenericArguments().Zip(b.GetGenericArguments(), SameType).All(same => same));
+        }
     }
 
     // Caches CLR type -> every name a member reference on it could legitimately denote: each public

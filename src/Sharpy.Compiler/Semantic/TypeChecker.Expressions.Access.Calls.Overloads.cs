@@ -955,20 +955,29 @@ internal partial class TypeChecker
     /// formals to the SAME type and the difference survives only in the declared shape (#1810).</para>
     /// </summary>
     private static bool IsMoreSpecificDeclaredType(SemanticType more, SemanticType less)
+        => IsMoreSpecificDeclared(more, less, type => type is TypeParameterType, DeclaredConstructionOf);
+
+    /// <summary>
+    /// The rule of <see cref="IsMoreSpecificDeclaredType"/>, for types in either vocabulary: a Sharpy
+    /// formal's and a reflected one's (<see cref="IsMoreSpecificClrDeclaration"/>).
+    /// </summary>
+    /// <param name="constructionOf">The generic constructor a type names and its arguments, or null when it is
+    /// no constructed type. Two different constructors make neither formal more specific.</param>
+    private static bool IsMoreSpecificDeclared<TType>(
+        TType more, TType less, Func<TType, bool> isTypeParameter,
+        Func<TType, (object Constructor, IReadOnlyList<TType> Arguments)?> constructionOf)
+        where TType : notnull
     {
         if (more.Equals(less))
             return false;
 
-        bool moreIsTypeParam = more is TypeParameterType;
-        bool lessIsTypeParam = less is TypeParameterType;
-        if (moreIsTypeParam || lessIsTypeParam)
-            return !moreIsTypeParam && lessIsTypeParam;
+        if (isTypeParameter(more) || isTypeParameter(less))
+            return !isTypeParameter(more);
 
-        var argsMore = DeclaredTypeArgumentsOf(more);
-        var argsLess = DeclaredTypeArgumentsOf(less);
-        if (argsMore == null || argsLess == null || argsMore.Count == 0
+        if (constructionOf(more) is not var (constructorMore, argsMore)
+            || constructionOf(less) is not var (constructorLess, argsLess)
             || argsMore.Count != argsLess.Count
-            || DeclaredTypeConstructorOf(more) != DeclaredTypeConstructorOf(less))
+            || !constructorMore.Equals(constructorLess))
         {
             return false;
         }
@@ -976,39 +985,30 @@ internal partial class TypeChecker
         bool anyMoreSpecific = false;
         for (int i = 0; i < argsMore.Count; i++)
         {
-            if (IsMoreSpecificDeclaredType(argsMore[i], argsLess[i]))
+            if (IsMoreSpecificDeclared(argsMore[i], argsLess[i], isTypeParameter, constructionOf))
             {
                 anyMoreSpecific = true;
                 continue;
             }
-            if (IsMoreSpecificDeclaredType(argsLess[i], argsMore[i]))
+            if (IsMoreSpecificDeclared(argsLess[i], argsMore[i], isTypeParameter, constructionOf))
                 return false;
         }
         return anyMoreSpecific;
     }
 
     /// <summary>
-    /// The type arguments a DECLARED formal was written with, or null when it is not a constructed
-    /// type. Only the two shapes a written annotation can nest — a generic instantiation
-    /// (<c>list[list[T]]</c>, <c>Box[T]</c>) and a tuple (<c>tuple[T, int]</c>) — participate in
-    /// <see cref="IsMoreSpecificDeclaredType"/>'s recursion.
+    /// The generic constructor a DECLARED formal names and the type arguments it was written with, or null
+    /// when it is not a constructed type. Only the two shapes a written annotation can nest — a generic
+    /// instantiation (<c>list[list[T]]</c>, <c>Box[T]</c>) and a tuple (<c>tuple[T, int]</c>) — participate
+    /// in <see cref="IsMoreSpecificDeclaredType"/>'s recursion.
     /// </summary>
-    private static IReadOnlyList<SemanticType>? DeclaredTypeArgumentsOf(SemanticType type) => type switch
-    {
-        GenericType g => g.TypeArguments,
-        TupleType t => t.ElementTypes,
-        _ => null,
-    };
-
-    /// <summary>The generic constructor a declared formal names, for the same-constructor gate in
-    /// <see cref="IsMoreSpecificDeclaredType"/>. Two different constructors with equally specific
-    /// type arguments make neither formal more specific.</summary>
-    private static string? DeclaredTypeConstructorOf(SemanticType type) => type switch
-    {
-        GenericType g => g.Name,
-        TupleType => "tuple",
-        _ => null,
-    };
+    private static (object Constructor, IReadOnlyList<SemanticType> Arguments)? DeclaredConstructionOf(SemanticType type)
+        => type switch
+        {
+            GenericType g => (g.Name, g.TypeArguments),
+            TupleType t => ("tuple", t.ElementTypes),
+            _ => null,
+        };
 
     /// <summary>
     /// C# §12.6.4.7: a signed integer type is a better conversion target than an unsigned

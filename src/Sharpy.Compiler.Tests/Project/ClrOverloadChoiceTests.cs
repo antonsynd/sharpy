@@ -170,6 +170,70 @@ namespace Ovl
         public string Tie<T>(T a, object b) => ""left"";
         public string Tie<T>(object a, T b) => ""right"";
     }
+
+    // Overloads whose results have different types, so that a wrong choice gives a wrong value.
+    public class Open
+    {
+        public int Lo<T>(object o) => 5;
+        public double Lo<T>(System.Collections.Generic.IEnumerable<T> xs) => 5;
+        public string On<T>(T a, object b) => ""object"";
+        public string On<T>(T a, T b) => ""T"";
+        public int Arr<T>(object o) => 5;
+        public double Arr<T>(T[] xs) => 5;
+        public int By<T>(object o) => 5;
+        public double By<T>(System.Collections.Generic.IComparer<T> c) => 5;
+        public int Two<K, V>(object o) => 5;
+        public double Two<K, V>(System.Collections.Generic.IEnumerable<K> xs) => 5;
+        public int Wrap<T>(object o) => 5;
+        public double Wrap<T>(Wrapped<T> w) => 5;
+        public int Some<T>(object o) => 5;
+        public double Some<T>(params T[] xs) => 5;
+    }
+
+    public class Wrapped<T>
+    {
+        public static implicit operator Wrapped<T>(string s) => new Wrapped<T>();
+    }
+
+    public class AnyOrder : System.Collections.Generic.IComparer<object>
+    {
+        public int Compare(object a, object b) => 0;
+    }
+
+    public class Tails
+    {
+        public double Pa<T>(params int[] ns) => ns.Length;
+        public int Pa<T>(int first, params int[] ns) => ns.Length;
+        public static double Plain(params int[] ns) => ns.Length;
+        public static int Plain(int first, params int[] ns) => ns.Length;
+        public double Empty<T>(int a, params int[] ns) => 5;
+        public int Empty<T>(int a, int b = 0, int c = 0) => 5;
+        public static double Bare(int a, params int[] ns) => 5;
+        public static int Bare(int a, int b = 0, int c = 0) => 5;
+    }
+
+    public class Hidden
+    {
+        public double Go<T>(Action<T> f) => 7;
+        public double Find<T>(string s, out int n) { n = 1; return 7; }
+    }
+
+    // Another overload comes first, so that the hiding one is not chosen for being the first declared.
+    public class Hiding : Hidden
+    {
+        public string Go<U>(int first) => ""first"";
+        public new int Go<U>(Action<U> f) => 7;
+        public string Find<U>(int first) => ""first"";
+        public new int Find<U>(string s, out int n) { n = 2; return 7; }
+    }
+
+    public class Specific
+    {
+        public string Act<T>(Action<T> f) => ""T"";
+        public string Act<T>(Action<int> f) => ""int"";
+        public string Map<T>(System.Collections.Generic.Dictionary<T, int> d) => ""T, int"";
+        public string Map<T>(System.Collections.Generic.Dictionary<T, T> d) => ""T, T"";
+    }
 }";
 
     private string BuildLibrary()
@@ -206,7 +270,7 @@ namespace Ovl
     private void Refuses(string call, string code, params string[] messageParts)
     {
         using var helper = Project(
-            "from ovl import Two, Swapped, Shapes, Results, Node, Finer\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
+            "from ovl import Two, Swapped, Shapes, Results, Node, Finer, Open\n\nclass Own:\n    pass\n\ndef main() -> None:\n"
             + $"    x = {call}\n");
         var result = helper.Compile();
         result.Success.Should().BeFalse($"`{call}` is wrong");
@@ -339,6 +403,57 @@ namespace Ovl
             + "    print(Finer().each[int]([]), Finer().each[int]([1]), Finer().each[int](\"a\"))\n",
             "enum enum str\n");
 
+    /// <summary>
+    /// A class of the program has no CLR type, so it leaves the overloads open. What is certain about them all
+    /// the same is asked before the choice: <c>"a"</c> is no <c>Own</c>, and a <c>str</c> no sequence of them.
+    /// </summary>
+    [Fact]
+    public void AnOpenFormalThatCannotTakeTheArgument_IsNotChosen()
+        => Prints(
+            "from ovl import Open, AnyOrder, Wrapped\n\nclass Own:\n    pass\n\nclass Less(Own):\n    pass\n\ndef main() -> None:\n"
+            + "    o = Open()\n"
+            + "    print(o.lo[Own](\"a\") / 2, o.lo[Own]([Own()]) / 2, o.lo[Own](3) / 2)\n"
+            + "    print(o.lo[Own](\"a\") + 1, o.lo[Own]([Own()]) + 1)\n"
+            + "    print(o.on[Own](Own(), \"a\"), o.on[Own](Own(), Own()), o.on[Own](Own(), Less()))\n"
+            + "    print(o.arr[Own](\"a\") + 1, o.arr[Own]([1]) + 1)\n"
+            + "    print(o.by[Own](\"a\") + 1, o.by[Own](AnyOrder()) + 1)\n"
+            + "    print(o.two[int, Own]([1]) + 1, o.two[Own, int]([1]) + 1)\n"
+            + "    print(o.wrap[Own](5) + 1, o.wrap[Own](Wrapped[Own]()) + 1)\n"
+            + "    print(o.some[Own](\"a\") + 1, o.some[Own](Own(), Own()) + 1)\n",
+            "2.5 2.5 2.5\n6 6.0\nobject T T\n6 6\n6 6.0\n6.0 6\n6 6.0\n6 6.0\n");
+
+    /// <summary>Of two methods that both spread their <c>params</c> tail, C# prefers the one with more declared
+    /// parameters; one that needs no tail comes before both. The rule is shared with static calls
+    /// without type arguments. Divided, because C# binds the right method whatever the checker thinks: only a result that is
+    /// used as an <c>int</c> or a <c>float</c> shows which one the checker chose.</summary>
+    [Fact]
+    public void OfTwoParamsMethods_TheOneWithMoreDeclaredParametersWins()
+        => Prints(
+            "from ovl import Tails\n\ndef main() -> None:\n"
+            + "    t = Tails()\n"
+            + "    print(t.pa[str](5, 6) / 2, Tails.plain(5, 6) / 2, t.pa[str](5) / 2, Tails.plain(5) / 2)\n"
+            + "    print(t.empty[str](1) / 2, Tails.bare(1) / 2, t.empty[str](1, 2, 3, 4) / 2, Tails.bare(1, 2, 3, 4) / 2)\n",
+            "0.5 0.5 0.0 0.0\n2.5 2.5 2.5 2.5\n");
+
+    /// <summary>A <c>new</c> method hides its base's of the same shape, whatever its parameters are and
+    /// whatever its type parameter is called.</summary>
+    [Fact]
+    public void AHiddenMethod_IsNoCandidate()
+        => Prints(
+            "from ovl import Hiding\n\nclass Own:\n    pass\n\ndef show(n: int) -> None:\n    print(n)\n\ndef main() -> None:\n"
+            + "    h = Hiding()\n"
+            + "    print(h.go[int](show) / 2, h.go[int](lambda n: print(n)) / 2, h.go[Own](lambda n: print(1)) / 2)\n"
+            + "    print(h.find[int](\"a\", out n: auto) / 2, n, h.go[int](3))\n",
+            "3.5 3.5 3.5\n3.5 2 first\n");
+
+    [Fact]
+    public void TheMoreSpecificDeclaration_IsReadFromTheClrTypes()
+        => Prints(
+            "from ovl import Specific\nfrom system.collections.generic import Dictionary\n\ndef main() -> None:\n"
+            + "    s = Specific()\n"
+            + "    print(s.act[int](lambda n: print(n)), s.map[int](Dictionary[int, int]()))\n",
+            "int T, int\n");
+
     [Fact]
     public void None_IntoATypeParameterClosedAsNonNullable_IsRefused()
         => Refuses("Finer().put[str](None)", "SPY0229", "None", "str");
@@ -352,11 +467,15 @@ namespace Ovl
         Refuses("Swapped().one[Own](1.5)", "SPY0220", "'str' or 'bool'", "float");
         Refuses("Shapes().load[int](\"p\", lambda a, b: print(a))", "SPY0220", "(int32) -> None");
         Refuses("Two().one[int](every=True)", "SPY0234", "every");
+        Refuses("Open().on[Own](1, Own())", "SPY0220", "Own", "int");
     }
 
     [Fact]
     public void ACallTwoOverloadsTakeEquallyWell_IsRefusedWithBothNamed()
-        => Refuses("Shapes().tie[int](1, 1)", "SPY0601", "ambiguous", "Tie(Int32, Object)", "Tie(Object, Int32)");
+    {
+        Refuses("Shapes().tie[int](1, 1)", "SPY0601", "ambiguous", "Tie(Int32, Object)", "Tie(Object, Int32)");
+        Refuses("Shapes().tie[Own](Own(), Own())", "SPY0601", "ambiguous", "Tie(T, Object)", "Tie(Object, T)");
+    }
 
     [Fact]
     public void None_ReachesTheMethodBesideAPropertyOfThatName()
