@@ -1,0 +1,96 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD mutants
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "be62c5a9efa9ad15ade2c2f8c182d52253e68738", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        rec small wrong,probes,c,shapes "" && rec full "" "" || { tail -60 "$RUNNER_TEMP"/*.log; exit 1; }
+        cat "$RUNNER_TEMP"/*/summary.txt; grep -a "^recorded" "$RUNNER_TEMP"/*.log
+        tar -C "$RUNNER_TEMP" -cf - small full | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  mutants:
+    name: mutants ${{ matrix.job }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { job: "0", list: "X8-loaderNoEscape=4bffe1936dc3d9cd24c68aeef75bfe045f3968d0 E5-none=d09052ad29fddeb4d773ef08db784390d10ad4ba H15-nullComparison=fd78809b5f1157868d35aaafbfaec2d68d6bf2f6" }
+        - { job: "1", list: "X8-resolverNoEscape=e16472715f8400e016f5bf74eea6db6fd174820b C11-importClears=9ae2e2b9561ca436d924e240d0181bb9c32e08bb H15-nullConversion=66af6cc43c6bf30435ef685154ad8aab99ca702a" }
+        - { job: "2", list: "X8-loaderNoHalf=9bad40e558ac2ba9274e7a26b39d51e468e3c7cf F16-escapedKeepsRegistry=65c12681dd1fa82459298d8ef5915b04af612720 H13-getNoIReadOnlyDictionary=d1e6c6c4c52549ceee03e33b79a9365426a7a8ae" }
+        - { job: "3", list: "X8-resolverNoHalf=3cefda6ccec46b32d1a872314a582f50a7a760fe F3-noFold=7ad965f2ea2cd1cc74d3a489cd66ebbc7157f6c8" }
+        - { job: "4", list: "E5-countsSelf=dab65eb60afc72acd275d423ec52e48dc05a4f72 H15-nullUnary=3f58808c96d87e17bcb21bc187b468d6cdaede37" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "be62c5a9efa9ad15ade2c2f8c182d52253e68738", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -; rm "$RUNNER_TEMP/base.tar.zst"
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; echo "##### $k $s"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "::error title=SXD-MUT $k::FETCH FAILED"; continue; }
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q > "$RUNNER_TEMP/build.log" 2>&1; then echo "::error title=SXD-MUT $k::BUILD FAILED $(grep -a 'error' "$RUNNER_TEMP/build.log" | head -2 | cut -c1-300 | tr '\n' ' ')"; continue; fi
+          v=""; for leg in small full; do
+            rm -rf "$RUNNER_TEMP/new"; l=""; [ $leg = full ] || l=wrong,probes,c,shapes
+            rec new "$l" $leg || true; id="$(head -1 "$RUNNER_TEMP/new/summary.txt" 2>/dev/null || true)"
+            [ -n "$id" ] || { v="NO RECORD in $leg"; tail -40 "$RUNNER_TEMP/new.log"; break; }
+            if ! echo "$id" | grep -q 'differing=0 missing=0 problems=0'; then v="SEEN in $leg"; break; fi
+            v="MISSED"
+          done
+          ch="$(grep -a '^channel' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -5 | cut -c1-80 | tr '\n' '|')"
+          ex="$(grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -4 | cut -c9-90 | tr '\n' ',')"
+          echo "::notice title=SXD-MUT $k::$v | $id | $ch | $ex"
+          head -c 6000 "$RUNNER_TEMP/new/compare.txt" 2>/dev/null || true
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.OperatorRegistryTests|FullyQualifiedName~.ModuleLoaderTests|FullyQualifiedName~.NameResolverTests|FullyQualifiedName~.RegistryConsistencyTests|FullyQualifiedName~.ProtocolRegistryTests|FullyQualifiedName~.ProtocolMembershipTests|FullyQualifiedName~.ProtocolReceiverMatrixTests|FullyQualifiedName~.EnumerateImplementedInterfacesTests|FullyQualifiedName~.ConstructedGenericHost|FullyQualifiedName~.GenericInstantiation|FullyQualifiedName~.InterfaceInstantiation" --logger "console;verbosity=normal" > "$RUNNER_TEMP/unit.log" 2>&1 || true
+          u="$(grep -aE '^ *(Total tests|Passed|Failed):' "$RUNNER_TEMP/unit.log" | tr -s ' \n' ' ')"; fl="$(grep -aE '^  Failed ' "$RUNNER_TEMP/unit.log" | head -4 | cut -c1-200 | tr '\n' ',')"
+          echo "UNIT $k $s | $u | $fl"; echo "::notice title=SXD-UNIT $k::$u | $fl"
+          grep -a -A8 '^  Failed ' "$RUNNER_TEMP/unit.log" | head -30 || true
+        done
