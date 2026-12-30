@@ -1,5 +1,0 @@
-class Box:
-    class Inner:
-        v: int = 3
-
-type Handle = int
