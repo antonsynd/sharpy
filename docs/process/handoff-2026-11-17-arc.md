@@ -42,13 +42,13 @@ their gates (R-PM). The arc closes when P21c's verification record merges. P77 i
 (owner, 2026-11-17).
 
 **Beside the arc: the simplification round** (owner, 2026-12-29, on "Keep the document, add one
-paragraph ruling the simplification round in": "this option over B"). From 2026-12-22 the passes
-over `build_tools`, the language server, Core, Stdlib and the compiler (SCG plan-fc5ee1, SLV
-plan-607bbb, SXA plan-961087, SXC plan-273798, SXD plan-bbe06b) spell each rule once and delete dead
-code; nothing a user or a tool can observe changes. A pass is a group under §3 and §4, read this
-way: any observable difference between its base and its head is a regression (wanted: 0); an issue
-filed while planning a pass is discovery and is said so; the side-table pin, the procedure bytes and
-the read set do not rise in it. The arc's order above is unchanged.
+paragraph ruling the simplification round in": "this option over B"). From 2026-12-22 a round of
+passes spells each rule once and deletes dead code: `build_tools` (#2884), the language server
+(#2910), Core (#2912), Stdlib (#2921) and the compiler outside Semantic, Lowering and CodeGen
+(#2913), each with no plan; then SCG (plan-fc5ee1), SLV (plan-607bbb), SXA (plan-961087), SXC
+(plan-273798) and SXD (planned in #3004). Each pass is a group, and §3 and §4 apply to it as written. Nothing a user or a
+tool can observe is meant to change: an observable difference that neither the owner accepted nor
+the pull request states is a regression (§4's direction rule). The arc's order above is unchanged.
 
 ## 3. Scorecard
 
