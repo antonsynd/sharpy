@@ -1,0 +1,22 @@
+from system import Array, ArraySegment
+
+
+def g(xs: Array, i: int) -> None:
+    print(len(xs), xs[i], 1 in xs)
+    xs[i] = 3
+    for x in xs:
+        print(x)
+
+
+def h(xs: ArraySegment[int]) -> None:
+    print(len(xs), xs[0], 1 in xs)
+    xs[0] = 3
+
+
+def k(xs: array[int]) -> None:
+    print(len(xs), xs[0], 1 in xs)
+    xs[0] = 3
+
+
+def main() -> None:
+    print(1)

@@ -1,0 +1,13 @@
+from lib import B, S, T, N
+import lib
+
+const C: bool = B
+
+
+def f(a: bool = B, c: str = T, d: bool = lib.B) -> None:
+    print(a, c, d)
+
+
+def main() -> None:
+    f()
+    print(S, C, N)

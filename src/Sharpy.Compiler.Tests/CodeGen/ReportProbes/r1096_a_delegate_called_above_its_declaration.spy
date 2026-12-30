@@ -1,0 +1,8 @@
+def use(a: Op) -> int:
+    x: int = a(1)
+    return x
+delegate Op(a: int) -> int
+def twice(a: int) -> int:
+    return a * 2
+def main() -> None:
+    print(use(twice))

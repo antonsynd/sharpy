@@ -1,0 +1,15 @@
+from lib import Base, Bell, Shape, `Level`
+class Square(Base):
+    @override
+    def area(self) -> int:
+        return 4
+    @override
+    property get size(self) -> int:
+        return 2
+def main() -> None:
+    s = Square()
+    print(s.area() + s.size)
+    b = Bell()
+    c: Shape[int] = Shape.Circle(1)
+    print(c.other(5))
+    print(`Level`)
