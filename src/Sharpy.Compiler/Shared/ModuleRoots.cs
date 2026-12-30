@@ -59,8 +59,8 @@ internal sealed class ModuleRoots
     /// <param name="tree">The common source directory.</param>
     /// <param name="modulePaths">The <c>-m</c> folders, in order; relative ones to the working directory.</param>
     /// <param name="sourceFiles">Every source file of the compilation, in order.</param>
-    /// <param name="isEntryPoint">Whether a file is an entry point: it is published under no name, so it
-    /// takes none from another module.</param>
+    /// <param name="isEntryPoint">Whether a file is an entry point: it is not published under its own name,
+    /// so it takes that from no other module; its types are published under <c>__main__</c>.</param>
     public static ModuleRoots? Of(
         string tree, IEnumerable<string> modulePaths, IEnumerable<string> sourceFiles, Func<string, bool> isEntryPoint)
     {
@@ -101,6 +101,8 @@ internal sealed class ModuleRoots
             .OrderBy(module => module.Root).ThenBy(module => module.Name, StringComparer.Ordinal)
             .ToList();
         var publishers = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (sourceFiles.Any(isEntryPoint))
+            publishers.Add(ModuleIdentifiers.EntryPointModuleName, InTree);
         foreach (var (root, name) in modules)
             publishers.TryAdd(name, root);
         foreach (var (root, name) in modules.Where(module => publishers[module.Name] != module.Root))

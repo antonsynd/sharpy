@@ -45,6 +45,9 @@ internal static class ModuleIdentifiers
     /// </summary>
     internal const string OutsideTreeSegment = "__Outside";
 
+    /// <summary>The module name that the types of an entry point are published under.</summary>
+    internal const string EntryPointModuleName = "__main__";
+
     /// <summary>
     /// A directory that hides a name the emitted code reads (the discard, <c>Sharpy</c>, <c>System</c>)
     /// gets a trailing underscore, which no mangled directory has. Inside the tree such a directory is

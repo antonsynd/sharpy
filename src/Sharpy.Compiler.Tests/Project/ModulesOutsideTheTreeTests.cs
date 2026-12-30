@@ -145,6 +145,20 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         PublishedNameIn(result, "SharpyApp.__Outside1.Main").Should().Be("main");
     }
 
+    /// <summary>The types of the entry point are published under <c>__main__</c>, so that name is taken.</summary>
+    [Fact]
+    public void APackageCalledDunderMain_IsNotTheEntryPoint()
+    {
+        Write(_moduleDirectory, "__main__/__init__.spy", "def f() -> int:\n    return 1\n");
+        Write(_moduleDirectory, "user.spy", "from .__main__ import f\n\n\ndef g() -> int:\n    return f()\n");
+
+        var result = CompileOk("from user import g\n\n\nclass Own:\n    pass\n\n\ndef main() -> None:\n    print(g())\n", _moduleDirectory);
+
+        result.GeneratedCSharpFiles.Values.SelectMany(c => c.Split('\n'))
+            .Where(l => l.Contains("SharpyModule(\"", StringComparison.Ordinal)).Select(l => l.Split('"')[1])
+            .Should().BeEquivalentTo("__Outside1.__main__", "user");
+    }
+
     [Fact]
     public void AModuleBesideAPackageOfAnotherPlace_IsNoCollision()
     {
