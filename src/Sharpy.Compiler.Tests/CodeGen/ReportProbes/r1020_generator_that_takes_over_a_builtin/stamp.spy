@@ -1,5 +1,0 @@
-from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
-class AddStamp(SourceGenerator):
-    @override
-    def generate(self, context: GeneratorContext) -> GeneratorOutput:
-        return GeneratorOutput('def abs(x: int) -> int:\n    return x\nsum: int = 1\n')
