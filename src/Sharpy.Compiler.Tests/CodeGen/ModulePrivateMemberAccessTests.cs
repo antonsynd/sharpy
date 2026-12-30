@@ -23,9 +23,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// </summary>
 public class ModulePrivateMemberAccessTests : IntegrationTestBase
 {
-    private readonly ITestOutputHelper _output;
-
-    public ModulePrivateMemberAccessTests(ITestOutputHelper output) : base(output) => _output = output;
+    public ModulePrivateMemberAccessTests(ITestOutputHelper output) : base(output) { }
 
     private static readonly (string Kind, string Declaration, string Read)[] Members =
     {
@@ -180,7 +178,7 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
     [InlineData("__hidden")]
     public void AnObjectNamedLikeTheModule_IsNotTheModule(string name)
     {
-        using var helper = new ProjectCompilationHelper(_output);
+        using var helper = new ProjectCompilationHelper(Output);
         helper.WithRootNamespace("Shadowing").WithOutputType("exe").WithEntryPoint("main.spy")
             .AddSourceFile("lib.spy", ShadowedLibrary.Replace("NAME", name, StringComparison.Ordinal))
             .AddSourceFile("main.spy", Shadowing.Replace("NAME", name, StringComparison.Ordinal), isEntryPoint: true)
@@ -200,7 +198,7 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
         string Fill(string text) => text.Replace("READ", member.Read, StringComparison.Ordinal)
             .Replace("NAME", name, StringComparison.Ordinal);
 
-        using var helper = new ProjectCompilationHelper(_output);
+        using var helper = new ProjectCompilationHelper(Output);
         helper.WithRootNamespace("PrivateMembers")
             .AddSourceFile("lib.spy", Fill(member.Declaration))
             .AddSourceFile("main.spy", Fill(outsider.Source))
