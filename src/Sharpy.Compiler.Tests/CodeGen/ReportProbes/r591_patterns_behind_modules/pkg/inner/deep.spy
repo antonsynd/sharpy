@@ -1,2 +1,0 @@
-class Far:
-    const K: int = 1

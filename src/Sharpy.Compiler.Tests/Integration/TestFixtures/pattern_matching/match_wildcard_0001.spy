@@ -1,5 +1,0 @@
-def main():
-    value: int = 7
-    match value:
-        case _:
-            print("matched wildcard")
