@@ -1,2 +1,0 @@
-class sum:
-    x: int = 1
