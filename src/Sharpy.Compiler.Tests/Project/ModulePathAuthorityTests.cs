@@ -96,10 +96,30 @@ public class ModulePathAuthorityTests
     {
         var roots = ModuleRoots.Of(Root,
             modulePaths: new[] { "/lib/", "/lib/more", "/proj/src/vendored", "/home/someone/lib" },
-            sourceFiles: new[] { "/proj/src/main.spy", "/proj/src2/things.spy", "/lib/things.spy", "/library/a.spy", "/proj/src2/b.spy" });
+            sourceFiles: new[] { "/proj/src/main.spy", "/proj/src2/things.spy", "/lib/things.spy", "/library/a.spy", "/proj/src2/b.spy" },
+            isEntryPoint: _ => false);
 
         string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, file)).Should().Be(segments);
         ModuleIdentifiers.SharpyModuleName(roots, file).Should().Be(pythonName);
+    }
+
+    /// <summary>
+    /// A reader of the assembly keeps one module a name, so no two may be published under one: a source
+    /// folder can be called like the prefix a renamed module gets.
+    /// </summary>
+    [Fact]
+    public void PublishedNames_AreAllDifferent()
+    {
+        var files = new[]
+        {
+            "/proj/src/pkg/things.spy", "/lib/pkg/things.spy", "/lib2/pkg/things.spy",
+            "/proj/src/__Outside1/pkg/things.spy", "/lib2/___Outside1/pkg/things.spy"
+        };
+        var roots = ModuleRoots.Of(Root, new[] { "/lib", "/lib2" }, files, isEntryPoint: _ => false);
+
+        files.Select(f => ModuleIdentifiers.SharpyModuleName(roots, f)).Should().Equal(
+            "pkg.things", "____Outside1.pkg.things", "__Outside2.pkg.things",
+            "__Outside1.pkg.things", "___Outside1.pkg.things");
     }
 
     /// <summary>
@@ -115,7 +135,8 @@ public class ModulePathAuthorityTests
         var files = new[] { first + "/above.spy", first + "/beside/a.spy", second + "/above.spy", Root + "/main.spy" };
         var roots = ModuleRoots.Of(Root,
             modulePaths: new[] { first + "/deep", second + "/deep" },
-            sourceFiles: files.OrderBy(f => f, StringComparer.Ordinal));
+            sourceFiles: files.OrderBy(f => f, StringComparer.Ordinal),
+            isEntryPoint: _ => false);
 
         files.Select(f => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, f))).Should().Equal(
             "__Outside3.Above", "__Outside3.Beside.A", "__Outside4.Above", "Main");

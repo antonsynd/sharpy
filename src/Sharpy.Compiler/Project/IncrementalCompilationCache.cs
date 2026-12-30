@@ -332,9 +332,9 @@ internal class IncrementalCompilationCache
         foreach (var folder in moduleRoots?.StrayFolders ?? Array.Empty<string>())
             lines.Add("outside-folder=" + PathNormalizer.Normalize(folder));
 
-        // A module whose name an earlier root has too is discovered by another one.
-        foreach (var (root, name) in moduleRoots?.HiddenNames ?? Array.Empty<(int, string)>())
-            lines.Add($"hidden-module={root}:{name}");
+        // Whether a module is published under its dotted name depends on the modules of the other roots.
+        foreach (var name in moduleRoots?.RenamedModules ?? Array.Empty<string>())
+            lines.Add("renamed-module=" + name);
 
         foreach (var package in config.PackageReferences)
         {

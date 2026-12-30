@@ -31,8 +31,8 @@ internal sealed class ModuleRoots
 
     private readonly List<string> _outside = new();
 
-    // Dotted module name -> the first root (the tree, then by number) that has a module of that name.
-    private readonly Dictionary<string, int> _firstRootOfName = new(StringComparer.Ordinal);
+    // A module whose dotted name an earlier root (the tree, then by number) publishes -> its own name.
+    private readonly Dictionary<(int Root, string Name), string> _renamed = new();
 
     private ModuleRoots(string tree) => Tree = tree;
 
@@ -42,12 +42,14 @@ internal sealed class ModuleRoots
     /// <summary>The folders of the source files that lie neither in the tree nor below a <c>-m</c> folder.</summary>
     public IReadOnlyList<string> StrayFolders { get; private init; } = Array.Empty<string>();
 
-    /// <summary>The modules whose dotted name an earlier root has too, in order.</summary>
-    public IReadOnlyList<(int Root, string Name)> HiddenNames { get; private set; } = Array.Empty<(int, string)>();
+    /// <summary>The names of the modules that are not published under their dotted name, sorted.</summary>
+    public IEnumerable<string> RenamedModules => _renamed.Values.OrderBy(name => name, StringComparer.Ordinal);
 
-    /// <summary>Whether a root before <paramref name="root"/> has a module of this dotted name.</summary>
-    public bool HidesName(int root, string name)
-        => _firstRootOfName.TryGetValue(name, out var first) && first < root;
+    /// <summary>
+    /// The name the assembly publishes a root's module under: its dotted name, or, where an earlier root
+    /// publishes that one, the same with the root's number before it.
+    /// </summary>
+    public string PublishedName(int root, string name) => _renamed.GetValueOrDefault((root, name), name);
 
     /// <summary>The tree alone; null for no tree (a single file, the REPL).</summary>
     [return: NotNullIfNotNull(nameof(tree))]
@@ -57,7 +59,10 @@ internal sealed class ModuleRoots
     /// <param name="tree">The common source directory.</param>
     /// <param name="modulePaths">The <c>-m</c> folders, in order; relative ones to the working directory.</param>
     /// <param name="sourceFiles">Every source file of the compilation, in order.</param>
-    public static ModuleRoots? Of(string tree, IEnumerable<string> modulePaths, IEnumerable<string> sourceFiles)
+    /// <param name="isEntryPoint">Whether a file is an entry point: it is published under no name, so it
+    /// takes none from another module.</param>
+    public static ModuleRoots? Of(
+        string tree, IEnumerable<string> modulePaths, IEnumerable<string> sourceFiles, Func<string, bool> isEntryPoint)
     {
         if (string.IsNullOrEmpty(tree))
             return null;
@@ -87,6 +92,7 @@ internal sealed class ModuleRoots
         }
 
         var modules = sourceFiles
+            .Where(file => !isEntryPoint(file))
             .Select(file =>
             {
                 var (root, directories) = roots.Locate(file);
@@ -94,9 +100,17 @@ internal sealed class ModuleRoots
             })
             .OrderBy(module => module.Root).ThenBy(module => module.Name, StringComparer.Ordinal)
             .ToList();
+        var publishers = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (root, name) in modules)
-            roots._firstRootOfName.TryAdd(name, root);
-        roots.HiddenNames = modules.Where(module => roots.HidesName(module.Root, module.Name)).ToList();
+            publishers.TryAdd(name, root);
+        foreach (var (root, name) in modules.Where(module => publishers[module.Name] != module.Root))
+        {
+            // A folder of the sources may be called like the prefix.
+            var prefix = ModuleIdentifiers.OutsideTreeSegment + root;
+            while (publishers.ContainsKey($"{prefix}.{name}"))
+                prefix = "_" + prefix;
+            roots._renamed[(root, name)] = $"{prefix}.{name}";
+        }
 
         return roots;
     }

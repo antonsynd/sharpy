@@ -27,6 +27,7 @@ internal class AccessValidator : ValidatingAstWalker
     {
         // A visitor that threw did not restore the field, and the pipeline goes on after SPY0909.
         _currentClass = null;
+        _storeTargets.Clear();
         context.Logger.LogDebug("Starting access validation");
         base.Validate(module, context);
     }
@@ -58,14 +59,14 @@ internal class AccessValidator : ValidatingAstWalker
         _currentClass = enclosing;
     }
 
-    /// <summary>The member accesses the assignment being visited stores to, and whether it reads them too.</summary>
+    /// <summary>The member accesses that a node visited so far stores to, and whether it reads them too.</summary>
     private readonly Dictionary<MemberAccess, bool> _storeTargets = new(ReferenceEqualityComparer.Instance);
 
-    public override void VisitAssignment(Assignment node)
+    public override void Visit(Node node)
     {
-        CollectStoreTargets(node.Target, isRead: node.Operator != AssignmentOperator.Assign);
-        base.VisitAssignment(node);
-        _storeTargets.Clear();
+        foreach (var target in InitializerCycleValidator.StoreTargetsOf(node))
+            CollectStoreTargets(target, isRead: node is Assignment { Operator: not AssignmentOperator.Assign });
+        base.Visit(node);
     }
 
     private void CollectStoreTargets(Expression target, bool isRead)

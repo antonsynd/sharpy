@@ -138,7 +138,8 @@ internal partial class ProjectCompiler
     /// are spelled from (#3000).
     /// </summary>
     internal static ModuleRoots? ComputeModuleRoots(ProjectConfig config)
-        => ModuleRoots.Of(ComputeSourceRootPath(config), config.ModulePaths, config.SourceFiles);
+        => ModuleRoots.Of(ComputeSourceRootPath(config), config.ModulePaths, config.SourceFiles,
+            file => IsEntryPointFileForTypeCheck(file, config));
 
     /// <summary>
     /// Get the longest common path prefix between two paths.

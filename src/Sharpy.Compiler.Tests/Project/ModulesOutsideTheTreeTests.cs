@@ -121,14 +121,28 @@ public sealed class ModulesOutsideTheTreeTests : IDisposable
         var result = CompileOk(Entry, first, second);
         NamespacesOf(result).Should().Equal(
             "SharpyApp.Main", "SharpyApp.Pkg.Things", "SharpyApp.__Outside2.Other", "SharpyApp.__Outside2.Pkg.Things");
-        string NameIn(string ns) => result.GeneratedCSharpFiles.Values.Single(c => NamespaceOf(c) == ns)
-            .Split('\n').Single(l => l.Contains("SharpyModule(", StringComparison.Ordinal)).Split('"')[1];
-        NameIn("SharpyApp.Pkg.Things").Should().Be("pkg.things");
-        NameIn("SharpyApp.__Outside2.Pkg.Things").Should().Be("__Outside2.pkg.things",
+        PublishedNameIn(result, "SharpyApp.Pkg.Things").Should().Be("pkg.things");
+        PublishedNameIn(result, "SharpyApp.__Outside2.Pkg.Things").Should().Be("__Outside2.pkg.things",
             "whoever reads the assembly finds one module by each name, and pkg.things is the tree's");
-        NameIn("SharpyApp.__Outside2.Other").Should().Be("other");
+        PublishedNameIn(result, "SharpyApp.__Outside2.Other").Should().Be("other");
         NamespacesOf(CompileOk(Entry, second, first)).Should().Contain(
             "SharpyApp.__Outside1.Pkg.Things", "the number is the folder's position");
+    }
+
+    private static string PublishedNameIn(CompilationResult result, string ns)
+        => result.GeneratedCSharpFiles.Values.Single(c => NamespaceOf(c) == ns)
+            .Split('\n').Single(l => l.Contains("SharpyModule(", StringComparison.Ordinal)).Split('"')[1];
+
+    /// <summary>The entry point is published under no name, so <c>main</c> is free for a package.</summary>
+    [Fact]
+    public void APackageCalledLikeTheEntryPoint_KeepsItsName()
+    {
+        Write(_moduleDirectory, "main/__init__.spy", "def f() -> int:\n    return 1\n");
+        Write(_moduleDirectory, "user.spy", "from .main import f\n\n\ndef g() -> int:\n    return f()\n");
+
+        var result = CompileOk("from user import g\n\n\ndef main() -> None:\n    print(g())\n", _moduleDirectory);
+
+        PublishedNameIn(result, "SharpyApp.__Outside1.Main").Should().Be("main");
     }
 
     [Fact]

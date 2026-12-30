@@ -162,11 +162,32 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
 
         property __hidden: int = 19
 
+        property auto_first: int = 0
+
+        @private
+        property get auto_first() -> int:
+            return 1
+
+        @private
+        property get auto_last() -> int:
+            return 1
+
+        property auto_last: int = 0
+
+        class Lent:
+            def __enter__(self) -> int:
+                return 5
+
+            def __exit__(self) -> None:
+                pass
+
         """;
 
     /// <summary>
     /// A decorator overrides the underscores, and access modifiers apply per accessor: a store asks for the
-    /// setter's level, a read and a from-import for the getter's, in either order of the two halves.
+    /// setter's level, a read and a from-import for the getter's, in either order of the two halves. An auto
+    /// property stands for the accessors that are not declared on their own. A loop's or a with's target is
+    /// a store like an assignment's.
     /// </summary>
     [Theory]
     [InlineData("print(lib.__auto, lib.__computed, lib.__readable, lib.__writable, lib.guarded)", null)]
@@ -175,6 +196,15 @@ public class ModulePrivateMemberAccessTests : IntegrationTestBase
     [InlineData("lib.guarded = 3", "guarded")]
     [InlineData("lib.guarded += 3", "guarded")]
     [InlineData("lib.guarded, n = 3, 4", "guarded")]
+    [InlineData("lib.auto_first = 3", null)]
+    [InlineData("lib.auto_last = 3", null)]
+    [InlineData("print(lib.auto_first)", "auto_first")]
+    [InlineData("print(lib.auto_last)", "auto_last")]
+    [InlineData("for lib.auto_first in [3]:\n        pass", null)]
+    [InlineData("for lib.guarded in [3]:\n        pass", "guarded")]
+    [InlineData("for n, lib.guarded in [(3, 4)]:\n        pass", "guarded")]
+    [InlineData("with lib.Lent() as lib.auto_first:\n        pass", null)]
+    [InlineData("with lib.Lent() as lib.guarded:\n        pass", "guarded")]
     [InlineData("print(lib.__hidden)", "__hidden")]
     [InlineData("lib.__hidden += 3", "__hidden")]
     [InlineData("from lib import __auto", null)]

@@ -43,7 +43,7 @@ internal static class ModuleIdentifiers
     /// for each <c>..</c>, and inside a namespace <c>_</c> the discard <c>_ = x</c> names the namespace
     /// (CS0118 behind SPY0908).
     /// </summary>
-    private const string OutsideTreeSegment = "__Outside";
+    internal const string OutsideTreeSegment = "__Outside";
 
     /// <summary>
     /// A directory that hides a name the emitted code reads (the discard, <c>Sharpy</c>, <c>System</c>)
@@ -125,7 +125,7 @@ internal static class ModuleIdentifiers
     /// <c>module</c>. A module outside the source root has the name below the folder it was imported
     /// from, as in python (<see cref="ModuleRoots"/>). Where an earlier root has a module of that name,
     /// python would find that one, and a reader of the assembly keeps one module a name: this one then
-    /// carries its root's number before the name.
+    /// carries its root's number before the name (<see cref="ModuleRoots.PublishedName"/>).
     /// </summary>
     public static string SharpyModuleName(ModuleRoots? roots, string? filePath)
     {
@@ -134,7 +134,7 @@ internal static class ModuleIdentifiers
 
         var (root, directories) = roots?.Locate(filePath) ?? (ModuleRoots.InTree, new List<string>());
         var name = DottedNameBelowARoot(directories, filePath);
-        return roots?.HidesName(root, name) == true ? $"{OutsideTreeSegment}{root}.{name}" : name;
+        return roots?.PublishedName(root, name) ?? name;
     }
 
     /// <summary>The dotted name a file has below a root, given the directories between the two.</summary>

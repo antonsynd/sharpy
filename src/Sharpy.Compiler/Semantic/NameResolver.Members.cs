@@ -583,27 +583,34 @@ internal partial class NameResolver
     /// classification (see ResolvePropertyDeclaration): auto-properties (Accessor.None) and
     /// <c>property get</c> declare a getter, <c>property set</c> declares a setter. An <c>init</c>
     /// accessor records neither — it is meaningless at module level (no construction phase) and is
-    /// rejected during validation, not during name binding. The module loader's export arm calls
-    /// this formula rather than restating it, so the imported symbol and the declaration agree.
+    /// rejected during validation, not during name binding.
     /// </summary>
     internal static (bool HasGetter, bool HasSetter) ModulePropertyAccessors(PropertyDef propDef)
         => (propDef.Accessor is PropertyAccessor.Get or PropertyAccessor.None,
             propDef.Accessor == PropertyAccessor.Set);
 
     /// <summary>
-    /// Records the access level of one half of a module property. The property's own explicit level is the
-    /// getter's (the setter's, where there is no getter): that is what a read and a from-import ask for.
-    /// Called for the half that makes the symbol and for one that merges into it, here and by the loader.
+    /// Records one half of a module property on its symbol: which accessors it has, and their access
+    /// levels. The property's own explicit level is the getter's (the setter's, where there is no getter):
+    /// that is what a read and a from-import ask for. An auto property stands for both accessors, and each
+    /// gives way to one declared on its own, in either order. Called for the half that makes the symbol
+    /// and for one that merges into it, here and by the loader.
     /// </summary>
-    internal static void RecordModulePropertyAccess(VariableSymbol symbol, PropertyDef half)
+    internal static void AddModulePropertyHalf(VariableSymbol symbol, PropertyDef half)
     {
         var (hasGetter, hasSetter) = ModulePropertyAccessors(half);
+        var isAuto = half.Accessor == PropertyAccessor.None;
         var explicitAccess = MemberClassification.GetExplicitAccessLevel(half.Decorators);
-        if (hasGetter || !symbol.HasPropertyGetter)
+        if (!symbol.HasPropertyGetter || (hasGetter && !isAuto))
             symbol.ExplicitAccessLevel = explicitAccess;
-        if (hasSetter)
+        if (hasSetter || (isAuto && !symbol.HasPropertySetter))
+        {
             symbol.PropertySetterAccessLevel = explicitAccess
                 ?? AccessLevelConventions.FromName(half.Name, half.IsNameBacktickEscaped);
+        }
+
+        symbol.HasPropertyGetter |= hasGetter;
+        symbol.HasPropertySetter |= hasSetter;
     }
 
     private void ResolveModulePropertyDeclaration(PropertyDef propDef)
@@ -642,9 +649,7 @@ internal partial class NameResolver
                 }
 
                 declared?.Add(form);
-                RecordModulePropertyAccess(existingProp, propDef);
-                existingProp.HasPropertyGetter |= hasGetter;
-                existingProp.HasPropertySetter |= hasSetter;
+                AddModulePropertyHalf(existingProp, propDef);
                 return;
             }
 
@@ -669,8 +674,6 @@ internal partial class NameResolver
             // Module-level members are implicitly static (emitted on the static module class)
             IsStatic = true,
             IsModuleProperty = true,
-            HasPropertyGetter = hasGetter,
-            HasPropertySetter = hasSetter,
             HasDefaultValue = propDef.DefaultValue != null,
             DeclaringFilePath = _currentFilePath,
             DeclarationSpan = propDef.Span,
@@ -681,7 +684,7 @@ internal partial class NameResolver
             NameDeclarationColumnEnd = propDef.NameColumnEnd
         };
 
-        RecordModulePropertyAccess(propSymbol, propDef);
+        AddModulePropertyHalf(propSymbol, propDef);
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
         accessors.Add(AccessorDeclarations.FormOf(propDef));
