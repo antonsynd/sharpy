@@ -1290,7 +1290,7 @@ internal partial class TypeChecker
             && binding.Bound && binding.Arguments.All(a => FunctionFits(binding.Candidate, a)));
 
         var applicable = candidates.Where(c => DecideClrCall(new[] { c }, args) is
-            { Outcome: ClrCallOutcome.Selected, Selected: { } selected } && !selected.Arguments.Any(LeftToCSharp)).ToList();
+        { Outcome: ClrCallOutcome.Selected, Selected: { } selected } && !selected.Arguments.Any(LeftToCSharp)).ToList();
         candidates = NarrowedTo(candidates, c => !applicable.Any(other =>
             FirstDeclarerOf(other).IsSubclassOf(FirstDeclarerOf(c))));
 
