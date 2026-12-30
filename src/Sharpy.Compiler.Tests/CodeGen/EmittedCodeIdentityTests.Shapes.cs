@@ -31,8 +31,11 @@ public partial class EmittedCodeIdentityTests
         /// <summary>Modules that are no sources of the project, by their path from its directory.</summary>
         public IReadOnlyDictionary<string, string> Outside { get; init; } = new Dictionary<string, string>();
 
-        /// <summary>Further sources of the project, by their path from its directory.</summary>
+        /// <summary>Further sources of the project, by their path from its directory. Where one starts with <c>../</c>, that directory is the pinned source root.</summary>
         public IReadOnlyDictionary<string, string> Beside { get; init; } = new Dictionary<string, string>();
+
+        /// <summary>Folders that modules are imported from, by their path from the project's directory; those of <see cref="Outside"/> besides.</summary>
+        public string[] ModulePaths { get; init; } = [];
 
         /// <summary>Edits of one source each: a phase of its own per edit, behind <see cref="Phases"/>.</summary>
         public Edit[] Edits { get; init; } = [];
@@ -51,7 +54,7 @@ public partial class EmittedCodeIdentityTests
     /// </summary>
     private sealed record Edit(string File, string? Before, params string[] Served)
     {
-        public string Phase => "edited-" + Path.ChangeExtension(File, null).Replace('/', '-');
+        public string Phase => "edited-" + Path.ChangeExtension(File, null).Replace("../", "", StringComparison.Ordinal).Replace('/', '-');
     }
 
     /// <summary>One clean build.</summary>
@@ -105,7 +108,7 @@ public partial class EmittedCodeIdentityTests
         var directory = Path.Combine(parent, shape.Directory);
         string Write(string name, string text)
         {
-            var path = Path.Combine(directory, name);
+            var path = Path.GetFullPath(Path.Combine(directory, name));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, text);
             return path;
@@ -124,8 +127,10 @@ public partial class EmittedCodeIdentityTests
         string[] built = shape.Texts.Any(t => t.Contains("from Shapes.", StringComparison.Ordinal)) ? [workspace.ShapeAssembly] : [];
         ProjectConfig Config()
         {
-            var config = ProjectOf(directory, "main.spy", [.. sources], passed, workspace);
+            var config = ProjectOf(directory, "main.spy", [.. sources], passed, workspace,
+                everyFile.Any(f => f.StartsWith("../", StringComparison.Ordinal)) ? directory : null);
             config.References.AddRange(built);
+            config.ModulePaths.AddRange(shape.ModulePaths.Select(d => Path.GetFullPath(Path.Combine(directory, d))));
             config.ModulePaths.AddRange(shape.Outside.Keys.Select(Path.GetDirectoryName).OfType<string>().Where(d => d.Length > 0)
                 .Select(d => Path.Combine(directory, d)).Distinct(StringComparer.Ordinal));
             return config;
