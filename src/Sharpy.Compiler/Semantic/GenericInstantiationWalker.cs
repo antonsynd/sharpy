@@ -193,7 +193,7 @@ internal static class GenericInstantiationWalker
         queue.Enqueue((start, initialSubstitution, null));
         visited.Add(MakeKey(start, typeArguments));
 
-        while (queue.Count > 0)
+        while (queue.Count > 0 && visited.Count == 1)
         {
             var (current, substitution, pathPrefix) = queue.Dequeue();
 
