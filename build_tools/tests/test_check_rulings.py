@@ -1256,6 +1256,29 @@ STRICT_RULINGS = {
     "R-UJ": ("2026-12-22", "71bd9abe9d580487"),
     "R-UK": ("2026-12-22", "a6289b1a2b14f856"),
     "R-UL": ("2026-12-22", "964334bad1731705"),
+    "R-UM": ("2026-12-29", "171a608ab464f57c"),
+    "R-UN": ("2026-12-30", "94d5c9d960257160"),
+    "R-UO": ("2026-12-30", "94d5c9d960257160"),
+    "R-UP": ("2026-12-30", "94d5c9d960257160"),
+    "R-UQ": ("2026-12-30", "2e7d2c03a9507ae2"),
+    "R-UR": ("2026-12-30", "94d5c9d960257160"),
+    "R-US": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-UT": ("2026-12-30", "1d1129bcf8db1528"),
+    "R-UU": ("2026-12-30", "94d5c9d960257160"),
+    "R-UV": ("2026-12-30", "f55ff16f66f43360"),
+    "R-UW": ("2026-12-30", "74d91c2dfdc437db"),
+    "R-UX": ("2026-12-30", "0c7762541fd73397"),
+    "R-UY": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-UZ": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-VA": ("2026-12-30", "ca978112ca1bbdca"),
+    "R-VB": ("2026-12-30", "94d5c9d960257160"),
+    "R-VC": ("2026-12-30", "94d5c9d960257160"),
+    "R-VD": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-VE": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-VF": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-VG": ("2026-12-30", "064d80a29966d537"),
+    "R-VH": ("2026-12-30", "c0cafcf0e2d6a236"),
+    "R-VI": ("2026-12-30", "c5c692e79669b5cc"),
 }
 
 
@@ -1298,6 +1321,9 @@ def test_the_families_are_pinned(real):
         "outer-binding-argument", "n6-declaration", "declared-name-binder", "module-level-store",
         "non-variable-store", "type-body-store", "declared-binding-narrowing",
         "outer-store", "declaring-position", "declaration-keyword", "keyword-walrus", "static-member-use",
+        "self-return", "nan-ordering", "literal-slot", "float-literal-operand", "partial-application",
+        "base-list-argument", "carrier-conversion", "named-tuple-arity", "pattern-coverage", "eq-admits-none",
+        "union-equality", "spread-conversion", "element-ref",
     ]
 
 
