@@ -92,7 +92,7 @@ public static class OperatorRegistry
     /// Checks if the operator is a conversion operator (__implicit__/__explicit__).
     /// </summary>
     public static bool IsConversionOperator(string methodName)
-        => methodName is not null && GetOperatorKind(methodName) == OperatorKind.Conversion;
+        => GetOperatorKind(methodName) == OperatorKind.Conversion;
 
     /// <summary>
     /// Returns all registered operator dunder names.
