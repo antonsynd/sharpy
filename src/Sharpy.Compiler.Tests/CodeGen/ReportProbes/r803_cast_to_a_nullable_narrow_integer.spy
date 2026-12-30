@@ -1,4 +1,0 @@
-def main() -> None:
-    x: int = 5
-    b = x as? int8 | None
-    print(b)

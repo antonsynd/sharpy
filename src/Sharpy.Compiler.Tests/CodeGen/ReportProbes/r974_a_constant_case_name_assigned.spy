@@ -1,6 +1,0 @@
-LIMIT: int = 1
-LIMIT = 2
-
-
-def main() -> None:
-    print(LIMIT)

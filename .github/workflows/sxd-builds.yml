@@ -1,0 +1,46 @@
+# Throwaway: builds sharpy.sln at every commit of the chain. Lives only on claude/sxd-ci-* branches.
+name: SXD builds
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: builds ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { key: "again E13", list: "E13=3eb92068e627b90f35dc3e4d845934efbefd9665" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "072e1a4690ade7ada2bf5f83721f9f41c6b0573e", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Build each
+      run: |
+        dotnet --version; bad=0
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; t0=$SECONDS
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "BUILD $k $s | FETCH FAILED"; bad=1; continue; }
+          rc=0; dotnet build sharpy.sln --nologo -v m > "$RUNNER_TEMP/b.log" 2>&1 || rc=$?
+          w="$(grep -aE '^ +[0-9]+ (Warning|Error)\(s\)' "$RUNNER_TEMP/b.log" | tr -s ' \n' ' ')"
+          n="$(grep -acE '(warning|error) [A-Z]+[0-9]+' "$RUNNER_TEMP/b.log" || true)"
+          c="$(grep -ac 'Sharpy.Compiler -> ' "$RUNNER_TEMP/b.log" || true)"
+          echo "BUILD $k $(git rev-parse HEAD) | rc=$rc $w | diagnostic lines $n | compiler built $c | $((SECONDS-t0))s"
+          ok=0; [ $rc = 0 ] && [ "$n" = 0 ] && echo "$w" | grep -q '0 Warning(s) 0 Error(s)' && ok=1
+          [ $ok = 1 ] || grep -aE '(warning|error) [A-Z]+[0-9]+' "$RUNNER_TEMP/b.log" | sort -u | head -5
+          if [ "$k" = CONTROL ]; then [ $ok = 0 ] && echo "CONTROL RED, as it must be" || { echo "CONTROL GREEN"; bad=1; }; else [ $ok = 1 ] || bad=1; fi
+        done
+        echo "bad=$bad"; exit $bad
