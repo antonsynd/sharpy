@@ -125,6 +125,8 @@ public class DispatchSiteInventoryTests
         // the lowering-IR rewriter and optimization passes … would silently take their default arms")
         // P93 D2: the literal-only test is partial on purpose; every other form falls to `false`, the bound (always correct) path.
         ["CodeGen/RoslynEmitter.Expressions.Operators.cs::RoslynEmitter.IsLiteralOnly"] = "documented-by-design:CodeGen/RoslynEmitter.Expressions.Operators.cs:IsLiteralOnly",
+        // #3016: which right side of `T? ?? b` may stay an argument; every other form falls to `false`, the lazy (always correct) path.
+        ["CodeGen/RoslynEmitter.Expressions.Operators.cs::RoslynEmitter.IsPlainLiteral"] = "documented-by-design:CodeGen/RoslynEmitter.Expressions.Operators.cs:IsPlainLiteral",
         ["Semantic/TypeChecker.Expressions.Operators.cs::TypeChecker.IsConstantNeedle"] = "documented-by-design:Semantic/TypeChecker.Expressions.Operators.cs:IsConstantNeedle",
         ["Lowering/IrTreeRewriter.cs::IrTreeRewriter.RewriteNode"] = "documented-by-design:Parser/Ast/Types.cs:TypeAnnotation",
         ["Lowering/Passes/ComprehensionFusionPass.cs::ComprehensionFusionPass.RewriteNode"] = "documented-by-design:Parser/Ast/Types.cs:TypeAnnotation",

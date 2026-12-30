@@ -13,8 +13,15 @@ namespace Sharpy.Cli;
 
 internal static class CliHelpers
 {
-    internal static readonly DiagnosticRenderer Renderer = new(DiagnosticRenderer.IsColorSupported());
-    internal static readonly bool UseColor = DiagnosticRenderer.IsColorSupported();
+    static readonly DiagnosticRenderer ColorRenderer = new(useColor: true);
+    static readonly DiagnosticRenderer PlainRenderer = new(useColor: false);
+    internal static DiagnosticRenderer Renderer => UseColor ? ColorRenderer : PlainRenderer;
+
+    /// <summary>
+    /// Whether output is coloured: whether this process's console shows colour, except in the compile
+    /// server, which sets it for each request to what the client's console shows.
+    /// </summary>
+    internal static bool UseColor = DiagnosticRenderer.IsColorSupported();
 
     /// <summary>Process exit code for a normal (user-caused) compilation failure.</summary>
     internal const int ExitCompileError = 1;
@@ -386,7 +393,7 @@ internal static class CliHelpers
 
     /// <summary>
     /// The global options a <c>--server</c> compile cannot carry: the request has no logger or
-    /// metrics channel, so <c>build|run --server</c> dropped them silently (P46 verify, #2223). When
+    /// metrics channel, so <c>--server</c> dropped them silently (P46 verify, #2223). When
     /// any is given, <see cref="ServerRouteOrInProcess"/> sends the compile in process instead.
     /// (<c>--verbose</c> is carried: on the server route it prints the server's route and timing.)
     /// </summary>

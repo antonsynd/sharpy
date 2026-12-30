@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 namespace Sharpy
 {
     public static partial class Operator
@@ -28,6 +29,11 @@ namespace Sharpy
         /// <summary>Return true if left &lt;= right with automatic dispatch.</summary>
         public static bool Le<T>(T left, T right)
         {
+            if (OrdersItselfUnboxed<T>())
+            {
+                return Comparer<T>.Default.Compare(left, right) <= 0;
+            }
+
             // No same-object shortcut: python compares an object with itself too — `a <= a` is True
             // for a comparable a and a TypeError otherwise, never a skipped comparison (#2085).
             if (left is null || right is null)

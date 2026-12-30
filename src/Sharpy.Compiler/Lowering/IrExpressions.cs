@@ -255,8 +255,8 @@ internal sealed record IrOpaqueExpression(
 /// <param name="Ast">The original AST expression, kept because the E3 const-folding pass folds from
 /// it (<c>-5</c> is a <see cref="OperatorLoweringKind.NegateLiteralInt"/> and folds).</param>
 /// <param name="Operator">How code generation must emit the operator.</param>
-/// <param name="NarrowTo">The base type a super operator application casts its receiver to, or
-/// <c>null</c>.</param>
+/// <param name="NarrowTo">The base type a super operator application casts its receiver to, the type the
+/// right arm of an optional's <c>??</c> is converted to, or <c>null</c>.</param>
 /// <param name="Type">The expression's resolved type, when the type checker recorded one.</param>
 /// <param name="Span">The originating source span.</param>
 /// <param name="Children">The lowered child IR nodes, in <c>GetChildNodes</c> order (totality).</param>

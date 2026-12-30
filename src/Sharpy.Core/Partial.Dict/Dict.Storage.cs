@@ -58,7 +58,19 @@ namespace Sharpy
         /// <summary>Bumped when a new key arrives. Enumerators refuse to continue past a change.</summary>
         private int _version;
 
-        private static bool IsNullKey(K key) => key is null;
+        /// <remarks>
+        /// Branches on the test instead of returning it: Unity's Mono drops the box of a value-type key only
+        /// where a branch follows, and otherwise allocates at every lookup (#2999).
+        /// </remarks>
+        private static bool IsNullKey(K key)
+        {
+            if (key is null)
+            {
+                return true;
+            }
+
+            return false;
+        }
 
         /// <summary>The key's slot, or -1. Shared by every lookup, so no route can disagree about a key.</summary>
         private int FindSlot(K key)
