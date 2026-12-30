@@ -331,7 +331,7 @@ internal sealed class ProtocolMembership
                 return typeof(System.Collections.IList).IsAssignableFrom(clrType)
                     || clrType.GetProperties().Any(p => p.GetIndexParameters().Length > 0 && p.GetGetMethod() != null)
                     || typeof(System.Collections.IDictionary).IsAssignableFrom(clrType)
-                    || ImplementsGeneric(clrType, typeof(IDictionary<,>), typeof(IReadOnlyDictionary<,>));
+                    || ImplementsGeneric(clrType, typeof(IDictionary<,>));
 
             // As __getitem__. The setter check keeps read-only indexers and mappings
             // (e.g. frozendict / IReadOnlyDictionary) from being treated as supporting __setitem__.
