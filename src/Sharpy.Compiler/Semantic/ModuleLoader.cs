@@ -378,7 +378,7 @@ internal class ModuleLoader
                 }
 
                 var propSymbol = NameResolver.DeclaredModuleProperty(
-                    propDef, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath);
+                    propDef, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath) with { IsNameBacktickEscaped = false };
                 NameResolver.AddModulePropertyHalf(propSymbol, propDef);
                 moduleInfo.ExportedSymbols.Add(propDef.Name, propSymbol);
                 break;
