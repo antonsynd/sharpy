@@ -1417,6 +1417,44 @@ public partial class EmittedCodeIdentityTests
             Phases = [Cold, Untouched, Edited],
             Edits = [new("lib.spy", null), new("zzz.spy", null, "aaa.spy", "lib.spy")],
         };
+
+        // Sources of the project that lie outside its source root: below a folder of module paths, and below neither.
+        // Their namespaces name the number of the folder (ModuleRoots).
+        yield return new Shape("module-far-folders", null, """
+            import pack.thing as t
+            from climb import Kept, Lone as Alone
+            from pack import Thing
+            from pack.thing import first
+            from pack import *
+
+            class Near(Kept):
+                z: int = 4
+
+            def main():
+                print(Thing().x, first(), Near().y, t.first(), t.Thing().x, Alone().y, LIMIT)
+
+            """)
+        {
+            Beside = new Dictionary<string, string>
+            {
+                ["../more/climb.spy"] = "from ..stray.lone import Lone\n\nclass Kept(Lone):\n    pass\n",
+                ["../more/pack/__init__.spy"] = "from .thing import Thing, LIMIT\n",
+                ["../more/pack/thing.spy"] = """
+                    const LIMIT: int = 5
+
+                    class Thing:
+                        x: int = 1
+
+                    def first() -> int:
+                        return 2
+
+                    """,
+                ["../stray/lone.spy"] = "class Lone:\n    y: int = 3\n",
+            },
+            ModulePaths = ["../more"],
+            Phases = [Cold, Untouched, Edited],
+            Edits = [new("../more/pack/thing.spy", null, "climb.spy", "lone.spy")],
+        };
     }
 
     // ---- programs of ReportProbes/ on the routes that the leg `wrong` does not take ----
@@ -1438,6 +1476,8 @@ public partial class EmittedCodeIdentityTests
         yield return ProbeShape("r1011_facts_that_an_import_keeps") with { Before = NothingYet, Phases = [Edited, Limited] };
         yield return ProbeShape("r1020_generator_that_takes_over_a_builtin") with { Phases = [Untouched, Edited] };
         yield return ProbeShape("r1049_bases_of_an_imported_module") with { Phases = [Untouched, Edited], Edits = [new("lib.spy", null)] };
+        yield return ProbeShape("r1095_an_imported_body_written_the_other_way") with { Phases = [Untouched, Edited], Edits = [new("lib.spy", null)] };
+        yield return ProbeShape("r1118_halves_of_a_module_property_that_differ_in_access") with { Before = NothingYet, Phases = [Edited, Limited] };
 
         // Its classes come from the cache here: those of an unedited lib.spy, and a class of main.spy derives from one.
         var single = ProbeShape("r1054_members_by_their_decorators");
@@ -1474,6 +1514,10 @@ public partial class EmittedCodeIdentityTests
         yield return OutsideProbe("r1011_facts_that_an_import_keeps");
         yield return OutsideProbe("r1016_parameters_named_self_and_by_reference");
         yield return OutsideProbe("r1052_cycles_of_an_imported_module");
+        // Only so: a refused lib.spy is in no cache.
+        yield return OutsideProbe("r1094_a_setter_written_twice");
+        yield return OutsideProbe("r1095_an_imported_body_written_the_other_way");
+        yield return OutsideProbe("r1118_halves_of_a_module_property_that_differ_in_access");
     }
 
     /// <summary>The probe's project, every file of it a source.</summary>
