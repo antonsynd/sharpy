@@ -25,7 +25,7 @@
 | membership lane | **DONE 2026-11-16 (§2 plan-67a01f; #2645 #2653 CLOSED; #2648 stays open for its residue, which is P93b's)** (§3.20w) | full (c) | **#2645 FIRST** · #2648 · #2653 | DONE | R-NZ · R-OA · R-OE | — |
 | membership lane, after P21c (R-PM; was NEXT under ~~R-PH~~) | **P93b** — operator sequences: order, short-circuit and the chain twin (§3.20w′) | full (b, c, d) | **#2686 FIRST** · #2694 · #2648 | OPEN | R-OY · R-PD · R-PE · R-PF · R-PH → R-PM · R-QL | free |
 | after P93b (R-PM carries ~~R-PH~~'s relative order) | **P98** — iteration ring: one decider, the class's own `__iter__` (§3.20y) | full (b, c) | **#2703 FIRST** · #2702 · #2698 · #1915 · ~~#1916~~ closed · #2584 · #1931 · #2940 · #3001 | OPEN | R-BB · R-OA · R-PG · R-PH → R-PM | piece 4 |
-| after P98 (R-PM carries ~~R-PH~~'s relative order; was "after P93") | **P94** — nullability: the ledger matches its target (§3.20x) | full (a, c) | **#2674 FIRST** · #2644 · #2672 · #2675 · #2676 | OPEN | R-OB · R-OD · R-OP · R-OQ · R-OS · R-OT · R-OU · R-OV · R-PI · R-QN · R-QV · R-TA · R-TP | piece 6 (held, R-TP) |
+| after P98 (R-PM carries ~~R-PH~~'s relative order; was "after P93") | **P94** — nullability: the ledger matches its target (§3.20x) | full (a, c) | **#2674 FIRST** · #2644 · #2672 · #2675 · #2676 | OPEN | R-OB · R-OD · R-OP · R-OQ · R-OS · R-OT · R-OU · R-OV · R-PI · R-QN · R-QV (in part → R-VA) · R-TA · R-TP | piece 6 (held, R-TP) |
 | 6c⁶⁷⁗ | **DISSOLVED into P105 at call 47 (R-SC)** (§3.20q) | full (c) | ~~#2508~~ → P105 · ~~#2507~~ closed | OPEN | R-ML · R-MM · R-SC | — |
 | 6c⁶⁷⁗″ | **P95** — operator-site totality (§3.20u) | full (b, c, d) | **#2657 FIRST** · #2656 | OPEN | R-OG · R-OH | free |
 | 6c⁶⁷⁗″′ | **P99** — operator admission: accepted compiles, refused draws one code (§3.20z) | full (b, c) | **#2695 FIRST** · #2687 · #2941 · #2948 | OPEN | R-OY · R-PI · R-PJ · R-TP | piece 6 (runs, R-TP) |
@@ -34,39 +34,39 @@
 | call 50 — **compiler lane position 1 — ahead of everything (R-UN)** | **P112** — tar extraction stays inside the target directory (§3.50a) | band | #2909 | OPEN | R-UN | unassigned (call 50) |
 | call 50 — **compiler lane position 2 (R-UO)** | **P113** — a sign chain is two unary operations (§3.50b) | band | #2875 | OPEN | R-UO | unassigned (call 50) |
 | call 50 — see Constraints | **P114** — Core builtin method values (§3.50c) | full (b) | #2877 · #2887 · #2890 · #2891 · #2911 · #2888 · #2878 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P115** — Stdlib module value fidelity (§3.50d) | full (a) | #2930 · #2900 · #2925 · #2896 · #2934 · #2907 · #2923 · #2909 · #2897 · #2898 · #2899 · #2902 · #2903 · #2904 · #2905 · #2906 · #2933 · #2924 · #2928 · #2932 · #2895 | OPEN | R-UP | unassigned (call 50) |
+| call 50 — see Constraints | **P115** — Stdlib module value fidelity (§3.50d) | full (a, b) | #2930 · #2900 · #2925 · #2896 · #2934 · #2907 · #2923 · #2909 · #2897 · #2898 · #2899 · #2902 · #2903 · #2904 · #2905 · #2906 · #2933 · #2924 · #2928 · #2932 · #2895 | OPEN | R-UP | unassigned (call 50) |
 | call 50 — see Constraints | **P116** — numpy: wrong data, hangs and escaped exceptions (§3.50e) | full (a) | #2901 · #2931 | OPEN | R-UQ | unassigned (call 50) |
-| call 50 — see Constraints | **P117** — yaml: no silent loss on load or dump (§3.50f) | full (a) | #2908 · #2926 · #2927 | OPEN | R-UQ | unassigned (call 50) |
+| call 50 — see Constraints | **P117** — yaml: no silent loss on load or dump (§3.50f) | full (a, b) | #2908 · #2926 · #2927 | OPEN | R-UQ | unassigned (call 50) |
 | call 50 — see Constraints | **P118** — a hoisted expression runs where it stands (§3.50g) | full (b, c) | #2939 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P119** — user-signature positional binding (§3.50h) | full (b, c) | #2944 · #2969 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P119** — user-signature positional binding (§3.50h) | full (a, b, c) | #2944 · #2969 | OPEN | — | unassigned (call 50) |
 | call 50 — see Constraints | **P120** — an array element store is the list store (§3.50i) | full (b, c) | #2937 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P121** — async member shape (§3.50j) | full (a, c) | #2938 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P122** — base-list type arguments (§3.50k) | full (c) | #2943 · #2952 | OPEN | R-UW | unassigned (call 50) |
-| call 50 — see Constraints | **P123** — tuple type totality (§3.50l) | full (c) | #2946 · #2955 | OPEN | R-UY | unassigned (call 50) |
+| call 50 — see Constraints | **P121** — async member shape (§3.50j) | full (a, b, c) | #2938 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P122** — base-list type arguments (§3.50k) | full (b, c) | #2943 · #2952 | OPEN | R-UW | unassigned (call 50) |
+| call 50 — see Constraints | **P123** — tuple type totality (§3.50l) | full (b, c) | #2946 · #2955 | OPEN | R-UY | unassigned (call 50) |
 | call 50 — see Constraints | **P124** — `?` returns the enclosing function's type (§3.50m) | full (c) | #2953 | OPEN | — | unassigned (call 50) |
 | call 50 — see Constraints | **P125** — carrier invariance (§3.50n) | full (c) | #2961 | OPEN | R-UX | unassigned (call 50) |
 | call 50 — see Constraints | **P126** — validator traversal totality (§3.50o) | full (b, c) | #2964 · #2155 · #2241 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P127** — variance check residue (§3.50p) | full (c) | #2965 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P127** — variance check residue (§3.50p) | full (c) | #2965 | OPEN | R-GW | unassigned (call 50) |
 | call 50 — see Constraints | **P128** — an enclosing type parameter is rigid (§3.50q) | full (c) | #2971 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P129** — inherited dunder look-up (§3.50r) | full (c) | #2990 · #3005 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P130** — checker state is saved across a nested def (§3.50s) | full (c) | #2986 · #2989 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P129** — inherited dunder look-up (§3.50r) | full (b, c) | #2990 · #3005 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P130** — checker state is saved across a nested def (§3.50s) | full (b, c) | #2986 · #2989 | OPEN | — | unassigned (call 50) |
 | call 50 — see Constraints | **P131** — parentheses are transparent (§3.50t) | full (b, c) | #2988 | OPEN | — | unassigned (call 50) |
 | call 50 — see Constraints | **P132** — type identity (§3.50u) | full (c) | #3006 · #3007 · #2979 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P133** — a returned `Self` is the receiver's type (§3.50v) | full (a) | #3009 | OPEN | R-UM | unassigned (call 50) |
-| call 50 — see Constraints | **P134** — the compiler's depth is bounded (§3.50w) | full (c) | #2876 | OPEN | R-UR | unassigned (call 50) |
-| call 50 — see Constraints | **P135** — deterministic compilation order (§3.50x) | light | #2914 · #2942 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P136** — LSP walker totality (§3.50y) | light | #2893 | OPEN | — | unassigned (call 50) |
-| call 50 — see Constraints | **P137** — `__eq__` whose parameter admits `None` is called (§3.50z) | full (c) | #2954 · #2791 | OPEN | R-VA | unassigned (call 50) |
+| call 50 — see Constraints | **P133** — a returned `Self` is the receiver's type (§3.50v) | full (a, b, c) | #3009 | OPEN | R-UM | unassigned (call 50) |
+| call 50 — see Constraints | **P134** — the compiler's depth is bounded (§3.50w) | full (b, c) | #2876 | OPEN | R-UR | unassigned (call 50) |
+| call 50 — see Constraints | **P135** — deterministic compilation order (§3.50x) | full (a, b) | #2914 · #2942 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P136** — LSP walker totality (§3.50y) | full (b) | #2893 | OPEN | — | unassigned (call 50) |
+| call 50 — see Constraints | **P137** — `__eq__` whose parameter admits `None` is called (§3.50z) | full (b, c) | #2954 · #2791 | OPEN | R-VA | unassigned (call 50) |
 | call 50 — see Constraints | **P138** — no type walk without a visited set (§3.50aa) | full (c) | #2769 | OPEN | R-RZ · R-SI · R-VD | unassigned (call 50) |
-| call 50 — see Constraints | **P139** — a collection literal is typed by its slot (§3.50ab) | full (c) | #3013 | OPEN | R-BH · R-UT · R-VI | unassigned (call 50) |
-| call 50 — see Constraints | **P140** — an unsuffixed float literal takes its operand's type where refused today (§3.50ac) | full (c) | #3011 | OPEN | R-UU · R-VI | unassigned (call 50) |
+| call 50 — see Constraints | **P139** — a collection literal is typed by its slot (§3.50ab) | full (a, b, c) | #3013 | OPEN | R-BH · R-UT · R-VI | unassigned (call 50) |
+| call 50 — see Constraints | **P140** — an unsuffixed float literal takes its operand's type where refused today (§3.50ac) | full (a, b, c) | #3011 | OPEN | R-OH · R-UU · R-VI | unassigned (call 50) |
 | compiler lane, after P108 (call 47) | **P103** — per-call parameter defaults; `=>` retired (§3.20ad) | full (b, c) | **#2793 FIRST** · #2772 · #2768 | OPEN | R-RB · R-RG · R-SB · R-TE | piece 3 |
 | after P103 (call 47) | **P106** — a conditional expression as a statement (§3.20ae) | full (c) | #2794 | OPEN | R-RJ · R-SL | free |
 | after P106 (call 47) | **P109** — every declaration host visits its constant slots and decorators (§3.20ab) | full (b, c) | **#2779 FIRST** · #2797 · #2432 · #2120 · #2962 · #2968 | OPEN | R-RW · R-SF | piece 3 |
 | after P109 (call 47) | **P107** — `@dataclass` generated members (§3.20af) | full (b, c) | **#2803 FIRST** · #2804 | OPEN | R-SG | piece 4 |
 | arc, directly after P21c (call 47) | **P104** — every storage slot is assigned before it is read (§3.22b) | full (b, c) | **#2788 FIRST** · #2790 | OPEN | R-RH · R-RM · R-RN · R-RP · R-RQ · R-RR · R-RT · R-RU · R-SD | piece 3 |
 | arc, directly after P104 (call 47) | **P105** — own fields ahead of `super().__init__(...)`; the call is written (§3.20ac) | full (b, c) | **#2789 FIRST** · #2508 · ~~#2507~~ closed | OPEN | R-RO · R-RS · R-RV · R-SC · R-SK | piece 3 |
-| beside any lane (call 47) | **the six no-plan lanes** (§3.0) | band | #2806 · #2801 · #2787 · #2770 · #2769 · #2782 | OPEN | R-RX · R-RY · R-RZ · R-SI | free |
+| beside any lane (call 47) | **the six no-plan lanes** (§3.0) | band | #2806 · #2801 · #2787 · #2770 · ~~#2769~~ → P138 · #2782 | OPEN | R-RX · R-RY · R-SI · R-VD | free |
 | beside any lane, FIRST (call 48) | **P110** — the REPL prompt is module scope (§3.4c′) | full (a, c) | #2826 | OPEN | R-HB · R-IY · R-TF · R-TG | built 1–2 |
 | beside any lane (call 48) | **the two no-plan lanes of call 48** (§3.0) | band | #2427 · #2826 | OPEN | R-TC · R-TG | free |
 | beside any lane (call 49) | **the no-plan lane and two chores of call 49** (§3.0) | band | #2858 · #2835 · #2838 | OPEN | R-SY · R-TA · R-TJ · R-TK · R-TM | free |
@@ -94,7 +94,7 @@
 | 8a‴ | **P89** — builtin exception inventory & Stdlib exception bases (§3.8e) | light | **#2573 FIRST** · #2554 · #2555 | OPEN | R-NE · R-NN | free |
 | 8a⁗ | **P96** — socket boundary translation (§3.8f) | light | #2664 | OPEN | R-NR · R-NS · R-OI | free |
 | 9 | **P35** — culture invariance + datetime fidelity (§3.9) | light | **#2056 FIRST** · ~~#2080~~ closed · ~~#2109~~ closed · #2133 · #2134 · #2866 · #2868 | OPEN | R-CI · R-CL · R-DB | free |
-| 9b | **P56** — `Popen` process-state fidelity (§3.9b) | full | #2266 | OPEN | R-FL · R-VE | free |
+| 9b | **P56** — `Popen` process-state fidelity (§3.9b) | full (b) | #2266 | OPEN | R-FL · R-VE | free |
 | 9c | **P73** — stdlib math numerics accuracy (§3.7b) | full (b) | #2349 | OPEN | R-HL · R-IQ · R-NH | free |
 | 10 | **P13b** — pattern residue (§3.10) | full (b, c) | **#2240 FIRST** · #1923 · #2120 · ~~#2070~~ closed · #2205 · ~~#2352~~ closed · #2353 · #2366 · #2363 · #2418 · #2963 · #2983 · #3002 | OPEN | R-IN · R-IU · R-IV · R-MP · R-MR · R-UZ | piece 5 |
 | 10b | **P67** — node end-position authority (§3.2b) | light | #2295 · #2338 | OPEN | R-GN · R-GO · R-HX | free |
@@ -122,7 +122,7 @@
 | 25 | **P43** — entry independence: per-file emit ≡ project (§3.25) | full (b, c) | **#2192 FIRST** · #2216 · #2215 · #2219 · #3008 | OPEN | R-DP · R-DQ | free |
 | 26 | **P36** — stdlib namespace layout (§3.26) | full (c) | #2047 | OPEN | R-DD | free |
 | 27 | **P39** — stdlib API collection-type rule (§3.27) | light | #2164 · #2172 | OPEN | R-DI | free |
-| 28 | **P28** — warm ≡ cold (§3.28) | full (b) | **#2114 FIRST** · #2084 · #2123 · #2050 · #2979 | OPEN | R-VE · R-VI | free |
+| 28 | **P28** — warm ≡ cold (§3.28) | full (b, c) | **#2114 FIRST** · #2084 · #2123 · #2050 · #2979 | OPEN | R-SH · R-VE · R-VI | free |
 | 28a | **P84** — warm edit-loop floor (§3.28b) | light | #2481 | OPEN | R-ME | free |
 | 29 | **P24** — referenced-library route parity (§3.29) | light | **#2115 FIRST** · #2061 · #2119 | OPEN | — | free |
 | 30 | **P42** — reference-assembly loading & target surface (§3.30) | light | **#2182 FIRST** · #2322 · #2183 · #2191 · #2222 | OPEN | R-DN · R-DO · R-HI · R-HN | free |
@@ -147,11 +147,11 @@
 | 48b | **P62** — executable grammar: generation + differential parse (§3.48b) | light (e) | #2287 | OPEN | R-FX · R-GC · R-JR | free |
 | 49 | **P45** — loop lowering (§3.49) | full (c) | #2194 | OPEN | R-DU | free |
 
-134 rows · full: 99 groups (letters a, b, c, d) · light: 29 · band: 6
+134 rows · full: 101 groups (letters a, b, c, d) · light: 27 · band: 6
 
 ## Ruling index (§4)
 
-533 rulings in §4: 513 active, 10 active but superseded in part, 10 superseded.
+533 rulings in §4: 512 active, 11 active but superseded in part, 10 superseded.
 
 **Superseded** (chain followed to its end):
 
@@ -182,8 +182,9 @@
 | R-NY | R-OQ | the placement of R-NY and of R-OO only | 2247 |
 | R-OC | R-OP | the ordering half of R-OC | 2251 |
 | R-OO | R-OQ | the placement of R-NY and of R-OO only | 2263 |
+| R-QV | R-VA | R-QV for a class whose `__eq__` parameter admits `None` | 2322 |
 
-**Active** (513): R-AW, R-AX, R-AY, R-AZ, R-BB, R-BC, R-BD, R-BE, R-BF, R-BG, R-BH, R-BJ, R-BK, R-BL, R-BM, R-BN, R-BO, R-BP, R-BQ, R-BR, R-BS, R-BT, R-BU, R-BV, R-BW, R-BX, R-BY, R-BZ, R-CA, R-CB, R-CC, R-CD, R-CE, R-CF, R-CG, R-CI, R-CJ, R-CK, R-CL, R-CM, R-CO, R-CP, R-CQ, R-CR, R-CS, R-CT, R-CU, R-CV, R-CW, R-CX, R-CY, R-CZ, R-DA, R-DB, R-DC, R-DD, R-DE, R-DF, R-DG, R-DH, R-DI, R-DJ, R-DK, R-DL, R-DM, R-DN, R-DO, R-DP, R-DQ, R-DR, R-DS, R-DT, R-DU, R-DV, R-DX, R-DY, R-DZ, R-EA, R-EB, R-EC, R-ED, R-EE, R-EF, R-EG, R-EH, R-EI, R-EJ, R-EK, R-EL, R-EM, R-EN, R-EO, R-EP, R-EQ, R-ER, R-ET, R-EU, R-EV, R-EW, R-EX, R-EY, R-EZ, R-FA, R-FB, R-FC, R-FD, R-FE, R-FF, R-FG, R-FH, R-FI, R-FJ, R-FK, R-FL, R-FM, R-FN, R-FO, R-FP, R-FQ, R-FR, R-FS, R-FT, R-FU, R-FV, R-FW, R-FX, R-FY, R-FZ, R-GA, R-GB, R-GC, R-GD, R-GE, R-GF, R-GG, R-GH, R-GI, R-GJ, R-GK, R-GL, R-GM, R-GN, R-GO, R-GP, R-GQ, R-GR, R-GS, R-GT, R-GU, R-GW, R-GX, R-GY, R-GZ, R-HA, R-HB, R-HC, R-HD, R-HE, R-HF, R-HG, R-HH, R-HI, R-HJ, R-HK, R-HL, R-HM, R-HN, R-HO, R-HP, R-HQ, R-HR, R-HS, R-HT, R-HU, R-HV, R-HW, R-HX, R-HY, R-HZ, R-IA, R-IB, R-IC, R-ID, R-IE, R-IF, R-IG, R-IH, R-II, R-IJ, R-IK, R-IL, R-IM, R-IN, R-IO, R-IP, R-IQ, R-IR, R-IS, R-IT, R-IU, R-IV, R-IW, R-IX, R-IY, R-IZ, R-JA, R-JB, R-JC, R-JD, R-JE, R-JF, R-JG, R-JH, R-JI, R-JJ, R-JK, R-JL, R-JM, R-JN, R-JO, R-JP, R-JQ, R-JR, R-JS, R-JT, R-JU, R-JX, R-JY, R-JZ, R-KA, R-KB, R-KC, R-KD, R-KE, R-KF, R-KG, R-KH, R-KI, R-KJ, R-KK, R-KL, R-KM, R-KN, R-KO, R-KP, R-KQ, R-KR, R-KS, R-KT, R-KU, R-KV, R-KW, R-KX, R-KY, R-KZ, R-LB, R-LC, R-LD, R-LE, R-LF, R-LG, R-LH, R-LI, R-LJ, R-LL, R-LM, R-LN, R-LO, R-LP, R-LS, R-LT, R-LU, R-LV, R-LW, R-LX, R-LY, R-LZ, R-MA, R-MB, R-MC, R-MD, R-ME, R-MF, R-MG, R-MH, R-MI, R-MK, R-ML, R-MM, R-MN, R-MO, R-MP, R-MQ, R-MR, R-MS, R-MT, R-MU, R-MV, R-MW, R-MX, R-MY, R-MZ, R-NA, R-NB, R-NC, R-ND, R-NE, R-NF, R-NG, R-NH, R-NI, R-NJ, R-NK, R-NL, R-NM, R-NN, R-NO, R-NP, R-NQ, R-NR, R-NS, R-NT, R-NU, R-NV, R-NW, R-NX, R-NZ, R-OA, R-OB, R-OD, R-OE, R-OF, R-OG, R-OH, R-OI, R-OJ, R-OK, R-OL, R-OM, R-OP, R-OQ, R-OR, R-OS, R-OT, R-OU, R-OV, R-OW, R-OX, R-OY, R-OZ, R-PA, R-PB, R-PC, R-PD, R-PE, R-PF, R-PG, R-PI, R-PJ, R-PL, R-PM, R-PN, R-PO, R-PP, R-PQ, R-PR, R-PS, R-PT, R-PU, R-PV, R-PW, R-PX, R-PY, R-PZ, R-QA, R-QB, R-QC, R-QD, R-QE, R-QF, R-QG, R-QH, R-QI, R-QJ, R-QK, R-QL, R-QM, R-QN, R-QO, R-QP, R-QQ, R-QR, R-QS, R-QT, R-QU, R-QV, R-QW, R-QX, R-QY, R-QZ, R-RA, R-RB, R-RC, R-RD, R-RE, R-RF, R-RG, R-RH, R-RI, R-RJ, R-RK, R-RL, R-RM, R-RN, R-RO, R-RP, R-RQ, R-RR, R-RS, R-RT, R-RU, R-RV, R-RW, R-RX, R-RY, R-RZ, R-SA, R-SB, R-SC, R-SD, R-SE, R-SF, R-SG, R-SH, R-SI, R-SJ, R-SK, R-SL, R-SM, R-SN, R-SO, R-SP, R-SQ, R-SR, R-SS, R-ST, R-SU, R-SV, R-SW, R-SX, R-SY, R-SZ, R-TA, R-TB, R-TC, R-TD, R-TE, R-TF, R-TG, R-TH, R-TI, R-TJ, R-TK, R-TL, R-TM, R-TN, R-TO, R-TP, R-TQ, R-TR, R-TS, R-TT, R-TU, R-TV, R-TW, R-TX, R-TY, R-TZ, R-UA, R-UB, R-UC, R-UD, R-UE, R-UF, R-UG, R-UH, R-UI, R-UJ, R-UK, R-UL, R-UM, R-UN, R-UO, R-UP, R-UQ, R-UR, R-US, R-UT, R-UU, R-UV, R-UW, R-UX, R-UY, R-UZ, R-VA, R-VB, R-VC, R-VD, R-VE, R-VF, R-VG, R-VH, R-VI
+**Active** (512): R-AW, R-AX, R-AY, R-AZ, R-BB, R-BC, R-BD, R-BE, R-BF, R-BG, R-BH, R-BJ, R-BK, R-BL, R-BM, R-BN, R-BO, R-BP, R-BQ, R-BR, R-BS, R-BT, R-BU, R-BV, R-BW, R-BX, R-BY, R-BZ, R-CA, R-CB, R-CC, R-CD, R-CE, R-CF, R-CG, R-CI, R-CJ, R-CK, R-CL, R-CM, R-CO, R-CP, R-CQ, R-CR, R-CS, R-CT, R-CU, R-CV, R-CW, R-CX, R-CY, R-CZ, R-DA, R-DB, R-DC, R-DD, R-DE, R-DF, R-DG, R-DH, R-DI, R-DJ, R-DK, R-DL, R-DM, R-DN, R-DO, R-DP, R-DQ, R-DR, R-DS, R-DT, R-DU, R-DV, R-DX, R-DY, R-DZ, R-EA, R-EB, R-EC, R-ED, R-EE, R-EF, R-EG, R-EH, R-EI, R-EJ, R-EK, R-EL, R-EM, R-EN, R-EO, R-EP, R-EQ, R-ER, R-ET, R-EU, R-EV, R-EW, R-EX, R-EY, R-EZ, R-FA, R-FB, R-FC, R-FD, R-FE, R-FF, R-FG, R-FH, R-FI, R-FJ, R-FK, R-FL, R-FM, R-FN, R-FO, R-FP, R-FQ, R-FR, R-FS, R-FT, R-FU, R-FV, R-FW, R-FX, R-FY, R-FZ, R-GA, R-GB, R-GC, R-GD, R-GE, R-GF, R-GG, R-GH, R-GI, R-GJ, R-GK, R-GL, R-GM, R-GN, R-GO, R-GP, R-GQ, R-GR, R-GS, R-GT, R-GU, R-GW, R-GX, R-GY, R-GZ, R-HA, R-HB, R-HC, R-HD, R-HE, R-HF, R-HG, R-HH, R-HI, R-HJ, R-HK, R-HL, R-HM, R-HN, R-HO, R-HP, R-HQ, R-HR, R-HS, R-HT, R-HU, R-HV, R-HW, R-HX, R-HY, R-HZ, R-IA, R-IB, R-IC, R-ID, R-IE, R-IF, R-IG, R-IH, R-II, R-IJ, R-IK, R-IL, R-IM, R-IN, R-IO, R-IP, R-IQ, R-IR, R-IS, R-IT, R-IU, R-IV, R-IW, R-IX, R-IY, R-IZ, R-JA, R-JB, R-JC, R-JD, R-JE, R-JF, R-JG, R-JH, R-JI, R-JJ, R-JK, R-JL, R-JM, R-JN, R-JO, R-JP, R-JQ, R-JR, R-JS, R-JT, R-JU, R-JX, R-JY, R-JZ, R-KA, R-KB, R-KC, R-KD, R-KE, R-KF, R-KG, R-KH, R-KI, R-KJ, R-KK, R-KL, R-KM, R-KN, R-KO, R-KP, R-KQ, R-KR, R-KS, R-KT, R-KU, R-KV, R-KW, R-KX, R-KY, R-KZ, R-LB, R-LC, R-LD, R-LE, R-LF, R-LG, R-LH, R-LI, R-LJ, R-LL, R-LM, R-LN, R-LO, R-LP, R-LS, R-LT, R-LU, R-LV, R-LW, R-LX, R-LY, R-LZ, R-MA, R-MB, R-MC, R-MD, R-ME, R-MF, R-MG, R-MH, R-MI, R-MK, R-ML, R-MM, R-MN, R-MO, R-MP, R-MQ, R-MR, R-MS, R-MT, R-MU, R-MV, R-MW, R-MX, R-MY, R-MZ, R-NA, R-NB, R-NC, R-ND, R-NE, R-NF, R-NG, R-NH, R-NI, R-NJ, R-NK, R-NL, R-NM, R-NN, R-NO, R-NP, R-NQ, R-NR, R-NS, R-NT, R-NU, R-NV, R-NW, R-NX, R-NZ, R-OA, R-OB, R-OD, R-OE, R-OF, R-OG, R-OH, R-OI, R-OJ, R-OK, R-OL, R-OM, R-OP, R-OQ, R-OR, R-OS, R-OT, R-OU, R-OV, R-OW, R-OX, R-OY, R-OZ, R-PA, R-PB, R-PC, R-PD, R-PE, R-PF, R-PG, R-PI, R-PJ, R-PL, R-PM, R-PN, R-PO, R-PP, R-PQ, R-PR, R-PS, R-PT, R-PU, R-PV, R-PW, R-PX, R-PY, R-PZ, R-QA, R-QB, R-QC, R-QD, R-QE, R-QF, R-QG, R-QH, R-QI, R-QJ, R-QK, R-QL, R-QM, R-QN, R-QO, R-QP, R-QQ, R-QR, R-QS, R-QT, R-QU, R-QW, R-QX, R-QY, R-QZ, R-RA, R-RB, R-RC, R-RD, R-RE, R-RF, R-RG, R-RH, R-RI, R-RJ, R-RK, R-RL, R-RM, R-RN, R-RO, R-RP, R-RQ, R-RR, R-RS, R-RT, R-RU, R-RV, R-RW, R-RX, R-RY, R-RZ, R-SA, R-SB, R-SC, R-SD, R-SE, R-SF, R-SG, R-SH, R-SI, R-SJ, R-SK, R-SL, R-SM, R-SN, R-SO, R-SP, R-SQ, R-SR, R-SS, R-ST, R-SU, R-SV, R-SW, R-SX, R-SY, R-SZ, R-TA, R-TB, R-TC, R-TD, R-TE, R-TF, R-TG, R-TH, R-TI, R-TJ, R-TK, R-TL, R-TM, R-TN, R-TO, R-TP, R-TQ, R-TR, R-TS, R-TT, R-TU, R-TV, R-TW, R-TX, R-TY, R-TZ, R-UA, R-UB, R-UC, R-UD, R-UE, R-UF, R-UG, R-UH, R-UI, R-UJ, R-UK, R-UL, R-UM, R-UN, R-UO, R-UP, R-UQ, R-UR, R-US, R-UT, R-UU, R-UV, R-UW, R-UX, R-UY, R-UZ, R-VA, R-VB, R-VC, R-VD, R-VE, R-VF, R-VG, R-VH, R-VI
 
 ## Parked (§3.last Parked / roadmap (19))
 
@@ -191,7 +192,7 @@
 
 ## Open items pending owner confirmation
 
-from call 50 — R-VA's placement (the cells of #2954 and #2791 pulled out of P94 into P137: the owner answered "a" and did not name the placement) and R-UT's scope ("other collection literals", read as every collection literal against its slot's collection type). **next** = the two no-plan lanes, in order: P112 (#2909 cells 1–2; band, R-UN) then P113 (#2875; band, R-UO) — each a pull request with a generated test and its mutation record; then P28 (`/create-plan #2114 #2979 #2084 #2123 #2050`, full (b, c); stage 0 first) then `/verify-plan`; beside it the Core lane (P34) and P115's stage 0 (`/create-plan` on the Stdlib trackers, full (a, b)).
+from call 50 — whether R-UP promotes Stdlib function values to COMPARED module by module (P115's note); folding #2878 onto #2467; R-VA's placement (the cells of #2954 and #2791 pulled out of P94 into P137: the owner answered "a" and did not name the placement) and R-UT's scope ("other collection literals", read as every collection literal against its slot's collection type). **next** = the two no-plan lanes, in order: P112 (#2909 cells 1–2; band, R-UN) then P113 (#2875; band, R-UO) — each a pull request with a generated test and its mutation record; then P28 (`/create-plan #2114 #2979 #2084 #2123 #2050`, full (b, c); stage 0 first) then `/verify-plan`; beside it the Core lane (P34) and P115's stage 0 (`/create-plan` on the Stdlib trackers, full (a, b)).
 
 ## Unparsed
 
