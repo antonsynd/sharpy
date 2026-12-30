@@ -162,6 +162,15 @@ public class OperatorRegistryTests
         OperatorRegistry.IsComparisonOperator("__neg__").Should().BeFalse();
     }
 
+    /// <summary>A name that is null is no operator of any kind: the three questions answer, they do not throw.</summary>
+    [Fact]
+    public void TheThreeKindQuestions_AnswerFalseForNull()
+    {
+        OperatorRegistry.IsUnaryOperator(null!).Should().BeFalse();
+        OperatorRegistry.IsComparisonOperator(null!).Should().BeFalse();
+        OperatorRegistry.IsConversionOperator(null!).Should().BeFalse();
+    }
+
     #endregion
 
     #region Count and GetAllOperators Tests
