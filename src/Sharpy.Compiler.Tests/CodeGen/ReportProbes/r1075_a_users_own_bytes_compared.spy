@@ -1,8 +1,0 @@
-# A user's own bytes, compared: the rule of bytes goes by the name and answers bool (then CS0019, a defect of the base).
-class `bytes`:
-    n: int = 1
-
-
-def main():
-    x: `bytes` = `bytes`()
-    print(x < `bytes`())

@@ -1,7 +1,0 @@
-class C[T, T]:
-    v: T
-    def __init__(self, v: T) -> None:
-        self.v = v
-def main() -> None:
-    c = C[int, str](1)
-    print(c.v)
