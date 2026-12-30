@@ -66,7 +66,7 @@ internal static class GenericInstantiationWalker
         if (ResolveDefinition(type, symbolTable) is not { } definition)
             yield break;
 
-        foreach (var supertype in Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver))
+        foreach (var supertype in Walk(definition, type.TypeArguments, interfacesOnly: true, binding, typeResolver))
             yield return supertype;
     }
 

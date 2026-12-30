@@ -136,7 +136,7 @@ internal static class TypeBodyMembership
         {
             if (field.Name == name)
                 return Member(TypeBodyMemberKind.Field, field.IsConstant, field.IsStatic || field.IsConstant,
-                    NameCasing.ResolveField(name, field.IsNameBacktickEscaped), field, field.Type);
+                    NameCasing.ResolveField(name, false), field, field.Type);
         }
 
         // An explicit-interface property is not in the type's own namespace (R-JH, #2390).

@@ -623,7 +623,7 @@ internal class TypeResolver
     /// </summary>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
     {
-        using (ScopedValue.Push(ref _nameUse, use))
+        using (ScopedValue.Push(ref _nameUse, _nameUse))
             return ResolveDottedTypeName(name, escaped, out _);
     }
 

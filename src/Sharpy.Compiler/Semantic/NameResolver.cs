@@ -359,7 +359,7 @@ internal partial class NameResolver
     {
         foreach (var baseAnnot in bases)
         {
-            var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
+            var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol);
             if (interfaceSymbol == null)
             {
                 if (rawSymbol?.IsErrorRecovery != true)
