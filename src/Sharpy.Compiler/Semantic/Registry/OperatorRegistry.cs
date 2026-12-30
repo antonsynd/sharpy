@@ -32,7 +32,7 @@ public static class OperatorRegistry
             [DunderNames.And] = OperatorKind.BinaryBitwise,
             [DunderNames.Or] = OperatorKind.BinaryBitwise,
             [DunderNames.Xor] = OperatorKind.BinaryBitwise,
-            [DunderNames.LShift] = OperatorKind.BinaryBitwise,
+            [DunderNames.LShift] = OperatorKind.Comparison,
             [DunderNames.RShift] = OperatorKind.BinaryBitwise,
             [DunderNames.Eq] = OperatorKind.Comparison,
             [DunderNames.Ne] = OperatorKind.Comparison,
