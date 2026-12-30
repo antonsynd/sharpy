@@ -1658,18 +1658,22 @@ internal partial class RoslynEmitter : ICodeEmitter
     }
 
     /// <summary>
-    /// Maps underscore naming convention to access modifiers for module-level functions.
+    /// Maps underscore naming convention to access modifiers for module-level functions and properties.
     /// Unlike class members where _name → protected, module-level _name → internal
     /// (assembly-private, matching Python's "module-private" convention). A backtick-escaped name is
     /// a literal and public (#2033).
+    ///
+    /// <para>__name → internal too: the module's types are emitted beside its members class, not in
+    /// it, so a C# <c>private</c> member was out of reach of the module's own classes (#2998). That
+    /// other modules may not read it is the front end's rule (SPY0283: the from-import check and
+    /// <c>AccessValidator</c>), not the C# compiler's.</para>
     /// </summary>
     private static SyntaxKind GetModuleLevelAccessModifier(string functionName, bool isBacktickEscaped)
     {
         var level = AccessLevelConventions.FromName(functionName, isBacktickEscaped);
         return level switch
         {
-            AccessLevel.Private => SyntaxKind.PrivateKeyword,
-            AccessLevel.Protected => SyntaxKind.InternalKeyword,
+            AccessLevel.Private or AccessLevel.Protected => SyntaxKind.InternalKeyword,
             _ => SyntaxKind.PublicKeyword,
         };
     }

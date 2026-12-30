@@ -66,6 +66,82 @@ public class ModulePathAuthorityTests
         => string.Join(".", ModuleIdentifiers.ModuleNamespaceSegments(Root, Path.Combine(Root, relativePath)))
             .Should().Be(expected);
 
+    /// <summary>
+    /// A file that is not below the source root is named below the folder it comes from: the first
+    /// <c>-m</c> folder that holds it, else its own, which counts after them, the nearest to a <c>-m</c>
+    /// folder first (#3000). No name holds a
+    /// folder above such a root. Each <c>..</c> of the relative path became a segment <c>_</c>, and
+    /// inside a namespace of that name <c>_ = x</c> is no discard. A folder that would hide the discard,
+    /// <c>Sharpy</c> or <c>System</c> gets a trailing underscore. No directory mangles to a name with
+    /// two leading underscores or a trailing one, so the last two rows, inside the root, cannot meet
+    /// the others. The python name is the one below the folder; <c>/lib/things.spy</c> has the name
+    /// <c>things</c> first, so the later <c>things</c> carries its folder's number there too.
+    /// </summary>
+    [Theory]
+    [InlineData("/lib/pkg/things.spy", "__Outside1.Pkg.Things", "pkg.things")]
+    [InlineData("/lib/pkg/__init__.spy", "__Outside1.Pkg", "pkg")]
+    [InlineData("/lib/things.spy", "__Outside1.Things", "things")]
+    [InlineData("/lib/_/sharpy/system/things.spy", "__Outside1.__.Sharpy_.System_.Things", "_.sharpy.system.things")]
+    [InlineData("/lib/more/things.spy", "__Outside1.More.Things", "more.things")]
+    [InlineData("/proj/src/../../lib/things.spy", "__Outside1.Things", "things")]
+    [InlineData("/home/someone/lib/pkg/things.spy", "__Outside4.Pkg.Things", "pkg.things")]
+    [InlineData("/library/a.spy", "__Outside5.A", "a")]
+    [InlineData("/proj/src2/b.spy", "__Outside6.B", "b")]
+    [InlineData("/proj/src2/things.spy", "__Outside6.Things", "__Outside6.things")]
+    [InlineData("/nowhere/things.spy", "__Outside0.Things", "things")]
+    [InlineData("/proj/src/vendored/things.spy", "Vendored.Things", "vendored.things")]
+    [InlineData("/proj/src/outside1/things.spy", "Outside1.Things", "outside1.things")]
+    [InlineData("/proj/src/__outside1/things.spy", "Outside1.Things", "__outside1.things")]
+    public void Names_OfAFileOutsideTheRoot_AreBelowTheFolderItComesFrom(string file, string segments, string pythonName)
+    {
+        var roots = ModuleRoots.Of(Root,
+            modulePaths: new[] { "/lib/", "/lib/more", "/proj/src/vendored", "/home/someone/lib" },
+            sourceFiles: new[] { "/proj/src/main.spy", "/proj/src2/things.spy", "/lib/things.spy", "/library/a.spy", "/proj/src2/b.spy" },
+            isEntryPoint: _ => false);
+
+        string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, file)).Should().Be(segments);
+        ModuleIdentifiers.SharpyModuleName(roots, file).Should().Be(pythonName);
+    }
+
+    /// <summary>
+    /// A reader of the assembly keeps one module a name, so no two may be published under one: a source
+    /// folder can be called like the prefix a renamed module gets.
+    /// </summary>
+    [Fact]
+    public void PublishedNames_AreAllDifferent()
+    {
+        var files = new[]
+        {
+            "/proj/src/pkg/things.spy", "/lib/pkg/things.spy", "/lib2/pkg/things.spy",
+            "/proj/src/__Outside1/pkg/things.spy", "/lib2/___Outside1/pkg/things.spy"
+        };
+        var roots = ModuleRoots.Of(Root, new[] { "/lib", "/lib2" }, files, isEntryPoint: _ => false);
+
+        files.Select(f => ModuleIdentifiers.SharpyModuleName(roots, f)).Should().Equal(
+            "pkg.things", "____Outside1.pkg.things", "__Outside2.pkg.things",
+            "__Outside1.pkg.things", "___Outside1.pkg.things");
+    }
+
+    /// <summary>
+    /// The numbers of files below no <c>-m</c> folder do not follow their absolute paths, by which the
+    /// compiler sorts its source files: another name for a folder above them changes no number.
+    /// </summary>
+    [Theory]
+    [InlineData("/alice", "/bob")]
+    [InlineData("/zoe", "/bob")]
+    [InlineData("/zoe/more/folders", "/bob")]
+    public void NumbersOfFilesBelowNoModuleFolder_DoNotDependOnTheFoldersAbove(string first, string second)
+    {
+        var files = new[] { first + "/above.spy", first + "/beside/a.spy", second + "/above.spy", Root + "/main.spy" };
+        var roots = ModuleRoots.Of(Root,
+            modulePaths: new[] { first + "/deep", second + "/deep" },
+            sourceFiles: files.OrderBy(f => f, StringComparer.Ordinal),
+            isEntryPoint: _ => false);
+
+        files.Select(f => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(roots, f))).Should().Equal(
+            "__Outside3.Above", "__Outside3.Beside.A", "__Outside4.Above", "Main");
+    }
+
     [Theory]
     [InlineData("pkg", "PkgModule")]
     [InlineData("my_pkg", "MyPkgModule")]

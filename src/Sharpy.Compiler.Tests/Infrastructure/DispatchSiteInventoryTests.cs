@@ -193,6 +193,7 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectType"] = "refusal-net:StaticInitializerOrderMatrixTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectStores"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreTargetParts"] = "refusal-net:InitializerDependencyDifferentialTests",
+        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreTargetsOf"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.ValueRead"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkInitializer"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkPattern"] = "refusal-net:InitializerDependencyDifferentialTests",

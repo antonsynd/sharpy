@@ -22,7 +22,7 @@ internal class CodeGenInfoComputer
     private readonly HashSet<string> _processedModuleLevelVars = new();
     private HashSet<string> _variablesWithExecutionOrderIssues = new();
     private string? _sourceFilePath;
-    private string? _sourceRootPath;
+    private ModuleRoots? _moduleRoots;
     private SemanticBinding? _importFacts;
 
     /// <summary>The binding import resolution wrote to (see <see cref="ComputeForModule"/>'s
@@ -83,9 +83,9 @@ internal class CodeGenInfoComputer
     /// cannot be named <c>Main</c> (a second C# entry-point candidate), so its materialized name is
     /// <c>MainFunc</c> — read by the declaration and every reference alike (#2065).
     /// </param>
-    /// <param name="sourceRootPath">
-    /// The project's source root — the recorded module layout's namespace segments are the file's
-    /// directories below it (#2039). Null when unknown: the module is then its own namespace.
+    /// <param name="moduleRoots">
+    /// The project's source root and the folders outside it — the recorded module layout's namespace segments are the file's
+    /// directories below one of them (#2039). Null when unknown: the module is then its own namespace.
     /// </param>
     /// <param name="importFacts">
     /// The binding import resolution wrote a from-import's resolved source file and the .NET-module
@@ -97,7 +97,7 @@ internal class CodeGenInfoComputer
     /// name of the module's namespace (#2039).
     /// </param>
     public void ComputeForModule(Module module, string? sourceFilePath = null, bool isEntryPoint = false,
-        string? sourceRootPath = null, SemanticBinding? importFacts = null, string? rootNamespace = null,
+        ModuleRoots? moduleRoots = null, SemanticBinding? importFacts = null, string? rootNamespace = null,
         IReadOnlySet<string>? deferredCycleFiles = null)
     {
         _deferredCycleFiles = deferredCycleFiles;
@@ -105,7 +105,7 @@ internal class CodeGenInfoComputer
         _anyImportHasSweep = false;
         _rootNamespace = rootNamespace;
         _sourceFilePath = sourceFilePath;
-        _sourceRootPath = sourceRootPath;
+        _moduleRoots = moduleRoots;
         _importFacts = importFacts ?? _semanticBinding;
         _isEntryPoint = isEntryPoint;
 
@@ -216,7 +216,7 @@ internal class CodeGenInfoComputer
     /// </summary>
     private ModuleLayout RecordOwnModuleLayout(Module module)
     {
-        var layout = ModuleLayout.ForModule(module, _sourceRootPath, _sourceFilePath);
+        var layout = ModuleLayout.ForModuleBelow(module, _moduleRoots, _sourceFilePath);
         _semanticInfo?.SetModuleLayout(module, layout);
         return layout;
     }
@@ -239,7 +239,7 @@ internal class CodeGenInfoComputer
         return string.IsNullOrEmpty(filePath)
             ? null
             : new ModuleLayout(
-                ModuleIdentifiers.LayoutNamespaceSegments(_sourceRootPath, filePath),
+                ModuleIdentifiers.LayoutNamespaceSegments(_moduleRoots, filePath),
                 ModuleIdentifiers.LayoutMembersClassName(filePath));
     }
 
@@ -602,7 +602,7 @@ internal class CodeGenInfoComputer
         IReadOnlyList<string>? siblingSegments = symbol is TypeSymbol { ClrType: null, DeclaringType: null } importedType
             && !sourceIsNetModule
                 ? (!string.IsNullOrEmpty(importedType.DefiningFilePath)
-                    ? ModuleIdentifiers.LayoutNamespaceSegments(_sourceRootPath, importedType.DefiningFilePath)
+                    ? ModuleIdentifiers.LayoutNamespaceSegments(_moduleRoots, importedType.DefiningFilePath)
                     : sourceLayout?.NamespaceSegments)
                 : null;
 

@@ -239,7 +239,7 @@ internal partial class RoslynEmitter
     /// Generates C# modifier tokens from Sharpy decorators. The <paramref name="context"/> parameter
     /// controls which non-access modifiers are recognized and whether a mandatory static default is added.
     /// When <paramref name="memberName"/> is provided, underscore-prefixed names get reduced
-    /// visibility (internal for _name, private for __name) instead of public.
+    /// visibility (internal for _name and __name) instead of public.
     /// </summary>
     private SyntaxTokenList GenerateModifiersFromDecorators(
         IReadOnlyList<Decorator> decorators, ModifierContext context, string? memberName = null,

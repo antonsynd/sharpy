@@ -27,6 +27,7 @@ internal class AccessValidator : ValidatingAstWalker
     {
         // A visitor that threw did not restore the field, and the pipeline goes on after SPY0909.
         _currentClass = null;
+        _storeTargets.Clear();
         context.Logger.LogDebug("Starting access validation");
         base.Validate(module, context);
     }
@@ -58,36 +59,79 @@ internal class AccessValidator : ValidatingAstWalker
         _currentClass = enclosing;
     }
 
+    /// <summary>The member accesses that a node visited so far stores to, and whether it reads them too.</summary>
+    private readonly Dictionary<MemberAccess, bool> _storeTargets = new(ReferenceEqualityComparer.Instance);
+
+    public override void Visit(Node node)
+    {
+        foreach (var target in InitializerCycleValidator.StoreTargetsOf(node))
+            CollectStoreTargets(target, isRead: node is Assignment { Operator: not AssignmentOperator.Assign });
+        base.Visit(node);
+    }
+
+    private void CollectStoreTargets(Expression target, bool isRead)
+    {
+        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+        {
+            foreach (var part in parts)
+                CollectStoreTargets(part, isRead);
+        }
+        else if (target is MemberAccess access)
+        {
+            _storeTargets[access] = isRead;
+        }
+    }
+
     public override void VisitMemberAccess(MemberAccess node)
     {
         ValidateMemberAccess(node);
         base.VisitMemberAccess(node);
     }
 
-    private void ValidateMemberAccess(MemberAccess memberAccess)
+    /// <returns>Whether the access was refused.</returns>
+    private bool ValidateModuleMember(MemberAccess memberAccess, bool stores)
     {
-        // Get the type of the object being accessed
-        var objectType = Context.SemanticInfo.GetExpressionType(memberAccess.Object);
-
-        // A module FUNCTION reached by qualification has the access level it is emitted with — the
-        // level a from-import of it reads (#2033). A private one (`__g`) was refused as
-        // `from lib import __g` (SPY0283) but reached codegen as `lib.__g()` and failed behind
-        // SPY0908 CS0122. Module variables and types are emitted public whatever their spelling, so
-        // `lib.__w` runs today and is not refused here (its from-import twin still is — reported).
-        var receiverModule = (objectType as ModuleType)?.Symbol
+        // A module FUNCTION or PROPERTY reached by qualification has the access level a from-import of
+        // it reads (#2033). This is the only refusal of a private one (`lib.__g()`): it is emitted
+        // `internal`, so that the module's own classes reach it (#2998), and C# lets every module of
+        // the assembly read it. Module variables and types are emitted public whatever their spelling,
+        // so `lib.__w` runs today and is not refused here (its from-import twin still is — reported).
+        var receiverModule = (Context.SemanticInfo.GetExpressionType(memberAccess.Object) as ModuleType)?.Symbol
             ?? (memberAccess.Object is Identifier moduleId
                 ? (Context.SemanticInfo.GetIdentifierSymbol(moduleId) ?? Context.SymbolTable.Lookup(moduleId.Name)) as ModuleSymbol
                 : null);
         if (receiverModule is { IsNetModule: false } module
             && module.Exports.TryGetValue(memberAccess.Member, out var moduleMember)
-            && moduleMember is FunctionSymbol
-            && AccessLevelConventions.OfModuleMember(moduleMember) == AccessLevel.Private)
+            && moduleMember is FunctionSymbol or VariableSymbol { IsModuleProperty: true }
+            && LevelOf(moduleMember) == AccessLevel.Private)
         {
             AddError(
                 $"Cannot access private symbol '{memberAccess.Member}' of module '{module.Name}'",
                 memberAccess, code: DiagnosticCodes.Semantic.AccessViolation);
+            return true;
+        }
+
+        return false;
+
+        AccessLevel LevelOf(Symbol member)
+            => stores && member is VariableSymbol { PropertySetterAccessLevel: { } setter }
+                ? setter
+                : AccessLevelConventions.OfModuleMember(member);
+    }
+
+    private void ValidateMemberAccess(MemberAccess memberAccess)
+    {
+        // A module property has an access level per accessor: a store asks for the setter's, a read for the
+        // getter's, an augmented store for both.
+        var isStored = _storeTargets.TryGetValue(memberAccess, out var isRead);
+        if ((isStored && ValidateModuleMember(memberAccess, stores: true))
+            || ((!isStored || isRead) && ValidateModuleMember(memberAccess, stores: false)))
+        {
             return;
         }
+
+        // Get the type of the object being accessed
+        var objectType = Context.SemanticInfo.GetExpressionType(memberAccess.Object);
 
         // Get the owning type symbol
         TypeSymbol? owningType = null;

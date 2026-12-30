@@ -16,17 +16,48 @@ internal static class ModuleIdentifiers
 {
     /// <summary>
     /// The namespace segments <paramref name="filePath"/>'s directories emit, relative to
-    /// <paramref name="sourceRoot"/> (the project's common source directory — NOT the project
+    /// <paramref name="roots"/> (the project's common source directory — NOT the project
     /// directory: sources under <c>src/</c> put the root at <c>src/</c>), each mangled through
     /// <see cref="NameMangler.ToNamespacePart"/> (#1948): <c>pkg/sub/lib.spy</c> → [Pkg, Sub], and a
     /// package's <c>pkg/sub/__init__.spy</c> → [Pkg, Sub] too — the package's module class lives
     /// INSIDE its own namespace. Empty for a root-level file or when either path is unknown
     /// (single-file compilation).
+    ///
+    /// <para>A file outside the root (a <c>-m</c> folder that shares no parent with the entry file) gets
+    /// <c>__Outside&lt;n&gt;</c> and its directories below the folder it was imported from, n being that
+    /// folder's number (<see cref="ModuleRoots"/>, #3000).</para>
     /// </summary>
-    public static List<string> ModuleNamespaceSegments(string? sourceRoot, string? filePath)
-        => string.IsNullOrEmpty(sourceRoot) || string.IsNullOrEmpty(filePath)
-            ? new List<string>()
-            : SourceDirectories(sourceRoot, filePath).Select(NameMangler.ToNamespacePart).ToList();
+    public static List<string> ModuleNamespaceSegments(ModuleRoots? roots, string? filePath)
+    {
+        if (roots == null || string.IsNullOrEmpty(filePath))
+            return new List<string>();
+        var (root, directories) = roots.Locate(filePath);
+        var segments = directories.Select(directory => DirectorySegment(root, directory));
+        return (root == ModuleRoots.InTree ? segments : segments.Prepend(OutsideTreeSegment + root)).ToList();
+    }
+
+    /// <summary>
+    /// The first namespace segment of a module outside the source root, before its root's number.
+    /// <see cref="NameMangler.ToNamespacePart"/> never leaves two leading underscores, so no directory
+    /// inside the root is spelled like it. The relative path to such a module gave one segment <c>_</c>
+    /// for each <c>..</c>, and inside a namespace <c>_</c> the discard <c>_ = x</c> names the namespace
+    /// (CS0118 behind SPY0908).
+    /// </summary>
+    internal const string OutsideTreeSegment = "__Outside";
+
+    /// <summary>The module name that the types of an entry point are published under.</summary>
+    internal const string EntryPointModuleName = "__main__";
+
+    /// <summary>
+    /// A directory that hides a name the emitted code reads (the discard, <c>Sharpy</c>, <c>System</c>)
+    /// gets a trailing underscore, which no mangled directory has. Inside the tree such a directory is
+    /// SPY0908 still: names there do not change.
+    /// </summary>
+    private static string DirectorySegment(int root, string directory)
+    {
+        var segment = NameMangler.ToNamespacePart(directory);
+        return root != ModuleRoots.InTree && segment is "_" or "Sharpy" or "System" ? segment + "_" : segment;
+    }
 
     /// <summary>
     /// <c>&lt;X&gt;</c>, the module-members class a stem names (Decision 28 (b), ruling X3): the
@@ -47,9 +78,9 @@ internal static class ModuleIdentifiers
     /// source root (single-file compilation) the file is its own namespace: <c>thing.spy</c> → [Thing]
     /// (ruling 12, uniform). Relative to the project/root namespace, which is not included.
     /// </summary>
-    public static List<string> LayoutNamespaceSegments(string? sourceRoot, string filePath)
+    public static List<string> LayoutNamespaceSegments(ModuleRoots? roots, string filePath)
     {
-        var segments = ModuleNamespaceSegments(sourceRoot, filePath);
+        var segments = ModuleNamespaceSegments(roots, filePath);
         var stem = Path.GetFileNameWithoutExtension(filePath);
         if (stem != DunderNames.Init)
             segments.Add(NameMangler.ToNamespacePart(stem));
@@ -94,19 +125,27 @@ internal static class ModuleIdentifiers
     /// The python dotted module name a source file declares (<c>pkg/lib.spy</c> → <c>pkg.lib</c>,
     /// <c>pkg/__init__.spy</c> → <c>pkg</c>) — the <c>[SharpyModule]</c> name. A root-level or
     /// single-file module is its stem; a root-level or single-file <c>__init__.spy</c> is
-    /// <c>module</c>.
+    /// <c>module</c>. A module outside the source root has the name below the folder it was imported
+    /// from, as in python (<see cref="ModuleRoots"/>). Where an earlier root has a module of that name,
+    /// python would find that one, and a reader of the assembly keeps one module a name: this one then
+    /// carries its root's number before the name (<see cref="ModuleRoots.PublishedName"/>).
     /// </summary>
-    public static string SharpyModuleName(string? sourceRoot, string? filePath)
+    public static string SharpyModuleName(ModuleRoots? roots, string? filePath)
     {
         if (string.IsNullOrEmpty(filePath))
             return "module";
 
-        var fileName = Path.GetFileNameWithoutExtension(filePath);
-        var parts = string.IsNullOrEmpty(sourceRoot) ? new List<string>() : SourceDirectories(sourceRoot, filePath);
-        if (fileName != DunderNames.Init)
-            parts.Add(fileName);
+        var (root, directories) = roots?.Locate(filePath) ?? (ModuleRoots.InTree, new List<string>());
+        var name = DottedNameBelowARoot(directories, filePath);
+        return roots?.PublishedName(root, name) ?? name;
+    }
 
-        return parts.Count > 0 ? string.Join(".", parts) : "module";
+    /// <summary>The dotted name a file has below a root, given the directories between the two.</summary>
+    internal static string DottedNameBelowARoot(IEnumerable<string> directories, string filePath)
+    {
+        var stem = Path.GetFileNameWithoutExtension(filePath);
+        var name = string.Join(".", stem == DunderNames.Init ? directories : directories.Append(stem));
+        return name.Length > 0 ? name : "module";
     }
 
     /// <summary>
@@ -120,21 +159,21 @@ internal static class ModuleIdentifiers
     /// Returns (file, directory, identifier) for every such file.
     /// </summary>
     public static List<(string File, string Directory, string Identifier)> FindModuleBesideSameNamedPackage(
-        string? sourceRoot, IReadOnlyCollection<string> sourceFiles)
+        ModuleRoots? roots, IReadOnlyCollection<string> sourceFiles)
     {
         var result = new List<(string, string, string)>();
-        if (string.IsNullOrEmpty(sourceRoot))
+        if (roots == null)
             return result;
 
-        // (parent directory, emitted identifier) → the child directory's source spelling
-        var childDirectories = new Dictionary<(string Parent, string Identifier), string>();
+        // (root, parent directory, emitted identifier) → the child directory's source spelling
+        var childDirectories = new Dictionary<(int Root, string Parent, string Identifier), string>();
         foreach (var file in sourceFiles)
         {
-            var dirs = SourceDirectories(sourceRoot, file);
+            var (root, dirs) = roots.Locate(file);
             for (var i = 0; i < dirs.Count; i++)
             {
                 var parent = string.Join("/", dirs.Take(i));
-                childDirectories.TryAdd((parent, NameMangler.ToNamespacePart(dirs[i])), dirs[i]);
+                childDirectories.TryAdd((root, parent, NameMangler.ToNamespacePart(dirs[i])), dirs[i]);
             }
         }
 
@@ -142,9 +181,10 @@ internal static class ModuleIdentifiers
         {
             if (Path.GetFileNameWithoutExtension(file) == DunderNames.Init)
                 continue;
-            var parent = string.Join("/", SourceDirectories(sourceRoot, file));
+            var (root, dirs) = roots.Locate(file);
+            var parent = string.Join("/", dirs);
             var identifier = NameMangler.ToNamespacePart(Path.GetFileNameWithoutExtension(file));
-            if (childDirectories.TryGetValue((parent, identifier), out var directory))
+            if (childDirectories.TryGetValue((root, parent, identifier), out var directory))
                 result.Add((file, directory, identifier));
         }
 
@@ -157,17 +197,17 @@ internal static class ModuleIdentifiers
     /// that holds a source file, each mapped to its source spelling (#1948).
     /// </summary>
     public static Dictionary<string, string> PackageChildIdentifiers(
-        string? sourceRoot, string packageDirectory, IReadOnlyCollection<string> sourceFiles)
+        ModuleRoots? roots, string packageDirectory, IReadOnlyCollection<string> sourceFiles)
     {
         var children = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (string.IsNullOrEmpty(sourceRoot))
+        if (roots == null)
             return children;
 
-        var packageDirs = SourceDirectories(sourceRoot, Path.Combine(packageDirectory, DunderNames.Init + ".spy"));
+        var (packageRoot, packageDirs) = roots.Locate(Path.Combine(packageDirectory, DunderNames.Init + ".spy"));
         foreach (var file in sourceFiles)
         {
-            var dirs = SourceDirectories(sourceRoot, file);
-            if (dirs.Count < packageDirs.Count || !dirs.Take(packageDirs.Count).SequenceEqual(packageDirs))
+            var (root, dirs) = roots.Locate(file);
+            if (root != packageRoot || dirs.Count < packageDirs.Count || !dirs.Take(packageDirs.Count).SequenceEqual(packageDirs))
                 continue;
 
             if (dirs.Count == packageDirs.Count)
@@ -179,7 +219,7 @@ internal static class ModuleIdentifiers
             else
             {
                 var sub = dirs[packageDirs.Count];
-                children.TryAdd(NameMangler.ToNamespacePart(sub), sub + "/");
+                children.TryAdd(DirectorySegment(root, sub), sub + "/");
             }
         }
 
@@ -230,15 +270,6 @@ internal static class ModuleIdentifiers
                     break;
             }
         }
-    }
-
-    /// <summary>The source spellings of every directory between the root and the file.</summary>
-    private static List<string> SourceDirectories(string sourceRoot, string filePath)
-    {
-        var relativeDir = Path.GetDirectoryName(Path.GetRelativePath(sourceRoot, filePath)) ?? "";
-        if (string.IsNullOrEmpty(relativeDir) || relativeDir == ".")
-            return new List<string>();
-        return relativeDir.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries).ToList();
     }
 
     /// <summary>

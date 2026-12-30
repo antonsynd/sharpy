@@ -1370,11 +1370,16 @@ internal partial class RoslynEmitter
     /// Resolves an expression to a <see cref="ModuleSymbol"/>: a bare identifier referencing an
     /// imported module, or a nested module member access (e.g., <c>email.message</c>).
     /// Returns null when the expression does not denote a module.
+    ///
+    /// <para>The checker's binding decides: a parameter or a local that hides the import is no module.
+    /// By name alone, <c>def get(self, lib: Other): return lib.p</c> read the module's <c>p</c>, not the
+    /// object's, and a private <c>lib.__p</c> was read past the SPY0283 of other modules (#2998). The
+    /// name is looked up only where the checker recorded nothing.</para>
     /// </summary>
     private ModuleSymbol? ResolveModuleFromExpression(Expression expr)
     {
         if (expr is Identifier id)
-            return _context.LookupSymbol(id.Name) as ModuleSymbol;
+            return (_context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name)) as ModuleSymbol;
 
         if (expr is MemberAccess ma)
         {

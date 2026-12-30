@@ -317,7 +317,7 @@ internal partial class RoslynEmitter
                 // that marks it Sharpy-declared for the python-name channel (<__main__.D object>,
                 // #2006 R-CF). The entry members class itself stays unstamped (no [SharpyModule]).
                 _siblingTypes.Add(DecorateSiblingType(
-                    decl, _context.IsEntryPoint ? "__main__" : sharpyModuleName, pythonName));
+                    decl, _context.IsEntryPoint ? ModuleIdentifiers.EntryPointModuleName : sharpyModuleName, pythonName));
             }
             else
             {
