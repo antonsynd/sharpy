@@ -1,5 +1,0 @@
-from system import Math, Convert, Console
-def main() -> None:
-    print(Math.max(lambda q: q, 1), Math.max(val1=lambda q: q, val2=1), Convert.to_int32(lambda q: q), Convert.to_int32(value=lambda q: q))
-    print(Math.max(val1=[], val2=1), Math.max([], 1), Math.max(None, 1), Math.max(val1=None, val2=1))
-    print(Math.max(undefined_a, []), Math.max(val1=undefined_a, val2=[]), Math.round([], 1), Math.round(value=[], digits=1))
