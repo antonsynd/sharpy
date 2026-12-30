@@ -366,7 +366,7 @@ public static class PrimitiveCatalog
         // char <-> integer explicit conversions
         if (from.ClrType == typeof(char) && IsIntegerKind(to))
             return true;
-        if (to.ClrType == typeof(char) && IsIntegerKind(from))
+        if (to.ClrType == typeof(char) && from.Kind == NumericKind.SignedInteger)
             return true;
 
         return CanImplicitlyConvert(from, to);

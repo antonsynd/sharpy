@@ -201,8 +201,6 @@ internal sealed class ProtocolMembership
 
                 // Open generic definitions (typeof(HashSet<>)) fail IsAssignableFrom checks in
                 // HasClrProtocol. Construct the closed type and re-check (#1517 honest borders).
-                if (ClosedFormHas(symTableType.ClrType, generic, dunderName))
-                    return true;
             }
 
             // The GenericDefinition path is null when the return type came through the overload

@@ -114,7 +114,7 @@ internal static class IntegerConstantEvaluator
     /// </summary>
     public static BigInteger? TryFoldConstDeclaration(SemanticType declaredType, Expression? initializer)
     {
-        if (initializer == null || !Registry.PrimitiveCatalog.IsInteger(declaredType))
+        if (initializer == null || !Registry.PrimitiveCatalog.IsSharpyInteger(declaredType))
             return null;
 
         return TryGetConstantInteger(initializer, out var folded) ? folded : null;
