@@ -135,7 +135,7 @@ internal static class TypeBodyMembership
         foreach (var field in type.Fields)
         {
             if (field.Name == name)
-                return Member(TypeBodyMemberKind.Field, field.IsConstant, field.IsStatic || field.IsConstant,
+                return Member(TypeBodyMemberKind.Field, false, field.IsStatic || field.IsConstant,
                     NameCasing.ResolveField(name, field.IsNameBacktickEscaped), field, field.Type);
         }
 
@@ -147,7 +147,7 @@ internal static class TypeBodyMembership
         foreach (var evt in type.Events)
         {
             if (evt.Name == name)
-                return Member(TypeBodyMemberKind.Event, isConstant: false, evt.IsStatic,
+                return Member(TypeBodyMemberKind.Event, isConstant: false, false,
                     NameCasing.ResolveMethod(name, evt.IsNameBacktickEscaped), symbol: null, evt.Type);
         }
 
