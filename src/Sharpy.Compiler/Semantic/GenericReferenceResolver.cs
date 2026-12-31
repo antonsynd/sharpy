@@ -264,6 +264,7 @@ internal partial class TypeChecker
                     // for user symbols SelectArityMatchingOverload returns the same instance (#999/#1002).
                     var resolvedFuncSymbol = SelectArityMatchingOverload(
                         typeId.Name, typeArgs.Count, genericFuncSymbol);
+                    _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol);
                     if (BindGenericFunctionReference(
                             indexAccess, typeId.Name, resolvedFuncSymbol,
                             IsBuiltinGenericFunction(typeId.Name, resolvedFuncSymbol)
