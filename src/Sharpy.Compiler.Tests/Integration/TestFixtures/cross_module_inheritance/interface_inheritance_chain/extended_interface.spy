@@ -1,8 +1,0 @@
-# Extended interface: IEntity extends IIdentity
-# Tests: Interface inheritance across files (Level 2)
-
-from base_interface import IIdentity
-
-interface IEntity(IIdentity):
-    def get_name(self) -> str: ...
-    def is_active(self) -> bool: ...

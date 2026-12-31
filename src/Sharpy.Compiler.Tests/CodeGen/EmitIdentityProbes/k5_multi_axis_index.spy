@@ -1,9 +1,0 @@
-# Reaches the SliceSpec.At call of a subscript that mixes slices and plain indices.
-import numpy as np
-
-def main():
-    grid = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    column = 1
-    print(grid[:, column])
-    print(grid[0, 1:])
-    print(grid[column - 1, ::2])

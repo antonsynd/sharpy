@@ -1,0 +1,100 @@
+# Throwaway: broken compilers against the recorder. Lives only on claude/sxd-ci-* branches.
+name: SXD mutants
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "be0a408ab768b61aea4ab0394947109e88d4720b", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        rec small wrong,probes,d,shapes "" && rec full "" "" || { tail -60 "$RUNNER_TEMP"/*.log; exit 1; }
+        cat "$RUNNER_TEMP"/*/summary.txt; grep -a "^recorded" "$RUNNER_TEMP"/*.log
+        tar -C "$RUNNER_TEMP" -cf - small full | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  mutants:
+    name: mutants ${{ matrix.job }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+        - { job: "0", list: "B4-6=878569e6fde6e9dee8e4fd53a10d3b14184c6ed8 E3-s22=800f896e8e8e551daa96eb154428cd2b195f5fab B4-1=b5fcb11642a42505cd646e3a640f551f6b9107ed B4-s14=08b056ffc09ccbb11e6f41bd8d808c66fe1220f1 D17.2=9b782fce03ad866295b3bc479975d1bca70960d2 E3-s11=cdc255003de6f8651fcb600ffd28843add62d793 E3-s3=700dd4c675d6748e092bfc020a5a34bb514aeaf7 E5-none=61bfbbc5d174175477c79004665f28ce0aa95d54 F10.2=8c840146f514b71eb8a714681743c5eb96f42086 F12.b=77acc1fb2c51aca6c61248c32b55ad32d351dfbe F16.d=18628c7daabfc8b7074bb86045b5920ca024e67a F2.b=54aa1c19ed4bf7d3cb08ae5d0dcdbd0fdb3dd206 F4.2=f74c4478ea70b26f38df18c355c00fd3dca809c3 H10.4=fdb94d002a418c97b352428cdfa5ddb464018493" }
+        - { job: "1", list: "B4-7=de9cc6fffd591a1e32e6a3a8f50a958d6bdf7acc E3-s7=1042f72084abebfc3bb3bf665d4fa3a8476fa6ef B4-2=48945401819559de1e94425530f84419f39bea02 B4-s2=a7c5e1d8e6e119659112c2105671f0f6319d10ad D17.a=14ab3a596054ef5c187c06ad6735166c6d4f9c95 E3-s12=3744453808d0ad5ed9d521068e7621ead47f93ed E3-s4=a28f523491f5edfbcf76ed15c763370c1e2c7c36 F1.1=afc6746d4c9ef4037492a83c23c82ba86ad7e2bb F10.3=d2fd43df98e81b74c7c8e33593ab88a8b25518be F16-escapedKeepsRegistry=6be9f5bd8e99d124a8ca5152e868738b07f63c31 F16.e=0245096fe67f86fbf1d11d4944759b4cd90a0ef0 F2.c=755c0a47fc01418923b4fc8a802d95d421d1a77b F4.4=e89911840edbe294ba325229d14e8850f19c730c H10.a=0345d2bf31f56b895925e0d18486feebd06ba4cd" }
+        - { job: "2", list: "B4-s15=f8beb83b076c0b33ccbe8e3072681fbd8f9319d6 E3-s9=3c712f36ec5523208cecfba92d4cbb23412ae4cb B4-3=219d1ad907e3878d2f27ff3442d921088b951887 B4-s3=41d828044069a38876c14faee2e943be85d46c45 D17.b=801d4af9b0ecd64744d0dab65b3fa32758f51aba E3-s13=734d66479ab96930fa1d0b5ec71c3b380e34c314 E3-s5=5b37a27c7e833204eaa7784529bd9db4d6a44f4c F1.2=254ecdf2db3bc47d0d95768ab55808e5240d62be F11.1=66a5c382db23abe4a8c564f66ece667a58af557a F16.1=4a6d0531a669db1940cad7e0525721fe1a911a6c F16.f=171feb1e20875617108a6095270a0b0146874fb7 F3-noFold=d5f12b84dd19238c1d151a307b30185e792808c5 F4.a=2e43f954436dd7b5d7a5fc7d64b1bbf1f75c033e H10.b=76f579fd768673336fcc9a28f2da1476648913c3" }
+        - { job: "3", list: "B4-s16=2e8a69888c52afea0b5848f3455108ff5780b3fa F1.f=8116c4a378bcbe5ceed2badde93ef06d9993a728 B4-4=abe3b3532c2b89af6ad63c77483a9282bd85406c B4-s4=c61b2643d54e7abee80211dc5d8d6f34ed440d0a E3-1=fa9ffe9ab4c25767b097536befed97343ac04774 E3-s14=337bc60cb6867e04c1f91d0680abd9082b637101 E3-s6=b9fc123c0ca22828e127970ef262272607e132e7 F1.a=278e1394b651d94d2a5d198646f58aadb71d3957 F11.b=c5582ae3a86bda573419039b13617364b91dd89c F16.2=2e7a0dff88592a29d517c10908a7b2f9e2bd3ea2 F16.g=9fc3fca8e618e2986e3956c31000b8460785858b F3.1=29fdff388502a52cdfdab8394e4d926e2b8acdb3 F4.b=836b50ebee6aa218b2877f0b3284fc881ebe96db" }
+        - { job: "4", list: "B4-s5=2ec12b0a2932e848d0a71ecb37e88faff6cc7779 F11.a=7de170432f16742b8cbe7fb6b50e6f1d153b672d B4-s1=d902f8c55a20ca6ce9a341b6553a243000e2fff6 B4-s6=ce551ad70575374b1c017bb7d752da2261deb9ab E3-2=e681d4206c3dc8efe20314c7bd8cce3bc044ed53 E3-s15=0e119d849b1d597396a611ee26f6e276f71a74d3 E3-s8=55ff1ed4db8504f13f417eb9a8e3dffbe19b59c0 F1.b=c0e13c22b8e6237043816a3b949164eac7d292a6 F12.1=253d40c6f5017ccd1766410d82def1790369ff70 F16.3=bb21690e78777a89f2aa4eaf501caa174889983e F2.1=260e167abf92a748d327857dd347c21cc3265e17 F3.2=53f603b075bf7a4589d480690a60cbc216b7c050 F4.c=fd6c60fde1d5d793724cee3c421912f5943db11d" }
+        - { job: "5", list: "E3-s1=a400dfb191bae0dee7697aba06644613a65a3c3c F11.c=b4d8668b8b4fb0aea15704fa7edf1f05a82b6a16 B4-s10=e965cd87a947780c475d16741805888235861ed2 B4-s7=8c10e023567d27e9e19abef329226a1e4f3d56c0 E3-3=6b9b9a56fc830651772324768f41149721edfeb9 E3-s17=0067ef875578fdf4251c1f1755accbb79bc2227e E5-2=9a732fbf5e20c03745d919dee0a1dfd0199ffa9f F1.c=4fa9d253598aaf222f53344accf4f3b8d43433cf F12.2=504c720b61e908c93802de761df078f500cafa59 F16.4=b62337df51dbe417cf7d0e58bb6649f368b198a8 F2.2=210f53b3d6ac2e5f7dbbed0b7240a2beec8fc9b8 F3.3=bec9e63bc9241d937f6a2c60310253dfa0471852 F4.d=d79b1f4091f63571793d3cec9f1a4c3c31cac45c" }
+        - { job: "6", list: "E3-s16=2ae5a7be810e35592b8e84e312a69ea1577a09af F11.d=e9b93b4eaa4ba45ef975abe4787fadca65fa6134 B4-s11=5e2f9860f1c9c030a8500c07076e7dd265381b59 B4-s8=0d7f5c66960b6b3a392d2daa9a9ec6e88d207db3 E3-4=f2fe3ab342e859aa6fff438fb2253be0c131d305 E3-s18=cb8b534b1ca1683036bba7d3a5de520bce62b7ad E5-4=e99ccb48d6d05779b30bcc6b426ce5acc39a5c16 F1.d=772fbc6f064388624aa8b5bb95e0643f2f6fa60a F12.3=c30f3c4cd2022cd4fd4ed9d1e231cff059190880 F16.a=ad67cd3b1fcdfdb900243099667793910fbff5e7 F2.3=ccdeb560f168ec0b40b69f4e7669d22548f804b4 F3.4=c8c550e9075b68b55ce79be61d6b8ee3d8109cd6 H10.1=49a0343092d58bf6f6129f692b8ae9605ae64f53" }
+        - { job: "7", list: "E3-s2=cdae05e5a1a9022fedb17fe7bb6e5c680faa8d8c F11.e=76fd4d1efb4473e27de2a75e71df1e1ec4340792 B4-s12=f2dffa158ed0b27faf1215dc63a2d64b0951f0f3 B4-s9=a798f9d9b78ecf12213d00c8bf1c09db99d119c0 E3-5=ad9babaf36de0c60205bfa6920d7431491461a45 E3-s19=fc5b433fbf8cd5eefc71578d48926fff23e38300 E5-5=1a7c5283ccab82cfd5fdbcfe7b66200c8b430237 F1.e=fd223c9dc04a1544062c6ce070098a7fb8e22692 F12.4=0b4963fd22c7f72069bc8a78a396f2647b568e54 F16.b=c211f59717bae0f364bd8dce7390e0c0fbd694ac F2.4=7f03f819c32fe867284e2e37242d0a53097394b1 F3.5=c4666f26c5ade0c13da86873e0651433c8ddc864 H10.2=36dde61964ccded4abe930946bf1ec41adc674bd" }
+        - { job: "8", list: "E3-s20=9cd1d1ec7c6a2cc7acdfdf23ae7f593f37bc01d3 H10.c=5474140d2c7b22f315bb01e0dec1bef40486cee2 B4-s13=dac44dd936f2c1646817ddfd7e2127254b3831e1 D17.1=1e9ca58f26e2c8a97db3b470f314719a1811d867 E3-s10=e9b946fd126facd4046a3786397e3191cc7c9afd E3-s21=d589e29209dcf89ba4eeb5e12fecdf7447d362c7 E5-countsSelf=fa10a318b57572fb239102cb49cb5de01b68e663 F10.1=121f4738267741a98a1afaa5bcc90382a595b83f F12.a=6e533c3987e624517c8c08c776fb6eb0de798b5b F16.c=ef531a9518838ed683aba5471b95b477453e23b1 F2.a=686d648b9d1ec934e0cef90fc39f933706656db1 F4.1=95aee985d53632380c4d8fb84773226bf0a7b7fb H10.3=43b9b7e959da864130eb0a96ef1aa6cfa324f9bd" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "be0a408ab768b61aea4ab0394947109e88d4720b", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      run: |
+        rec() { # out legs base
+          export SHARPY_EMIT_IDENTITY_OUT="$RUNNER_TEMP/$1"; unset SHARPY_EMIT_IDENTITY_LEGS SHARPY_EMIT_IDENTITY_PARTIAL SHARPY_EMIT_IDENTITY_BASE
+          [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_LEGS="$2"
+          if [ -n "$3" ]; then export SHARPY_EMIT_IDENTITY_BASE="$RUNNER_TEMP/$3"; [ -z "$2" ] || export SHARPY_EMIT_IDENTITY_PARTIAL=1; fi
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/$1.log" 2>&1
+        }
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -; rm "$RUNNER_TEMP/base.tar.zst"
+        for kv in ${{ matrix.list }}; do
+          k="${kv%%=*}"; s="${kv##*=}"; echo "##### $k $s"
+          git fetch -q --depth 1 https://github.com/antonsynd/sharpy "$s" && git checkout -q "$s" || { echo "::error title=SXD-MUT $k::FETCH FAILED"; continue; }
+          if ! dotnet build src/Sharpy.Compiler.Tests --nologo -v q > "$RUNNER_TEMP/build.log" 2>&1; then echo "::error title=SXD-MUT $k::BUILD FAILED $(grep -a 'error' "$RUNNER_TEMP/build.log" | head -2 | cut -c1-300 | tr '\n' ' ')"; continue; fi
+          v=""; for leg in small full; do
+            rm -rf "$RUNNER_TEMP/new"; l=""; [ $leg = full ] || l=wrong,probes,d,shapes
+            rec new "$l" $leg || true; id="$(head -1 "$RUNNER_TEMP/new/summary.txt" 2>/dev/null || true)"
+            [ -n "$id" ] || { v="NO RECORD in $leg"; tail -40 "$RUNNER_TEMP/new.log"; break; }
+            if ! echo "$id" | grep -q 'differing=0 missing=0 problems=0'; then v="SEEN in $leg"; break; fi
+            v="MISSED"
+          done
+          ch="$(grep -a '^channel' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -5 | cut -c1-80 | tr '\n' '|')"
+          ex="$(grep -a '^differs' "$RUNNER_TEMP/new/compare.txt" 2>/dev/null | head -4 | cut -c9-90 | tr '\n' ',')"
+          echo "::notice title=SXD-MUT $k::$v | $id | $ch | $ex"
+          head -c 6000 "$RUNNER_TEMP/new/compare.txt" 2>/dev/null || true
+          dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.OperatorRegistryTests|FullyQualifiedName~.ClrNullabilityConsumerTotalityTests|FullyQualifiedName~.ModuleLoaderTests|FullyQualifiedName~.NameResolverTests|FullyQualifiedName~.RegistryConsistencyTests|FullyQualifiedName~.ProtocolRegistryTests|FullyQualifiedName~.ProtocolMembershipTests|FullyQualifiedName~.ProtocolReceiverMatrixTests|FullyQualifiedName~.EnumerateImplementedInterfacesTests|FullyQualifiedName~.ConstructedGenericHost|FullyQualifiedName~.GenericInstantiation|FullyQualifiedName~.InterfaceInstantiation" --logger "console;verbosity=normal" > "$RUNNER_TEMP/unit.log" 2>&1 || true
+          u="$(grep -aE '^ *(Total tests|Passed|Failed):' "$RUNNER_TEMP/unit.log" | tr -s ' \n' ' ')"; fl="$(grep -aE '^  Failed ' "$RUNNER_TEMP/unit.log" | head -4 | cut -c1-200 | tr '\n' ',')"
+          echo "UNIT $k $s | $u | $fl"; echo "::notice title=SXD-UNIT $k::$u | $fl"
+          grep -a -A8 '^  Failed ' "$RUNNER_TEMP/unit.log" | head -30 || true
+        done

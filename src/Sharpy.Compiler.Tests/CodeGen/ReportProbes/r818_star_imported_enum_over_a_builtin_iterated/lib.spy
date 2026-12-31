@@ -1,3 +1,0 @@
-enum sorted:
-    RED = 1
-    BLUE = 2

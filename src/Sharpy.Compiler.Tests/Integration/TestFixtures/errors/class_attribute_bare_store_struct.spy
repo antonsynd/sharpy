@@ -1,9 +1,0 @@
-struct Point:
-    x: int = 0
-
-    def reset(self) -> None:
-        x = 0
-
-def main():
-    p = Point()
-    p.reset()

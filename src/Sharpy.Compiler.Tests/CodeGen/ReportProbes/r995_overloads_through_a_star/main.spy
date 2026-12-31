@@ -1,7 +1,0 @@
-from reex import *
-from lib import f as g
-import lib
-
-
-def main() -> None:
-    print(f(1), f("s"), g(2), g("t"), lib.f(3), lib.f("u"))

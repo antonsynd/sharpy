@@ -1,6 +1,0 @@
-def main():
-    x: str = d"""
-        hello
-      bad
-        """
-    print(x)

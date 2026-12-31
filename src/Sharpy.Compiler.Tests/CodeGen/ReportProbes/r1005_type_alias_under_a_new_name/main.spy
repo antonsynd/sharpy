@@ -1,8 +1,0 @@
-from lib import Al
-from aaa import Al as Count
-
-
-def main() -> None:
-    a: Al = 1
-    b: Count = 2
-    print(a, b)
