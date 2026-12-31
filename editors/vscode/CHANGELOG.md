@@ -12,13 +12,15 @@ with `SharpyVersion`), so several releases below contain no extension-facing cha
 No extension-facing changes beyond a dependency bump (`vscode-languageclient` 12.0.0); version bumped with the toolchain.
 
 Toolchain-side:
-- **Breaking (scoping):** some programs that ran are now refused. `global` over the module's own function, class or struct is SPY0623. `nonlocal x` is SPY0623 where a nearer enclosing function binds `x` only below the nested def. Passing a module variable as an `out` or `ref` argument in a type body's initializer is SPY0621. A name declared `global` or `nonlocal` keeps its declared type after a None test, so an `int | None` needs a local copy to be used as an `int`.
+- **Breaking (scoping):** some programs that ran are now refused. `global` over the module's own function, class or struct is SPY0623. `nonlocal x` is SPY0623 where a nearer enclosing function binds `x` only below the nested def. Passing a module variable as an `out` or `ref` argument in a type body's initializer is SPY0621. A name declared `global`, or `nonlocal` (from that nested def on), is no longer narrowed by a None or `isinstance` test: copy it to a local first. Storing a plain value into such a `T?` under the test is SPY0604. Some programs that printed wrong values are refused too, such as a walrus above its own `global` declaration.
 - **Breaking (`datetime`):** `fromisoformat` follows CPython 3.15.3 and raises `ValueError` for a date part with trailing characters and for day 0 at `24:00`.
 - `a ?? b` on a `T?` evaluates `b` only when `a` is absent; before, `b` always ran (#3016).
-- .NET interop: a generic overload is chosen by its argument count, whatever the declaration order in the library (#3014), and a property accessor no longer hides a method of the same spelling, such as `set_parent` on a Unity `Transform` (#2991).
-- A module's private `__name` functions and properties can be used by its own classes (#2998), a local named like an imported module is no longer taken for the module, and modules outside the entry file's folder compile (#3000).
+- .NET interop: a generic method call with explicit type arguments takes the only overload that accepts its argument count, wherever the library declares it, and otherwise the first declared, as before (#3014); a property accessor no longer hides a method of the same spelling, such as `set_parent` on a Unity `Transform` (#2991).
+- A module's private `__name` functions and properties can be used by its own classes (#2998), and a local named like an imported module is no longer taken for the module.
+- Modules outside the entry file's folder are named `__Outside<n>.<path>` in .NET and by their path below the `-m` folder when an object is displayed; this also fixes a compile failure for some `-m` folders (#3000).
 - `sharpyc project` takes `--server`, as `build` and `run` do, and the compile server survives a client that disconnects.
-- Comparing and sorting numbers and structs, and struct dictionary keys under Unity's Mono, no longer allocate (#2999).
+- Comparing numbers and comparable structs (also inside sorts), and struct dictionary keys under Unity's Mono, no longer box (#2999).
+- NuGet dependencies: on `netstandard2.1`, Core takes `Microsoft.Bcl.AsyncInterfaces` 11.0.0 and Stdlib pins `System.Text.Json` 11.0.1 for a security advisory (GHSA-jhxf-6qff-p2jg).
 - The compiler, language server, Core and Stdlib went through a simplification round that is meant to change no behaviour.
 
 ## [0.26.0] - 2026-12-04
