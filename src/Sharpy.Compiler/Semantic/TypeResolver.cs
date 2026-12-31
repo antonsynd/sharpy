@@ -959,7 +959,7 @@ internal class TypeResolver
             .ToList();
 
         // Validate type argument count (PEP 696: allow fewer if remaining have defaults)
-        if (typeSymbol.IsGeneric && !TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
+        if (typeSymbol.IsGeneric && typeArgs.Count != typeSymbol.TypeParameters.Count)
         {
             AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
                 annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
