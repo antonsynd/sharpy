@@ -145,7 +145,6 @@ internal static class TypeUtils
     internal static TypeSymbol? DeclarationOf(SemanticType? type) => type switch
     {
         UserDefinedType udt => udt.Symbol,
-        GenericType gt => gt.GenericDefinition,
         _ => null
     };
 
