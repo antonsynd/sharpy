@@ -1,0 +1,45 @@
+# A call on a .NET interface: the method comes from a base interface and an extension method has the same
+# name, so a call the method refuses asks the extensions first; a lambda keeps them from answering and
+# the method's own refusal stands. Also a keyword only one of the two knows, and property accessors.
+from system.collections.generic import ISet, IDictionary, IList, List, HashSet, IReadOnlyList, IReadOnlySet
+from system.collections import IList as OldList, ArrayList
+from system.collections.concurrent import IProducerConsumerCollection
+
+
+def sets(s: ISet[int], r: IReadOnlySet[int]):
+    print(s.contains(1))
+    s.contains(1, 2, 3)
+    s.contains(lambda x: x, 2, 3)
+    s.contains("a")
+    s.contains()
+    s.contains(1, comparer=2)
+    s.contains(1, nothing=2)
+    s.contains(*[1], 2)
+    r.contains(1, 2, 3)
+    r.count(1, 2, 3)
+    s.to_array(1)
+    s.first(lambda x: x, 2, 3)
+
+
+def dicts(d: IDictionary[str, int], c: IProducerConsumerCollection[int]):
+    d.contains(1, 2, 3)
+    d.contains(lambda x: x, 2, 3)
+    d.copy_to(1)
+    d.copy_to(lambda: 1, 2, 3)
+    c.copy_to(1)
+    c.copy_to(lambda x: x, 2, 3, 4)
+
+
+def lists(xs: IList[int], old: OldList, ys: List[int]):
+    xs.contains(1, 2, 3)
+    xs.contains(lambda x: x, 2, 3)
+    old.copy_to(lambda x: x, 2, 3)
+    old.copy_to(1)
+    ys.get_count(1)
+    ys.get_count()
+    ys.get_count(lambda: 1)
+    ys.get_item(1, 2)
+
+
+def main():
+    print(1)

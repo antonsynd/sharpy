@@ -267,11 +267,6 @@ def route_after_address_issues(state: OrchestratorState) -> str:
     return state.get("next_action", "error")
 
 
-def route_after_human_wait(state: OrchestratorState) -> str:
-    """Route after human wait."""
-    return state.get("next_action", "timeout")
-
-
 def route_after_human_response(state: OrchestratorState) -> str:
     """Route after human response."""
     return state.get("next_action", "continue")

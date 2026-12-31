@@ -1,0 +1,14 @@
+# The compiler emits this file twice: for the generator assembly, whose tree goes to Roslyn as the
+# emitter built it, and for the program. The loop variable is a C# keyword: its escaped token is what
+# a tree handed over unparsed must carry.
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+
+class AddStamp(SourceGenerator):
+    @override
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        lines: list[str] = ["def stamp() -> str:"]
+        for params in ["made", "for", context.module_name]:
+            lines.append(f"    # {params}")
+        lines.append("    return 'stamped'")
+        return GeneratorOutput("\n".join(lines) + "\n")

@@ -1,0 +1,22 @@
+# Tuple stores into a module value with an initialisation guard: each store is its __set call.
+def start() -> int:
+    print("start")
+    return 1
+
+def pair() -> tuple[int, int]:
+    return (3, 4)
+
+total: int = start()
+other: int = start() + 1
+
+def update() -> None:
+    global total, other
+    total, fresh = pair()
+    print(total, fresh)
+    total, other = pair()
+    fresh2, total = ((5, 6))
+    print(total, other, fresh2)
+
+def main():
+    update()
+    print(total)

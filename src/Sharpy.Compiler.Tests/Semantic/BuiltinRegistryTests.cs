@@ -200,4 +200,16 @@ public class BuiltinRegistryTests
         var typeParam = Assert.Single(readOnlyListRef.Definition.TypeParameters);
         Assert.Equal(TypeParameterVariance.Covariant, typeParam.Variance);
     }
+
+    /// <summary>The protocols that the registry states for <c>frozenset</c>, by name: no more and no fewer.</summary>
+    [Fact]
+    public void Frozenset_HasThreeProtocols() =>
+        Assert.Equal(["__contains__", "__iter__", "__len__"],
+            new BuiltinRegistry().GetType("frozenset")!.ProtocolMethods.Keys.Order(StringComparer.Ordinal));
+
+    /// <summary>A method of <c>str</c> keeps the default of its parameter as the library writes it.</summary>
+    [Fact]
+    public void AStrMethod_KeepsTheDefaultOfItsParameter() =>
+        Assert.Equal("8", Assert.IsType<Sharpy.Compiler.Parser.Ast.IntegerLiteral>(
+            new BuiltinRegistry().GetType("str")!.Methods.SelectMany(m => m.Parameters).First(p => p.Name == "tabsize" && p.DefaultValue != null).DefaultValue).Value);
 }

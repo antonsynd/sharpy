@@ -606,16 +606,10 @@ def helper() -> int:
     /// Overloads declared in a pathless analyze buffer resolve, and the winner is recorded as the
     /// call's target.
     /// <para>
-    /// Scope note, because #1262 also made the same-file overload guard null-tolerant
-    /// (<c>_currentFilePath != overloads[0].DeclaringFilePath</c>, both-null = same file): this
-    /// test does NOT discriminate that hunk, and nothing can. Mutation-verified by reverting the
-    /// guard, and by reverting the entire pre-#1262 state (guard plus the synthetic
-    /// <c>"&lt;source&gt;"</c> type-check path) — this test passes either way, because
-    /// <c>ResolveImportedFunctionOverload</c> runs immediately after and resolves the same
-    /// overload set identically: its shadow check is inert exactly when the overloads' declaring
-    /// path is null, which is the only case the guard change affects. So the guard hunk is a
-    /// correctness tidy-up with no observable behaviour, and this test pins the end-to-end
-    /// contract instead: whichever resolver runs, an analyzed buffer's own overloads must resolve.
+    /// Scope note: this test pins the end-to-end contract, that an analyzed buffer's own overloads
+    /// resolve, and no path rule. <c>ResolveUserDefinedFunctionOverload</c> answers a bare name for
+    /// overloads declared in the buffer and for imported ones alike, and compares no file paths. The
+    /// same-file guard that #1262 made null-tolerant is gone; it chose between two equal resolvers.
     /// </para>
     /// </summary>
     [Fact]

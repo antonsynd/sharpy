@@ -1,0 +1,42 @@
+from system.collections.generic import List
+from lib import first as other
+import lib
+
+interface IShape:
+    def area(self) -> int: ...
+
+class Unrelated:
+    pass
+
+class Outer:
+    class Inner[T]:
+        v: T
+        def __init__(self, v: T):
+            self.v = v
+
+class Gap[A, B, C = int]:
+    pass
+
+def gap[A, B, C = int](a: A) -> A:
+    return a
+
+def describe[T: IShape](x: T) -> int:
+    return x.area()
+
+def text(x: int) -> str:
+    return str(x)
+
+def main():
+    print(describe[Unrelated](Unrelated()))
+    print(other[int, int](1))
+    print(lib.first[int, int](1))
+    q = Gap[str]()
+    r = gap[str]("a")
+    b = Outer.Inner[int, str](1)
+    print(Outer.nope[int](5))
+    print(Outer.Iner[int](5))
+    numbers: List[int] = List[int]()
+    print(numbers.convert_al[str](text))
+    xs: list[int] = [3, 1]
+    ys = xs.then_by(lambda x: x)
+    loose = xs.select[str]

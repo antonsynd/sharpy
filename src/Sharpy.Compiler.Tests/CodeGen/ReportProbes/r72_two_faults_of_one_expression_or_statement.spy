@@ -1,0 +1,93 @@
+from datetime import timedelta
+
+
+class A:
+    x: int = 1
+
+    def m(self) -> int:
+        return 1
+
+    def __len__(self) -> int:
+        return 1
+
+
+struct P:
+    x: int = 1
+
+
+union Tree:
+    case Leaf(value: int)
+    case Fork(left: int, right: int)
+
+
+def f(n: int) -> int:
+    return n
+
+
+def main(o: list[int]?, p: A?) -> None:
+    a = A()
+    print((a[0])[a[1]], (a + a) + (a - a), 1 in a in a in a < a, len(len(1)), len(o)[0], o[p[0]], (1 in a) in a)
+    print((a ?? 1) ?? 2, a < a < a, (a == 1) in a, len([v for v in a[0]]))
+    print(a.m().__len__().__len__(), a.__len__().__str__(), A().__len__().__eq__(1))
+    print([x for x in [y for y in a]], [x for x in a for y in a], {x: y for x in 1 for y in 2})
+    print(len("\U0001F600" + "\U0001F600"), len(str(len("\U0001F600"))), len("\U0001F600") + len("\U0001F601"))
+    print([(x := 1) for x in [1] for y in [2]], [(x := y) for x in [1] if (y := 1) for y in [(z := 2)]])
+    print({(k := 1): (v := 2) for k in [1] for v in [(k := 2)]}, [w := 1 for q in [(w := 3)]])
+    s = P()
+    t = s
+    u = P()
+    u = t
+    t = (r := s)
+    match a:
+        case _:
+            pass
+        case A():
+            pass
+        case _:
+            pass
+    match 1:
+        case n if n > 1:
+            pass
+        case 1:
+            pass
+        case 1:
+            pass
+        case n:
+            pass
+        case 2:
+            pass
+        case 2:
+            pass
+    match Tree.Leaf(1):
+        case Tree.Leaf(1):
+            pass
+        case Tree.Leaf(v):
+            pass
+        case Tree.Leaf(2):
+            pass
+
+
+def `__a`(`__b`: int, `__c`: int) -> None:
+    `__d`: int = (`__e` := 1)
+    `__f` = (`__g` := 2)
+    for `__h` in [(`__i` := 1)]:
+        `__j` = [`__k` for `__k` in [(`__l` := 1)]]
+    with open((`__m` := "x")) as `__n`:
+        pass
+    try:
+        `__o` = 1
+    except Exception as `__p`:
+        `__q` = 1
+    match 1:
+        case `__r` as `__s`:
+            `__t` = lambda `__u`: (`__v` := 1)
+    print(`__e`, `__g`)
+
+
+def badNames(aB: int, bC: int) -> None:
+    cD = 1
+    for dE in [1]:
+        eF: int = 1
+
+    def gH() -> int:
+        yield 1

@@ -1,0 +1,22 @@
+# The cases of a Result and an Optional have their own field names, field types and case count reports.
+def right(r: int !str) -> str:
+    match r:
+        case Err(error=e):
+            s: str = e
+            return s
+        case Ok(value=v):
+            return str(v + 1)
+
+
+def wrong(r: int !str) -> None:
+    match r:
+        case Err(a, b):
+            print(a)
+        case Err(value=e):
+            print(e)
+        case _:
+            pass
+
+
+def main() -> None:
+    print(right(Err("x")))

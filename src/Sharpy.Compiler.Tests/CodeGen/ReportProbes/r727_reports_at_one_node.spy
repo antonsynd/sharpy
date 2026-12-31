@@ -1,0 +1,40 @@
+from system import Action
+
+
+class B:
+    event changed: Action[int]
+
+    def go(self) -> None:
+        self.changed = 3
+        self.changed += 5
+        self.changed *= 5
+
+
+def f() -> int:
+    const X = 1
+    X ??= 3
+    X += 1
+    z: auto
+    n: int = 1
+    n ??= 2
+    with 5:
+        pass
+    try:
+        pass
+    except ValueError when 5:
+        pass
+    try:
+        pass
+    except* ExceptionGroup:
+        pass
+    except* ValueError:
+        return 1
+    return
+
+
+def g() -> list[int]:
+    yield from 5
+    yield from ["a"]
+
+
+return 5

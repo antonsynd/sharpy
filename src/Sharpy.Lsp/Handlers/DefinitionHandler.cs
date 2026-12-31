@@ -27,15 +27,8 @@ internal sealed class SharpyDefinitionHandler : DefinitionHandlerBase
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
-            return null;
-
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, line, col))
             return null;
 
         var symbol = ResolveSymbol(node, analysis, line, col);

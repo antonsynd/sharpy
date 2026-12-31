@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler;
 
@@ -16,16 +17,16 @@ internal class AssemblyCompiler
 {
     private readonly ICompilerLogger _logger;
 
-    // Process-lifetime cache of MetadataReference objects keyed by (assembly path, last-write
-    // time UTC). MetadataReference.CreateFromFile reads and parses an assembly's metadata from
-    // disk on every call; done over the full trusted-platform-assembly set on every compile it
-    // is the dominant cold cost the D2 warm path removes (#1049). A reference for a given
-    // (path, mtime) is a pure, immutable function of the file's bytes, so caching it process-wide
-    // is determinism-safe: a changed assembly gets a new mtime and thus a new key
-    // (content-addressed, append-only). Shared by every compile in the process — the keep-alive
-    // server, the LSP, the REPL, and the test host all benefit after the first touch.
-    private static readonly ConcurrentDictionary<(string Path, DateTime ModifiedUtc), MetadataReference>
-        s_referenceCache = new();
+    // Process-lifetime cache of MetadataReference objects keyed by the file's disk identity (path,
+    // length, last-write time). MetadataReference.CreateFromFile reads and parses an assembly's
+    // metadata from disk on every call; done over the full trusted-platform-assembly set on every
+    // compile it is the dominant cold cost the D2 warm path removes (#1049). A reference for a given
+    // identity is a pure, immutable function of the file's bytes, so caching it process-wide is
+    // determinism-safe: a changed assembly gets a new key (append-only), the one ReferenceLoadContext
+    // loads it by, so discovery and the C# compile see the same file. Shared by every compile in the
+    // process — the keep-alive server, the LSP, the REPL, and the test host all benefit after the
+    // first touch.
+    private static readonly ConcurrentDictionary<string, MetadataReference> s_referenceCache = new();
 
     /// <summary>
     /// The debug-information format is named, never left to Roslyn's host default (#2291). Without
@@ -47,16 +48,14 @@ internal class AssemblyCompiler
 
     /// <summary>
     /// Return a <see cref="MetadataReference"/> for the assembly at <paramref name="assemblyPath"/>,
-    /// reusing the process-lifetime cache (keyed by path + last-write time) so the metadata is read
-    /// and parsed from disk at most once per (path, mtime) per process (#1049).
+    /// reusing the process-lifetime cache (keyed by its disk identity) so the metadata is read
+    /// and parsed from disk at most once per identity per process (#1049).
     /// </summary>
-    private static MetadataReference GetOrCreateReference(string assemblyPath)
-    {
-        var mtime = File.GetLastWriteTimeUtc(assemblyPath);
-        return s_referenceCache.GetOrAdd(
-            (assemblyPath, mtime),
-            static key => MetadataReference.CreateFromFile(key.Path));
-    }
+    internal static MetadataReference GetOrCreateReference(string assemblyPath)
+        => s_referenceCache.GetOrAdd(
+            FileContentIdentity.DiskIdentity(assemblyPath),
+            static (_, path) => MetadataReference.CreateFromFile(path),
+            assemblyPath);
 
     /// <summary>
     /// Compile C# source code to a .NET assembly.
@@ -313,9 +312,6 @@ internal class AssemblyCompiler
 
         return references;
     }
-
-    private List<MetadataReference> GetMetadataReferences(ProjectConfig projectConfig)
-        => GetMetadataReferences(projectConfig, out _, out _);
 
     /// <param name="tpaCensus">
     /// What the trusted-platform-assembly walk saw: entry count, skip count, and the first few skip
@@ -827,27 +823,33 @@ internal class AssemblyCompiler
 
             var runtimeVersion = Environment.Version;
 
-            var dependencyEntries = new List<string> { $@"""Sharpy.Core"": ""{sharpyCoreVersion}""" };
+            var dependencyEntries = new List<string>();
             var targetEntries = new List<string>();
             var libraryEntries = new List<string>();
 
-            targetEntries.Add($$"""
-      "Sharpy.Core/{{sharpyCoreVersion}}": {
+            void AddLibrary(string name, string version, string fileName)
+            {
+                dependencyEntries.Add($@"""{name}"": ""{version}""");
+                targetEntries.Add($$"""
+      "{{name}}/{{version}}": {
         "runtime": {
-          "{{Path.GetFileName(sharpyCoreLocation)}}": {
-            "assemblyVersion": "{{sharpyCoreVersion}}",
-            "fileVersion": "{{sharpyCoreVersion}}"
+          "{{fileName}}": {
+            "assemblyVersion": "{{version}}",
+            "fileVersion": "{{version}}"
           }
         }
       }
 """);
-            libraryEntries.Add($$"""
-    "Sharpy.Core/{{sharpyCoreVersion}}": {
+                libraryEntries.Add($$"""
+    "{{name}}/{{version}}": {
       "type": "reference",
       "serviceable": false,
       "sha512": ""
     }
 """);
+            }
+
+            AddLibrary("Sharpy.Core", sharpyCoreVersion, Path.GetFileName(sharpyCoreLocation));
 
             // Emit the full transitive managed runtime closure, not just the direct references:
             // a program that imports numpy pulls MathNet.Numerics (and sqlite3 pulls
@@ -872,24 +874,7 @@ internal class AssemblyCompiler
                     var refVersion = refName.Version?.ToString() ?? "1.0.0";
                     var refSimpleName = refName.Name ?? Path.GetFileNameWithoutExtension(refPath);
 
-                    dependencyEntries.Add($@"""{refSimpleName}"": ""{refVersion}""");
-                    targetEntries.Add($$"""
-      "{{refSimpleName}}/{{refVersion}}": {
-        "runtime": {
-          "{{fileName}}": {
-            "assemblyVersion": "{{refVersion}}",
-            "fileVersion": "{{refVersion}}"
-          }
-        }
-      }
-""");
-                    libraryEntries.Add($$"""
-    "{{refSimpleName}}/{{refVersion}}": {
-      "type": "reference",
-      "serviceable": false,
-      "sha512": ""
-    }
-""");
+                    AddLibrary(refSimpleName, refVersion, fileName);
                 }
                 catch
                 {

@@ -1,0 +1,35 @@
+# `Ok` and `Err` where the parameter's other half is a type parameter or a fixed type, where nothing says the type
+# (SPY0227), and as names of local functions (SPY0212), called with and without an expected type.
+def error_of[E](r: int !E) -> E?:
+    return None()
+
+
+def value_of[T](r: T !str) -> T:
+    return r.unwrap()
+
+
+def both[T, E](r: T !E) -> T:
+    return r.unwrap()
+
+
+def shadowed() -> None:
+    def Err(n: int) -> int:
+        return n
+
+    def Ok(n: int) -> int:
+        return n
+
+    a: int = Err(1)
+    b: int = Ok(1)
+    Err(1)
+    Ok(1)
+    print(Err(2), Ok(2))
+
+
+def main() -> None:
+    print(error_of(Err("bad")), value_of(Ok(1)))
+    print(both(Err("bad")), both(Ok(1)))
+    print(error_of(Ok(1)), error_of(Ok("s")), value_of(Err(zork)))
+    y = Ok(zork)
+    z = Err(1)
+    c: int = Err(1)

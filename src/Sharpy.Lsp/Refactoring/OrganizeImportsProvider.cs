@@ -83,13 +83,7 @@ internal sealed class OrganizeImportsProvider : ICodeActionProvider
         var last = source.EndLine(block[^1]);
         var textEdit = source.WholeLineEdit(first, last, newLines);
 
-        var edit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [context.DocumentUri] = new[] { textEdit }
-            }
-        };
+        var edit = SingleDocumentEdit.Create(context, [textEdit]);
 
         var action = new CodeAction
         {

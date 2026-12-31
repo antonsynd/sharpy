@@ -27,12 +27,7 @@ internal sealed class MustUseValidator : ValidatingAstWalker
         var message = DiscardMessage(node.Expression) ?? ElidedMethodGroupMessage(node);
         if (message != null)
         {
-            AddWarning(
-                message,
-                node.Expression.LineStart,
-                node.Expression.ColumnStart,
-                code: DiagnosticCodes.Validation.MustUseValueDiscarded,
-                span: node.Expression.Span);
+            AddWarning(message, node.Expression, code: DiagnosticCodes.Validation.MustUseValueDiscarded);
         }
 
         base.VisitExpressionStatement(node);

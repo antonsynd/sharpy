@@ -32,10 +32,7 @@ internal partial class DecoratorValidator
             var second = accessDecorators[1];
             AddError(
                 $"Conflicting access modifier decorators on '{definitionName}': {names}. Only one access modifier is allowed.",
-                second.LineStart,
-                second.ColumnStart,
-                code: DiagnosticCodes.Validation.ConflictingAccessModifiers,
-                span: second.Span);
+                second, code: DiagnosticCodes.Validation.ConflictingAccessModifiers);
         }
 
         // Check for access modifiers on dunder methods
@@ -45,10 +42,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"Access modifier '@{decorator.Name}' cannot be applied to dunder method '{memberName}'. " +
                 "Dunder methods are protocol methods and their access level is determined by convention.",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Validation.AccessModifierOnDunder,
-                span: decorator.Span);
+                decorator, code: DiagnosticCodes.Validation.AccessModifierOnDunder);
         }
 
         ValidateProtectedOnStructMember(decorators, definitionName);
@@ -76,10 +70,7 @@ internal partial class DecoratorValidator
         AddError(
             $"Struct member '{definitionName}' cannot be @protected. " +
             "Structs are sealed; use @private or the _name convention.",
-            protectedDecorator.LineStart,
-            protectedDecorator.ColumnStart,
-            code: DiagnosticCodes.Validation.VirtualOnStructMethod,
-            span: protectedDecorator.Span);
+            protectedDecorator, code: DiagnosticCodes.Validation.VirtualOnStructMethod);
     }
 
     /// <summary>
@@ -93,10 +84,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"Struct method '{method.Name}' in '{typeName}' cannot be @virtual. " +
                 "Struct methods cannot be virtual because structs are implicitly sealed.",
-                virtualDecorator.LineStart,
-                virtualDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.VirtualOnStructMethod,
-                span: virtualDecorator.Span);
+                virtualDecorator, code: DiagnosticCodes.Validation.VirtualOnStructMethod);
         }
     }
 
@@ -106,7 +94,8 @@ internal partial class DecoratorValidator
     /// </summary>
     private void ValidateVirtualOnObjectOverride(FunctionDef method, string typeName)
     {
-        if (!method.Decorators.Any(d => d.Name == DecoratorNames.Virtual))
+        var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
+        if (virtualDecorator == null)
             return;
 
         // These dunders always generate 'override' on Object methods
@@ -128,60 +117,28 @@ internal partial class DecoratorValidator
 
         if (csharpName != null)
         {
-            var virtualDecorator = method.Decorators.FirstOrDefault(d => d.Name == DecoratorNames.Virtual);
-            if (virtualDecorator == null)
-                return;
             AddWarning(
                 $"@virtual is redundant on '{method.Name}' in '{typeName}' — " +
                 $"it always overrides {csharpName}. The @virtual decorator will be ignored.",
-                virtualDecorator.LineStart,
-                virtualDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.VirtualOnObjectOverride,
-                span: virtualDecorator.Span);
+                virtualDecorator, code: DiagnosticCodes.Validation.VirtualOnObjectOverride);
         }
     }
 
     /// <summary>
-    /// Validates that @final on an event is always accompanied by @override.
+    /// Validates that @final on a method or event is always accompanied by @override.
+    /// @final prevents further overriding, so it only makes sense on an override member.
     /// </summary>
-    private void ValidateEventFinalRequiresOverride(EventDef eventDef, string typeName)
+    private void ValidateFinalRequiresOverride(
+        IEnumerable<Decorator> decorators, string memberKind, string memberName, string typeName)
     {
-        bool hasFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        bool hasOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
+        var finalDecorator = decorators.FirstOrDefault(d => d.Name == DecoratorNames.Final);
+        if (finalDecorator == null || decorators.Any(d => d.Name == DecoratorNames.Override))
+            return;
 
-        if (hasFinal && !hasOverride)
-        {
-            var finalDecorator = eventDef.Decorators.First(d => d.Name == DecoratorNames.Final);
-            AddError(
-                $"Event '{eventDef.Name}' in '{typeName}' is marked @final but not @override. " +
-                "The @final decorator prevents further overriding and requires @override.",
-                finalDecorator.LineStart,
-                finalDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithoutOverride,
-                span: finalDecorator.Span);
-        }
-    }
-
-    /// <summary>
-    /// Validates that @final on a method is always accompanied by @override.
-    /// @final prevents further overriding, so it only makes sense on an override method.
-    /// </summary>
-    private void ValidateFinalRequiresOverride(FunctionDef method, string typeName)
-    {
-        bool hasFinal = method.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        bool hasOverride = method.Decorators.Any(d => d.Name == DecoratorNames.Override);
-
-        if (hasFinal && !hasOverride)
-        {
-            var finalDecorator = method.Decorators.First(d => d.Name == DecoratorNames.Final);
-            AddError(
-                $"Method '{method.Name}' in '{typeName}' is marked @final but not @override. " +
-                "The @final decorator prevents further overriding and requires @override.",
-                finalDecorator.LineStart,
-                finalDecorator.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithoutOverride,
-                span: finalDecorator.Span);
-        }
+        AddError(
+            $"{memberKind} '{memberName}' in '{typeName}' is marked @final but not @override. " +
+            "The @final decorator prevents further overriding and requires @override.",
+            finalDecorator, code: DiagnosticCodes.Validation.FinalWithoutOverride);
     }
 
     private void ValidateReadonlyOnProperty(PropertyDef propDef, string definitionName)
@@ -195,10 +152,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@readonly' cannot be combined with 'property set' on '{definitionName}'. " +
                 "A write-only property cannot be readonly.",
-                readonlyDecorator.LineStart,
-                readonlyDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: readonlyDecorator.Span);
+                readonlyDecorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -210,10 +164,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@readonly' cannot be applied to {kind} '{definitionName}'. " +
                 "Use @readonly on property declarations only.",
-                readonlyDecorator.LineStart,
-                readonlyDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: readonlyDecorator.Span);
+                readonlyDecorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 }

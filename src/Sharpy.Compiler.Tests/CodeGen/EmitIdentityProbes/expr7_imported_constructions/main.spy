@@ -1,0 +1,14 @@
+# Constructions of imported types under a dotted root namespace: generic with written and inferred
+# type arguments, and non-generic; by name, through the module and through an alias.
+from collections import deque
+from shapes.solid import Box, Counter
+import shapes.solid
+import shapes.solid as solid
+
+def main():
+    print(Box(5).item, Box[str]("a").item)
+    print(shapes.solid.Box(6).item, solid.Box[int](7).item, solid.Box("b").item)
+    print(Counter().count, Counter(3).count, shapes.solid.Counter(4).count, solid.Counter(count=5).count)
+    waiting = deque[int]([1, 2])
+    print(len(waiting), len(deque[str]()))
+    print(ValueError("bad"))

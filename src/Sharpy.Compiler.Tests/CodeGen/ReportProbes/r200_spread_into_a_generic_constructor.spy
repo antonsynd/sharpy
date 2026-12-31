@@ -1,0 +1,33 @@
+# A list spread into a generic class whose type arguments are written: into one initializer, into several, into one that takes
+# any number, and into the store of a variable of another type.
+class One[T]:
+    value: T
+    def __init__(self, value: T):
+        self.value = value
+
+class Two[T]:
+    value: T
+    def __init__(self, value: T):
+        self.value = value
+    def __init__(self, value: T, other: int):
+        self.value = value
+
+class Many[T]:
+    value: int
+    def __init__(self, *values: T):
+        self.value = 1
+
+def f(xs: list[int], t: tuple[int, int]):
+    a = One[int](*xs)
+    b = Two[int](*xs)
+    c = Many[int](*xs)
+    d = Two[int](*t)
+    e = One[int](*t)
+    g = One[int](*xs, nope)
+    h = Two[int](1, *xs)
+    i: str = One[int](*xs)
+    j: str = Two[int](*xs)
+    print(One[int](*xs).value)
+
+def main():
+    f([1], (1, 2))

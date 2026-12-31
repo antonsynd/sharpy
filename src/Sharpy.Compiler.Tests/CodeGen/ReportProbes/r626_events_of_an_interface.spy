@@ -1,0 +1,57 @@
+# An event declared by an interface, subscribed to through a derived interface and a class; events raised through the name of
+# a type, through an object, through self of a derived class; a handler of another type; an absent event.
+delegate Clicked(n: int) -> None
+
+
+interface IButton:
+    event clicked: Clicked
+
+
+interface IWide(IButton):
+    def wide(self) -> int: ...
+
+
+class Button:
+    event pressed: Clicked
+
+    @static
+    event shared: Clicked
+
+    def fire(self) -> None:
+        self.pressed?.invoke(1)
+
+
+class Red(Button):
+    def again(self) -> None:
+        self.pressed?.invoke(1)
+        Button.pressed.invoke(1)
+
+
+def bad(s: str) -> None:
+    print(s)
+
+
+def good(n: int) -> None:
+    print(n)
+
+
+def f(w: IWide, i: IButton, b: Button) -> None:
+    w.clicked += good
+    w.clicked += bad
+    i.clicked += good
+    w.clicked -= nope
+    w.clicked = good
+    w.clicked?.invoke(1)
+    b.pressed?.invoke(1)
+    b.pressed.invoke("a")
+    b.nope += good
+    Button.pressed += good
+    Button.shared += good
+    Button.shared.invoke(1)
+    Button.shared?.invoke(nope)
+    Button.pressed.invoke(1)
+    Button.pressed = good
+
+
+def main() -> None:
+    f(None, None, Button())

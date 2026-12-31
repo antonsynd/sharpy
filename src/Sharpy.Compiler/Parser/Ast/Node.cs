@@ -96,6 +96,25 @@ public abstract record Node : ILocatable
     {
         return Enumerable.Empty<Node>();
     }
+
+    /// <summary>
+    /// Every node of this tree, this one included, that satisfies <paramref name="predicate"/>,
+    /// in pre-order (a node before its <see cref="GetChildNodes"/>).
+    /// </summary>
+    internal List<Node> FindDescendants(Func<Node, bool> predicate)
+    {
+        var found = new List<Node>();
+        Collect(this);
+        return found;
+
+        void Collect(Node node)
+        {
+            if (predicate(node))
+                found.Add(node);
+            foreach (var child in node.GetChildNodes())
+                Collect(child);
+        }
+    }
 }
 
 /// <summary>

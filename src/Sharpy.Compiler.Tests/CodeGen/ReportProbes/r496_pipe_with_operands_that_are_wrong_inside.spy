@@ -1,0 +1,36 @@
+# A pipe whose piped value, target or argument holds a wrong part, and calls with several faults at once.
+def two(x: int, y: int = 1, z: str = "") -> int:
+    return x
+
+
+def text(x: str) -> str:
+    return x
+
+
+def over(x: int, y: int) -> int:
+    return x
+
+
+def over(x: str, y: str) -> str:
+    return x
+
+
+def fill(x: int, y: out int) -> int:
+    y = 1
+    return x
+
+
+def main() -> None:
+    c = True
+    f: (int) -> int = lambda v: v
+    print((1, missing) |> two, (missing if c else 1) |> two(missing))
+    print("a" |> two(missing, z=missing), "a" |> two("b", z=1), "a" |> two("b", x=1, w=2, z=3))
+    print(1 |> two("b", 2, "c", "d", w=1), 1 |> text |> two, 1 |> text() |> two("a"))
+    print("a" |> (two if c else text), "a" |> (lambda v: v + missing), 1 |> missing.f)
+    print(1.5 |> over("a"), "a" |> over(1), 1 |> over(missing))
+    print((1 if c else "a") |> two, (lambda: missing) |> two, (1 < "a") |> text)
+    print(1 |> fill(out let a), "a" |> fill(out b: str), 1 |> fill(out d: auto))
+    print((1 |> text, "a" |> two), 1 |> two(1 |> text), f"{1 |> text}")
+    match 1 |> text:
+        case _ if "a" |> two():
+            print("a" |> f, "a" |> f())

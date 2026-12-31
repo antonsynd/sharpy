@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
+using Sharpy.Compiler.Lowering;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Text;
@@ -102,65 +103,15 @@ internal sealed class SuppressionCollector : AstVisitor
         return (IReadOnlyList<string>?)codes ?? System.Array.Empty<string>();
     }
 
-    public override void VisitFunctionDef(FunctionDef node)
+    /// <summary>
+    /// Every statement ends here, so this walk needs no list of its own: <see cref="LoweringPass.DecoratorsOf"/>
+    /// names the kinds that carry decorators. For a statement-scoped <c>@suppress</c> (#1024) the wrapper's span
+    /// covers the inner statement, so the region silences diagnostics emitted anywhere within it. The region is
+    /// added before the children are visited: with nested suppressors of one code, the outer one is used.
+    /// </summary>
+    public override void VisitStatement(Statement node)
     {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitFunctionDef(node);
-    }
-
-    public override void VisitClassDef(ClassDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitClassDef(node);
-    }
-
-    public override void VisitStructDef(StructDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitStructDef(node);
-    }
-
-    public override void VisitInterfaceDef(InterfaceDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitInterfaceDef(node);
-    }
-
-    public override void VisitEnumDef(EnumDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitEnumDef(node);
-    }
-
-    public override void VisitUnionDef(UnionDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitUnionDef(node);
-    }
-
-    public override void VisitPropertyDef(PropertyDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitPropertyDef(node);
-    }
-
-    public override void VisitEventDef(EventDef node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitEventDef(node);
-    }
-
-    public override void VisitVariableDeclaration(VariableDeclaration node)
-    {
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitVariableDeclaration(node);
-    }
-
-    public override void VisitDecoratedStatement(DecoratedStatement node)
-    {
-        // Statement-scoped @suppress (#1024): the wrapper's span covers the inner statement, so the
-        // region silences diagnostics emitted anywhere within it.
-        AddRegionsFrom(node.Decorators, node);
-        base.VisitDecoratedStatement(node);
+        AddRegionsFrom(LoweringPass.DecoratorsOf(node), node);
+        base.VisitStatement(node);
     }
 }

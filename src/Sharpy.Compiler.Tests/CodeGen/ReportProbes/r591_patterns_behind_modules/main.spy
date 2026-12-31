@@ -1,0 +1,36 @@
+# Dotted patterns through one and two modules, to a type, a constant, a function and nothing.
+import lib
+import pkg.inner.deep
+import pkg
+
+def main() -> None:
+    c = lib.Color.RED
+    n: int = 1
+    match c:
+        case lib.Color.RED:
+            print(1)
+        case lib.Color.NOPE:
+            print(2)
+        case lib.nope.Color.RED:
+            print(3)
+        case lib.LIMIT:
+            print(4)
+        case lib.LIMIT.x:
+            print(4)
+        case lib.helper.x:
+            print(5)
+        case lib.Outer.In.K:
+            print(6)
+        case lib:
+            print(lib)
+    match n:
+        case pkg.inner.deep.Far.K:
+            print(1)
+        case pkg.inner.deep.Far.NOPE:
+            print(2)
+        case pkg.inner.deep:
+            print(3)
+        case pkg.inner.Mid.K:
+            print(4)
+        case _:
+            pass

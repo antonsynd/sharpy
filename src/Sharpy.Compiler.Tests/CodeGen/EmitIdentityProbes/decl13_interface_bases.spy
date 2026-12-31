@@ -1,0 +1,46 @@
+# Abstract stubs collected through same-module interfaces with bases, in traversal order: a diamond, a
+# base class that is no interface, and a base interface declared later in the file.
+interface Named:
+    def label(self) -> str: ...
+    def rank(self) -> int: ...
+
+interface Sized(Named):
+    def size(self) -> int: ...
+    def label(self) -> str: ...
+
+interface Priced(Named, Taxed):
+    def price(self) -> int: ...
+
+interface Taxed:
+    def tax(self) -> int: ...
+
+@abstract
+class Item(Priced, Sized):
+    def rank(self) -> int:
+        return 1
+
+@abstract
+class Crate(Item):
+    def weight(self) -> int:
+        return 5
+
+class Box(Crate):
+    @override
+    def label(self) -> str:
+        return "box"
+
+    @override
+    def size(self) -> int:
+        return 2
+
+    @override
+    def price(self) -> int:
+        return 3
+
+    @override
+    def tax(self) -> int:
+        return 4
+
+def main():
+    b = Box()
+    print(b.label(), b.rank(), b.size(), b.price(), b.tax(), b.weight())

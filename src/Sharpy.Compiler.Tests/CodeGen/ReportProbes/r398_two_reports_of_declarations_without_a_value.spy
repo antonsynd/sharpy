@@ -1,0 +1,48 @@
+# Storage without an initializer that is also refused for its name, its type, its place or its decorators.
+
+
+class A:
+    @static
+    x: int
+
+    @static
+    x: str
+
+    @static
+    property x: int
+
+    @static
+    @virtual
+    y: list[Missing]
+
+    @static
+    property z: tuple[int, Missing]
+    w: int = x
+
+
+struct S:
+    @static
+    a: int
+    b: int = a
+
+
+@dataclass
+class D:
+    @static
+    a: int
+    b: int = undefined_a
+
+
+interface I:
+    @static
+    c: int
+
+
+size: int
+size: str
+property size: int
+total: int = size
+
+
+def main() -> None:
+    print(size, A.x, S.a, D.a)

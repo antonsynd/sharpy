@@ -1,0 +1,12 @@
+import system
+import system.nothing
+import system.io
+from system.nothing2 import X
+import system.text.regular_expressions
+def main():
+    print(system.io.Path.combine("a", "b"))
+    system.Console.write_line("a")
+    print(`System`.Math.max(1, 2))
+    print(`System.IO`.Path.combine("a", "b"))
+    print(system.foo.bar)
+    print(system.text.regular_expressions.Regex.is_match("a", "a"))

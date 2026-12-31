@@ -1,0 +1,8 @@
+interface ICopy:
+    def copy(self) -> Self: ...
+class K(ICopy):
+    def copy(self) -> Self:
+        return self
+def main():
+    i: ICopy = K()
+    print(type(i.copy()).__name__)

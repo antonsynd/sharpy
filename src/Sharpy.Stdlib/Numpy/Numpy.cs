@@ -40,13 +40,7 @@ namespace Sharpy
                 buffer.Add(item);
             }
 
-            var result = new T[buffer.Count];
-            for (int i = 0; i < buffer.Count; i++)
-            {
-                result[i] = buffer[i];
-            }
-
-            return new NdArray<T>(result, new[] { buffer.Count });
+            return new NdArray<T>(buffer.ToArray(), new[] { buffer.Count });
         }
 
         /// <summary>
@@ -124,17 +118,7 @@ namespace Sharpy
         /// Return a new ndarray of the given shape, filled with 1.0.
         /// </summary>
         /// <param name="shape">Shape of the result. Each dimension must be non-negative.</param>
-        public static NdArray<double> Ones(params int[] shape)
-        {
-            int size = ProductOfShape(shape);
-            var data = new double[size];
-            for (int i = 0; i < size; i++)
-            {
-                data[i] = 1.0;
-            }
-
-            return new NdArray<double>(data, shape);
-        }
+        public static NdArray<double> Ones(params int[] shape) => Full(shape, 1.0);
 
         /// <summary>
         /// Return a new ndarray of the given shape, filled with <paramref name="value"/>.
@@ -144,11 +128,6 @@ namespace Sharpy
         /// <param name="value">Fill value.</param>
         public static NdArray<T> Full<T>(int[] shape, T value) where T : struct, IEquatable<T>
         {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
             int size = ProductOfShape(shape);
             var data = new T[size];
             for (int i = 0; i < size; i++)
@@ -277,12 +256,7 @@ namespace Sharpy
         /// zero-initialized buffer (CLR semantics — no truly-uninitialized storage).
         /// </summary>
         /// <param name="shape">Shape of the result.</param>
-        public static NdArray<double> Empty(params int[] shape)
-        {
-            int size = ProductOfShape(shape);
-            var data = new double[size];
-            return new NdArray<double>(data, shape);
-        }
+        public static NdArray<double> Empty(params int[] shape) => Zeros(shape);
 
         /// <summary>
         /// Dot product of two arrays — top-level alias for <see cref="NumpyLinalg.Dot"/>.
@@ -298,7 +272,7 @@ namespace Sharpy
         /// <param name="b">Right operand.</param>
         public static NdArray<double> Matmul(NdArray<double> a, NdArray<double> b) => NumpyLinalg.Matmul(a, b);
 
-        private static int ProductOfShape(int[] shape)
+        internal static int ProductOfShape(int[] shape)
         {
             if (shape == null)
             {

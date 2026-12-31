@@ -269,7 +269,7 @@ public record VariableSymbol : Symbol
     /// initializer folds to a <see cref="System.Numerics.BigInteger"/> via
     /// <see cref="IntegerConstantEvaluator"/> and whose declared type is an integer primitive.
     /// Null for non-const variables, non-integer consts, and consts whose initializers cannot
-    /// be folded. Used by <c>IsImplicitConstantConversion</c> to treat a const reference as a
+    /// be folded. Used by <see cref="ImplicitConversions"/> to treat a const reference as a
     /// constant expression at every §10.2.11 site (#1460).
     /// </summary>
     public System.Numerics.BigInteger? ConstantValue { get; internal set { ThrowIfFrozen(); field = value; } }
@@ -284,13 +284,13 @@ public record VariableSymbol : Symbol
     public double? FloatConstantValue { get; internal set { ThrowIfFrozen(); field = value; } }
 
     /// <summary>
-    /// The compile-time-constant fact for a <c>const</c> symbol that arrived from ANOTHER module —
-    /// an in-project <c>.spy</c> import (<c>ModuleLoader</c> computes it from the exporting
-    /// declaration) or a warm incremental build (<c>SymbolSerializer</c> round-trips it). For a
-    /// const declared in the file under compilation the fact lives on
-    /// <c>SemanticBinding.SetCompileTimeConstant</c> instead, because it is computed after the
-    /// symbol is created; <c>ConstEligibility.IsCompileTimeConstant</c> is the ONE reader that
-    /// consults both (#1791, #1782).
+    /// The compile-time-constant fact of a <c>const</c>, on the symbol because an importer sees the
+    /// symbol and not the declaring file's binding. <c>ConstEligibility</c> writes it here and with
+    /// <c>SemanticBinding.SetCompileTimeConstant</c> for a const of the file under compilation;
+    /// <c>ModuleLoader</c> computes it from an exporting declaration, <c>ImportResolver</c> takes a .NET
+    /// literal field's, and <c>SymbolSerializer</c> round-trips it for a warm build. Consumers ask
+    /// <c>ConstEligibility.IsCompileTimeConstant</c>, which takes the binding's fact first and this one
+    /// for a symbol that the analysis never walked (#1791, #1782).
     /// </summary>
     public bool IsCompileTimeConstant { get; internal set { ThrowIfFrozen(); field = value; } }
 
@@ -326,6 +326,14 @@ public record VariableSymbol : Symbol
     /// declarations for the same name are merged onto one symbol during name resolution.
     /// </remarks>
     public bool HasPropertySetter { get; internal set { ThrowIfFrozen(); field = value; } }
+
+    /// <summary>
+    /// The access level the setter of a module property has for other modules: access modifiers apply per
+    /// accessor. It is that of the <c>property set</c> half, or else of the auto property. Null when there
+    /// is neither; a store then has the level of the property
+    /// (<see cref="Shared.AccessLevelConventions.OfModuleMember"/>), which is the getter's.
+    /// </summary>
+    public AccessLevel? PropertySetterAccessLevel { get; internal set { ThrowIfFrozen(); field = value; } }
 
     public virtual bool Equals(VariableSymbol? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
@@ -404,7 +412,7 @@ public record FunctionSymbol : Symbol
     /// <summary>
     /// Set by TypeChecker.Definitions.cs when the function is decorated with
     /// <c>@functools.lru_cache</c> or <c>@functools.cache</c>. CodeGen reads this
-    /// to emit a memoization wrapper backed by <see cref="global::Sharpy.LruCache{TKey,TResult}"/>.
+    /// to emit a memoization wrapper backed by <c>Sharpy.LruCache</c>.
     /// </summary>
     public bool IsCached { get; internal set { ThrowIfFrozen(); field = value; } }
 
@@ -785,6 +793,52 @@ public record PropertySymbol
     /// expanded setter. Gated behind the experimental <c>property_observers</c> feature (#416).
     /// </summary>
     public ImmutableArray<PropertyObserver> Observers { get; init; } = ImmutableArray<PropertyObserver>.Empty;
+
+    /// <summary>
+    /// The symbol after <paramref name="def"/>, which writes a half of a property or a whole auto-property: joined to
+    /// <paramref name="recorded"/>, the half before it, or a new one. For NameResolver and the import extraction (#1374:
+    /// one rule, no copy to drift); what makes the property static is the caller's.
+    /// </summary>
+    internal static PropertySymbol OfHalf(
+        PropertyDef def, PropertySymbol? recorded, TypeKind ownerKind, bool ownerIsAbstract, bool isStatic)
+    {
+        bool hasGetter = def.Accessor == PropertyAccessor.Get || def.Accessor == PropertyAccessor.None;
+        bool hasSetter = def.Accessor == PropertyAccessor.Set;
+        bool hasInit = def.Accessor == PropertyAccessor.Init;
+
+        // The one access rule with the host axis (#1937) — a struct's `_p` is private, not protected.
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+
+        if (recorded != null)
+        {
+            return recorded with
+            {
+                HasGetter = recorded.HasGetter || hasGetter,
+                HasSetter = recorded.HasSetter || hasSetter,
+                HasInit = recorded.HasInit || hasInit,
+                GetterAccess = hasGetter && !recorded.HasGetter ? accessLevel : recorded.GetterAccess,
+                SetterAccess = hasSetter || hasInit ? accessLevel : recorded.SetterAccess,
+            };
+        }
+
+        return new PropertySymbol
+        {
+            Name = def.Name,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            HasGetter = hasGetter,
+            HasSetter = hasSetter,
+            HasInit = hasInit,
+            IsStatic = isStatic,
+            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
+            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
+            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
+            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
+            GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
+            SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
+            ExplicitInterface = def.ExplicitInterface,
+            Observers = def.Observers,
+        };
+    }
 }
 
 /// <summary>
@@ -816,6 +870,44 @@ public record EventSymbol
     public AccessLevel AccessLevel { get; init; } = AccessLevel.Public;
     public AccessLevel AddAccessLevel { get; init; } = AccessLevel.Public;
     public AccessLevel RemoveAccessLevel { get; init; } = AccessLevel.Public;
+
+    /// <summary>The event twin of <see cref="PropertySymbol.OfHalf"/>; an auto-event has both accessors.</summary>
+    internal static EventSymbol OfHalf(
+        EventDef def, EventSymbol? recorded, TypeKind ownerKind, bool ownerIsAbstract, bool isStatic)
+    {
+        bool hasAdd = !def.IsFunctionStyle || def.Accessor == EventAccessor.Add;
+        bool hasRemove = !def.IsFunctionStyle || def.Accessor == EventAccessor.Remove;
+
+        // The one access rule with the host axis (#1937) — a struct's `_e` is private, not protected.
+        var (accessLevel, _) = MemberClassification.ClassifyAccess(def.Name, def.Decorators, ownerKind, def.IsNameBacktickEscaped);
+
+        if (recorded != null)
+        {
+            return recorded with
+            {
+                HasAdd = recorded.HasAdd || hasAdd,
+                HasRemove = recorded.HasRemove || hasRemove,
+                AddAccessLevel = hasAdd ? accessLevel : recorded.AddAccessLevel,
+                RemoveAccessLevel = hasRemove ? accessLevel : recorded.RemoveAccessLevel,
+            };
+        }
+
+        return new EventSymbol
+        {
+            Name = def.Name,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            HasAdd = hasAdd,
+            HasRemove = hasRemove,
+            IsStatic = isStatic,
+            IsVirtual = def.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
+            IsAbstract = MemberClassification.IsAbstract(def, ownerKind, ownerIsAbstract),
+            IsOverride = def.Decorators.Any(d => d.Name == DecoratorNames.Override),
+            IsFinal = def.Decorators.Any(d => d.Name == DecoratorNames.Final),
+            AccessLevel = accessLevel,
+            AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
+            RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
+        };
+    }
 }
 
 /// <summary>
@@ -859,6 +951,24 @@ public record ParameterSymbol
     /// <c>TypeChecker.CheckStaticFormatSpecArguments</c> (#1956).
     /// </summary>
     public string? FormatSpecOf { get; init; }
+
+    /// <summary>
+    /// The symbol of a declared parameter. <paramref name="isLateBound"/> is the declaring pass's alone: the checker and
+    /// the import extraction leave the flag unset.
+    /// </summary>
+    internal static ParameterSymbol CreateFrom(Parameter parameter, SemanticType type, bool isLateBound = false) => new()
+    {
+        Name = parameter.Name,
+        IsNameBacktickEscaped = parameter.IsNameBacktickEscaped,
+        Type = type,
+        HasDefault = parameter.DefaultValue != null,
+        DefaultValue = parameter.DefaultValue,
+        IsVariadic = parameter.IsVariadic,
+        IsPositionalOnly = parameter.Kind == ParameterKind.PositionalOnly,
+        IsKeywordOnly = parameter.Kind == ParameterKind.KeywordOnly,
+        IsLateBound = isLateBound,
+        Modifier = parameter.Modifier
+    };
 }
 
 /// <summary>

@@ -1,0 +1,35 @@
+class Plain:
+    x: int
+    def __init__(self, x: int):
+        self.x = x
+
+class Gen[T]:
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+
+type P = Plain
+type GI = Gen[int]
+type N = int
+type M = N
+type L = list[int]
+type F = (int) -> int
+type O = int?
+
+def over(a: int) -> int:
+    return a
+
+def over(a: float) -> float:
+    return a
+
+def amb(a: int, b: float) -> int:
+    return a
+
+def amb(a: float, b: int) -> int:
+    return b
+
+def gen[T](a: T) -> T:
+    return a
+
+def gen[T](a: T, b: T) -> T:
+    return b

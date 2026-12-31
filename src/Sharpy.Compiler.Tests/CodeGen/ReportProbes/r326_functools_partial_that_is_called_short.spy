@@ -1,0 +1,28 @@
+# What functools.partial leaves open: a default is gone from its result (SPY0277), a variadic target is not variadic in it (SPY0224), a parameter
+# fixed twice counts once, and a builtin of several shapes with a keyword it lacks (SPY0234).
+import functools
+
+
+def f(a: int, b: int, c: int = 3) -> int:
+    return a * 100 + b * 10 + c
+
+
+def add(a: int, b: int, c: int) -> int:
+    return a + b + c
+
+
+def total(a: int, *xs: int) -> int:
+    return a
+
+
+def main():
+    p = functools.partial(f, c=5)
+    print(p(1, 2))
+    print(p(1))
+    q = functools.partial(add, 1, a=2)
+    print(q(3))
+    r = functools.partial(total, 1)
+    print(r())
+    print(r(1, 2))
+    s = functools.partial(round, number=1)
+    t = functools.partial(input, prompt="a")

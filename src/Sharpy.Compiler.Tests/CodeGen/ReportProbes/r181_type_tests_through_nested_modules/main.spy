@@ -1,0 +1,20 @@
+# `isinstance` with a generic class named through one module and through three, closed, of a wrong number of arguments,
+# not generic, through a module that does not have the next segment, and through a call.
+import pkg.sub.deep
+import lib
+
+
+def h() -> object:
+    return 1
+
+
+def main() -> None:
+    b: object = pkg.sub.deep.Box[int](3)
+    print(isinstance(b, pkg.sub.deep.Box[int]))
+    print(isinstance(b, pkg.sub.deep.Box[str]))
+    print(isinstance(b, lib.Box[int]))
+    print(isinstance(b, pkg.sub.deep.Plain[str]))
+    print(isinstance(b, lib.Box[int, str]))
+    print(isinstance(b, pkg.zork.Box[int]))
+    print(isinstance(b, lib.zork[int]))
+    print(isinstance(b, h().Box[int]), isinstance(b, h().a.Box[int]))

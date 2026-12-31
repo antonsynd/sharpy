@@ -16,21 +16,6 @@ namespace Sharpy.Compiler.CodeGen;
 /// </summary>
 internal partial class RoslynEmitter
 {
-    /// <summary>
-    /// Runs <paramref name="generate"/> under a fresh SCOPE sink and returns
-    /// whatever statements it hoisted (e.g. a nested or async comprehension's <c>await foreach</c> +
-    /// temp declaration), restoring the prior hoist accumulator before returning. Mirrors the
-    /// save/clear/restore discipline in <c>GenerateBodyStatements</c>. Imperative comprehension
-    /// lowering uses this to place a sub-expression's hoisting at the lexical scope where the
-    /// sub-expression is evaluated — element/key/value inside the innermost loop body (rebuilt per
-    /// outer iteration, with the loop variable in scope), iterator/condition before their loop —
-    /// instead of leaking it to the flat statement boundary above the outer loop (#1000).
-    /// </summary>
-    private List<StatementSyntax> CaptureHoisted(System.Action generate)
-    {
-        return WithScopeSink(generate);
-    }
-
     private ExpressionSyntax GenerateGeneratorExpression(GeneratorExpression genExpr)
     {
         // The clause list comes from the LOWERING IR, the same way a list/set/dict comprehension
@@ -40,25 +25,23 @@ internal partial class RoslynEmitter
         // The node is required; the AST fallback serves only a unit context over
         // IrCompilation.Empty, exactly as GetIrLoweredLoop's callers do.
         var clauses = GetIrLoweredGenerator(genExpr)?.Clauses ?? genExpr.Clauses;
-        var chain = GenerateGeneratorLinqChain(clauses, genExpr.Element, 0);
+        var chain = GenerateGeneratorLinqChain(clauses, genExpr.Element);
         var elementType = MapComprehensionTypeArgument(
             GetExpressionSemanticType(genExpr), 0);
-        return InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "Builtins"),
-                    GenericName(Identifier("Iter"))
-                        .WithTypeArgumentList(TypeArgumentList(
-                            SingletonSeparatedList(elementType)))))
-            .AddArgumentListArguments(Argument(chain));
+        return StaticCall(
+            MakeGlobalQualifiedName("Sharpy", "Builtins"),
+            GenericName(Identifier("Iter"))
+                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))),
+            chain);
     }
 
     private ExpressionSyntax GenerateGeneratorLinqChain(
-        ImmutableArray<ComprehensionClause> clauses, Expression element, int clauseIndex)
+        ImmutableArray<ComprehensionClause> clauses, Expression element)
     {
         var forClauses = new List<(ForClause For, List<IfClause> Ifs)>();
         ForClause? currentFor = null;
         List<IfClause>? currentIfs = null;
-        for (int i = clauseIndex; i < clauses.Length; i++)
+        for (int i = 0; i < clauses.Length; i++)
         {
             if (clauses[i] is ForClause fc)
             {
@@ -110,32 +93,23 @@ internal partial class RoslynEmitter
         foreach (var ifClause in ifClauses)
         {
             ExpressionSyntax condExpr = null!;
-            var condHoisted = CaptureHoisted(() => condExpr = GenerateComprehensionFilter(ifClause));
+            var condHoisted = WithScopeSink(() => condExpr = GenerateComprehensionFilter(ifClause));
             var condLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, condHoisted, condExpr));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("Where")))
-                .AddArgumentListArguments(Argument(condLambda));
+            chain = LinqCall(chain, "Where", condLambda);
         }
 
         ExpressionSyntax body = null!;
         if (depth + 1 < forClauses.Count)
         {
-            var innerHoisted = CaptureHoisted(() => body = GenerateNestedLinqChain(forClauses, element, depth + 1));
+            var innerHoisted = WithScopeSink(() => body = GenerateNestedLinqChain(forClauses, element, depth + 1));
             var innerLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, innerHoisted, body));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("SelectMany")))
-                .AddArgumentListArguments(Argument(innerLambda));
+            chain = LinqCall(chain, "SelectMany", innerLambda);
         }
         else
         {
-            var elementHoisted = CaptureHoisted(() => body = GenerateExpression(element));
+            var elementHoisted = WithScopeSink(() => body = GenerateExpression(element));
             var selectLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, elementHoisted, body));
-            chain = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    chain, IdentifierName("Select")))
-                .AddArgumentListArguments(Argument(selectLambda));
+            chain = LinqCall(chain, "Select", selectLambda);
         }
 
         return chain;
@@ -144,7 +118,7 @@ internal partial class RoslynEmitter
     /// <summary>
     /// The body of one generator-expression clause lambda. It evaluates where the loop target is in
     /// scope: the target's binding statements, then whatever generating the body hoisted (the caller
-    /// captured it with <see cref="CaptureHoisted"/> — a comprehension nested in a condition or the
+    /// captured it with <see cref="WithScopeSink"/> — a comprehension nested in a condition or the
     /// element reads the target, so its loop cannot run in the enclosing scope, #2181), then
     /// <c>return body;</c>. With nothing to bind or hoist it is the bare expression, so the lambda
     /// stays <c>p =&gt; body</c>.
@@ -305,11 +279,14 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a comprehension for-clause iterator expression, applying the same enum-iteration
-    /// lowering used by for-statements: <c>for c in Color</c> iterates the enum's <em>values</em>
-    /// via <c>Enum.GetValues&lt;Color&gt;()</c>. All other sources pass through unchanged. Call
-    /// inside a <see cref="CaptureHoisted"/> scope so the iterator's own hoisted sub-statements
-    /// (e.g. a nested comprehension used as the iterable) land in the enclosing scope.
+    /// Generates the expression a loop iterates: the recorded iterable projection, then the
+    /// recorded iteration lowering, so <c>for c in Color</c> iterates the enum's <em>values</em> via
+    /// <c>Enum.GetValues&lt;Color&gt;()</c>. A source with neither fact passes through unchanged. Used
+    /// by the <c>for</c> statement (<see cref="GenerateFor"/>), the list/set/dict comprehensions and the
+    /// generator expression; the dict-spread comprehension generates its source itself. The iterator's
+    /// own hoisted sub-statements go to the current sink: the list/set/dict comprehensions and the inner
+    /// clauses of a generator expression call it inside a <see cref="WithScopeSink"/> scope, a
+    /// <c>for</c> statement and the first clause of a generator expression do not.
     /// </summary>
     private ExpressionSyntax GenerateComprehensionIterator(Expression iterator)
     {
@@ -322,16 +299,13 @@ internal partial class RoslynEmitter
         var iterLowering = _context.SemanticInfo?.GetIterationLowering(iterator);
         if (iterLowering?.Kind == IterationLoweringKind.StringChars)
         {
-            iterExpr = InvocationExpression(
-                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                    MakeGlobalQualifiedName("Sharpy", "StringHelpers"),
-                    IdentifierName("Iterate")))
-                .AddArgumentListArguments(Argument(iterExpr));
+            iterExpr = StaticCall(
+                MakeGlobalQualifiedName("Sharpy", "StringHelpers"), IdentifierName("Iterate"), iterExpr);
         }
         else if (iterLowering?.Kind is IterationLoweringKind.EnumValues or IterationLoweringKind.StringEnumValues)
         {
-            // Same routing as GenerateFor (#1623): the recorded kind picks the iterable, the
-            // recorded expression type only spells the enum's name.
+            // Enum iteration routes by the recorded kind alone (#1623); the recorded expression
+            // type only spells the enum's name.
             iterExpr = GenerateEnumValuesIterator(
                 GetExpressionSemanticType(iterator) ?? throw new InvalidOperationException(
                     "No expression type recorded for an enum iteration source — the TypeChecker "
@@ -368,17 +342,8 @@ internal partial class RoslynEmitter
         var dictType = TypeSyntaxMapper.QualifiedGenericName(CSharpTypeNames.SharpyDict, kTypeSyntax, vTypeSyntax);
 
         // var __comp_N = new Dict<K,V>();
-        var tempDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(dictType)
-                                .WithArgumentList(ArgumentList()))))));
-
-        // The comprehension's own scope opens here — after the temp declaration, which belongs to
-        // the enclosing scope, and before anything that reads or registers a loop target. Same
-        // placement as GenerateImperativeComprehension's (#1498).
+        var tempDecl = DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(dictType).WithArgumentList(ArgumentList()));
 
         // Loop targets are bound BEFORE the spread expression is generated, in source order, because
         // the spread READS them: `{**d for d in dicts}` emits `d`, and if the binding has not yet
@@ -408,16 +373,10 @@ internal partial class RoslynEmitter
         // #1000: capture any hoisting from the spread expression (e.g. a nested async comprehension)
         // so it nests inside the innermost loop body, rebuilt per outer iteration.
         StatementSyntax innerStmt = null!;
-        var spreadHoisted = CaptureHoisted(() =>
+        var spreadHoisted = WithScopeSink(() =>
         {
             var spreadExpr = GenerateExpression(dictSpreadComp.Spread);
-            innerStmt = ExpressionStatement(
-                InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        IdentifierName(tempName),
-                        IdentifierName("Update")))
-                .AddArgumentListArguments(Argument(spreadExpr)));
+            innerStmt = MethodCallStatement(tempName, "Update", spreadExpr);
         });
 
         var currentBody = new List<StatementSyntax>(spreadHoisted) { innerStmt };
@@ -430,38 +389,29 @@ internal partial class RoslynEmitter
                 case IfClause ifClause:
                     // #1000: hoist condition sub-statements before the if, in the enclosing scope.
                     ExpressionSyntax condition = null!;
-                    var condHoisted = CaptureHoisted(() => condition = GenerateComprehensionFilter(ifClause));
+                    var condHoisted = WithScopeSink(() => condition = GenerateComprehensionFilter(ifClause));
                     currentBody = new List<StatementSyntax>(condHoisted) { IfStatement(condition, Block(currentBody)) };
                     break;
 
                 case ForClause forClause:
                     // #1000: hoist iterator sub-statements before the foreach, in the enclosing scope.
                     ExpressionSyntax iterExpr = null!;
-                    var iterHoisted = CaptureHoisted(() => iterExpr = GenerateExpression(forClause.Iterator));
+                    var iterHoisted = WithScopeSink(() => iterExpr = GenerateExpression(forClause.Iterator));
 
-                    // Target already bound above, in source order — see the note at SaveScope.
+                    // Target already bound above, before the spread was generated.
                     var tempLoopVar = loopSourceVars[forClause];
                     var foreachBody = new List<StatementSyntax>(loopTargetStatements[forClause]);
                     foreachBody.AddRange(currentBody);
 
-                    var foreachStmt = ForEachStatement(
-                        IdentifierName("var"),
-                        Identifier(tempLoopVar),
-                        iterExpr,
-                        Block(foreachBody));
-                    if (forClause.IsAsync)
-                        foreachStmt = foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
+                    var foreachStmt = ForEachVar(
+                        tempLoopVar, iterExpr, Block(foreachBody), forClause.IsAsync);
                     currentBody = new List<StatementSyntax>(iterHoisted) { foreachStmt };
                     break;
             }
         }
 
-        // Comprehension variables were scoped to the comprehension; drop them from the enclosing
-        // scope. Mirrors GenerateImperativeComprehension's own restore.
-
         HoistEvaluation(tempDecl);
-        foreach (var s in currentBody)
-            HoistEvaluation(s);
+        HoistEvaluations(currentBody);
 
         return IdentifierName(tempName);
     }
@@ -545,7 +495,7 @@ internal partial class RoslynEmitter
         {
             sourceTempName = GenerateTempVarName("src");
             ExpressionSyntax sourceExpr = null!;
-            sourceHoisted = CaptureHoisted(() => sourceExpr = GenerateComprehensionIterator(soleForClause!.Iterator));
+            sourceHoisted = WithScopeSink(() => sourceExpr = GenerateComprehensionIterator(soleForClause!.Iterator));
             // Declare the hoisted source with its mapped Sharpy collection type rather than `var`:
             // a semantic list[T] can be backed by a CLR array at the C# level (e.g. str.split
             // returns string[]), which does not implement ISized — the typed declaration coerces
@@ -555,11 +505,7 @@ internal partial class RoslynEmitter
             var sourceDeclType = sizedSourceType is GenericType
                 ? _typeMapper.MapSemanticType(sizedSourceType)
                 : IdentifierName("var");
-            sourceDecl = LocalDeclarationStatement(
-                VariableDeclaration(sourceDeclType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(sourceTempName))
-                            .WithInitializer(EqualsValueClause(sourceExpr)))));
+            sourceDecl = DeclareLocal(sourceDeclType, EscapedIdentifier(sourceTempName), sourceExpr);
             // ((global::Sharpy.ISized)__src_N).Count — List<T> implements Count only explicitly
             // (per interface), so a plain __src_N.Count would bind to LINQ's Count() method group;
             // the ISized cast reads the public interface property directly, uniformly for every
@@ -574,13 +520,8 @@ internal partial class RoslynEmitter
         }
 
         // var __comp_N = new CollectionType(<capacity?>);
-        var tempDecl = LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(collectionType)
-                                .WithArgumentList(capacityArgs))))));
+        var tempDecl = DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(collectionType).WithArgumentList(capacityArgs));
 
         // Comprehension loop variables are scoped to the comprehension: they must neither collide
         // with nor leak into the enclosing scope (Python semantics). Snapshot the variable-version
@@ -624,7 +565,7 @@ internal partial class RoslynEmitter
                     else
                     {
                         ExpressionSyntax generatedIter = null!;
-                        iterHoists[i] = CaptureHoisted(() => generatedIter = GenerateComprehensionIterator(forClause.Iterator));
+                        iterHoists[i] = WithScopeSink(() => generatedIter = GenerateComprehensionIterator(forClause.Iterator));
                         iterExprs[i] = generatedIter;
                     }
 
@@ -639,7 +580,7 @@ internal partial class RoslynEmitter
                     // #1000: hoist condition sub-statements (e.g. a nested async comprehension in the
                     // filter) before the if, in the enclosing scope where the condition is evaluated.
                     ExpressionSyntax condition = null!;
-                    condHoists[i] = CaptureHoisted(() => condition = GenerateComprehensionFilter(ifClause));
+                    condHoists[i] = WithScopeSink(() => condition = GenerateComprehensionFilter(ifClause));
                     condExprs[i] = condition;
                     break;
             }
@@ -651,7 +592,7 @@ internal partial class RoslynEmitter
         // inner async or nested comprehension's await-foreach + temp decl) so they nest INSIDE the
         // innermost loop body — rebuilt per outer iteration, with the loop variable in scope.
         StatementSyntax innerStmt = null!;
-        var elementHoisted = CaptureHoisted(() =>
+        var elementHoisted = WithScopeSink(() =>
         {
             if (collectionKind == BuiltinNames.Dict)
             {
@@ -659,35 +600,17 @@ internal partial class RoslynEmitter
                 // a hoist producer in the value cannot run before an effectful key (#1853).
                 var dictOperands = GenerateExpressionsInOrder(new Expression[] { keyExpr!, valueExpr! });
                 // __comp_N[key] = value;
-                innerStmt = ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        ElementAccessExpression(IdentifierName(tempName))
-                            .WithArgumentList(BracketedArgumentList(
-                                SingletonSeparatedList(Argument(dictOperands[0])))),
-                        dictOperands[1]));
+                innerStmt = IndexStoreStatement(tempName, dictOperands[0], dictOperands[1]);
             }
             else if (elementIsSpread && element is SpreadElement spreadElem)
             {
                 // PEP 798: __comp_N.Extend(it) / __comp_N.UnionWith(it) for spread elements
-                innerStmt = ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(collInfo!.SpreadMethodName)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(spreadElem.Value))));
+                innerStmt = MethodCallStatement(tempName, collInfo!.SpreadMethodName, GenerateExpression(spreadElem.Value));
             }
             else
             {
                 // __comp_N.Add(element);
-                innerStmt = ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(collInfo!.AddMethodName)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(element!))));
+                innerStmt = MethodCallStatement(tempName, collInfo!.AddMethodName, GenerateExpression(element!));
             }
         });
 
@@ -709,43 +632,26 @@ internal partial class RoslynEmitter
                     var foreachBody = new List<StatementSyntax>(loopBindings[i]!);
                     foreachBody.AddRange(currentBody);
 
-                    var foreachStmt = ForEachStatement(
-                        IdentifierName("var"),
-                        Identifier(loopTempVars[i]!),
-                        iterExprs[i]!,
-                        Block(foreachBody));
-                    if (forClause.IsAsync)
-                        foreachStmt = foreachStmt.WithAwaitKeyword(Token(SyntaxKind.AwaitKeyword));
+                    var foreachStmt = ForEachVar(
+                        loopTempVars[i]!, iterExprs[i]!, Block(foreachBody), forClause.IsAsync);
                     currentBody = new List<StatementSyntax>(iterHoists[i]!) { foreachStmt };
                     break;
             }
         }
 
-        // Comprehension variables were scoped to the comprehension; drop them from the enclosing scope.
-
         // Hoist: presized source temp (single-for) + temp declaration + outermost loop
         if (sourceDecl != null)
         {
-            foreach (var s in sourceHoisted!)
-                HoistEvaluation(s);
+            HoistEvaluations(sourceHoisted!);
             HoistEvaluation(sourceDecl);
         }
 
         HoistEvaluation(tempDecl);
-        foreach (var s in currentBody)
-            HoistEvaluation(s);
+        HoistEvaluations(currentBody);
 
         return IdentifierName(tempName);
     }
 
-    /// <summary>
-    /// Registers and declares a comprehension for-clause target's loop variable(s), binding them to
-    /// <paramref name="sourceVar"/> (the per-iteration element temp): <c>x</c> → <c>var x = src;</c>,
-    /// a flat tuple <c>(a, b)</c> → <c>var (a, b) = src;</c>, a nested tuple recursively via
-    /// <c>src.ItemN</c>. Names are always fresh declarations resolved through
-    /// <see cref="GetMangledVariableName"/>, so a name colliding with an enclosing local is versioned
-    /// (<c>x_1</c>) rather than reassigning or shadowing it — comprehension variables do not leak.
-    /// </summary>
     /// <summary>
     /// Every name a comprehension's for-clause targets bind, including tuple-destructuring elements.
     /// Used to decide whether an enclosing accessor-parameter rewrite is shadowed (#1500); the shape
@@ -783,13 +689,21 @@ internal partial class RoslynEmitter
         }
     }
 
+    /// <summary>
+    /// Registers and declares a comprehension for-clause target's loop variable(s), binding them to
+    /// <paramref name="sourceVar"/> (the per-iteration element temp): <c>x</c> → <c>var x = src;</c>,
+    /// a flat tuple <c>(a, b)</c> → <c>var (a, b) = src;</c>, a nested tuple recursively via
+    /// <c>src.ItemN</c>. Names are always fresh declarations resolved through
+    /// <see cref="GetMangledVariableName"/>, so a name colliding with an enclosing local is versioned
+    /// (<c>x_1</c>) rather than reassigning or shadowing it — comprehension variables do not leak.
+    /// </summary>
     private void BindComprehensionLoopTarget(Expression target, string sourceVar, List<StatementSyntax> statements)
     {
         switch (target)
         {
             case Identifier id:
-                statements.Add(DeclareComprehensionVar(
-                    GetMangledVariableName(id, isNewDeclaration: true),
+                statements.Add(DeclareVar(
+                    EscapedIdentifier(GetMangledVariableName(id, isNewDeclaration: true)),
                     IdentifierName(sourceVar)));
                 break;
 
@@ -827,15 +741,5 @@ internal partial class RoslynEmitter
                 throw new InvalidOperationException(
                     $"ICE: unsupported comprehension loop target kind '{target.GetType().Name}'");
         }
-    }
-
-    /// <summary>Builds <c>var {name} = {initializer};</c> and marks <paramref name="name"/> declared.</summary>
-    private StatementSyntax DeclareComprehensionVar(string name, ExpressionSyntax initializer)
-    {
-        return LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(name))
-                        .WithInitializer(EqualsValueClause(initializer)))));
     }
 }

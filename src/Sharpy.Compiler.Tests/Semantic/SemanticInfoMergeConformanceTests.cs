@@ -492,6 +492,60 @@ public class SemanticInfoMergeConformanceTests
         merged.ReturnType.Should().Be(BuiltinType.Int);
     }
 
+    /// <summary>
+    /// Every entry of a table arrives, those after an entry that both sides hold already too. One entry per table, as in
+    /// the round trip above, cannot tell a merge that skips a key it has from one that stops there.
+    /// </summary>
+    [Fact]
+    public void MergeFrom_EntriesBothSidesHold_DoNotEndTheLoop()
+    {
+        var names = Enumerable.Range(0, 32).Select(i => new Identifier { Name = $"n{i}" }).ToList();
+        var perFile = new SemanticInfo();
+        var project = new SemanticInfo();
+        foreach (var name in names)
+            perFile.SetExpressionType(name, SemanticType.Int);
+        foreach (var name in names.Where((_, i) => i % 2 == 0))
+            project.SetExpressionType(name, SemanticType.Int);
+
+        project.MergeFrom(perFile);
+
+        names.Where(n => project.GetExpressionType(n) != SemanticType.Int).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// The three tables whose value is a list compare it element by element: the same fact recorded on both sides is two
+    /// list instances, and is no conflict. A list that differs in an element is one.
+    /// </summary>
+    [Theory]
+    [InlineData("_importRequirements")]
+    [InlineData("_fromImportBoundNames")]
+    [InlineData("_generatorBindings")]
+    public void MergeFrom_ListsWithTheSameElements_AreNoConflict(string table)
+    {
+        var statement = new FromImportStatement();
+        var type = new TypeSymbol { Name = "Gen", Kind = SymbolKind.Type, TypeKind = TypeKind.Class };
+        var (first, second) = (new Decorator(), new Decorator { LineStart = 2 });
+        var (layout, otherLayout) = (new ModuleLayout(["a"], "A"), new ModuleLayout(["b"], "B"));
+        var (bound, otherBound) = (new FromImportBoundName("a", type), new FromImportBoundName("b", type));
+
+        SemanticInfo Recorded(bool other = false)
+        {
+            var info = new SemanticInfo();
+            if (table == "_importRequirements")
+                info.SetImportRequirements(statement, new List<ModuleLayout> { other ? otherLayout : layout });
+            else if (table == "_fromImportBoundNames")
+                info.SetFromImportBoundNames(statement, new List<FromImportBoundName> { other ? otherBound : bound });
+            else
+                info.AddGeneratorBinding(statement, type, other ? second : first);
+            return info;
+        }
+
+        var project = Recorded();
+        project.Invoking(p => p.MergeFrom(Recorded())).Should().NotThrow();
+        project.Invoking(p => p.MergeFrom(Recorded(other: true)))
+            .Should().Throw<Sharpy.Compiler.Diagnostics.SemanticInfoMergeConflictException>().WithMessage($"*{table}*");
+    }
+
     private static VariableDeclaration? FindDeclaration(Node root, string name)
     {
         if (root is VariableDeclaration declaration && declaration.Name == name)

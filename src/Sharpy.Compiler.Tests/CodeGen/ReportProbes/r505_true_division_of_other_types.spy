@@ -1,0 +1,30 @@
+# `/` where an operand is a bool, a user class, a generic one, a type parameter, a string or an Optional, and `/=` the same.
+class Part:
+    def __div__(self, o: int) -> int:
+        return 1
+
+
+class Of[T]:
+    def __div__(self, o: T) -> T:
+        return o
+
+
+def halve[T](x: T) -> T:
+    return x / 2
+
+
+def main() -> None:
+    n = 4
+    f: float32 = 1.5f
+    d: decimal = 1.5m
+    o: int? = Some(1)
+    print(True / 2, 2 / True, True / 1.5, 1.5 / False, True / True, d / True)
+    print(Part() / 2, Of[int]() / n, Part() / "a", Of[int]() / "a")
+    print("a" / 2, 1 / "a", o / 2, 2 / o, f / n, d / n, f / d)
+    p = Part()
+    p /= 2
+    n /= 2
+    n /= True
+    f /= 0
+    d /= n
+    print(p, n, f, d)

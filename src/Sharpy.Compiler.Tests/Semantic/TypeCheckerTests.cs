@@ -1904,7 +1904,7 @@ def second():
         // that narrowing inside one function body doesn't leak to subsequent code.
         //
         // The TypeNarrowingContext.EnterIsolatedScope() is called in CheckFunction
-        // (TypeChecker.Definitions.cs:49) to ensure narrowings don't cross function boundaries.
+        // to ensure narrowings don't cross function boundaries.
         var source = @"
 def first():
     x: int? = Some(42)

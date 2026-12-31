@@ -1,0 +1,37 @@
+# A cast to a type name whose spelling and declaration disagree on the escape: a builtin spelled with backticks, and a bare
+# builtin name that a class declared with backticks holds; beside an unknown name and a closed one.
+class `list`:
+    n: int = 1
+
+
+class `mine`:
+    n: int = 2
+
+
+def f(x: object, xs: list[int]) -> None:
+    print(x as? `dict`)
+    print(x as? `list`)
+    print(x as? list)
+    print(xs as? list)
+    print(x as? mine)
+    print(x as? `int`)
+    print(x as? int, x as? Missing, x as? `Missing`)
+    match x:
+        case `set`():
+            print(1)
+        case list():
+            print(2)
+        case `list`():
+            print(3)
+        case _:
+            print(4)
+    try:
+        print(1)
+    except `ValueError` as e:
+        print(e)
+    except (`KeyError`, mine):
+        print(5)
+
+
+def main() -> None:
+    f(1, [1])

@@ -1,0 +1,14 @@
+# probe: host=on; output=library
+# Reaches the receiver tests of fixture consumption: a parameter named cls never consumes the fixture of that name.
+@test.fixture
+def cls() -> int:
+    return 5
+
+@test.parametrize([(1,)])
+def test_cls(cls: int):
+    assert cls == 1
+
+class Suite:
+    @test
+    def test_self(self):
+        assert 1 == 1

@@ -55,116 +55,23 @@ public partial class Lexer
     }
 
     /// <summary>
-    /// Read the start of an f-string and enter f-string mode
-    /// </summary>
-    private Token ReadFStringStart()
-    {
-        var startLine = _line;
-        var startColumn = _column;
-        var startPosition = _position;
-
-        // Skip 'f'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted f-string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
-
-        if (isTriple)
-        {
-            _position += 2;
-            _column += 2;
-        }
-
-        // Push f-string context onto stack
-        _fstringStack.Push(new FStringContext
-        {
-            QuoteChar = quote,
-            IsTriple = isTriple,
-            StartLine = startLine,
-        });
-
-        return CreateToken(TokenType.FStringStart, isTriple ? $"f{quote}{quote}{quote}" : $"f{quote}", startLine, startColumn, startPosition);
-    }
-
-    /// <summary>
-    /// Read the start of a t-string (PEP 750) and enter f-string mode with IsTString flag.
-    /// </summary>
-    private Token ReadTStringStart()
-    {
-        var startLine = _line;
-        var startColumn = _column;
-        var startPosition = _position;
-
-        _position++; // skip 't'
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
-
-        if (isTriple)
-        {
-            _position += 2;
-            _column += 2;
-        }
-
-        _fstringStack.Push(new FStringContext
-        {
-            QuoteChar = quote,
-            IsTriple = isTriple,
-            StartLine = startLine,
-            IsTString = true
-        });
-
-        return CreateToken(TokenType.FStringStart, isTriple ? $"t{quote}{quote}{quote}" : $"t{quote}", startLine, startColumn, startPosition);
-    }
-
-    /// <summary>
-    /// Read the start of a dedented f-string (df"..."), per PEP 822.
-    /// For triple-quoted df-strings, determines the dedent amount from the closing """ line
+    /// Read the start of a formatted string (<c>f</c>, <c>df</c>, or a PEP 750 <c>t</c>-string) and enter
+    /// f-string mode.
+    /// For triple-quoted df-strings (PEP 822), determines the dedent amount from the closing """ line
     /// via a pre-scan, and stores it on the f-string context so NextFStringToken strips
     /// matching whitespace from each subsequent line's FStringText.
     /// For single-quoted df"...", this is equivalent to a regular f-string (no dedent).
     /// </summary>
-    private Token ReadDedentedFStringStart()
+    private Token ReadFormattedStringStart(string prefix)
     {
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-        // Skip 'f'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted df-string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(prefix.Length);
 
         int dedentAmount = 0;
-        if (isTriple)
+        if (isTriple && prefix == "df")
         {
-            _position += 2;
-            _column += 2;
-
             dedentAmount = PrescanDedentedTripleFString(quote);
 
             // Skip a leading newline immediately after the opening """ (and the
@@ -184,10 +91,11 @@ public partial class Lexer
             QuoteChar = quote,
             IsTriple = isTriple,
             StartLine = startLine,
+            IsTString = prefix == "t",
             DedentAmount = dedentAmount
         });
 
-        return CreateToken(TokenType.FStringStart, isTriple ? $"df{quote}{quote}{quote}" : $"df{quote}", startLine, startColumn, startPosition);
+        return CreateToken(TokenType.FStringStart, isTriple ? $"{prefix}{quote}{quote}{quote}" : $"{prefix}{quote}", startLine, startColumn, startPosition);
     }
 
     /// <summary>
@@ -267,7 +175,7 @@ public partial class Lexer
                 }
                 if (c == '`')
                 {
-                    i = SkipLiteralNameInPrescan(i);
+                    SkipBacktickName(_source, ref i);
                     continue;
                 }
                 if (c == '{')
@@ -305,7 +213,7 @@ public partial class Lexer
     private int SkipStringLiteralInPrescan(int start, out bool terminated)
     {
         var quote = _source[start];
-        var triple = IsTripleQuoteAt(start);
+        var triple = IsTripleAt(_source, start);
         var i = start + (triple ? 3 : 1);
         terminated = true;
         while (i < _source.Length)
@@ -332,22 +240,6 @@ public partial class Lexer
         }
         terminated = false;
         return Math.Min(i, _source.Length);
-    }
-
-    private bool IsTripleQuoteAt(int position) =>
-        position + 2 < _source.Length && _source[position + 1] == _source[position] && _source[position + 2] == _source[position];
-
-    /// <summary>
-    /// Returns the position just past the backtick-delimited literal name whose opening backtick is at
-    /// <paramref name="start"/> — opaque like a string (<c>{`a{b`}</c> opens nothing), and like
-    /// <see cref="ReadLiteralName"/> it ends at a newline or the end of the source.
-    /// </summary>
-    private int SkipLiteralNameInPrescan(int start)
-    {
-        var i = start + 1;
-        while (i < _source.Length && _source[i] != '`' && _source[i] != '\n' && _source[i] != '\r')
-            i++;
-        return i < _source.Length && _source[i] == '`' ? i + 1 : i;
     }
 
     /// <summary>
@@ -602,7 +494,17 @@ public partial class Lexer
             if (field.InFormatSpec)
                 return NextFStringSpecToken(context, field, atSpecStart: false);
 
+            // Tokenize the expression normally (but skip indentation handling). Whitespace,
+            // newlines, continuations and comments are insignificant inside a hole (PEP 701, #2022).
+            SkipHoleTrivia(field);
+
+            if (_position >= _source.Length)
+                throw ReportUnclosedField(context);
+
             var current = _source[_position];
+            startLine = _line;
+            startColumn = _column;
+            startPosition = _position;
 
             // Handle closing brace
             if (current == '}')
@@ -628,48 +530,6 @@ public partial class Lexer
             }
 
             // Handle opening brace (nested dict/set within expression)
-            if (current == '{')
-            {
-                field.InnerBraceDepth++;
-                field.Openers.Push(('{', startLine, startColumn, startPosition));
-                _position++;
-                _column++;
-                return CreateToken(TokenType.LeftBrace, "{", startLine, startColumn, startPosition);
-            }
-
-            // For everything else, tokenize normally (but skip indentation handling). Whitespace,
-            // newlines, continuations and comments are insignificant inside a hole (PEP 701, #2022).
-            SkipHoleTrivia(field);
-
-            if (_position >= _source.Length)
-                throw ReportUnclosedField(context);
-
-            current = _source[_position];
-            startLine = _line;
-            startColumn = _column;
-            startPosition = _position;
-
-            // Check for braces again after skipping whitespace
-            if (current == '}')
-            {
-                _position++;
-                _column++;
-
-                if (field.InnerBraceDepth == 0)
-                {
-                    context.Fields.Pop();
-                    return CreateToken(TokenType.FStringExprEnd, "}", startLine, startColumn, startPosition,
-                        fstringExpressionText: HoleExpressionText(field, startPosition),
-                        fstringRawText: HoleRawText(field, startPosition));
-                }
-                else
-                {
-                    field.InnerBraceDepth--;
-                    field.Openers.TryPop(out _);
-                    return CreateToken(TokenType.RightBrace, "}", startLine, startColumn, startPosition);
-                }
-            }
-
             if (current == '{')
             {
                 field.InnerBraceDepth++;
@@ -763,7 +623,7 @@ public partial class Lexer
             // A literal opening with the enclosing string's own quote that never closes is the field's
             // missing '}' (CPython: f"{x" → "f-string: expecting '}'"), not an unterminated literal.
             var quoteAt = StringLiteralQuoteAt();
-            if (quoteAt >= 0 && _source[quoteAt] == context.QuoteChar && IsTripleQuoteAt(quoteAt) == context.IsTriple)
+            if (quoteAt >= 0 && _source[quoteAt] == context.QuoteChar && IsTripleAt(_source, quoteAt) == context.IsTriple)
             {
                 SkipStringLiteralInPrescan(quoteAt, out var terminated);
                 if (!terminated)
@@ -1018,7 +878,7 @@ public partial class Lexer
                 _column += 2;
                 continue;
             }
-            if (fsc == context.QuoteChar && (!context.IsTriple || IsTripleQuoteAt(_position)))
+            if (fsc == context.QuoteChar && (!context.IsTriple || IsTripleAt(_source, _position)))
                 throw ReportFieldEndedByQuote(context, $"{context.Kind}: expecting '}}', or format specs");
 
             if (fsc == '\n' || fsc == '\r')

@@ -1,0 +1,53 @@
+# The types callers see of generators, async defs and async generators, above and below the def, by SPY0220.
+def above() -> None:
+    a: int = gen()
+    b: int = untyped()
+    c: int = task()
+    d: int = empty()
+    e: int = stream()
+
+
+def gen() -> int:
+    yield 1
+
+
+def untyped():
+    yield 1
+
+
+async def task() -> int:
+    return 1
+
+
+async def empty() -> None:
+    pass
+
+
+async def stream() -> int:
+    yield 1
+
+
+class Bag:
+    def __iter__(self) -> int:
+        yield 1
+
+    def __reversed__(self) -> int:
+        yield 2
+
+    async def later(self) -> str:
+        return "a"
+
+
+def below() -> None:
+    a: str = gen()
+    b: str = untyped()
+    c: str = task()
+    d: str = empty()
+    e: str = stream()
+    f: int = Bag().later()
+    for i in Bag():
+        g: str = i
+
+
+def main() -> None:
+    print(1)

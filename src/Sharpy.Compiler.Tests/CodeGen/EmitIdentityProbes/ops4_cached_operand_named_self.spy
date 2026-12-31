@@ -1,0 +1,75 @@
+# Reaches the class-type arm of the three synthesized operators. An operand whose name differs from
+# `self` in letter case only is taken for the receiver, so no operand is found; `@cache` replaces
+# the written dunder's own operator, which would refuse the declaration first. The C# does not
+# compile: the cached dunder has no operator of its own, so each synthesized one lacks its pair.
+
+
+class CachedEq:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+    @cache
+    def __eq__(self, seLf: CachedEq) -> bool:
+        return True
+
+
+class CachedNe:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+    @cache
+    def __ne__(self, seLf: CachedNe) -> bool:
+        return True
+
+
+class CachedLt:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+    @cache
+    def __lt__(self, seLf: CachedLt) -> bool:
+        return True
+
+
+struct CachedEqPoint:
+    x: int
+
+    @cache
+    def __eq__(self, `SELF`: CachedEqPoint) -> bool:
+        return True
+
+
+class CachedBox[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    @cache
+    def __eq__(self, seLf: CachedBox[T]) -> bool:
+        return True
+
+    @cache
+    def __ge__(self, seLf: CachedBox[T]) -> bool:
+        return True
+
+
+class CachedNeBox[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    @cache
+    def __ne__(self, seLf: CachedNeBox[T]) -> bool:
+        return True
+
+
+def main():
+    print(CachedLt(1).x)

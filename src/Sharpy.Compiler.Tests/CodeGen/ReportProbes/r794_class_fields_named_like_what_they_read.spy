@@ -1,0 +1,11 @@
+unit = 9
+
+class C:
+    a: int = unit
+    unit: int = 3
+    b: int = b
+    @static
+    len: int = len
+
+def main():
+    print(1)

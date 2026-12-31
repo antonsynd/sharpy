@@ -1,0 +1,15 @@
+import re
+
+def main():
+    a = re.split(",", "a,b")
+    b = a
+    b.append("c")
+    print(a)
+    d = [1].to_list()
+    print(d)
+    e = {"a": [1]}.values()
+    print(e)
+    f = [1, 2].select_many(lambda x: [x, x])
+    print(f)
+    g = [[3]].to_list().where(lambda x: True)
+    print(g)

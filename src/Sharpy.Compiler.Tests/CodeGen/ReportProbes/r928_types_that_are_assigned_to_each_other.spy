@@ -1,0 +1,104 @@
+from system import Array, Object, String, Int32, Nullable, ValueType, Enum, Delegate, IFormattable, Func
+from system.collections import IEnumerable as Loose
+from system.collections.generic import IEnumerable, IList, IReadOnlyDictionary, KeyValuePair, IDictionary
+
+
+enum Color:
+    RED = 1
+
+
+struct S:
+    a: int
+
+
+interface I:
+    def f(self) -> int: ...
+
+
+class C(I):
+    def f(self) -> int:
+        return 1
+
+
+class D(C):
+    pass
+
+
+class G[T](I):
+    kept: T | None = None
+
+    def f(self) -> int:
+        return 1
+
+
+class H(G[int]):
+    pass
+
+
+def f(a: bytes, b: array[byte], c: list[int], d: dict[str, int], e: Color, g: S, h: I, i: C?, j: C | None, k: G[int], l: H, m: tuple[int, C], n: (C) -> D, o: object, p: str, q: int?, r: C !str, s: set[C], t: long, u: range) -> None:
+    a1: array[byte] = a
+    a2: bytes = b
+    a3: array[uint8] = a
+    a4: Array = b
+    a5: list[byte] = a
+    b1: IEnumerable[int] = c
+    b2: Loose = c
+    b3: IList[int] = c
+    b4: IEnumerable[object] = c
+    b5: list[object] = c
+    b6: list[long] = c
+    c1: IDictionary[str, int] = d
+    c2: IReadOnlyDictionary[str, int] = d
+    c3: IEnumerable[KeyValuePair[str, int]] = d
+    c4: dict[str, object] = d
+    d1: Enum = e
+    d2: ValueType = g
+    d3: Object = e
+    d4: IFormattable = t
+    d5: int = e
+    e1: C = h
+    e2: I = i
+    e3: I | None = j
+    e4: I? = i
+    e5: C = j
+    e6: C? = j
+    e7: D | None = j
+    f1: I = k
+    f2: G[int] = l
+    f3: G[str] = l
+    f4: G[object] = k
+    f5: H = k
+    g1: tuple[object, I] = m
+    g2: tuple[int, D] = m
+    g3: tuple[int, C, int] = m
+    g4: tuple[a: int, b: C] = m
+    h1: (D) -> C = n
+    h2: (object) -> D = n
+    h3: (C, C) -> D = n
+    h4: Func[D, C] = n
+    h5: Delegate = n
+    h6: (C) -> None = n
+    i1: str = o
+    i2: String = p
+    i3: Int32 = 1
+    i4: Nullable[int] = q
+    i5: int | None = q
+    i6: long? = q
+    i7: int = q
+    j1: I !str = r
+    j2: C !object = r
+    j3: C = r
+    k1: set[I] = s
+    k2: IEnumerable[I] = s
+    k3: int = t
+    k4: float = t
+    k5: list[int] = u
+    k6: IEnumerable[int] = u
+    k7: S? = Some(g)
+    k8: S | None = g
+    k9: S = k8
+    print(a1, a2, a3, a4, a5)
+
+
+def main():
+    print(1)

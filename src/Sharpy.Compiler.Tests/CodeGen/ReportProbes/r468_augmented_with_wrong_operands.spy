@@ -1,0 +1,42 @@
+# Augmented assignments with something wrong in the target, in the value and in both, and with each ending of the refusal.
+class Plain:
+    n: int = 1
+    s: str = "a"
+
+
+def main() -> None:
+    p = Plain()
+    n: str | None = None
+    i: int64 = 1L
+    u: uint64 = 1UL
+    s = "a"
+    xs = [1]
+    s += n or "z"
+    i += u
+    u *= i
+    i **= u
+    u /= i
+    p.missing += 1
+    p.n += missing
+    missing.n -= missing
+    xs[missing] += "a"
+    xs["a"] += "b"
+    xs += 1
+    xs += ["a"]
+    xs *= 1.5
+    {1} |= [1]
+    p.s += p.n
+    p.n += p.s
+    p.n += 1 if p else "a"
+    p.s += lambda: missing
+    xs[0] <<= -1
+    s ??= "b"
+    p.n ??= 2
+    n ??= 1
+    ys = {1}
+    ys |= [1]
+    ys &= {"a"}
+    zs = {1: "a"}
+    zs |= {1: 2}
+    zs |= 5
+    print(s, i, u, xs, ys, zs)

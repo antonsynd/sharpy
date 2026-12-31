@@ -1,0 +1,27 @@
+# A const written by a declaration, a store, a walrus, a loop, a `let` and an inner function.
+const T: int = 1
+
+def main() -> None:
+    const X: int = 1
+    X: int = 2
+    X = 3
+    let X = 4
+    let X: int = 5
+    print((X := 6))
+    X += nope
+    X: str = nada
+    X = nada
+    for X in range(2):
+        print(X)
+    T = 5
+    T: int = 6
+    const T: int = 7
+    if True:
+        X = 1
+        X: int = 2
+    def inner() -> None:
+        X = 1
+        T = 2
+        T: int = 3
+        print(X, T)
+    inner()

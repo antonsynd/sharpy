@@ -1,0 +1,63 @@
+# Stores in every form to names that are no variable, declared 'global' or not.
+from system import Action as Act
+import math
+
+type Alias = list[int]
+
+
+delegate Handler(x: int) -> None
+
+
+def fn() -> None:
+    pass
+
+
+class C:
+    pass
+
+
+struct S:
+    x: int
+
+
+enum E:
+    A = 1
+
+
+union U:
+    case One(x: int)
+
+
+interface I:
+    def m(self) -> None: ...
+
+
+def plain() -> None:
+    fn = 1
+    C = 1
+    S = 1
+    E = 1
+    U = 1
+    I = 1
+    Handler = 1
+    Alias = 1
+    math = 1
+    Act = 1
+
+
+def declared() -> None:
+    global fn, C, S, E, U, I, Handler, Alias, math, Act
+    fn = 1
+    C += 1
+    S ??= 1
+    print(E := 1)
+    U, I = 1, 2
+    Handler = 1
+    Alias = 1
+    math = 1
+    Act = 1
+
+
+def main() -> None:
+    plain()
+    declared()

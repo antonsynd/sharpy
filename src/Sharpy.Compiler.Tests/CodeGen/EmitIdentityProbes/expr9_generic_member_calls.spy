@@ -1,0 +1,38 @@
+# Method calls with written type arguments: on an instance, a generic and a call receiver, and .NET
+# extension methods; with defaults, keywords in and out of order, and a backtick-escaped name.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+class Shelf[T]:
+    item: T
+
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+    def swap[U](self, other: U, times: int = 1) -> U:
+        print(times)
+        return other
+
+    def tagged[U](self, other: U, *, tag: int = 3) -> U:
+        print(tag)
+        return other
+
+    def `Keep_Case`[U](self, other: U) -> U:
+        return other
+
+def make_shelf() -> Shelf[int]:
+    print("make")
+    return Shelf(1)
+
+def main():
+    shelf = Shelf("s")
+    print(shelf.swap[int](3), shelf.swap[str]("a", seen(2)))
+    print(shelf.swap[int](other=seen(3), times=seen(2)), shelf.swap[int](times=seen(4), other=seen(5)))
+    print(shelf.tagged[int](1, tag=seen(6)), shelf.tagged[list[int]](tag=seen(7), other=[8]))
+    print(make_shelf().swap[str]("x", seen(2)), (make_shelf()).swap[int](sum([n for n in range(3)])))
+    print(shelf.`Keep_Case`[int](4))
+    xs = [1, 2, 3]
+    print(list(xs.select[str](lambda n: str(n))))
+    print(list((xs + xs).select[int](lambda n: n * 2)))
+    print(list(xs.select[int](selector=lambda n: n + 1)))

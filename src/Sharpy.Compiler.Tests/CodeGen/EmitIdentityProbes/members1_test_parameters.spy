@@ -1,0 +1,17 @@
+# probe: host=on; output=library
+# Module test functions whose parameters come from a fixture, from parametrize and from a late-bound default.
+@test.fixture
+def base_value() -> int:
+    return 3
+
+@test
+def test_consumes_fixture(base_value: int):
+    assert base_value == 3
+
+@test.parametrize([(1, 2), (3, 4)])
+def test_mixes(`class`: int, `Upper`: int, base_value: int):
+    assert `class` < `Upper` + base_value
+
+@test
+def test_late_default(low: int = 1, high: int => low + 1):
+    assert low < high

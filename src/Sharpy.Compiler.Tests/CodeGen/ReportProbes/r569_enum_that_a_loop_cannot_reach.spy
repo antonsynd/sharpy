@@ -1,0 +1,28 @@
+# `for` over the bare name of an enum nested in the class around the method, and over one declared later.
+class Outer:
+    enum In:
+        A = 1
+
+    def f(self) -> None:
+        for c in In:
+            print(c)
+        for c in [x for x in In]:
+            print(c)
+        for a, b in In:
+            print(a, b)
+
+    @static
+    def g() -> None:
+        for c in In:
+            print(c.nope)
+
+def main() -> None:
+    for c in Late:
+        print(c)
+    enum Local:
+        A = 1
+    for c in Local:
+        print(c)
+
+enum Late:
+    A = 1

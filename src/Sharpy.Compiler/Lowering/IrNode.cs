@@ -30,7 +30,7 @@ namespace Sharpy.Compiler.Lowering;
 /// mechanical syntax mapping.
 /// </para>
 /// </remarks>
-internal abstract record IrNode(SemanticType? Type, TextSpan Span)
+internal abstract record IrNode(SemanticType? Type, TextSpan Span, ImmutableArray<IrNode> Children)
 {
     /// <summary>
     /// The child IR nodes of this node, in a fixed, source-deterministic order. This is a
@@ -38,7 +38,12 @@ internal abstract record IrNode(SemanticType? Type, TextSpan Span)
     /// is not a semantic API, and it never varies with the order in which nodes were constructed.
     /// Leaf nodes return <see cref="ImmutableArray{T}.Empty"/>.
     /// </summary>
-    public abstract ImmutableArray<IrNode> Children { get; }
+    /// <remarks>
+    /// A node that computes its children on read (<see cref="IrIndexAccess"/>) overrides the getter and
+    /// passes <see cref="ImmutableArray{T}.Empty"/> to this constructor, so that building it allocates no
+    /// array. <c>with { Children = ... }</c> has no effect on such a node.
+    /// </remarks>
+    public virtual ImmutableArray<IrNode> Children { get; init; } = Children;
 }
 
 /// <summary>

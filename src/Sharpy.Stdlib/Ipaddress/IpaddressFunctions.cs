@@ -15,17 +15,7 @@ namespace Sharpy
         /// </summary>
         public static object IpAddress(string address)
         {
-            if (address == null)
-            {
-                throw new ValueError("address cannot be None");
-            }
-
-            if (!IPAddress.TryParse(address, out IPAddress? parsed))
-            {
-                throw new ValueError("'" + address + "' does not appear to be an IPv4 or IPv6 address");
-            }
-
-            if (parsed.AddressFamily == AddressFamily.InterNetwork)
+            if (IsIPv4(address, "address", allowPrefix: false))
             {
                 return new IPv4Address(address);
             }
@@ -38,20 +28,7 @@ namespace Sharpy
         /// </summary>
         public static object IpNetwork(string address, bool strict = true)
         {
-            if (address == null)
-            {
-                throw new ValueError("address cannot be None");
-            }
-
-            int slashIdx = address.IndexOf('/');
-            string addrPart = slashIdx >= 0 ? address.Substring(0, slashIdx) : address;
-
-            if (!IPAddress.TryParse(addrPart, out IPAddress? parsed))
-            {
-                throw new ValueError("'" + address + "' does not appear to be an IPv4 or IPv6 network");
-            }
-
-            if (parsed.AddressFamily == AddressFamily.InterNetwork)
+            if (IsIPv4(address, "network", allowPrefix: true))
             {
                 return new IPv4Network(address, strict);
             }
@@ -64,25 +41,31 @@ namespace Sharpy
         /// </summary>
         public static object IpInterface(string address)
         {
-            if (address == null)
-            {
-                throw new ValueError("address cannot be None");
-            }
-
-            int slashIdx = address.IndexOf('/');
-            string addrPart = slashIdx >= 0 ? address.Substring(0, slashIdx) : address;
-
-            if (!IPAddress.TryParse(addrPart, out IPAddress? parsed))
-            {
-                throw new ValueError("'" + address + "' does not appear to be an IPv4 or IPv6 interface");
-            }
-
-            if (parsed.AddressFamily == AddressFamily.InterNetwork)
+            if (IsIPv4(address, "interface", allowPrefix: true))
             {
                 return new IPv4Interface(address);
             }
 
             return new IPv6Interface(address);
+        }
+
+        // Whether the text names an IPv4 address; ValueError when it names neither family.
+        private static bool IsIPv4(string address, string kind, bool allowPrefix)
+        {
+            if (address == null)
+            {
+                throw new ValueError("address cannot be None");
+            }
+
+            int slashIdx = allowPrefix ? address.IndexOf('/') : -1;
+            string addrPart = slashIdx >= 0 ? address.Substring(0, slashIdx) : address;
+
+            if (!IPAddress.TryParse(addrPart, out IPAddress? parsed))
+            {
+                throw new ValueError("'" + address + "' does not appear to be an IPv4 or IPv6 " + kind);
+            }
+
+            return parsed.AddressFamily == AddressFamily.InterNetwork;
         }
 
         /// <summary>

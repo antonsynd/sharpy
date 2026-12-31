@@ -248,16 +248,19 @@ class Pattern:
         """The internal .NET Regex object."""
         return self._regex
 
+    @private
+    def _result(self, m: NetMatch, s: str, pos: int, endpos: int | None) -> MatchResult:
+        """Wrap a successful match; an omitted endpos is the end of the string."""
+        actual_endpos: int = endpos if endpos is not None else len(s)
+        return MatchResult(m, s, self._pattern_str, pos, actual_endpos, self)
+
     def search(self, s: str, pos: int = 0, endpos: int | None = None) -> MatchResult | None:
         """Scan through string looking for the first match."""
         target: str = _apply_endpos(s, endpos)
         m: NetMatch = self._regex.match(target, pos)
         if not m.success:
             return None
-        actual_endpos: int = len(s)
-        if endpos is not None:
-            actual_endpos = endpos
-        return MatchResult(m, s, self._pattern_str, pos, actual_endpos, self)
+        return self._result(m, s, pos, endpos)
 
     def match(self, s: str, pos: int = 0, endpos: int | None = None) -> MatchResult | None:
         """Try to apply the pattern at the start of the string."""
@@ -265,10 +268,7 @@ class Pattern:
         m: NetMatch = self._regex.match(target, pos)
         if not m.success or m.index != pos:
             return None
-        actual_endpos: int = len(s)
-        if endpos is not None:
-            actual_endpos = endpos
-        return MatchResult(m, s, self._pattern_str, pos, actual_endpos, self)
+        return self._result(m, s, pos, endpos)
 
     def fullmatch(self, s: str, pos: int = 0, endpos: int | None = None) -> MatchResult | None:
         """Try to apply the pattern to the entire string."""
@@ -276,10 +276,7 @@ class Pattern:
         m: NetMatch = self._regex.match(target, pos)
         if not m.success or m.index != pos or m.length != len(target) - pos:
             return None
-        actual_endpos: int = len(s)
-        if endpos is not None:
-            actual_endpos = endpos
-        return MatchResult(m, s, self._pattern_str, pos, actual_endpos, self)
+        return self._result(m, s, pos, endpos)
 
     def findall(self, s: str, pos: int = 0, endpos: int | None = None) -> list[object]:
         """Return all non-overlapping matches as a list."""
@@ -311,14 +308,11 @@ class Pattern:
         target: str = _apply_endpos(s, endpos)
         matches: MatchCollection = self._regex.matches(target)
         result: list[MatchResult] = []
-        actual_endpos: int = len(s)
-        if endpos is not None:
-            actual_endpos = endpos
         for m_raw in matches:
             m: NetMatch = m_raw as! NetMatch
             if m.index < pos:
                 continue
-            result.append(MatchResult(m, s, self._pattern_str, pos, actual_endpos, self))
+            result.append(self._result(m, s, pos, endpos))
         return result
 
     def sub(self, repl: str, s: str, count: int = 0) -> str:

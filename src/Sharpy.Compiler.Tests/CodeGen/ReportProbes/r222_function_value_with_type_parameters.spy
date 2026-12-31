@@ -1,0 +1,26 @@
+# Parameters of function type that name the type parameters of the function around them, called rightly and wrongly.
+def hold[T](f: (T, T) -> T, g: () -> T, h: (T) -> list[T], x: T) -> T:
+    f(x, 1)
+    f("a", 1)
+    f(x)
+    g(1)
+    y: int = h(x)
+    print(g(), h(x), h(1), h(x, x), y)
+    return f(x, x)
+
+class Box[T]:
+    v: T
+    f: (T) -> T
+
+    def __init__(self, v: T, f: (T) -> T):
+        self.v = v
+        self.f = f
+
+    def go(self, other: list[T]) -> T:
+        self.f(1)
+        self.f(other)
+        return self.f(self.v)
+
+def main():
+    print(hold(lambda a, b: a, lambda: 1, lambda a: [a], 1))
+    print(Box[int](1, lambda a: a).go([1]))

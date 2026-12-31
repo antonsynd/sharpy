@@ -1,0 +1,45 @@
+# Statics of a generic class named through subclasses that write no arguments, one that does not exist, too many, or a base that comes back to them.
+
+
+class G[T = int]:
+    @static
+    count: int = 5
+
+    @static
+    items: list[T] = []
+
+    inst: int = 1
+
+
+class Open(G):
+    pass
+
+
+class Below(Open):
+    pass
+
+
+class Lost(G[Missing]):
+    pass
+
+
+class Many(G[int, str]):
+    pass
+
+
+class P(Q[int]):
+    pass
+
+
+class Q[T](P):
+    @static
+    deep: int = 1
+
+
+def main() -> None:
+    print(Open.count, Open.items, Open.inst)
+    print(Below.count, (Below.items, undefined_a))
+    print(Lost.count, Lost.items)
+    print(Many.count, Many.items)
+    print(P.deep, P.nope, Q[int].deep)
+    print([x.nope for x in Open.items])

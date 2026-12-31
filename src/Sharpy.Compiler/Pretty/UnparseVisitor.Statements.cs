@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Parser.Ast;
 
 namespace Sharpy.Compiler.Pretty;
@@ -85,12 +86,7 @@ internal sealed partial class UnparseVisitor
 
     private void WriteDeclaredNames(System.Collections.Immutable.ImmutableArray<DeclaredName> names)
     {
-        for (int i = 0; i < names.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            WriteName(names[i].Name, names[i].IsNameBacktickEscaped);
-        }
+        WriteSeparated(names, n => WriteName(n.Name, n.IsNameBacktickEscaped));
     }
 
     public override void VisitBreakStatement(BreakStatement node)
@@ -236,12 +232,7 @@ internal sealed partial class UnparseVisitor
             && type.NameParts.Length <= 1 && type.TypeArguments.Length >= 2)
         {
             _w.Write("(");
-            for (int i = 0; i < type.TypeArguments.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(type.TypeArguments[i]);
-            }
+            WriteSeparated(type.TypeArguments, WriteTypeAnnotation);
             _w.Write(")");
             return;
         }
@@ -357,73 +348,37 @@ internal sealed partial class UnparseVisitor
         WriteBody(node.Body);
     }
 
-    public override void VisitClassDef(ClassDef node)
-    {
-        WriteDecorators(node.Decorators);
-        _w.Write("class ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseClasses.IsEmpty)
-        {
-            _w.Write("(");
-            for (int i = 0; i < node.BaseClasses.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.BaseClasses[i]);
-            }
-            _w.Write(")");
-        }
-        _w.Write(":");
-        _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
-    }
+    public override void VisitClassDef(ClassDef node) =>
+        WriteTypeDef(keyword: "class", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseClasses, docString: node.DocString, body: node.Body);
 
-    public override void VisitStructDef(StructDef node)
-    {
-        WriteDecorators(node.Decorators);
-        _w.Write("struct ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseClasses.IsEmpty)
-        {
-            _w.Write("(");
-            for (int i = 0; i < node.BaseClasses.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.BaseClasses[i]);
-            }
-            _w.Write(")");
-        }
-        _w.Write(":");
-        _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
-    }
+    public override void VisitStructDef(StructDef node) =>
+        WriteTypeDef(keyword: "struct", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseClasses, docString: node.DocString, body: node.Body);
 
-    public override void VisitInterfaceDef(InterfaceDef node)
+    public override void VisitInterfaceDef(InterfaceDef node) =>
+        WriteTypeDef(keyword: "interface", node, node.Decorators, name: node.Name, node.IsNameBacktickEscaped,
+            node.TypeParameters, node.BaseInterfaces, docString: node.DocString, body: node.Body);
+
+    private void WriteTypeDef(string keyword, Statement node, ImmutableArray<Decorator> decorators,
+        string name, bool isNameBacktickEscaped, ImmutableArray<TypeParameterDef> typeParameters,
+        ImmutableArray<TypeAnnotation> bases, string? docString, ImmutableArray<Statement> body)
     {
-        WriteDecorators(node.Decorators);
-        _w.Write("interface ");
-        WriteName(node.Name, node.IsNameBacktickEscaped);
-        WriteTypeParameters(node.TypeParameters);
-        if (!node.BaseInterfaces.IsEmpty)
+        WriteDecorators(decorators);
+        _w.Write(keyword);
+        _w.Write(" ");
+        WriteName(name, isNameBacktickEscaped);
+        WriteTypeParameters(typeParameters);
+        if (!bases.IsEmpty)
         {
             _w.Write("(");
-            for (int i = 0; i < node.BaseInterfaces.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.BaseInterfaces[i]);
-            }
+            WriteSeparated(bases, WriteTypeAnnotation);
             _w.Write(")");
         }
         _w.Write(":");
         _w.WriteLine();
-        WriteDocString(node.DocString, node);
-        WriteBody(node.Body);
+        WriteDocString(docString, node);
+        WriteBody(body);
     }
 
     public override void VisitEnumDef(EnumDef node)
@@ -472,12 +427,7 @@ internal sealed partial class UnparseVisitor
         if (node.FunctionType != null)
         {
             _w.Write(" = (");
-            for (int i = 0; i < node.FunctionType.ParameterTypes.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteTypeAnnotation(node.FunctionType.ParameterTypes[i]);
-            }
+            WriteSeparated(node.FunctionType.ParameterTypes, WriteTypeAnnotation);
             _w.Write(") -> ");
             WriteTypeAnnotation(node.FunctionType.ReturnType);
         }
@@ -492,26 +442,28 @@ internal sealed partial class UnparseVisitor
     public override void VisitPropertyDef(PropertyDef node)
     {
         WriteDecorators(node.Decorators);
+        _w.Write("property ");
+        if (node.Accessor != PropertyAccessor.None)
+        {
+            _w.Write(node.Accessor switch
+            {
+                PropertyAccessor.Get => "get",
+                PropertyAccessor.Set => "set",
+                PropertyAccessor.Init => "init",
+                _ => ""
+            });
+            _w.Write(" ");
+        }
+        // Both forms need the qualifier: dropping it turns an explicit interface implementation
+        // into a public property.
+        if (node.ExplicitInterface != null)
+        {
+            WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
+            _w.Write(".");
+        }
+        WriteName(node.Name, node.IsNameBacktickEscaped);
         if (node.IsFunctionStyle)
         {
-            _w.Write("property ");
-            if (node.Accessor != PropertyAccessor.None)
-            {
-                _w.Write(node.Accessor switch
-                {
-                    PropertyAccessor.Get => "get",
-                    PropertyAccessor.Set => "set",
-                    PropertyAccessor.Init => "init",
-                    _ => ""
-                });
-                _w.Write(" ");
-            }
-            if (node.ExplicitInterface != null)
-            {
-                WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
-                _w.Write(".");
-            }
-            WriteName(node.Name, node.IsNameBacktickEscaped);
             WriteParameterList(node.Parameters);
             if (node.ReturnType != null)
             {
@@ -524,26 +476,6 @@ internal sealed partial class UnparseVisitor
         }
         else
         {
-            _w.Write("property ");
-            if (node.Accessor != PropertyAccessor.None)
-            {
-                _w.Write(node.Accessor switch
-                {
-                    PropertyAccessor.Get => "get",
-                    PropertyAccessor.Set => "set",
-                    PropertyAccessor.Init => "init",
-                    _ => ""
-                });
-                _w.Write(" ");
-            }
-            // The auto-property arm needs the qualifier as much as the function-style one: dropping
-            // it turns an explicit interface implementation into a public property.
-            if (node.ExplicitInterface != null)
-            {
-                WriteName(node.ExplicitInterface, node.IsExplicitInterfaceBacktickEscaped);
-                _w.Write(".");
-            }
-            WriteName(node.Name, node.IsNameBacktickEscaped);
             if (node.Type != null)
             {
                 _w.Write(": ");
@@ -588,12 +520,7 @@ internal sealed partial class UnparseVisitor
     public override void VisitImportStatement(ImportStatement node)
     {
         _w.Write("import ");
-        for (int i = 0; i < node.Names.Length; i++)
-        {
-            if (i > 0)
-                _w.Write(", ");
-            WriteImportAlias(node.Names[i]);
-        }
+        WriteSeparated(node.Names, WriteImportAlias);
         _w.WriteLine();
     }
 
@@ -638,12 +565,7 @@ internal sealed partial class UnparseVisitor
             // inside the parentheses makes the statement verbatim (WriteAnchored), keeping its layout.
             if (node.IsParenthesized)
                 _w.Write("(");
-            for (int i = 0; i < node.Names.Length; i++)
-            {
-                if (i > 0)
-                    _w.Write(", ");
-                WriteImportAlias(node.Names[i]);
-            }
+            WriteSeparated(node.Names, WriteImportAlias);
             if (node.IsParenthesized)
                 _w.Write(")");
         }

@@ -226,7 +226,8 @@ public class EmitterBannedTokenScanTests
     /// called from <c>GenerateBinaryOp</c> and <c>GenerateAugmentedValue</c> and listed below since #1658
     /// (their rows were red against the pre-#1658 emitter: <c>IsDecimalOperand</c> / <c>IsFloatExpression</c>
     /// at the roots and <c>SemanticType.Int</c> / <c>SemanticType.Long</c> in the reached
-    /// <c>IsFlooredNumericOperand</c>).</para>
+    /// <c>IsFlooredNumericOperand</c>). The builders that plan-fc5ee1 took out of the
+    /// roots' files into <c>RoslynEmitter.cs</c> are listed for the same reason.</para>
     /// </summary>
     [Theory]
     [InlineData("RoslynEmitter.Expressions.Operators.cs", "GenerateBinaryOp")]
@@ -241,6 +242,17 @@ public class EmitterBannedTokenScanTests
     [InlineData("RoslynEmitter.Statements.cs", "GenerateExpressionStatement")]
     [InlineData("RoslynEmitter.Expressions.Comprehensions.cs", "GenerateComprehensionIterator")]
     [InlineData("RoslynEmitter.Statements.ControlFlow.cs", "GenerateFor")]
+    [InlineData("RoslynEmitter.cs", "ForEachVar")]
+    [InlineData("RoslynEmitter.cs", "HoistToTemp")]
+    [InlineData("RoslynEmitter.cs", "HoistEvaluations")]
+    [InlineData("RoslynEmitter.cs", "HoistAllButLast")]
+    [InlineData("RoslynEmitter.cs", "BlockAfter")]
+    [InlineData("RoslynEmitter.cs", "DeclareLocal")]
+    [InlineData("RoslynEmitter.cs", "DeclareVar")]
+    [InlineData("RoslynEmitter.cs", "AssignTemp")]
+    [InlineData("RoslynEmitter.cs", "StaticCall")]
+    [InlineData("RoslynEmitter.cs", "NullPattern")]
+    [InlineData("RoslynEmitter.cs", "XunitAssert")]
     [InlineData("RoslynEmitter.TypeDeclarations.cs", "GenerateEnumValuesIterator")]
     public void OperatorDispatchRoots_LowerFromTheRecordedFact_WithoutTypeDispatch(string fileName, string rootMethod)
     {

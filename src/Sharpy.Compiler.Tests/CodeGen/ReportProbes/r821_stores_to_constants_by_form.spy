@@ -1,0 +1,17 @@
+const G: int = 1
+
+
+def f() -> None:
+    const X = 1
+    X: int = 2
+    X = 3
+    X += 1
+    y, X = 4, 5
+    X, *r = 4, 5
+    let X = 7
+    let y2, X = 1, 2
+    print(X := 5)
+    G = 3
+    y3, G = 1, 2
+    print(G := 5)
+    X ??= 3

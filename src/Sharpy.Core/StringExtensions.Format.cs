@@ -84,19 +84,9 @@ namespace Sharpy
                     string field = ReadReplacementField(template, ref i);
 
                     // Split on ':' to separate the field expression from the (possibly nested) spec.
-                    string fieldExpr;
-                    string? specText;
                     int colonPos = field.IndexOf(':');
-                    if (colonPos >= 0)
-                    {
-                        fieldExpr = field.Substring(0, colonPos);
-                        specText = field.Substring(colonPos + 1);
-                    }
-                    else
-                    {
-                        fieldExpr = field;
-                        specText = null;
-                    }
+                    string fieldExpr = colonPos >= 0 ? field.Substring(0, colonPos) : field;
+                    string spec = colonPos >= 0 ? field.Substring(colonPos + 1) : "";
 
                     // Parse conversion flag (!r, !s, !a) from the field expression.
                     char conversion = '\0';
@@ -137,18 +127,9 @@ namespace Sharpy
                     // Expand nested replacement fields in the spec through the SAME resolver, one
                     // level deep — a spec containing '{' at depth 0 raises "Max string recursion
                     // exceeded". A spec with no '{' is used verbatim.
-                    string spec;
-                    if (specText == null)
+                    if (spec.IndexOf('{') >= 0)
                     {
-                        spec = "";
-                    }
-                    else if (specText.IndexOf('{') < 0)
-                    {
-                        spec = specText;
-                    }
-                    else
-                    {
-                        spec = Vformat(specText, args, useMapping, mapping,
+                        spec = Vformat(spec, args, useMapping, mapping,
                             ref autoIndex, ref usedAutoNumbering, ref usedManualNumbering, recursionDepth - 1);
                     }
 
@@ -227,30 +208,8 @@ namespace Sharpy
             Dict<string, object> mapping, ref int autoIndex, ref bool usedAutoNumbering, ref bool usedManualNumbering)
         {
             // Split fieldExpr into base field and nested access path (first '.' or '[').
-            string baseField;
-            string? accessPath;
-            int dotPos = fieldExpr.IndexOf('.');
-            int bracketPos = fieldExpr.IndexOf('[');
-            int accessStart = -1;
-            if (dotPos >= 0 && (bracketPos < 0 || dotPos < bracketPos))
-            {
-                accessStart = dotPos;
-            }
-            else if (bracketPos >= 0)
-            {
-                accessStart = bracketPos;
-            }
-
-            if (accessStart >= 0)
-            {
-                baseField = fieldExpr.Substring(0, accessStart);
-                accessPath = fieldExpr.Substring(accessStart);
-            }
-            else
-            {
-                baseField = fieldExpr;
-                accessPath = null;
-            }
+            int accessStart = fieldExpr.AsSpan().IndexOfAny('.', '[');
+            string baseField = accessStart >= 0 ? fieldExpr.Substring(0, accessStart) : fieldExpr;
 
             object value;
 
@@ -307,12 +266,7 @@ namespace Sharpy
             }
 
             // Resolve nested field access (.attr, [key], [index]).
-            if (accessPath != null)
-            {
-                value = ResolveFieldAccess(value, accessPath);
-            }
-
-            return value;
+            return accessStart >= 0 ? ResolveFieldAccess(value, fieldExpr.Substring(accessStart)) : value;
         }
 
 

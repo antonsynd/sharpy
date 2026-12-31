@@ -417,7 +417,7 @@ retained as validator transport", accurately deviating from the plan's "…retir
   node is their natural carrier. (The table-4 commit message says "IR call node"; the implementation
   uses `IrMemberAccess`.)
 - **`_withItemSymbols`** (the `with … as` variable) was **not** folded onto `IrWithItem`: it has no
-  codegen consumer (it is an LSP / `ISemanticQuery` fact), so `IrWithItem.AsVar` is left `null` and the
+  codegen consumer (it is an LSP / `ISemanticQuery` fact), so the node does not carry it and the
   dict is untouched.
 - **`IrWithItem` and the generator fact are side-lookups**, not fields on a typed `with`/function IR
   node (`WithItem` and the routing marker are not `Expression`/`Statement` AST nodes). Typed carriers
@@ -462,7 +462,7 @@ look-through is pinned with constructed IR (`IrWrappedElementLookThroughTests`, 
 ### The `IrIndex` scaffolding and its exit criterion
 
 While the emitter still dispatches over the AST, each migrated fact is read by looking the AST node up
-in the reference-keyed `IrCompilation.Index` (plus the `WithItems` / `GeneratorFunctions` side-lookups
+in the reference-keyed `IrCompilation.Index` (plus the `WithItems` / `GeneratorQualifiedNames` side-lookups
 for non-`Node` facts). This is transitional scaffolding, not side-table #25: it is owned by the
 `Lowering` component, built once post-`MergeFrom`, and never itself merged. Its **exit criterion** is
 IR-driven emitter dispatch per construct category (the emitter switching on IR node type rather than

@@ -1,4 +1,3 @@
-using System;
 namespace Sharpy
 {
     public static partial class Builtins
@@ -17,12 +16,7 @@ namespace Sharpy
         /// </example>
         public static string Bin(int x)
         {
-            if (x >= 0)
-            {
-                return "0b" + Convert.ToString(x, 2);
-            }
-
-            return "-0b" + Convert.ToString(-(long)x, 2);
+            return PyFormat.RadixText(x, 2, "0b");
         }
 
         /// <summary>
@@ -32,17 +26,7 @@ namespace Sharpy
         /// <returns>A binary string representation</returns>
         public static string Bin(long x)
         {
-            if (x >= 0)
-            {
-                return "0b" + Convert.ToString(x, 2);
-            }
-
-            if (x == long.MinValue)
-            {
-                return "-0b1000000000000000000000000000000000000000000000000000000000000000";
-            }
-
-            return "-0b" + Convert.ToString(-x, 2);
+            return PyFormat.RadixText(x, 2, "0b");
         }
     }
 }

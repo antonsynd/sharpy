@@ -197,42 +197,28 @@ namespace Sharpy
         {
             switch (field.Type)
             {
-                case 'x':
-                    return 1 * field.Count;   // pad bytes
-                case 'b':
-                    return 1 * field.Count;   // signed byte
-                case 'B':
-                    return 1 * field.Count;   // unsigned byte
-                case '?':
-                    return 1 * field.Count;   // bool
-                case 'h':
-                    return 2 * field.Count;   // int16
-                case 'H':
-                    return 2 * field.Count;   // uint16
-                case 'i':
-                    return 4 * field.Count;   // int32
-                case 'I':
-                    return 4 * field.Count;   // uint32
-                case 'l':
-                    return 4 * field.Count;   // int32 (same as 'i')
-                case 'L':
-                    return 4 * field.Count;   // uint32 (same as 'I')
-                case 'q':
-                    return 8 * field.Count;   // int64
-                case 'Q':
-                    return 8 * field.Count;   // uint64
-                case 'n':
-                    return 8 * field.Count;   // ssize_t (64-bit)
-                case 'N':
-                    return 8 * field.Count;   // size_t (64-bit)
-                case 'f':
-                    return 4 * field.Count;   // float32
-                case 'd':
-                    return 8 * field.Count;   // float64
-                case 's':
-                    return field.Count;        // char[] (count = byte length)
-                case 'p':
-                    return field.Count;        // pascal string (count = byte length)
+                case 'x': // pad bytes
+                case 'b': // signed byte
+                case 'B': // unsigned byte
+                case '?': // bool
+                case 's': // char[] (count = byte length)
+                case 'p': // pascal string (count = byte length)
+                    return field.Count;
+                case 'h': // int16
+                case 'H': // uint16
+                    return 2 * field.Count;
+                case 'i': // int32
+                case 'I': // uint32
+                case 'l': // int32 (same as 'i')
+                case 'L': // uint32 (same as 'I')
+                case 'f': // float32
+                    return 4 * field.Count;
+                case 'q': // int64
+                case 'Q': // uint64
+                case 'n': // ssize_t (64-bit)
+                case 'N': // size_t (64-bit)
+                case 'd': // float64
+                    return 8 * field.Count;
                 default:
                     throw new StructError("bad char in struct format: '" + field.Type + "'");
             }

@@ -1,0 +1,54 @@
+# None, a call without a value and an undefined name as the subject of a match statement and of a match expression.
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T) -> None:
+        self.v = v
+
+def nothing() -> None:
+    pass
+
+def f(o: object) -> None:
+    if isinstance(o, Box[int]):
+        match o:
+            case Box(a):
+                print(a.nope)
+            case _:
+                pass
+        match (o):
+            case Box(a):
+                print(a.nope)
+            case _:
+                pass
+        y = match (o):
+            case Box(a): a.nope
+            case _: 1
+        print(y)
+
+def main() -> None:
+    match nothing():
+        case 1:
+            print(1)
+        case "a":
+            print(2)
+        case x:
+            print(x.nope)
+    match None:
+        case None:
+            print(1)
+        case 1:
+            print(2)
+        case (a, b):
+            print(3)
+    match (None):
+        case x:
+            print(x.nope)
+    y = match nothing():
+        case 1: 1
+        case _: nope
+    z = match None:
+        case None: 1
+        case int(): nada
+        case _: 2
+    print(y, z)
+    f(1)

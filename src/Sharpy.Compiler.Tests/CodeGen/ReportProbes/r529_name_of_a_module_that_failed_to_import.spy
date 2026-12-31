@@ -1,0 +1,9 @@
+# The name of a module whose from-import failed, read as a value: the import is the one report.
+from nothere import thing
+
+
+def main() -> None:
+    print(nothere)
+    print(nothere.other, thing)
+    x = (nothere, undefined_name)
+    print(x)

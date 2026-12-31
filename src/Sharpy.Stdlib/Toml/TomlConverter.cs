@@ -68,20 +68,14 @@ namespace Sharpy
         {
             switch (tomlDt.Kind)
             {
-                case TomlDateTimeKind.OffsetDateTimeByZ:
-                case TomlDateTimeKind.OffsetDateTimeByNumber:
-                    {
-                        var dto = tomlDt.DateTime;
-                        var offset = dto.Offset;
-                        var tz = new Timezone(new Timedelta(hours: offset.Hours, minutes: offset.Minutes));
-                        return new Sharpy.DateTime(dto.DateTime, tz);
-                    }
                 case TomlDateTimeKind.LocalDateTime:
                     return new Sharpy.DateTime(tomlDt.DateTime.DateTime);
                 case TomlDateTimeKind.LocalDate:
                     return new Date(tomlDt.DateTime.DateTime);
                 case TomlDateTimeKind.LocalTime:
                     return new Time(tomlDt.DateTime.DateTime.TimeOfDay);
+                case TomlDateTimeKind.OffsetDateTimeByZ:
+                case TomlDateTimeKind.OffsetDateTimeByNumber:
                 default:
                     {
                         var dto = tomlDt.DateTime;

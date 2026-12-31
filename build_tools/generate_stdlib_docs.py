@@ -840,24 +840,24 @@ def _parse_xml_doc(lines: list[str]) -> dict:
             parts.append(ElementTree.tostring(child, encoding="unicode"))
         return "".join(parts)
 
-    # Summary
-    summary_el = root.find("summary")
-    if summary_el is not None:
-        result["summary"] = _strip_xml_tags(_inner_xml(summary_el)).strip()
+    def text_of(tag: str) -> None:
+        """Store the tag's text under its name when the element exists, even if empty."""
+        el = root.find(tag)
+        if el is not None:
+            result[tag] = _strip_xml_tags(_inner_xml(el)).strip()
 
-    # Parameters
-    params = []
-    for param_el in root.findall("param"):
-        name = param_el.get("name", "")
-        desc = _strip_xml_tags(_inner_xml(param_el)).strip()
-        params.append((name, desc))
-    if params:
-        result["params"] = params
+    def pairs_of(tag: str, attr: str, key: str) -> None:
+        """Store ``(attribute, text)`` for every such element under *key*, when there is one."""
+        pairs = [
+            (el.get(attr, ""), _strip_xml_tags(_inner_xml(el)).strip())
+            for el in root.findall(tag)
+        ]
+        if pairs:
+            result[key] = pairs
 
-    # Returns
-    returns_el = root.find("returns")
-    if returns_el is not None:
-        result["returns"] = _strip_xml_tags(_inner_xml(returns_el)).strip()
+    text_of("summary")
+    pairs_of("param", "name", "params")
+    text_of("returns")
 
     # Example
     example_el = root.find("example")
@@ -868,28 +868,9 @@ def _parse_xml_doc(lines: list[str]) -> dict:
             if code_text:
                 result["example"] = code_text
 
-    # Remarks
-    remarks_el = root.find("remarks")
-    if remarks_el is not None:
-        result["remarks"] = _strip_xml_tags(_inner_xml(remarks_el)).strip()
-
-    # Exceptions
-    exceptions = []
-    for exc_el in root.findall("exception"):
-        cref = exc_el.get("cref", "")
-        desc = _strip_xml_tags(_inner_xml(exc_el)).strip()
-        exceptions.append((cref, desc))
-    if exceptions:
-        result["exceptions"] = exceptions
-
-    # Typeparam
-    typeparams = []
-    for tp_el in root.findall("typeparam"):
-        name = tp_el.get("name", "")
-        desc = _strip_xml_tags(_inner_xml(tp_el)).strip()
-        typeparams.append((name, desc))
-    if typeparams:
-        result["typeparams"] = typeparams
+    text_of("remarks")
+    pairs_of("exception", "cref", "exceptions")
+    pairs_of("typeparam", "name", "typeparams")
 
     return result
 
@@ -1502,61 +1483,28 @@ def _count_code_braces(line: str, in_block_comment: bool) -> tuple[int, int, boo
 
             # Inside a string literal (not in a hole)
             if string_state["verbatim"]:
-                if c == '"':
-                    if nxt == '"':
-                        i += 2  # escaped quote
-                        continue
-                    if string_state["interpolated"]:
-                        # End of verbatim interpolated string
-                        string_state = None
-                        i += 1
-                        continue
-                    string_state = None
-                    i += 1
+                if c == '"' and nxt == '"':
+                    i += 2  # escaped quote
                     continue
-                if string_state["interpolated"]:
-                    if c == "{":
-                        if nxt == "{":
-                            i += 2  # escaped brace
-                            continue
-                        string_state["hole_depth"] = 1
-                        open_count += 1
-                        i += 1
-                        continue
-                    if c == "}":
-                        if nxt == "}":
-                            i += 2
-                            continue
-                        # Stray } in verbatim interpolated — treat as literal
-                        i += 1
-                        continue
+            elif c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == '"':
+                string_state = None
                 i += 1
                 continue
-            else:
-                if c == "\\" and i + 1 < n:
-                    i += 2
+            if string_state["interpolated"] and c in "{}":
+                if nxt == c:
+                    i += 2  # escaped brace
                     continue
-                if c == '"':
-                    string_state = None
-                    i += 1
-                    continue
-                if string_state["interpolated"]:
-                    if c == "{":
-                        if nxt == "{":
-                            i += 2
-                            continue
-                        string_state["hole_depth"] = 1
-                        open_count += 1
-                        i += 1
-                        continue
-                    if c == "}":
-                        if nxt == "}":
-                            i += 2
-                            continue
-                        i += 1
-                        continue
+                if c == "{":
+                    string_state["hole_depth"] = 1
+                    open_count += 1
+                # A stray } is literal
                 i += 1
                 continue
+            i += 1
+            continue
 
         # Plain code context
         if c == "/" and nxt == "/":
@@ -1964,23 +1912,10 @@ def discover_modules(core_dir: Path) -> list[DocModule]:
                 all_members.extend(parse_cs_file(cs_file))
                 continue
 
-            # Check if this file contains SharpyModuleType-annotated classes.
-            # Supports both 1-arg form `[SharpyModuleType("mod")]` and 2-arg
-            # form `[SharpyModuleType("mod", "DisplayName")]` where the second
-            # argument overrides the rendered type name (e.g. Python-lowercase
-            # names like `date`, `timedelta`). Trailing named arguments
-            # (`MessageName = "datetime.date"`, #2035) are accepted and ignored.
-            # The compiler emits the `global::Sharpy.`-qualified spelling on the
-            # namespace-sibling types of a generated spy module (#2039); a
-            # hand-written file spells it bare.
+            # SharpyModuleType-annotated classes (spellings: _MODULE_TYPE_ANNOTATION_RE); a second
+            # argument overrides the rendered type name (e.g. Python-lowercase `date`, `timedelta`).
             file_text = cs_file.read_text(encoding="utf-8")
-            type_annotations = list(
-                re.finditer(
-                    r'\[(?:global::Sharpy\.)?SharpyModuleType\("([^"]+)"(?:\s*,\s*"([^"]+)")?'
-                    r'(?:\s*,\s*\w+\s*=\s*"[^"]*")*\)\]',
-                    file_text,
-                )
-            )
+            type_annotations = list(_MODULE_TYPE_ANNOTATION_RE.finditer(file_text))
             owned: list[tuple[int, int]] = []
             if type_annotations:
                 # Find all annotated class names and their line positions
@@ -1989,11 +1924,7 @@ def discover_modules(core_dir: Path) -> list[DocModule]:
                 for ta in type_annotations:
                     display_name_override = ta.group(2)
                     after = file_text[ta.end() :]
-                    cm = re.search(
-                        r"public\s+(?:sealed\s+|abstract\s+|static\s+|partial\s+)*"
-                        r"class\s+(\w+)",
-                        after,
-                    )
+                    cm = _ANNOTATED_CLASS_RE.search(after)
                     if cm:
                         class_name = cm.group(1)
                         display_name = display_name_override or class_name
@@ -2424,23 +2355,34 @@ def _render_member(member: DocMember, prefix: str = "") -> str:
     return "\n".join(lines)
 
 
-def _render_constants_table(constants: list[DocMember]) -> str:
-    """Render constants as a markdown table."""
-    if not constants:
+def _render_member_table(heading: str, members: list[DocMember]) -> str:
+    """Render constants or properties as a markdown table under ``heading``."""
+    if not members:
         return ""
 
     lines = [
-        "## Constants",
+        heading,
         "",
         "| Name | Type | Description |",
         "|------|------|-------------|",
     ]
-    for c in constants:
+    for c in members:
         lines.append(
             f"| `{c.name}` | `{_type_cell(c.return_type)}` | {_escape_table_cell(c.summary)} |"
         )
     lines.append("")
     return "\n".join(lines)
+
+
+def _unique_by_name(members: list[DocMember]) -> list[DocMember]:
+    """Drop members whose name was already seen; the first occurrence wins, order kept."""
+    seen: set[str] = set()
+    unique: list[DocMember] = []
+    for m in members:
+        if m.name not in seen:
+            seen.add(m.name)
+            unique.append(m)
+    return unique
 
 
 def render_module_page(module: DocModule) -> str:
@@ -2460,26 +2402,12 @@ def render_module_page(module: DocModule) -> str:
     # Constants
     constants = [m for m in module.members if m.kind == "constant"]
     if constants:
-        lines.append(_render_constants_table(constants))
+        lines.append(_render_member_table("## Constants", constants))
 
     # Properties (deduplicated by name — multiple classes may define the same property)
     properties = [m for m in module.members if m.kind == "property"]
     if properties:
-        seen_props: set[str] = set()
-        unique_props: list[DocMember] = []
-        for p in properties:
-            if p.name not in seen_props:
-                seen_props.add(p.name)
-                unique_props.append(p)
-        lines.append("## Properties")
-        lines.append("")
-        lines.append("| Name | Type | Description |")
-        lines.append("|------|------|-------------|")
-        for p in unique_props:
-            lines.append(
-                f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-            )
-        lines.append("")
+        lines.append(_render_member_table("## Properties", _unique_by_name(properties)))
 
     # Methods/Functions
     methods = [m for m in module.members if m.kind == "method"]
@@ -2511,18 +2439,10 @@ def render_module_page(module: DocModule) -> str:
         lines.append("")
         sub_constants = [m for m in sub.members if m.kind == "constant"]
         if sub_constants:
-            lines.append("#" + _render_constants_table(sub_constants))
+            lines.append(_render_member_table("### Constants", sub_constants))
         sub_properties = [m for m in sub.members if m.kind == "property"]
         if sub_properties:
-            lines.append("### Properties")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for p in sub_properties:
-                lines.append(
-                    f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-                )
-            lines.append("")
+            lines.append(_render_member_table("### Properties", sub_properties))
         for m in (m for m in sub.members if m.kind == "method"):
             lines.append(_render_member(m, prefix=f"{sub.name}."))
 
@@ -2548,33 +2468,13 @@ def render_module_page(module: DocModule) -> str:
 
         type_constants = [m for m in doc_type.members if m.kind == "constant"]
         if type_constants:
-            lines.append("### Constants")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for c in type_constants:
-                lines.append(
-                    f"| `{c.name}` | `{_type_cell(c.return_type)}` | {_escape_table_cell(c.summary)} |"
-                )
-            lines.append("")
+            lines.append(_render_member_table("### Constants", type_constants))
 
         type_properties = [m for m in doc_type.members if m.kind == "property"]
         if type_properties:
-            seen_type_props: set[str] = set()
-            unique_type_props: list[DocMember] = []
-            for p in type_properties:
-                if p.name not in seen_type_props:
-                    seen_type_props.add(p.name)
-                    unique_type_props.append(p)
-            lines.append("### Properties")
-            lines.append("")
-            lines.append("| Name | Type | Description |")
-            lines.append("|------|------|-------------|")
-            for p in unique_type_props:
-                lines.append(
-                    f"| `{p.name}` | `{_type_cell(p.return_type)}` | {_escape_table_cell(p.summary)} |"
-                )
-            lines.append("")
+            lines.append(
+                _render_member_table("### Properties", _unique_by_name(type_properties))
+            )
 
         type_methods = [m for m in doc_type.members if m.kind == "method"]
         for m in type_methods:
@@ -2799,6 +2699,47 @@ def discover_all(
     return discover_builtins(source_dir), discover_core_types(source_dir), modules
 
 
+def _write_pages(
+    output_dir: Path,
+    builtins: DocModule,
+    core_types: list[DocModule],
+    modules: list[DocModule],
+    force: bool,
+    verbose: bool,
+) -> list[Path]:
+    """Write each generator-owned page missing from *output_dir* (every one with *force*).
+
+    Returns the written paths. *output_dir* must exist.
+    """
+    generated: list[Path] = []
+
+    def emit(name: str, render, *args) -> None:
+        # The page is rendered only when it is written.
+        out_path = output_dir / name
+        if force or not out_path.exists():
+            out_path.write_text(render(*args), encoding="utf-8")
+            generated.append(out_path)
+            if verbose:
+                print(f"  Generated: {out_path.name}")
+
+    emit("builtins.md", render_module_page, builtins)
+    for ct in core_types:
+        emit(f"{ct.name}.md", render_module_page, ct)
+
+    # Hand-authored pages are never overwritten or generated, even with --force; they are owned
+    # outside this tool.
+    for mod in modules:
+        if mod.name in HAND_AUTHORED_MODULES:
+            if verbose:
+                print(f"  Skipping hand-authored page: {mod.name}.md")
+            continue
+        emit(f"{mod.name}.md", render_module_page, mod)
+
+    # The index merges hand-authored modules into the Modules table.
+    emit("index.md", render_index_page, builtins, core_types, modules)
+    return generated
+
+
 def generate(
     source_dir: Path,
     output_dir: Path,
@@ -2813,7 +2754,6 @@ def generate(
     Returns list of generated file paths.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
-    generated: list[Path] = []
 
     if verbose:
         print(f"Source: {source_dir}")
@@ -2832,47 +2772,7 @@ def generate(
         print(f"  Found {len(builtins.members)} builtin members")
         print()
 
-    # Render builtins
-    out_path = output_dir / "builtins.md"
-    if force or not out_path.exists():
-        out_path.write_text(render_module_page(builtins), encoding="utf-8")
-        generated.append(out_path)
-        if verbose:
-            print(f"  Generated: {out_path.name}")
-
-    # Render core types
-    for ct in core_types:
-        out_path = output_dir / f"{ct.name}.md"
-        if force or not out_path.exists():
-            out_path.write_text(render_module_page(ct), encoding="utf-8")
-            generated.append(out_path)
-            if verbose:
-                print(f"  Generated: {out_path.name}")
-
-    # Render modules. Hand-authored pages are never overwritten or generated,
-    # even with --force; they are owned outside this tool.
-    for mod in modules:
-        if mod.name in HAND_AUTHORED_MODULES:
-            if verbose:
-                print(f"  Skipping hand-authored page: {mod.name}.md")
-            continue
-        out_path = output_dir / f"{mod.name}.md"
-        if force or not out_path.exists():
-            out_path.write_text(render_module_page(mod), encoding="utf-8")
-            generated.append(out_path)
-            if verbose:
-                print(f"  Generated: {out_path.name}")
-
-    # Render index (merges hand-authored modules into the Modules table).
-    out_path = output_dir / "index.md"
-    if force or not out_path.exists():
-        out_path.write_text(
-            render_index_page(builtins, core_types, modules),
-            encoding="utf-8",
-        )
-        generated.append(out_path)
-        if verbose:
-            print(f"  Generated: {out_path.name}")
+    generated = _write_pages(output_dir, builtins, core_types, modules, force, verbose)
 
     # Update the mkdocs nav (only when requested; never for temp/check dirs —
     # the caller controls this via update_nav / mkdocs_path).
@@ -2914,15 +2814,10 @@ def check_docs(
     tmp_root = Path(tempfile.mkdtemp(prefix="sharpy-doc-check-"))
     try:
         tmp_out = tmp_root / "stdlib"
-        # Generate into the temp dir with force, no nav writing.
-        generate(
-            source_dir=source_dir,
-            output_dir=tmp_out,
-            force=True,
-            verbose=False,
-            stdlib_dir=stdlib_dir,
-            update_nav=False,
-        )
+        tmp_out.mkdir()
+        # One discovery serves both the pages and the nav. Write every page into the temp dir.
+        builtins, core_types, modules = discover_all(source_dir, stdlib_dir)
+        _write_pages(tmp_out, builtins, core_types, modules, force=True, verbose=False)
 
         # Compare generator-owned pages.
         generated_pages = sorted(p.name for p in tmp_out.glob("*.md"))
@@ -2947,7 +2842,6 @@ def check_docs(
         # Compare mkdocs nav.
         if mkdocs_path is not None and mkdocs_path.exists():
             current = mkdocs_path.read_text(encoding="utf-8")
-            _, core_types, modules = discover_all(source_dir, stdlib_dir)
             desired = compute_mkdocs_nav(mkdocs_path, core_types, modules)
             if current != desired:
                 messages.append(f"out-of-date nav: {mkdocs_path.name}")

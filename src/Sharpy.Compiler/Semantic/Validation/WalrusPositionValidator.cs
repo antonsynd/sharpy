@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
 
@@ -22,7 +23,9 @@ internal class WalrusPositionValidator : ValidatingAstWalker
         {
             if (clause is ForClause forClause)
             {
-                if (ContainsWalrus(forClause.Iterator))
+                // Only through child expressions: a nested comprehension's clauses are not entered.
+                if (AstHelper.ContainsDescendant(
+                    forClause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression))
                 {
                     AddError(
                         "Assignment expression cannot be used in a comprehension iterable expression",
@@ -73,19 +76,6 @@ internal class WalrusPositionValidator : ValidatingAstWalker
 
         foreach (var child in node.GetChildNodes())
             CheckWalrusRebindingInNode(child, targetNames);
-    }
-
-    private static bool ContainsWalrus(Expression expr)
-    {
-        if (expr is WalrusExpression)
-            return true;
-
-        foreach (var child in expr.GetChildNodes())
-        {
-            if (child is Expression childExpr && ContainsWalrus(childExpr))
-                return true;
-        }
-        return false;
     }
 
     public override void VisitListComprehension(ListComprehension node)

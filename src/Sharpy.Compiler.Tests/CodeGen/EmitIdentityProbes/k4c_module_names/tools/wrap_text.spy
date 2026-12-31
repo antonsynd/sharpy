@@ -1,0 +1,14 @@
+class wrapped_line:
+    text: str
+
+    def __init__(self, text: str):
+        self.text = text
+
+enum WrapMode:
+    HARD = 1
+
+ODD_Name: int = 3
+
+def count_up() -> int:
+    yield 1
+    yield 2

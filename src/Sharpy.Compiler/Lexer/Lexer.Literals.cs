@@ -6,6 +6,29 @@ namespace Sharpy.Compiler.Lexer;
 
 public partial class Lexer
 {
+    /// <summary>
+    /// Advances past a string literal's prefix (<paramref name="prefixLength"/> characters) and its opening
+    /// quote or triple quote.
+    /// </summary>
+    private (char Quote, bool IsTriple) ReadOpeningQuote(int prefixLength)
+    {
+        var quote = _source[_position + prefixLength];
+        _position += prefixLength + 1;
+        _column += prefixLength + 1;
+
+        var isTriple = _position + 1 < _source.Length &&
+                       _source[_position] == quote &&
+                       _source[_position + 1] == quote;
+
+        if (isTriple)
+        {
+            _position += 2;
+            _column += 2;
+        }
+
+        return (quote, isTriple);
+    }
+
     // String/raw-string tokens set SourceLength so Token.Length reflects the full source
     // extent (including quotes and r prefix) for accurate diagnostic spans and LSP features.
     // FString tokens (Lexer.FStrings.cs) don't need this because their Value already
@@ -15,25 +38,22 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var quote = _source[_position];
-        var sb = new StringBuilder();
-
-        _position++;
-        _column++;
-
-        // Check for triple-quoted string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(0);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             return ReadTripleQuotedString(quote, startLine, startColumn, startPosition);
         }
 
-        // Single-line string
+        return ReadShortString(quote, startLine, startColumn, startPosition);
+    }
+
+    /// <summary>
+    /// The rest of a single-quoted string (plain or <c>d</c>), from just past its opening quote.
+    /// </summary>
+    private Token ReadShortString(char quote, int startLine, int startColumn, int startPosition)
+    {
+        var sb = new StringBuilder();
         while (_position < _source.Length)
         {
             var c = _source[_position];
@@ -128,24 +148,10 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             // Reuse the normal triple-quote reader to collect raw content (with escape processing)
             var innerToken = ReadTripleQuotedString(quote, startLine, startColumn, startPosition);
             var dedented = ApplyDedentation(innerToken.Value, startLine, startColumn);
@@ -153,41 +159,7 @@ public partial class Lexer
         }
 
         // Single-line d"..." — read as a normal string (pass-through, no dedent)
-        var sb = new StringBuilder();
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-
-            if (c == quote)
-            {
-                _position++;
-                _column++;
-                var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.String, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
-            }
-
-            if (c == '\\')
-            {
-                _position++;
-                _column++;
-                if (_position >= _source.Length)
-                    throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
-
-                sb.Append(ProcessEscapeSequence());
-            }
-            else if (c == '\n' || c == '\r')
-            {
-                throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
-            }
-            else
-            {
-                sb.Append(c);
-                _position++;
-                _column++;
-            }
-        }
-
-        throw ReportError("Unterminated string literal", _line, _column, DiagnosticCodes.Lexer.UnterminatedString);
+        return ReadShortString(quote, startLine, startColumn, startPosition);
     }
 
     /// <summary>
@@ -199,84 +171,18 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'd'
-        _position++;
-        _column++;
-        // Skip 'r'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted raw string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(2);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
-
-            using var multiLine = new MultiLineLiteralRead(this);
-            var sb = new StringBuilder();
-            while (_position < _source.Length)
-            {
-                if (_source[_position] == quote &&
-                    _position + 2 < _source.Length &&
-                    _source[_position + 1] == quote &&
-                    _source[_position + 2] == quote)
-                {
-                    _position += 3;
-                    _column += 3;
-                    NoteMultiLineLiteralClosed(startLine);
-                    var sourceLength = _position - startPosition;
-                    var dedented = ApplyDedentation(sb.ToString(), startLine, startColumn);
-                    return CreateToken(TokenType.RawString, dedented, startLine, startColumn, startPosition, sourceLength);
-                }
-
-                var c = _source[_position];
-                if (c == '\n' || c == '\r')
-                {
-                    ConsumeLineBreak();
-                    sb.Append('\n');
-                }
-                else
-                {
-                    sb.Append(c);
-                    _position++;
-                    _column++;
-                }
-            }
-            throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+            var content = ReadTripleRawContent(quote, startLine);
+            var sourceLength = _position - startPosition;
+            var dedented = ApplyDedentation(content, startLine, startColumn);
+            return CreateToken(TokenType.RawString, dedented, startLine, startColumn, startPosition, sourceLength);
         }
 
         // Single-line dr"..." — pass-through (no dedent, no escapes)
-        var sb2 = new StringBuilder();
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-
-            if (c == quote)
-            {
-                _position++;
-                _column++;
-                var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.RawString, sb2.ToString(), startLine, startColumn, startPosition, sourceLength);
-            }
-
-            if (c == '\n' || c == '\r')
-                throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
-
-            sb2.Append(c);
-            _position++;
-            _column++;
-        }
-
-        throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+        return ReadShortRawString(quote, startLine, startColumn, startPosition);
     }
 
     /// <summary>
@@ -324,15 +230,8 @@ public partial class Lexer
             {
                 // Blank or whitespace-only line: strip up to stripAmount leading whitespace
                 // (matches textwrap.dedent-style behaviour for blank lines, no error).
-                if (line.Length <= stripAmount)
-                {
-                    // Drop entirely (was only indentation, becomes empty line)
-                    sb.Append(string.Empty);
-                }
-                else
-                {
-                    sb.Append(line.Substring(stripAmount));
-                }
+                if (line.Length > stripAmount)
+                    sb.Append(line, stripAmount, line.Length - stripAmount);
             }
             else if (!LineStartsWithNWhitespace(line, stripAmount))
             {
@@ -384,59 +283,61 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'r'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted raw string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
-
-            using var multiLine = new MultiLineLiteralRead(this);
-            var sb = new StringBuilder();
-            while (_position < _source.Length)
-            {
-                if (_source[_position] == quote &&
-                    _position + 2 < _source.Length &&
-                    _source[_position + 1] == quote &&
-                    _source[_position + 2] == quote)
-                {
-                    _position += 3;
-                    _column += 3;
-                    NoteMultiLineLiteralClosed(startLine);
-                    var sourceLength = _position - startPosition;
-                    return CreateToken(TokenType.RawString, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
-                }
-
-                var c = _source[_position];
-                if (c == '\n' || c == '\r')
-                {
-                    ConsumeLineBreak();
-                    sb.Append('\n');
-                }
-                else
-                {
-                    sb.Append(c);
-                    _position++;
-                    _column++;
-                }
-            }
-            throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+            var content = ReadTripleRawContent(quote, startLine);
+            var sourceLength = _position - startPosition;
+            return CreateToken(TokenType.RawString, content, startLine, startColumn, startPosition, sourceLength);
         }
 
-        // Single-line raw string
-        var sb2 = new StringBuilder();
+        return ReadShortRawString(quote, startLine, startColumn, startPosition);
+    }
+
+    /// <summary>
+    /// The content of a triple-quoted raw string (<c>r</c> or <c>dr</c>), from just past its opening quotes
+    /// to just past its closing ones.
+    /// </summary>
+    private string ReadTripleRawContent(char quote, int startLine)
+    {
+        using var multiLine = new MultiLineLiteralRead(this);
+        var sb = new StringBuilder();
+        while (_position < _source.Length)
+        {
+            if (_source[_position] == quote &&
+                _position + 2 < _source.Length &&
+                _source[_position + 1] == quote &&
+                _source[_position + 2] == quote)
+            {
+                _position += 3;
+                _column += 3;
+                NoteMultiLineLiteralClosed(startLine);
+                return sb.ToString();
+            }
+
+            var c = _source[_position];
+            if (c == '\n' || c == '\r')
+            {
+                ConsumeLineBreak();
+                sb.Append('\n');
+            }
+            else
+            {
+                sb.Append(c);
+                _position++;
+                _column++;
+            }
+        }
+        throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
+    }
+
+    /// <summary>
+    /// The rest of a single-quoted raw string (<c>r</c> or <c>dr</c>), from just past its opening quote.
+    /// </summary>
+    private Token ReadShortRawString(char quote, int startLine, int startColumn, int startPosition)
+    {
+        var sb = new StringBuilder();
         while (_position < _source.Length)
         {
             var c = _source[_position];
@@ -446,13 +347,13 @@ public partial class Lexer
                 _position++;
                 _column++;
                 var sourceLength = _position - startPosition;
-                return CreateToken(TokenType.RawString, sb2.ToString(), startLine, startColumn, startPosition, sourceLength);
+                return CreateToken(TokenType.RawString, sb.ToString(), startLine, startColumn, startPosition, sourceLength);
             }
 
             if (c == '\n' || c == '\r')
                 throw ReportError("Unterminated raw string", _line, _column, DiagnosticCodes.Lexer.UnterminatedRawString);
 
-            sb2.Append(c);
+            sb.Append(c);
             _position++;
             _column++;
         }
@@ -465,24 +366,10 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-
-        // Skip 'b'
-        _position++;
-        _column++;
-
-        var quote = _source[_position];
-        _position++;
-        _column++;
-
-        // Check for triple-quoted byte string
-        var isTriple = _position + 1 < _source.Length &&
-                       _source[_position] == quote &&
-                       _source[_position + 1] == quote;
+        var (quote, isTriple) = ReadOpeningQuote(1);
 
         if (isTriple)
         {
-            _position += 2;
-            _column += 2;
             return ReadTripleQuotedByteString(quote, startLine, startColumn, startPosition);
         }
 
@@ -720,150 +607,51 @@ public partial class Lexer
         var sb = new StringBuilder();
         var isFloat = false;
 
-        // Leading-decimal float literal (.5, .123)
+        // Leading-decimal float literal (.5, .123): `.5` is `0.5` (float_literals.md)
         if (_source[_position] == '.')
         {
             isFloat = true;
             sb.Append("0.");
             _position++;
             _column++;
-
-            // Read fractional part
-            char? lastCharFrac = '.';
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+            ReadDecimalDigits(sb, startLine, startColumn);
+        }
+        else
+        {
+            // Check for hex, binary, or octal prefix
+            if (_source[_position] == '0' && _position + 1 < _source.Length)
             {
-                var c = _source[_position];
-
-                if (c == '_' && lastCharFrac == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastCharFrac = c;
-                _position++;
-                _column++;
-            }
-
-            if (lastCharFrac == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-            // Check for scientific notation
-            if (_position < _source.Length && (_source[_position] == 'e' || _source[_position] == 'E'))
-            {
-                sb.Append(_source[_position]);
-                _position++;
-                _column++;
-
-                if (_position < _source.Length && (_source[_position] == '+' || _source[_position] == '-'))
+                var nextChar = _source[_position + 1];
+                if (nextChar == 'x' || nextChar == 'X')
                 {
-                    sb.Append(_source[_position]);
-                    _position++;
-                    _column++;
+                    // Hexadecimal
+                    return ReadPrefixedInteger(NumberSpelling.Hexadecimal, startLine, startColumn, startPosition);
                 }
-
-                if (_position >= _source.Length || !char.IsDigit(_source[_position]))
-                    throw ReportError("Invalid scientific notation: expected exponent digits", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                char? lastCharExp = null;
-                while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+                else if (nextChar == 'b' || nextChar == 'B')
                 {
-                    var c = _source[_position];
-
-                    if (c == '_' && lastCharExp == '_')
-                        throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                    if (c != '_')
-                        sb.Append(c);
-
-                    lastCharExp = c;
-                    _position++;
-                    _column++;
+                    // Binary
+                    return ReadPrefixedInteger(NumberSpelling.Binary, startLine, startColumn, startPosition);
                 }
-
-                if (lastCharExp == '_')
-                    throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+                else if (nextChar == 'o' || nextChar == 'O')
+                {
+                    // Octal
+                    return ReadPrefixedInteger(NumberSpelling.Octal, startLine, startColumn, startPosition);
+                }
             }
 
-            // `.5f` is `0.5f` (float_literals.md: ".5 — Same as 0.5"): the same suffix table as every
-            // other path, never an early return that leaves the suffix to lex as an Identifier (#2339).
-            ReadNumericSuffix(sb, NumberSpelling.DecimalFloat, startLine, startColumn);
-            return CreateToken(TokenType.Float, sb.ToString(), startLine, startColumn, startPosition);
-        }
+            // Read integer part
+            ReadDecimalDigits(sb, startLine, startColumn);
 
-        // Check for hex, binary, or octal prefix
-        if (_source[_position] == '0' && _position + 1 < _source.Length)
-        {
-            var nextChar = _source[_position + 1];
-            if (nextChar == 'x' || nextChar == 'X')
+            // Check for decimal point
+            if (_position < _source.Length && _source[_position] == '.' &&
+                _position + 1 < _source.Length && char.IsDigit(_source[_position + 1]))
             {
-                // Hexadecimal
-                return ReadHexNumber(startLine, startColumn, startPosition);
-            }
-            else if (nextChar == 'b' || nextChar == 'B')
-            {
-                // Binary
-                return ReadBinaryNumber(startLine, startColumn, startPosition);
-            }
-            else if (nextChar == 'o' || nextChar == 'O')
-            {
-                // Octal
-                return ReadOctalNumber(startLine, startColumn, startPosition);
-            }
-        }
-
-        // Read integer part
-        char? lastChar = null;
-        while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-        {
-            var c = _source[_position];
-
-            // Check for consecutive underscores
-            if (c == '_' && lastChar == '_')
-                throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-            if (c != '_')
-                sb.Append(c);
-
-            lastChar = c;
-            _position++;
-            _column++;
-        }
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-        // Check for decimal point
-        if (_position < _source.Length && _source[_position] == '.' &&
-            _position + 1 < _source.Length && char.IsDigit(_source[_position + 1]))
-        {
-            isFloat = true;
-            sb.Append('.');
-            _position++;
-            _column++;
-
-            // Read fractional part
-            lastChar = '.';  // Reset for fractional part
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-            {
-                var c = _source[_position];
-
-                // Check for consecutive underscores
-                if (c == '_' && lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastChar = c;
+                isFloat = true;
+                sb.Append('.');
                 _position++;
                 _column++;
+                ReadDecimalDigits(sb, startLine, startColumn);
             }
-
-            // Check if fractional part ends with underscore
-            if (lastChar == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
         }
 
         // Check for scientific notation (e or E)
@@ -886,26 +674,7 @@ public partial class Lexer
             if (_position >= _source.Length || !char.IsDigit(_source[_position]))
                 throw ReportError("Invalid scientific notation: expected exponent digits", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
 
-            lastChar = null;
-            while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
-            {
-                var c = _source[_position];
-
-                // Check for consecutive underscores
-                if (c == '_' && lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
-
-                if (c != '_')
-                    sb.Append(c);
-
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-
-            // Check if exponent ends with underscore
-            if (lastChar == '_')
-                throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+            ReadDecimalDigits(sb, startLine, startColumn);
         }
 
         // A float suffix on integer digits makes the literal a float (`42f`); an integer suffix on a
@@ -918,10 +687,49 @@ public partial class Lexer
         return CreateToken(tokenType, sb.ToString(), startLine, startColumn, startPosition);
     }
 
-    private Token ReadHexNumber(int startLine, int startColumn, int startPosition)
+    /// <summary>
+    /// Appends a run of decimal digits to <paramref name="sb"/>, dropping the <c>_</c> separators and
+    /// refusing two in a row or one at the end. Reads the integer, fraction and exponent digits.
+    /// </summary>
+    private void ReadDecimalDigits(StringBuilder sb, int startLine, int startColumn)
     {
+        char? lastChar = null;
+        while (_position < _source.Length && (char.IsDigit(_source[_position]) || _source[_position] == '_'))
+        {
+            var c = _source[_position];
+
+            // Check for consecutive underscores
+            if (c == '_' && lastChar == '_')
+                throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+
+            if (c != '_')
+                sb.Append(c);
+
+            lastChar = c;
+            _position++;
+            _column++;
+        }
+
+        // Check if the run ends with underscore
+        if (lastChar == '_')
+            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidNumber);
+    }
+
+    /// <summary>
+    /// Reads a hex, binary or octal literal from its prefix on. The three differ only in the digits
+    /// they take, their diagnostic code and the words that name them.
+    /// </summary>
+    private Token ReadPrefixedInteger(NumberSpelling spelling, int startLine, int startColumn, int startPosition)
+    {
+        var (prefix, name, code) = spelling switch
+        {
+            NumberSpelling.Hexadecimal => ("0x", "hexadecimal", DiagnosticCodes.Lexer.InvalidHexLiteral),
+            NumberSpelling.Binary => ("0b", "binary", DiagnosticCodes.Lexer.InvalidBinaryLiteral),
+            _ => ("0o", "octal", DiagnosticCodes.Lexer.InvalidOctalLiteral),
+        };
+
         var sb = new StringBuilder();
-        sb.Append("0x");
+        sb.Append(prefix);
         _position += 2;
         _column += 2;
 
@@ -931,40 +739,54 @@ public partial class Lexer
         while (_position < _source.Length)
         {
             var c = _source[_position];
-            if (char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+            var isDigit = spelling switch
+            {
+                NumberSpelling.Hexadecimal => char.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'),
+                NumberSpelling.Binary => c == '0' || c == '1',
+                _ => c >= '0' && c <= '7',
+            };
+
+            if (isDigit)
             {
                 sb.Append(c);
                 hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
             }
             else if (c == '_')
             {
                 // Check for consecutive underscores
                 if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
+                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, code);
+            }
+            else if (char.IsDigit(c))
+            {
+                // A decimal digit outside the base (never hex, which takes every digit)
+                throw ReportError(
+                    spelling == NumberSpelling.Binary
+                        ? $"Invalid binary digit: '{c}' (only 0 and 1 allowed)"
+                        : $"Invalid octal digit: '{c}' (only 0-7 allowed)",
+                    startLine, startColumn, code);
             }
             else
             {
                 break;
             }
+
+            lastChar = c;
+            _position++;
+            _column++;
         }
 
         if (!hasDigits)
-            throw ReportError("Invalid hexadecimal literal: no digits after 0x", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
+            throw ReportError($"Invalid {name} literal: no digits after {prefix}", startLine, startColumn, code);
 
         // Check if number ends with underscore
         if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidHexLiteral);
+            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, code);
 
-        // A hex digit is never a suffix: `0xFFf` is 0xFFF and `0x1D` is 29. The digit loop above
-        // has already consumed every a-f/A-F, so what follows can only be an integer suffix.
-        ReadNumericSuffix(sb, NumberSpelling.Hexadecimal, startLine, startColumn);
+        // A hex digit is never a suffix: `0xFFf` is 0xFFF and `0x1D` is 29, because the digit loop above
+        // consumes every a-f/A-F of a hex literal. Binary and octal leave those letters to
+        // ReadNumericSuffix, which refuses the float suffixes (`0b1f`).
+        ReadNumericSuffix(sb, spelling, startLine, startColumn);
 
         return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
     }
@@ -1071,113 +893,5 @@ public partial class Lexer
 
         sb.Append(suffix);
         return kind;
-    }
-
-    private Token ReadBinaryNumber(int startLine, int startColumn, int startPosition)
-    {
-        var sb = new StringBuilder();
-        sb.Append("0b");
-        _position += 2;
-        _column += 2;
-
-        var hasDigits = false;
-        char? lastChar = null;
-
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-            if (c == '0' || c == '1')
-            {
-                sb.Append(c);
-                hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-            else if (c == '_')
-            {
-                // Check for consecutive underscores
-                if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
-            }
-            else if (char.IsDigit(c))
-            {
-                // Invalid binary digit (2-9)
-                throw ReportError($"Invalid binary digit: '{c}' (only 0 and 1 allowed)", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (!hasDigits)
-            throw ReportError("Invalid binary literal: no digits after 0b", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidBinaryLiteral);
-
-        ReadNumericSuffix(sb, NumberSpelling.Binary, startLine, startColumn);
-
-        return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
-    }
-
-    private Token ReadOctalNumber(int startLine, int startColumn, int startPosition)
-    {
-        var sb = new StringBuilder();
-        sb.Append("0o");
-        _position += 2;
-        _column += 2;
-
-        var hasDigits = false;
-        char? lastChar = null;
-
-        while (_position < _source.Length)
-        {
-            var c = _source[_position];
-            if (c >= '0' && c <= '7')
-            {
-                sb.Append(c);
-                hasDigits = true;
-                lastChar = c;
-                _position++;
-                _column++;
-            }
-            else if (c == '_')
-            {
-                // Check for consecutive underscores
-                if (lastChar == '_')
-                    throw ReportError("Invalid number: consecutive underscores not allowed", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-                lastChar = '_';
-                _position++;
-                _column++;
-            }
-            else if (char.IsDigit(c))
-            {
-                // Invalid octal digit (8-9)
-                throw ReportError($"Invalid octal digit: '{c}' (only 0-7 allowed)", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (!hasDigits)
-            throw ReportError("Invalid octal literal: no digits after 0o", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-        // Check if number ends with underscore
-        if (lastChar == '_')
-            throw ReportError("Invalid number: cannot end with underscore", startLine, startColumn, DiagnosticCodes.Lexer.InvalidOctalLiteral);
-
-        ReadNumericSuffix(sb, NumberSpelling.Octal, startLine, startColumn);
-
-        return CreateToken(TokenType.Integer, sb.ToString(), startLine, startColumn, startPosition);
     }
 }

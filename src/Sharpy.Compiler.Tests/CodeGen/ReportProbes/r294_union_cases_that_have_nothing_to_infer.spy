@@ -1,0 +1,15 @@
+# Cases of a plain union and cases without fields: SPY0227 only for the generic one without an annotation, and the type that SPY0220 names.
+union Shape:
+    case Circle(radius: float)
+    case Empty()
+
+union Box[T]:
+    case Full(value: T)
+    case Nothing()
+
+def main() -> None:
+    a: Shape = Shape.Empty()
+    b: Shape = Shape.Circle(1.0)
+    c: str = Shape.Circle(1.0)
+    d: Box[int] = Box.Nothing()
+    e = Box.Nothing()

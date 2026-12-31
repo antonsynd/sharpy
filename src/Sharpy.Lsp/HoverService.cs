@@ -75,7 +75,7 @@ public sealed class HoverService
         // still produces hover text even though builtin UnaryOp hover is suppressed.
         var narrowed = TryNarrowToKeyword(node, analysis);
         if (narrowed != null)
-            return AppendGeneratorAttribution(narrowed, analysis, line, col);
+            return narrowed with { Markdown = AppendGeneratorAttributionMarkdown(narrowed.Markdown, analysis, line, col) };
 
         var markdown = GetHoverMarkdownForNode(node, analysis, line, col);
         if (markdown == null)
@@ -148,21 +148,21 @@ public sealed class HoverService
     {
         return node switch
         {
-            FunctionDef f when IsOnHeaderName(cursorLine, cursorCol, f.NameLineStart, f.NameColumnStart, f.NameColumnEnd)
+            FunctionDef f when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, f.NameLineStart, f.NameColumnStart, f.NameColumnEnd)
                 => (f.NameLineStart, f.NameColumnStart, f.NameColumnEnd),
-            ClassDef c when IsOnHeaderName(cursorLine, cursorCol, c.NameLineStart, c.NameColumnStart, c.NameColumnEnd)
+            ClassDef c when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, c.NameLineStart, c.NameColumnStart, c.NameColumnEnd)
                 => (c.NameLineStart, c.NameColumnStart, c.NameColumnEnd),
-            StructDef s when IsOnHeaderName(cursorLine, cursorCol, s.NameLineStart, s.NameColumnStart, s.NameColumnEnd)
+            StructDef s when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, s.NameLineStart, s.NameColumnStart, s.NameColumnEnd)
                 => (s.NameLineStart, s.NameColumnStart, s.NameColumnEnd),
-            InterfaceDef i when IsOnHeaderName(cursorLine, cursorCol, i.NameLineStart, i.NameColumnStart, i.NameColumnEnd)
+            InterfaceDef i when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, i.NameLineStart, i.NameColumnStart, i.NameColumnEnd)
                 => (i.NameLineStart, i.NameColumnStart, i.NameColumnEnd),
-            EnumDef e when IsOnHeaderName(cursorLine, cursorCol, e.NameLineStart, e.NameColumnStart, e.NameColumnEnd)
+            EnumDef e when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, e.NameLineStart, e.NameColumnStart, e.NameColumnEnd)
                 => (e.NameLineStart, e.NameColumnStart, e.NameColumnEnd),
-            UnionDef u when IsOnHeaderName(cursorLine, cursorCol, u.NameLineStart, u.NameColumnStart, u.NameColumnEnd)
+            UnionDef u when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, u.NameLineStart, u.NameColumnStart, u.NameColumnEnd)
                 => (u.NameLineStart, u.NameColumnStart, u.NameColumnEnd),
-            DelegateDef d when IsOnHeaderName(cursorLine, cursorCol, d.NameLineStart, d.NameColumnStart, d.NameColumnEnd)
+            DelegateDef d when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, d.NameLineStart, d.NameColumnStart, d.NameColumnEnd)
                 => (d.NameLineStart, d.NameColumnStart, d.NameColumnEnd),
-            EventDef ev when IsOnHeaderName(cursorLine, cursorCol, ev.NameLineStart, ev.NameColumnStart, ev.NameColumnEnd)
+            EventDef ev when DeclarationCursorResolver.IsOnNameExtent(cursorLine, cursorCol, ev.NameLineStart, ev.NameColumnStart, ev.NameColumnEnd)
                 => (ev.NameLineStart, ev.NameColumnStart, ev.NameColumnEnd),
             GlobalStatement or NonlocalStatement when DeclarationCursorResolver.DeclaredNameAt(node, cursorLine, cursorCol) is { } declared
                 => (declared.LineStart, declared.ColumnStart, declared.ColumnEnd),
@@ -310,9 +310,8 @@ public sealed class HoverService
 
                     // Only resolve to the function symbol when the cursor is on the
                     // header identifier — not in the body whitespace or elsewhere.
-                    if (line != funcDef.NameLineStart ||
-                        col < funcDef.NameColumnStart ||
-                        col >= funcDef.NameColumnEnd)
+                    if (!DeclarationCursorResolver.IsOnNameExtent(
+                            line, col, funcDef.NameLineStart, funcDef.NameColumnStart, funcDef.NameColumnEnd))
                         break;
 
                     // Hover on function name — try global scope first, then class scope
@@ -336,47 +335,21 @@ public sealed class HoverService
                             return baseHover;
                     }
 
-                    if (!IsOnHeaderName(line, col, classDef.NameLineStart, classDef.NameColumnStart, classDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(classDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
+                    return TypeHeadHover(analysis, classDef.Name, line, col,
+                        classDef.NameLineStart, classDef.NameColumnStart, classDef.NameColumnEnd);
                 }
 
             case StructDef structDef:
-                {
-                    if (!IsOnHeaderName(line, col, structDef.NameLineStart, structDef.NameColumnStart, structDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(structDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, structDef.Name, line, col,
+                    structDef.NameLineStart, structDef.NameColumnStart, structDef.NameColumnEnd);
 
             case InterfaceDef interfaceDef:
-                {
-                    if (!IsOnHeaderName(line, col, interfaceDef.NameLineStart, interfaceDef.NameColumnStart, interfaceDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(interfaceDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, interfaceDef.Name, line, col,
+                    interfaceDef.NameLineStart, interfaceDef.NameColumnStart, interfaceDef.NameColumnEnd);
 
             case EnumDef enumDef:
-                {
-                    if (!IsOnHeaderName(line, col, enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(enumDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, enumDef.Name, line, col,
+                    enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.NameColumnEnd);
 
             case WithStatement withStmt:
                 {
@@ -384,9 +357,7 @@ public sealed class HoverService
                     {
                         // Identifier-only: non-identifier targets bind no name (#1697).
                         if (item.Target is Identifier hId &&
-                            line == hId.LineStart &&
-                            col >= hId.ColumnStart &&
-                            col < hId.ColumnEnd)
+                            DeclarationCursorResolver.IsOnNameExtent(line, col, hId.LineStart, hId.ColumnStart, hId.ColumnEnd))
                         {
                             var withVarSymbol = analysis.SemanticQuery?.GetWithItemSymbol(item);
                             if (withVarSymbol != null)
@@ -398,30 +369,19 @@ public sealed class HoverService
 
             case VariableDeclaration varDecl:
                 {
-                    // Check if cursor is on the variable name
-                    if (line == varDecl.NameLineStart &&
-                        col >= varDecl.NameColumnStart &&
-                        col < varDecl.NameColumnEnd)
-                    {
-                        var nameSymbol = analysis.SymbolTable?.LookupVariable(varDecl.Name);
-                        if (nameSymbol != null)
-                            return SymbolFormatter.FormatSymbolWithDocs(nameSymbol);
-                        nameSymbol = LookupFieldOnType(analysis, line, col, varDecl.Name);
-                        if (nameSymbol != null)
-                            return SymbolFormatter.FormatSymbolWithDocs(nameSymbol);
-                    }
+                    var onName = DeclarationCursorResolver.IsOnNameExtent(line, col, varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd);
 
-                    // Check if cursor is on the type annotation
-                    if (varDecl.Type != null)
+                    // Check if cursor is on the type annotation (the name wins)
+                    if (!onName && varDecl.Type != null)
                     {
                         var typeHover = TryFormatTypeAnnotation(analysis, query, varDecl.Type, line, col);
                         if (typeHover != null)
                             return typeHover;
                     }
 
-                    // Fallback: cursor is on the declaration but not on the name or type annotation
-                    // (e.g., on '=' or whitespace within the node span). Show variable info as a
-                    // reasonable default rather than returning nothing.
+                    // Cursor is on the name, or elsewhere on the declaration (e.g., on '=' or whitespace
+                    // within the node span), where variable info is a reasonable default rather than
+                    // returning nothing.
                     var varSymbol = analysis.SymbolTable?.LookupVariable(varDecl.Name);
                     if (varSymbol != null)
                         return SymbolFormatter.FormatSymbolWithDocs(varSymbol);
@@ -597,15 +557,8 @@ public sealed class HoverService
             // Declaration heads that were silent (plan-950124 Phase 2 remediation): the union /
             // delegate / event kinds resolve exactly like the class-like arms above.
             case UnionDef unionDef:
-                {
-                    if (!IsOnHeaderName(line, col, unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(unionDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
-                }
+                return TypeHeadHover(analysis, unionDef.Name, line, col,
+                    unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.NameColumnEnd);
 
             case DelegateDef delegateDef:
                 {
@@ -617,13 +570,8 @@ public sealed class HoverService
                         return SymbolFormatter.FormatParameterWithDocs(param.Name, param.Type != null
                             ? query.GetTypeAnnotation(param.Type) : null);
 
-                    if (!IsOnHeaderName(line, col, delegateDef.NameLineStart, delegateDef.NameColumnStart, delegateDef.NameColumnEnd))
-                        break;
-
-                    var typeSymbol = analysis.SymbolTable?.LookupType(delegateDef.Name);
-                    if (typeSymbol != null)
-                        return SymbolFormatter.FormatSymbolWithDocs(typeSymbol);
-                    break;
+                    return TypeHeadHover(analysis, delegateDef.Name, line, col,
+                        delegateDef.NameLineStart, delegateDef.NameColumnStart, delegateDef.NameColumnEnd);
                 }
 
             case EventDef eventDef:
@@ -664,9 +612,8 @@ public sealed class HoverService
                         }
 
                         if (handler.Name != null &&
-                            line == handler.NameLineStart &&
-                            col >= handler.NameColumnStart &&
-                            col < handler.NameColumnEnd)
+                            DeclarationCursorResolver.IsOnNameExtent(
+                                line, col, handler.NameLineStart, handler.NameColumnStart, handler.NameColumnEnd))
                         {
                             var handlerSymbol = query.GetExceptHandlerSymbol(handler);
                             if (handlerSymbol != null)
@@ -708,6 +655,20 @@ public sealed class HoverService
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Hover for a type declaration's head: the declared type when the cursor is on its name, else null.
+    /// </summary>
+    private static string? TypeHeadHover(
+        SemanticResult analysis, string name, int line, int col, int nameLine, int nameColStart, int nameColEnd)
+    {
+        if (!DeclarationCursorResolver.IsOnNameExtent(line, col, nameLine, nameColStart, nameColEnd))
+            return null;
+
+        return analysis.SymbolTable?.LookupType(name) is { } typeSymbol
+            ? SymbolFormatter.FormatSymbolWithDocs(typeSymbol)
+            : null;
     }
 
     private static string? TryResolveTypeAnnotationHover(
@@ -844,32 +805,17 @@ public sealed class HoverService
         return null;
     }
 
+    private TypeSymbol? EnclosingTypeSymbol(SemanticResult analysis, int line, int col)
+        => FindEnclosingTypeName(analysis, line, col) is { } typeName ? analysis.SymbolTable?.LookupType(typeName) : null;
+
     private FunctionSymbol? LookupMethodOnType(SemanticResult analysis, int line, int col, string methodName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Methods.FirstOrDefault(m => m.Name == methodName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Methods.FirstOrDefault(m => m.Name == methodName);
 
     private VariableSymbol? LookupFieldOnType(SemanticResult analysis, int line, int col, string fieldName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Fields.FirstOrDefault(f => f.Name == fieldName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Fields.FirstOrDefault(f => f.Name == fieldName);
 
     private EventSymbol? LookupEventOnType(SemanticResult analysis, int line, int col, string eventName)
-    {
-        var typeName = FindEnclosingTypeName(analysis, line, col);
-        if (typeName == null)
-            return null;
-        var typeSymbol = analysis.SymbolTable?.LookupType(typeName);
-        return typeSymbol?.Events.FirstOrDefault(e => e.Name == eventName);
-    }
+        => EnclosingTypeSymbol(analysis, line, col)?.Events.FirstOrDefault(e => e.Name == eventName);
 
     private static string FormatTypeAliasFromAst(TypeAlias typeAlias)
     {
@@ -894,11 +840,6 @@ public sealed class HoverService
         var paramTypes = string.Join(", ", funcType.ParameterTypes.Select(FormatTypeAnnotationName));
         var returnType = FormatTypeAnnotationName(funcType.ReturnType);
         return $"({paramTypes}) -> {returnType}";
-    }
-
-    private static bool IsOnHeaderName(int line, int col, int nameLine, int nameColStart, int nameColEnd)
-    {
-        return line == nameLine && col >= nameColStart && col < nameColEnd;
     }
 
     internal static bool IsPositionInRange(int line, int col, int startLine, int startCol, int endLine, int endCol)
@@ -1062,7 +1003,9 @@ public sealed class HoverService
         if (analysis.SemanticQuery == null || analysis.Ast == null)
             return markdown;
 
-        var enclosing = FindEnclosingTrackedStatement(analysis, line, col);
+        Statement? enclosing = null;
+        var bestDepth = -1;
+        SearchStatements(analysis.Ast.Body, line, col, ref enclosing, ref bestDepth, depth: 0);
         if (enclosing == null)
             return markdown;
 
@@ -1076,33 +1019,11 @@ public sealed class HoverService
         return markdown + $"\n\n_Generated by `@[{generatorName}]`_";
     }
 
-    private HoverResult AppendGeneratorAttribution(HoverResult result, SemanticResult analysis, int line, int col)
-    {
-        var augmented = AppendGeneratorAttributionMarkdown(result.Markdown, analysis, line, col);
-        if (ReferenceEquals(augmented, result.Markdown))
-            return result;
-        return result with { Markdown = augmented };
-    }
-
     /// <summary>
     /// Finds the innermost declaration statement (FunctionDef, ClassDef, StructDef,
     /// VariableDeclaration, PropertyDef, InterfaceDef, EnumDef) containing the position.
     /// Used to attribute hover content to a containing generated declaration.
     /// </summary>
-    private Statement? FindEnclosingTrackedStatement(SemanticResult analysis, int line, int col)
-    {
-        if (analysis.Ast == null)
-            return null;
-
-        // Prefer the deepest matching declaration. Check several types in order from
-        // "innermost typical" to "outermost".
-        Statement? best = null;
-        int bestDepth = -1;
-
-        SearchStatements(analysis.Ast.Body, line, col, ref best, ref bestDepth, depth: 0);
-        return best;
-    }
-
     private static void SearchStatements(
         IEnumerable<Statement> statements,
         int line, int col,

@@ -1,0 +1,30 @@
+# Untyped lambdas with no, one and two parameters; each with an expression body, a body that hoists
+# a comprehension, and a None body.
+def call0(f: () -> int) -> int:
+    return f()
+
+def call1(f: (int) -> int, a: int) -> int:
+    return f(a)
+
+def call2(f: (int, int) -> int, a: int, b: int) -> int:
+    return f(a, b)
+
+def run0(f: () -> None) -> None:
+    f()
+
+def run1(f: (int) -> None) -> None:
+    f(3)
+
+def run2(f: (int, int) -> None) -> None:
+    f(1, 2)
+
+def main():
+    print(call0(lambda: 7))
+    print(call1(lambda x: x + 1, 2))
+    print(call2(lambda x, y: x - y, 5, 3))
+    print(call0(lambda: sum([k for k in range(4)])))
+    print(call1(lambda x: sum([x + k for k in range(3)]), 2))
+    print(call2(lambda x, y: sum([x + k * y for k in range(3)]), 2, 5))
+    run0(lambda: None)
+    run1(lambda x: None)
+    run2(lambda x, y: None)

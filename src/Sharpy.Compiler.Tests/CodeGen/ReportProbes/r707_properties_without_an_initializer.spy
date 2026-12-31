@@ -1,0 +1,29 @@
+@suppress("SPY0451")
+g: int
+h: int | None
+property mp: int
+property get sp() -> int:
+    return 1
+property set sp: int
+property get tp: int
+property set tp: int
+
+class C:
+    @static
+    s: list[int]
+    @static
+    q0: int = 1
+    @static
+    property q: int
+    @static
+    property get r(cls) -> int:
+        return 1
+    @static
+    property set r: int
+    @static
+    property get u: int
+    @static
+    property set u: int
+
+def main():
+    print(1)

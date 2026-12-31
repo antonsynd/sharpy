@@ -37,3 +37,18 @@ public interface ICodeActionProvider
         CodeActionProviderContext context,
         CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Builds the <see cref="WorkspaceEdit"/> every code action here returns: text edits in the context's document only.
+/// </summary>
+internal static class SingleDocumentEdit
+{
+    public static WorkspaceEdit Create(CodeActionProviderContext context, IEnumerable<TextEdit> edits) =>
+        new()
+        {
+            Changes = new Dictionary<DocumentUri, IEnumerable<TextEdit>>
+            {
+                [context.DocumentUri] = edits
+            }
+        };
+}

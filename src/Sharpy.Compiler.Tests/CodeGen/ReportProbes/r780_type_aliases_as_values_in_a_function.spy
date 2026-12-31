@@ -1,0 +1,15 @@
+type Nums = list[int]
+type Pair = tuple[int, str]
+type Fn = (int) -> int
+type Opt = int?
+
+def main():
+    a = Nums
+    b = Pair
+    c = Fn
+    d = Opt
+    e = Nums()
+    e.append(1)
+    print(e)
+    Nums.zork
+    print(list(map(Nums, [[1]])))

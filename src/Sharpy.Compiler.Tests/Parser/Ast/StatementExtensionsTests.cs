@@ -56,8 +56,8 @@ public class StatementExtensionsTests
     [Fact]
     public void TryGetNestedDeclaration_Enum_HasEmptyBody()
     {
-        // An EnumDef declares Members, not statements, and cannot contain a nested declaration —
-        // NestedTypeIndex.TypeDeclarationOf already treats it as a leaf; the classifier must agree.
+        // An EnumDef declares Members, not statements, and cannot contain a nested declaration:
+        // it is a leaf to every caller, NestedTypeIndex included.
         var module = Parse("enum Foo:\n    A = 1\n");
 
         Assert.True(module.Body[0].TryGetNestedDeclaration(out var declaration));

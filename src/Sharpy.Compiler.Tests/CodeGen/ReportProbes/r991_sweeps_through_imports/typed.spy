@@ -1,0 +1,3 @@
+class C:
+    @static
+    s: int = 3

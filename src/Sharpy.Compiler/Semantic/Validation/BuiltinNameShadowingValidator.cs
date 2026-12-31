@@ -55,23 +55,12 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         base.Validate(module, context);
     }
 
-    public override void VisitClassDef(ClassDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitClassDef(node));
-
-    public override void VisitStructDef(StructDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitStructDef(node));
-
-    public override void VisitInterfaceDef(InterfaceDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitInterfaceDef(node));
-
-    public override void VisitEnumDef(EnumDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitEnumDef(node));
-
-    public override void VisitUnionDef(UnionDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitUnionDef(node));
-
-    public override void VisitDelegateDef(DelegateDef node) => VisitTypeDeclaration(node, node.Name,
-        node.IsNameBacktickEscaped, () => base.VisitDelegateDef(node));
+    public override void VisitClassDef(ClassDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
+    public override void VisitStructDef(StructDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
+    public override void VisitInterfaceDef(InterfaceDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
+    public override void VisitEnumDef(EnumDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
+    public override void VisitUnionDef(UnionDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
+    public override void VisitDelegateDef(DelegateDef node) => VisitTypeDeclaration(node, node.Name, node.IsNameBacktickEscaped);
 
     public override void VisitFunctionDef(FunctionDef node)
     {
@@ -216,8 +205,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
         base.VisitTryStatement(node);
     }
 
-    private void VisitTypeDeclaration(Statement node, string name, bool isNameBacktickEscaped,
-        Action visitBase)
+    private void VisitTypeDeclaration(Statement node, string name, bool isNameBacktickEscaped)
     {
         // Only the builtin-FUNCTION case reaches a warning here; a builtin TYPE name was already
         // refused by SPY0212 during name resolution, and Classify returns Refused for it, which
@@ -227,7 +215,7 @@ internal sealed class BuiltinNameShadowingValidator : ValidatingAstWalker
 
         var wasInTypeBody = _inTypeBody;
         _inTypeBody = true;
-        visitBase();
+        VisitStatement(node);
         _inTypeBody = wasInTypeBody;
     }
 

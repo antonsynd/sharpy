@@ -1,0 +1,49 @@
+# probe: host=on; output=library
+# Test functions, sync and async, generator and not, with no annotation, None and int.
+import asyncio
+
+@test
+def test_sync():
+    assert 1 == 1
+
+@test
+def test_sync_none() -> None:
+    assert 1 == 1
+
+@test
+def test_sync_int() -> int:
+    return 4
+
+@test
+def test_gen_int() -> int:
+    yield 5
+
+@test
+async def test_async():
+    await asyncio.sleep(0.01)
+
+@test
+async def test_async_none() -> None:
+    await asyncio.sleep(0.01)
+
+@test
+async def test_async_int() -> int:
+    await asyncio.sleep(0.01)
+    return 3
+
+@test
+async def test_async_gen_int() -> int:
+    yield 6
+
+class Suite:
+    @test
+    async def test_method(self):
+        await asyncio.sleep(0.01)
+
+    @test
+    async def test_method_int(self) -> int:
+        return 7
+
+    @test
+    def test_method_gen(self) -> int:
+        yield 8

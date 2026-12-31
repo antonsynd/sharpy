@@ -41,8 +41,8 @@
     </ProjectReference>
 
     <!-- Roslyn for code generation and compilation -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
 
     <!-- File system globbing for .spyproj file patterns -->
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.0" />

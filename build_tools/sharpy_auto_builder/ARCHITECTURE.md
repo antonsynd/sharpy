@@ -748,43 +748,6 @@ async def _request_human_review_node(self, state):
     }
 ```
 
-**Validation Loop** (orchestrator.py:2443-2500):
-```python
-def _interrupt_with_validation(
-    self,
-    payload: dict,
-    validator: callable,
-    max_attempts: int = 3,
-) -> dict:
-    """Interrupt with validation loop."""
-    attempt = 0
-
-    while attempt < max_attempts:
-        attempt += 1
-
-        # Interrupt
-        response = interrupt(payload)
-
-        # Validate
-        is_valid, error_message = validator(response)
-
-        if is_valid:
-            return response  # Success
-
-        # Invalid - update payload and retry
-        payload["validation_error"] = error_message
-        payload["attempt"] = attempt
-
-        self._log_execution(
-            "invalid_interrupt_response",
-            task_id=payload.get("task_id"),
-            extra={"attempt": attempt, "error": error_message}
-        )
-
-    # Max attempts exceeded
-    raise RuntimeError(f"Max validation attempts ({max_attempts}) exceeded")
-```
-
 **CLI Interrupt Loop** (cli.py:25-135):
 ```python
 async def run_with_interrupts(orchestrator, thread_id, max_tasks):

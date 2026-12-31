@@ -1,0 +1,9 @@
+# probe: features=opt_stack_collections
+# List literals that only a `for` reads, emitted as arrays: several elements, one, a hoisting element.
+def main():
+    for n in [1, 2, 3]:
+        print(n)
+    for name in ["only"]:
+        print(name)
+    for size in [len([k for k in range(3)]), 5]:
+        print(size)

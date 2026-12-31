@@ -1,0 +1,53 @@
+# Accepted: equal matches decided by fewer type parameters, then by a missing variadic parameter, in both orders of declaration, and only among
+# those of the exact count.
+def f[T, U = int](x: T, y: int = 0) -> str:
+    return "two"
+
+def f[T](x: T, y: int = 0, *r: int) -> str:
+    return "one"
+
+def g[T](x: T, y: int = 0, *r: int) -> str:
+    return "one"
+
+def g[T, U = int](x: T, y: int = 0) -> str:
+    return "two"
+
+def e(x: int) -> str:
+    return "plain"
+
+def e[T](x: T) -> str:
+    return "generic"
+
+def e(x: int, y: int = 0) -> str:
+    return "default"
+
+def k[T](x: T, y: int = 0) -> str:
+    return "one"
+
+def k[T, U = int](x: T, y: int = 0, z: int = 0) -> str:
+    return "two"
+
+def m[T, U = int](x: T, y: int = 0, z: int = 0) -> str:
+    return "two"
+
+def m[T](x: T, y: int = 0) -> str:
+    return "one"
+
+def h(x: int, y: int = 0) -> str:
+    return "a"
+
+def h(x: int, y: int = 0, *ys: int) -> str:
+    return "b"
+
+def t[T](x: T, y: int = 0) -> str:
+    return "a"
+
+def t[T](x: T, y: int = 0, *r: T) -> str:
+    return "b"
+
+def main() -> None:
+    print(f(1), g(1))
+    print(e(1))
+    print(k(1), m(1))
+    print(h(1, 2, 3), h(1))
+    print(t(1), t(1, 2, 3))

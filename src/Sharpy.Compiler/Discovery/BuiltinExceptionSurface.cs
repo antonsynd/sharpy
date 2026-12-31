@@ -94,36 +94,10 @@ internal static class BuiltinExceptionSurface
             if (declared != null)
                 return false;
 
-            if (IsSystemNamespace(prop.DeclaringType))
-                return true;
-
-            return false;
+            return IsSystemNamespace(prop.DeclaringType);
         }
 
         // --- Methods ---
-        if (typeItselfIsSystem)
-        {
-            // All methods on a System.* type are refused.
-            var allMethods = clrType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
-            foreach (var method in allMethods)
-            {
-                if (method.IsSpecialName)
-                    continue;
-                var sharpyName = NameMangler.ToSharpyName(method.Name, ReverseNameContext.Method);
-                if (sharpyName == memberName || method.Name == memberName)
-                    return true;
-            }
-            return false;
-        }
-
-        // Mirror the DeclaredOnly name-set logic from OverloadIndexBuilder.DiscoverTypeMethods:
-        // when the Sharpy type declares a method whose mangled name matches, the inherited
-        // version is shadowed and therefore not refused.
-        var declaredSharpyNames = new HashSet<string>(
-            clrType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(m => !m.IsSpecialName)
-                .Select(m => NameMangler.ToSharpyName(m.Name, ReverseNameContext.Method)));
-
         var methods = clrType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
         foreach (var method in methods)
         {
@@ -134,15 +108,21 @@ internal static class BuiltinExceptionSurface
             if (sharpyName != memberName && method.Name != memberName)
                 continue;
 
-            // Match found. If the Sharpy class declares a method with this mangled name,
-            // the inherited one is shadowed — not refused.
-            if (declaredSharpyNames.Contains(sharpyName))
-                return false;
-
-            if (IsSystemNamespace(method.DeclaringType))
+            // All methods on a System.* type are refused.
+            if (typeItselfIsSystem)
                 return true;
 
-            return false;
+            // Match found. Mirror the DeclaredOnly name-set logic from
+            // OverloadIndexBuilder.DiscoverTypeMethods: when the Sharpy type declares a method
+            // whose mangled name matches, the inherited version is shadowed and therefore not refused.
+            var isShadowed = clrType
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                .Any(m => !m.IsSpecialName
+                    && NameMangler.ToSharpyName(m.Name, ReverseNameContext.Method) == sharpyName);
+            if (isShadowed)
+                return false;
+
+            return IsSystemNamespace(method.DeclaringType);
         }
 
         return false;

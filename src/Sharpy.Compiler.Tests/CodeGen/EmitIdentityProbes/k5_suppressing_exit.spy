@@ -1,0 +1,26 @@
+# Reaches the exception names and the wrapped arguments of an __exit__ that receives the exception,
+# through with and through async with.
+class Optionals:
+    def __enter__(self) -> Optionals:
+        return self
+
+    def __exit__(self, kind: object?, value: Exception?, trace: object?) -> bool:
+        print("optional", value.is_some)
+        return True
+
+class Asynchronous:
+    async def __aenter__(self) -> Asynchronous:
+        return self
+
+    async def __aexit__(self, kind: object?, value: Exception?, trace: object?) -> bool:
+        return True
+
+async def use() -> int:
+    async with Asynchronous() as resource:
+        raise ValueError("swallowed")
+    return 1
+
+async def main():
+    with Optionals():
+        raise ValueError("swallowed")
+    print(await use())

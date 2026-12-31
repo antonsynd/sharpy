@@ -42,12 +42,7 @@ namespace Sharpy
         /// <param name="shape">Shape of the result. May be empty (returns a 0-D scalar array).</param>
         public static NdArray<double> Rand(params int[] shape)
         {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -65,26 +60,7 @@ namespace Sharpy
         /// Random samples from the standard normal distribution (mean 0, stddev 1).
         /// </summary>
         /// <param name="shape">Shape of the result.</param>
-        public static NdArray<double> Randn(params int[] shape)
-        {
-            if (shape == null)
-            {
-                throw new ArgumentNullException(nameof(shape));
-            }
-
-            int size = ProductOfShape(shape);
-            var data = new double[size];
-            lock (RngLock)
-            {
-                var rng = _rng;
-                for (int i = 0; i < size; i++)
-                {
-                    data[i] = MathNet.Numerics.Distributions.Normal.Sample(rng, 0.0, 1.0);
-                }
-            }
-
-            return new NdArray<double>(data, shape);
-        }
+        public static NdArray<double> Randn(params int[] shape) => Normal(0.0, 1.0, shape);
 
         /// <summary>
         /// Random integers from the half-open interval <c>[low, high)</c>.
@@ -105,7 +81,7 @@ namespace Sharpy
                 throw new ValueError($"high ({high}) must be greater than low ({low})");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new int[size];
             lock (RngLock)
             {
@@ -138,7 +114,7 @@ namespace Sharpy
                 throw new ValueError($"scale must be non-negative, got {scale}");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -171,7 +147,7 @@ namespace Sharpy
                 throw new ValueError($"high ({high}) must be greater than or equal to low ({low})");
             }
 
-            int size = ProductOfShape(shape);
+            int size = Numpy.ProductOfShape(shape);
             var data = new double[size];
             lock (RngLock)
             {
@@ -227,13 +203,7 @@ namespace Sharpy
             }
 
             var data = new T[size];
-
-            // Materialize source values via flat stride-aware indexing so views work correctly.
-            var source = new T[n];
-            for (int i = 0; i < n; i++)
-            {
-                source[i] = a._data[a._offset + i * a._strides[0]];
-            }
+            var source = a.ToArray();
 
             lock (RngLock)
             {
@@ -287,7 +257,7 @@ namespace Sharpy
                 throw new ValueError("cannot shuffle a 0-dimensional array");
             }
 
-            int n = a.Shape[0];
+            int n = a._shape[0];
             if (n <= 1)
             {
                 return;
@@ -297,7 +267,7 @@ namespace Sharpy
             int blockSize = 1;
             for (int d = 1; d < a.Ndim; d++)
             {
-                blockSize *= a.Shape[d];
+                blockSize *= a._shape[d];
             }
 
             int stride0 = a._strides[0];
@@ -357,7 +327,7 @@ namespace Sharpy
                 for (int d = rank - 2; d >= 0; d--)
                 {
                     idx[d]++;
-                    if (idx[d] < a.Shape[d + 1])
+                    if (idx[d] < a._shape[d + 1])
                     {
                         break;
                     }
@@ -365,22 +335,6 @@ namespace Sharpy
                     idx[d] = 0;
                 }
             }
-        }
-
-        private static int ProductOfShape(int[] shape)
-        {
-            int size = 1;
-            for (int i = 0; i < shape.Length; i++)
-            {
-                if (shape[i] < 0)
-                {
-                    throw new ValueError("negative dimensions are not allowed");
-                }
-
-                size = checked(size * shape[i]);
-            }
-
-            return size;
         }
     }
 }

@@ -55,7 +55,7 @@ public class ModuleLayoutFactTests
 
         var diagnostics = new DiagnosticBag();
         new CodeGenInfoComputer(symbolTable, binding, diagnostics, semanticInfo)
-            .ComputeForModule(module, filePath, isEntryPoint: false, sourceRootPath: sourceRoot);
+            .ComputeForModule(module, filePath, isEntryPoint: false, moduleRoots: sourceRoot);
         return new Analysis(module, symbolTable, binding, semanticInfo, diagnostics);
     }
 

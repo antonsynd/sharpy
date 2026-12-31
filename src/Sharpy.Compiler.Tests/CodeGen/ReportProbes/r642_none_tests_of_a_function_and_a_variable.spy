@@ -1,0 +1,27 @@
+# 'is None' against a variable, a function, a class, a module and a call, in 'and', 'or' and 'not': what each arm narrows.
+import math
+
+
+class C:
+    pass
+
+
+def h() -> int | None:
+    return None
+
+
+def f(x: int | None, y: str?) -> None:
+    if x is not None and h is not None:
+        print(x + 1, h() + 1)
+    if h is None or x is None:
+        print(1)
+    else:
+        print(x + 1, h)
+    if C is not None and math is not None and y is not None:
+        print(y + 1)
+    if not (h is None or nope is None):
+        print(x + 1)
+
+
+def main() -> None:
+    f(None, None())

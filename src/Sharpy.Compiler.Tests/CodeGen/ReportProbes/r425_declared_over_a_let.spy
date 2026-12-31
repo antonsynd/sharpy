@@ -1,0 +1,20 @@
+# SPY0225 of `global` and `nonlocal` over a `let` and over a `const`.
+let limit = 1
+const TOP: int = 2
+
+
+def outer() -> None:
+    let near = 3
+    const DEEP: int = 4
+
+    def inner() -> None:
+        nonlocal near, DEEP
+        global limit, TOP
+        near = 1
+        limit = 5
+
+    inner()
+
+
+def main() -> None:
+    outer()

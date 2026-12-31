@@ -89,6 +89,7 @@ internal static class BuildCommand
                     WarnAsError = warnAsError,
                     Nowarn = nowarn,
                     MaxErrors = maxErrors,
+                    Verbose = parseResult.GetValue(globals.Verbose),
                     WorkingDirectory = Directory.GetCurrentDirectory(),
                 };
 

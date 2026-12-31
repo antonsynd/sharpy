@@ -16,71 +16,20 @@ namespace Sharpy
             }
 
             var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
             RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
             return new Bytes(buf);
         }
 
         /// <summary>Return a random text string with nbytes random bytes encoded as hex.</summary>
         public static string TokenHex(int nbytes = 32)
         {
-            if (nbytes < 0)
-            {
-                throw new ValueError("nbytes must be non-negative");
-            }
-
-            if (nbytes == 0)
-            {
-                return "";
-            }
-
-            var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
-            RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
-            var sb = new StringBuilder(nbytes * 2);
-            foreach (byte b in buf)
-            {
-                sb.Append(b.ToString("x2"));
-            }
-
-            return sb.ToString();
+            return TokenBytes(nbytes).Hex();
         }
 
         /// <summary>Return a random URL-safe text string containing nbytes random bytes.</summary>
         public static string TokenUrlsafe(int nbytes = 32)
         {
-            if (nbytes < 0)
-            {
-                throw new ValueError("nbytes must be non-negative");
-            }
-
-            if (nbytes == 0)
-            {
-                return "";
-            }
-
-            var buf = new byte[nbytes];
-#if NET10_0_OR_GREATER
-            RandomNumberGenerator.Fill(buf);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(buf);
-            }
-#endif
-            return Convert.ToBase64String(buf)
+            return Convert.ToBase64String(TokenBytes(nbytes).ToArray())
                 .Replace('+', '-')
                 .Replace('/', '_')
                 .TrimEnd('=');
@@ -125,33 +74,13 @@ namespace Sharpy
         {
             byte[] aBytes = Encoding.UTF8.GetBytes(a);
             byte[] bBytes = Encoding.UTF8.GetBytes(b);
-            return FixedTimeEquals(aBytes, bBytes);
+            return CryptographicOperations.FixedTimeEquals(aBytes, bBytes);
         }
 
         /// <summary>Compare two byte sequences in constant time.</summary>
         public static bool CompareDigest(Bytes a, Bytes b)
         {
-            return FixedTimeEquals(a.ToArray(), b.ToArray());
-        }
-
-        private static bool FixedTimeEquals(byte[] a, byte[] b)
-        {
-#if NET10_0_OR_GREATER
-            return CryptographicOperations.FixedTimeEquals(a, b);
-#else
-            if (a.Length != b.Length)
-            {
-                return false;
-            }
-
-            int result = 0;
-            for (int i = 0; i < a.Length; i++)
-            {
-                result |= a[i] ^ b[i];
-            }
-
-            return result == 0;
-#endif
+            return CryptographicOperations.FixedTimeEquals(a.ToArray(), b.ToArray());
         }
     }
 }

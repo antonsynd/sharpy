@@ -437,8 +437,13 @@ internal static class NameResolutionRosters
     /// NameResolver's module variable (plan-777361 D1) and the type body D2's pre-pass enters (×2). 69 since the four
     /// type checkers and that pre-pass enter a type body through one entry, <c>EnterTypeBodyScope</c>: its nested-type
     /// and type-parameter binders replace CheckClass's, CheckStruct's and CheckInterface's nested-type binders (3) and
-    /// the four checkers' type-parameter binders (4).</summary>
-    internal const int BinderSiteCensus = 69;
+    /// the four checkers' type-parameter binders (4). 65 since the checker defines a type parameter in one place,
+    /// <c>DefineTypeParameter</c>: it replaces the binders of the signature pre-pass, CheckFunction, CheckInterface,
+    /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
+    /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
+    /// a module function at one site, whether the name is free or a builtin's. 59 since a transitive base and a transitive
+    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>.</summary>
+    internal const int BinderSiteCensus = 59;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -572,7 +577,7 @@ internal static class NameResolutionRosters
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, NoFlag), Roster.To(BindingKind.ModuleVar, BindingKind.ModuleLet)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsConstant"), Roster.To(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsStatic"), Roster.Out<BindingKind>(ExcludedAxis.NotAKind,
-            "only a module property sets it at Module (NameResolver.Members.cs ResolveModulePropertyDeclaration), and IsModuleProperty decides that kind")),
+            "only a module property sets it at Module (NameResolver.Members.cs DeclaredModuleProperty), and IsModuleProperty decides that kind")),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsModuleProperty"), Roster.To(BindingKind.ModuleProperty)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsParameter"), Roster.Out<BindingKind>(ExcludedAxis.NotAKind, NotInThisScope)),
 
@@ -671,7 +676,6 @@ internal static class NameResolutionRosters
         ("NameResolver.Declarations.cs:ResolveEnumDeclaration(typeSymbol)", BinderImage.Declaring(BindingKind.ModuleEnum)),
         ("NameResolver.Declarations.cs:ResolveUnionDeclaration(unionSymbol)", BinderImage.Declaring(BindingKind.ModuleUnion)),
         ("NameResolver.Members.cs:ResolveFunctionDeclaration(funcSymbol)", BinderImage.Declaring(BindingKind.ModuleDef)),
-        ("NameResolver.Members.cs:ResolveFunctionDeclaration(funcSymbol)#2", BinderImage.Declaring(BindingKind.ModuleDef)),
         ("NameResolver.Members.cs:TryDeclareMember(member)", BinderImage.Declaring(
             BindingKind.StaticField, BindingKind.StaticMethod, BindingKind.InstanceField, BindingKind.InstanceMethod, BindingKind.Constructor)),
         ("NameResolver.Members.cs:ResolveConstantDeclaration(varSymbol)", BinderImage.Declaring(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
@@ -702,20 +706,12 @@ internal static class NameResolutionRosters
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 
-        // Excluded: type parameters (13)
-        ("NameResolver.Declarations.cs:ResolveClassDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveStructDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveInterfaceDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveDelegateDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("NameResolver.Declarations.cs:ResolveUnionDeclaration(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
+        // Excluded: type parameters (5)
+        ("NameResolver.Declarations.cs:DefineTypeParameters(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeResolver.cs:ResolveInTypeParameterScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeResolver.cs:ExpandGenericTypeAlias(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("GenericTypeInferenceService.cs:PushConstraintScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:ResolveFunctionSignatureInto(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckFunction(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckInterface(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckDelegate(typeParamSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.DeclarationOrder.cs:EnterTypeBodyScope(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
+        ("TypeChecker.Definitions.cs:DefineTypeParameter(new TypeParameterSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
 
         // Excluded: each with its axis
         ("NameResolver.Declarations.cs:ResolveDelegateDeclaration(typeSymbol)", BinderImage.Out(ExcludedAxis.TypeParametersAndDelegates, "the delegate kind has no value spelling (x)")),
@@ -728,8 +724,7 @@ internal static class NameResolutionRosters
         ("TypeChecker.Statements.Patterns.cs:BindRefusedCapture(recovery)", BinderImage.Out(ExcludedAxis.NotAKind, "error recovery: IsErrorRecovery models no program binding")),
         ("TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements(newSymbol)", BinderImage.Out(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "a tuple store (iii)")),
         ("TypeChecker.Statements.Unpacking.cs:DefineUnpackingSymbol(symbol)", BinderImage.Out(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "a tuple / star store (iii)")),
-        ("InheritanceResolver.cs:ResolveTransitiveBaseTypes(found)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
-        ("InheritanceResolver.cs:ResolveTransitiveBaseTypes(found)#2", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
+        ("InheritanceResolver.cs:TryAutoImport(found)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("TypeChecker.Expressions.cs:TryResolveInlineClrNamespace(moduleSymbol)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("ProjectCompiler.Initialization.cs:RestoreCachedSymbols(symbol)", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
         ("ProjectCompiler.Initialization.cs:RestoreCachedSymbols(symbol)#2", BinderImage.Out(ExcludedAxis.ProjectRoute, ProjectRouteBinder)),
@@ -1723,11 +1718,7 @@ internal static class NameResolutionRosters
         ("TypeChecker.Statements.cs:DefineTypeBodyConstFields(field)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, BindsInATypeBody)),
         ("TypeChecker.DeclarationOrder.cs:EnterTypeBodyScope(nestedType)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, BindsInATypeBody)),
         ("TypeChecker.Definitions.cs:ResolvePropertyTypes(backingField)", Roster.Out<DeclarationShapes>(ExcludedAxis.CompilerInternal, "a synthesized backing field: no user spelling")),
-        ("TypeChecker.Definitions.cs:ResolveFunctionSignatureInto(typeParamSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckFunction(typeParamSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckInterface(typeParamSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.Definitions.cs:CheckDelegate(typeParamSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
-        ("TypeChecker.DeclarationOrder.cs:EnterTypeBodyScope(new TypeParameterSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
+        ("TypeChecker.Definitions.cs:DefineTypeParameter(new TypeParameterSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.TypeParametersAndDelegates, TypeParameter)),
         ("TypeChecker.Definitions.cs:CheckEvent(paramSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.EventsSplitPropertiesTupleStarStores, "an event accessor's value parameter (iii)")),
         ("TypeChecker.Definitions.cs:CheckPropertyObservers(selfSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.PropertyObservers, "experimental, behind property_observers (iv)")),
         ("TypeChecker.Definitions.cs:CheckPropertyObservers(paramSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.PropertyObservers, "experimental, behind property_observers (iv)")),

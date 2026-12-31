@@ -228,6 +228,17 @@ def _range_args(rev_range: str | list[str]) -> list[str]:
     return [rev_range] if isinstance(rev_range, str) else list(rev_range)
 
 
+def _git_range(command: list[str], rev_range: str | list[str], cwd: str | None, exclude_reachable_from: str | None) -> str:
+    """The stdout of `git <command> <rev_range> [^exclude_reachable_from]`; a failure raises RuntimeError."""
+    args = ["git", *command, *_range_args(rev_range)]
+    if exclude_reachable_from:
+        args.append(f"^{exclude_reachable_from}")
+    result = subprocess.run(args, capture_output=True, text=True, cwd=cwd, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or f"git {command[0]} {' '.join(_range_args(rev_range))} failed")
+    return result.stdout
+
+
 def parse_messages(text: str) -> dict[str, str]:
     """Parse `git log -z --format=%H%n%B` output (NUL between records; a message has no NUL) into
     {sha: full message}."""
@@ -248,21 +259,8 @@ def messages(
 ) -> dict[str, str]:
     """The full message of each commit of `rev_range` (minus the ancestors of `exclude_reachable_from`)."""
     # `log.showSignature` would print gpg lines into the records (rev_list's rev-list ignores it).
-    args = [
-        "git",
-        "log",
-        "-z",
-        "--no-show-signature",
-        "--no-color",
-        "--format=%H%n%B",
-        *_range_args(rev_range),
-    ]
-    if exclude_reachable_from:
-        args.append(f"^{exclude_reachable_from}")
-    result = subprocess.run(args, capture_output=True, text=True, cwd=cwd, check=False)
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip() or f"git log {' '.join(_range_args(rev_range))} failed")
-    return parse_messages(result.stdout)
+    command = ["log", "-z", "--no-show-signature", "--no-color", "--format=%H%n%B"]
+    return parse_messages(_git_range(command, rev_range, cwd, exclude_reachable_from))
 
 
 def parse_rev_list(text: str) -> list[Commit]:
@@ -320,15 +318,8 @@ def rev_list(
     exclude_reachable_from: str | None = None,
 ) -> list[Commit]:
     """The commits of `rev_range`; with `exclude_reachable_from`, minus every ancestor of that commit."""
-    args = ["git", "rev-list", "--format=%H%x00%P%x00%s%x00%ae", *_range_args(rev_range)]
-    if exclude_reachable_from:
-        args.append(f"^{exclude_reachable_from}")
-    result = subprocess.run(args, capture_output=True, text=True, cwd=cwd, check=False)
-    if result.returncode != 0:
-        raise RuntimeError(
-            result.stderr.strip() or f"git rev-list {' '.join(_range_args(rev_range))} failed"
-        )
-    return parse_rev_list(result.stdout)
+    command = ["rev-list", "--format=%H%x00%P%x00%s%x00%ae"]
+    return parse_rev_list(_git_range(command, rev_range, cwd, exclude_reachable_from))
 
 
 def main(argv: list[str] | None = None) -> int:

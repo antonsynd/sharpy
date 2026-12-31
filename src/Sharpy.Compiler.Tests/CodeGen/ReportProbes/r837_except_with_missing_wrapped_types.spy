@@ -1,0 +1,13 @@
+def h() -> None:
+    try:
+        pass
+    except Missing?:
+        pass
+    try:
+        pass
+    except (Missing?, ValueError):
+        pass
+    try:
+        pass
+    except (Missing[int], ValueError):
+        pass

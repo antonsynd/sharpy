@@ -1,0 +1,31 @@
+# probe: features=property_observers
+# Bodies of property observers: values returned, a wrong operand, a nested def, `self` in a static one, names declared.
+total: int = 0
+
+
+class Host:
+    property size: int = 1
+        before_set(value):
+            def helper() -> str:
+                return 1
+
+            print(value.missing, undefined_a, self.size)
+            return 1
+        after_set(value):
+            global total, nowhere
+            total = value
+            total = "a"
+            super().size
+
+    @static
+    property shared: str = "a"
+        before_set(value):
+            print(self, value + 1)
+
+    property odd: Nowhere = 1
+        after_set(value):
+            print(value.anything)
+
+
+def main() -> None:
+    Host().size = 2

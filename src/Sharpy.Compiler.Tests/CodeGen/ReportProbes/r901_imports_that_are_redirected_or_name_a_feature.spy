@@ -1,0 +1,16 @@
+import typing
+import dataclasses as dc, typing as t
+from typing import *
+from typing import Protocol as Proto
+from dataclasses import *
+from dataclasses import field as fd
+from __future__ import *
+from __future__ import matmul, no_such_feature as nf, __test_feature
+from collections import namedtuple as nt, Counter
+import nowhere, nowhere.deep as deep
+from nowhere import *
+from functools import lru_cache as cache
+
+
+def main():
+    print(typing.List, dc.field, t.Any, Proto, fd, nf, nt, Counter, nowhere.x, deep.y)

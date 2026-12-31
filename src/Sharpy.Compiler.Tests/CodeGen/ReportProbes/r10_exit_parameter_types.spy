@@ -1,0 +1,19 @@
+class Guard:
+    def __enter__(self) -> Guard:
+        return self
+
+    def __exit__(self, exc_type: int, exc_val: str, exc_tb: bool) -> None:
+        pass
+
+
+class Narrow:
+    def __enter__(self) -> Narrow:
+        return self
+
+    def __exit__(self, exc_type: type, exc_val: int, exc_tb: object) -> None:
+        pass
+
+
+def main() -> None:
+    with Guard() as g:
+        print(1)

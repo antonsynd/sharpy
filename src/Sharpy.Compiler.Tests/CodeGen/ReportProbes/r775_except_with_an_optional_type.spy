@@ -1,0 +1,11 @@
+def f() -> None:
+    try:
+        raise ValueError("a")
+    except ValueError?:
+        pass
+    try:
+        raise ValueError("a")
+    except (ValueError?, KeyError):
+        pass
+def main() -> None:
+    f()

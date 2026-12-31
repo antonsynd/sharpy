@@ -6,7 +6,7 @@ and addressing validation issues.
 """
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from ..types import OrchestratorState
 from ...agents import AgentRole, get_agent_prompt
@@ -34,29 +34,11 @@ class ValidationNodes:
             files=task_data["files"],
         )
 
-        # Log the prompt being sent
-        self._log_execution(
-            event_type="validation_prompt",
-            task_id=task_data["id"],
-            prompt=prompt,
-            extra={"validation_type": "spec_adherence"},
-        )
-
-        result = await self.backend_manager.execute_with_failover(
+        result = await self._run_validation_agent(
+            task_data["id"],
             prompt,
+            "spec_adherence",
             context={"files": task_data["files"]},
-        )
-
-        # Log the response
-        self._log_execution(
-            event_type="validation_response",
-            task_id=task_data["id"],
-            output=result.output,
-            error=result.error,
-            success=result.success,
-            backend=result.backend,
-            duration=result.duration_seconds,
-            extra={"validation_type": "spec_adherence"},
         )
 
         validation_result = {
@@ -126,29 +108,11 @@ class ValidationNodes:
             component=task_data["phase"],
         )
 
-        # Log the prompt being sent
-        self._log_execution(
-            event_type="validation_prompt",
-            task_id=task_data["id"],
-            prompt=prompt,
-            extra={"validation_type": "verification_expert"},
-        )
-
-        result = await self.backend_manager.execute_with_failover(
+        result = await self._run_validation_agent(
+            task_data["id"],
             prompt,
+            "verification_expert",
             context={"files": task_data["files"]},
-        )
-
-        # Log the response
-        self._log_execution(
-            event_type="validation_response",
-            task_id=task_data["id"],
-            output=result.output,
-            error=result.error,
-            success=result.success,
-            backend=result.backend,
-            duration=result.duration_seconds,
-            extra={"validation_type": "verification_expert"},
         )
 
         validation_result = {
@@ -232,26 +196,8 @@ class ValidationNodes:
             claims=claims,
         )
 
-        # Log the prompt being sent
-        self._log_execution(
-            event_type="validation_prompt",
-            task_id=task_data["id"],
-            prompt=prompt,
-            extra={"validation_type": "hallucination_defense"},
-        )
-
-        result = await self.backend_manager.execute_with_failover(prompt)
-
-        # Log the response
-        self._log_execution(
-            event_type="validation_response",
-            task_id=task_data["id"],
-            output=result.output,
-            error=result.error,
-            success=result.success,
-            backend=result.backend,
-            duration=result.duration_seconds,
-            extra={"validation_type": "hallucination_defense"},
+        result = await self._run_validation_agent(
+            task_data["id"], prompt, "hallucination_defense"
         )
 
         # Classify hallucinations by severity
@@ -475,6 +421,37 @@ Focus on addressing the specific issues identified. Do not re-implement the enti
             "messages": messages,
         }
 
+    async def _run_validation_agent(
+        self: "Orchestrator",
+        task_id: str,
+        prompt: str,
+        validation_type: str,
+        context: Optional[dict] = None,
+    ):
+        """Run a validation agent, logging its prompt and response."""
+        self._log_execution(
+            event_type="validation_prompt",
+            task_id=task_id,
+            prompt=prompt,
+            extra={"validation_type": validation_type},
+        )
+
+        result = await self.backend_manager.execute_with_failover(
+            prompt, context=context
+        )
+
+        self._log_execution(
+            event_type="validation_response",
+            task_id=task_id,
+            output=result.output,
+            error=result.error,
+            success=result.success,
+            backend=result.backend,
+            duration=result.duration_seconds,
+            extra={"validation_type": validation_type},
+        )
+        return result
+
     def _extract_actionable_issues(
         self: "Orchestrator", validation_results: list[dict]
     ) -> list[dict]:
@@ -544,21 +521,19 @@ Focus on addressing the specific issues identified. Do not re-implement the enti
             ]
 
             for pattern, severity in severity_patterns:
-                matches = re.findall(pattern, raw_output, re.IGNORECASE)
-                if matches:
-                    for match in re.finditer(pattern, raw_output, re.IGNORECASE):
-                        start = max(0, match.start() - 100)
-                        end = min(len(raw_output), match.end() + 200)
-                        context = raw_output[start:end].strip()
+                for match in re.finditer(pattern, raw_output, re.IGNORECASE):
+                    start = max(0, match.start() - 100)
+                    end = min(len(raw_output), match.end() + 200)
+                    context = raw_output[start:end].strip()
 
-                        actionable_issues.append(
-                            {
-                                "agent": agent,
-                                "severity": severity,
-                                "description": context[:300],
-                                "pattern_matched": pattern,
-                            }
-                        )
+                    actionable_issues.append(
+                        {
+                            "agent": agent,
+                            "severity": severity,
+                            "description": context[:300],
+                            "pattern_matched": pattern,
+                        }
+                    )
 
             # Pattern 2: Look for "Deviations" section with content
             deviations_match = re.search(

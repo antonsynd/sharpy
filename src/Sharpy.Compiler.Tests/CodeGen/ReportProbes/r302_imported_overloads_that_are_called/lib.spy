@@ -1,0 +1,11 @@
+def over(x: int) -> int:
+    return x
+
+def over(x: str) -> str:
+    return x
+
+def gen[T](x: T, y: int) -> T:
+    return x
+
+def gen[T](x: list[T], y: str) -> T:
+    return x[0]

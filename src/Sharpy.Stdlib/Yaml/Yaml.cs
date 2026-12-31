@@ -227,7 +227,7 @@ namespace Sharpy
                 .Build();
         }
 
-        private static YAMLParseError ToParseError(YamlException ex)
+        internal static YAMLParseError ToParseError(YamlException ex)
         {
             return new YAMLParseError(ex.Message, null, ex.Start.Line, ex.Start.Column, ex);
         }

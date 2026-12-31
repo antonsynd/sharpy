@@ -167,23 +167,34 @@ internal class CachedModuleDiscovery
     }
 
     /// <summary>
+    /// The entry for <paramref name="moduleName"/> in each loaded index that has one. Lazy: an index
+    /// is not loaded until the caller reaches it.
+    /// </summary>
+    private IEnumerable<ModuleOverloads> ModulesNamed(string moduleName)
+    {
+        foreach (var lazy in _loadedIndices.Values)
+        {
+            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads))
+            {
+                yield return moduleOverloads;
+            }
+        }
+    }
+
+    /// <summary>
     /// Get all function symbols from a specific module.
     /// </summary>
     public List<FunctionSymbol> GetModuleFunctions(string moduleName)
     {
         var functions = new List<FunctionSymbol>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var (functionName, signatures) in moduleOverloads.Functions)
             {
                 foreach (var signature in signatures)
                 {
-                    functions.Add(ConvertToFunctionSymbol(signature, moduleName));
+                    functions.Add(ConvertToFunctionSymbol(signature, moduleName, sharedTypeParams: null));
                 }
             }
         }
@@ -198,12 +209,8 @@ internal class CachedModuleDiscovery
     {
         var types = new List<TypeSymbol>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var typeInfo in moduleOverloads.Types)
             {
                 // Reuse pre-computed TypeSymbol if available (for reference identity).
@@ -216,7 +223,8 @@ internal class CachedModuleDiscovery
                 }
                 else
                 {
-                    var typeSymbol = ConvertToTypeSymbol(typeInfo, definingModule: DefiningModuleFor(moduleName));
+                    var typeSymbol = ConvertToTypeSymbol(
+                        typeInfo, sharedTypeParams: null, definingModule: DefiningModuleFor(moduleName));
                     if (typeSymbol != null)
                         types.Add(typeSymbol);
                 }
@@ -224,14 +232,6 @@ internal class CachedModuleDiscovery
         }
 
         return types;
-    }
-
-    /// <summary>
-    /// Convert a cached DiscoveredTypeInfo to a TypeSymbol.
-    /// </summary>
-    private TypeSymbol? ConvertToTypeSymbol(Caching.DiscoveredTypeInfo typeInfo, string? definingModule = null)
-    {
-        return ConvertToTypeSymbol(typeInfo, sharedTypeParams: null, definingModule);
     }
 
     /// <summary>
@@ -285,40 +285,20 @@ internal class CachedModuleDiscovery
             _ => TypeKind.Class
         };
 
-        // Extract generic type parameters from the CLR type definition
-        var typeParams = new List<Parser.Ast.TypeParameterDef>();
-        if (clrType is { IsGenericTypeDefinition: true })
-        {
-            var clrArgs = clrType.GetGenericArguments();
-            for (int i = 0; i < clrArgs.Length; i++)
-            {
-                typeParams.Add(new Parser.Ast.TypeParameterDef
-                {
-                    Name = $"T{i}",
-                    Variance = ClrTypeBridge.GetClrVariance(clrArgs[i])
-                });
-            }
-        }
-
         var sym = new TypeSymbol
         {
             Name = typeInfo.Name,
             Kind = SymbolKind.Type,
             TypeKind = typeKind,
             ClrType = clrType,
-            TypeParameters = typeParams,
+            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(clrType),
             AccessLevel = AccessLevel.Public,
             IsAbstract = clrType?.IsAbstract == true && !clrType.IsInterface,
             Documentation = typeInfo.Documentation,
             DefiningModule = definingModule
         };
 
-        if (typeKind == TypeKind.Delegate && clrType != null)
-        {
-            var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-            if (invoke != null)
-                sym.Methods.Add(invoke);
-        }
+        ClrTypeBridge.AddDelegateInvoke(sym);
 
         return sym;
     }
@@ -373,7 +353,7 @@ internal class CachedModuleDiscovery
         }
 
         // Convert protocol methods from discovery as marker-only stubs (same rationale).
-        foreach (var kvp in NormalizeToDunderStubs(typeInfo.ProtocolMethods))
+        foreach (var kvp in DunderStubs(typeInfo.ProtocolMethods.Keys))
         {
             typeSymbol.ProtocolMethods[kvp.Key] = kvp.Value;
         }
@@ -500,12 +480,8 @@ internal class CachedModuleDiscovery
     {
         var fields = new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
 
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (!index.Modules.TryGetValue(moduleName, out var moduleOverloads))
-                continue;
-
             foreach (var (fieldName, fieldSignature) in moduleOverloads.Fields)
             {
                 var semanticType = ConvertTypeSignature(fieldSignature.FieldType);
@@ -522,11 +498,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleCSharpNamespace(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.CSharpNamespace != null)
+            if (moduleOverloads.CSharpNamespace != null)
             {
                 return moduleOverloads.CSharpNamespace;
             }
@@ -541,11 +515,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleCSharpClassName(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.CSharpClassName != null)
+            if (moduleOverloads.CSharpClassName != null)
             {
                 return moduleOverloads.CSharpClassName;
             }
@@ -563,10 +535,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public ModuleLoadEntry? GetModuleLoadEntry(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.LoadEntry is { } entry)
+            if (moduleOverloads.LoadEntry is { } entry)
             {
                 return new ModuleLoadEntry(entry.MembersClassFullName, entry.HasSweep);
             }
@@ -583,10 +554,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     internal bool? IsModuleFieldGuarded(string moduleName, string fieldName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.Fields.TryGetValue(fieldName, out var field))
+            if (moduleOverloads.Fields.TryGetValue(fieldName, out var field))
             {
                 return field.IsGuarded;
             }
@@ -603,11 +573,10 @@ internal class CachedModuleDiscovery
     /// </summary>
     public bool IsAttributeDeclaredModule(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            if (lazy.Value.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && (moduleOverloads.CSharpClassName != null
-                    || moduleOverloads.Types.Any(t => t.IsModuleType)))
+            if (moduleOverloads.CSharpClassName != null
+                || moduleOverloads.Types.Any(t => t.IsModuleType))
             {
                 return true;
             }
@@ -621,11 +590,9 @@ internal class CachedModuleDiscovery
     /// </summary>
     public string? GetModuleDocumentation(string moduleName)
     {
-        foreach (var lazy in _loadedIndices.Values)
+        foreach (var moduleOverloads in ModulesNamed(moduleName))
         {
-            var index = lazy.Value;
-            if (index.Modules.TryGetValue(moduleName, out var moduleOverloads)
-                && moduleOverloads.Documentation != null)
+            if (moduleOverloads.Documentation != null)
             {
                 return moduleOverloads.Documentation;
             }
@@ -690,16 +657,15 @@ internal class CachedModuleDiscovery
     }
 
     /// <summary>
-    /// Converts discovered dunder methods (operators or protocols) to marker-only stubs.
+    /// A marker-only stub for each dunder method (operator or protocol).
     /// Each stub retains only Name, Kind, and AccessLevel — Parameters, ReturnType, and
     /// TypeParameters are left at their defaults (empty/null). Validators only check
     /// for key presence, not the actual method signatures.
     /// </summary>
-    private static Dictionary<string, List<FunctionSymbol>> NormalizeToDunderStubs(
-        Dictionary<string, List<FunctionSignature>> discovered)
+    internal static Dictionary<string, List<FunctionSymbol>> DunderStubs(IEnumerable<string> dunderNames)
     {
         var result = new Dictionary<string, List<FunctionSymbol>>();
-        foreach (var (dunderName, _) in discovered)
+        foreach (var dunderName in dunderNames)
         {
             result[dunderName] = new List<FunctionSymbol>
             {
@@ -712,14 +678,6 @@ internal class CachedModuleDiscovery
             };
         }
         return result;
-    }
-
-    /// <summary>
-    /// Convert a cached FunctionSignature back to a FunctionSymbol.
-    /// </summary>
-    private FunctionSymbol ConvertToFunctionSymbol(FunctionSignature signature, string moduleName)
-    {
-        return ConvertToFunctionSymbol(signature, moduleName, sharedTypeParams: null);
     }
 
     /// <summary>
@@ -915,17 +873,10 @@ internal class CachedModuleDiscovery
                 };
             }
 
-            // Handle reference-type declared nullable (string?) -> NullableType (#1705)
-            if (signature.Name == Caching.TypeSignature.NullableReferenceSentinel && signature.TypeArguments.Count == 1)
-            {
-                return new NullableType
-                {
-                    UnderlyingType = ConvertTypeSignature(signature.TypeArguments[0], sharedTypeParams)
-                };
-            }
-
-            // Handle value-type Nullable<T> (C# T?) -> NullableType (#890)
-            if (signature.Name == Caching.TypeSignature.NullableSentinel && signature.TypeArguments.Count == 1)
+            // Handle a reference type declared nullable (string?, #1705) and value-type Nullable<T>
+            // (C# T?, #890) -> NullableType
+            if (signature.Name is Caching.TypeSignature.NullableReferenceSentinel or Caching.TypeSignature.NullableSentinel
+                && signature.TypeArguments.Count == 1)
             {
                 return new NullableType
                 {

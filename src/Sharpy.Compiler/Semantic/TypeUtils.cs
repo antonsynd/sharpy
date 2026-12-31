@@ -9,6 +9,13 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 internal static class TypeUtils
 {
+    /// <summary>The type <paramref name="binding"/> records for a variable, else the symbol's own when it records none.</summary>
+    public static SemanticType VariableTypeOrOwn(SemanticBinding binding, VariableSymbol symbol)
+    {
+        var type = binding.GetVariableType(symbol);
+        return type is UnknownType ? symbol.Type : type;
+    }
+
     /// <summary>
     /// Check if a type is numeric or Unknown (to avoid cascading errors).
     /// </summary>
@@ -16,26 +23,12 @@ internal static class TypeUtils
         => type is UnknownType || IsNumeric(type);
 
     /// <summary>
-    /// Check if a type is numeric (int, long, float, double, decimal).
+    /// Check if a type is numeric (int, long, float, double, decimal), by its CLR type alone:
+    /// <see cref="PrimitiveCatalog.IsNumeric"/> also knows a type by its name.
     /// </summary>
     public static bool IsNumeric(SemanticType type)
-    {
-        if (type is BuiltinType builtin && builtin.ClrType != null)
-        {
-            return builtin.ClrType == typeof(int) ||
-                   builtin.ClrType == typeof(long) ||
-                   builtin.ClrType == typeof(float) ||
-                   builtin.ClrType == typeof(double) ||
-                   builtin.ClrType == typeof(decimal) ||
-                   builtin.ClrType == typeof(short) ||
-                   builtin.ClrType == typeof(byte) ||
-                   builtin.ClrType == typeof(sbyte) ||
-                   builtin.ClrType == typeof(ushort) ||
-                   builtin.ClrType == typeof(uint) ||
-                   builtin.ClrType == typeof(ulong);
-        }
-        return false;
-    }
+        => type is BuiltinType { ClrType: { } clrType }
+            && PrimitiveCatalog.GetByClrType(clrType) is { Kind: not PrimitiveCatalog.NumericKind.None };
 
     /// <summary>
     /// Check if a type is an integer type (non-floating point).
@@ -145,7 +138,20 @@ internal static class TypeUtils
     }
 
     /// <summary>
-    /// Unwrap nullable types recursively.
+    /// The declaration a type names: a reference to a declared type (class, struct, interface, enum, union, delegate)
+    /// its symbol, a constructed generic its definition (<c>Comparable[Money]</c> names <c>Comparable</c>). Null for
+    /// every other type (a builtin, an Optional, a tuple, Self) and for a type whose symbol is not known.
+    /// </summary>
+    internal static TypeSymbol? DeclarationOf(SemanticType? type) => type switch
+    {
+        UserDefinedType udt => udt.Symbol,
+        GenericType gt => gt.GenericDefinition,
+        _ => null
+    };
+
+    /// <summary>
+    /// Unwrap nullable types (<c>T | None</c>) recursively. <see cref="OptionalType"/> is deliberately NOT unwrapped:
+    /// T? is strict and must be narrowed or unwrapped explicitly.
     /// </summary>
     public static SemanticType UnwrapAllNullable(SemanticType type)
     {

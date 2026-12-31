@@ -93,14 +93,13 @@ internal partial class RoslynEmitter
         }
 
         // Decide static vs instance and figure out the cached parameters (excluding 'self').
-        bool hasSelf = !isModuleLevel && func.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase));
+        bool hasSelf = !isModuleLevel && func.Parameters.Any(p => IsSelfName(p.Name));
         bool isStatic = isModuleLevel || !hasSelf;
 
         // Skip 'self' from the cache key parameters; the cache is per-instance so 'self'
         // identity is implicit in the field.
         var cachedParams = func.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, System.StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .ToList();
 
         // Compute names. The wrapper keeps the user-facing PascalCase name; the renamed
@@ -122,15 +121,11 @@ internal partial class RoslynEmitter
         }
         else if (cachedParams.Count == 1)
         {
-            keyType = cachedParams[0].Type != null
-                ? _typeMapper.MapType(cachedParams[0].Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            keyType = _typeMapper.MapType(cachedParams[0].Type);
         }
         else
         {
-            var elementTypes = cachedParams.Select(p => p.Type != null
-                ? _typeMapper.MapType(p.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword))).ToArray();
+            var elementTypes = cachedParams.Select(p => _typeMapper.MapType(p.Type)).ToArray();
             keyType = TupleType(SeparatedList(
                 elementTypes.Select(t => TupleElement(t))));
         }
@@ -362,21 +357,11 @@ internal partial class RoslynEmitter
             .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
 
         // Add type parameters if generic (preserve original signature on the wrapper).
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters.Select(GenerateMethodTypeParameterSyntax).ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
-        // Preserve the docstring on the user-visible wrapper.
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
     /// <summary>
@@ -395,35 +380,12 @@ internal partial class RoslynEmitter
             MakeGlobalQualifiedName("Sharpy"),
             IdentifierName("CacheInfo"));
 
-        var modifiers = new List<SyntaxToken> { Token(SyntaxKind.PublicKeyword) };
-        if (isStatic)
-            modifiers.Add(Token(SyntaxKind.StaticKeyword));
+        var modifiers = isStatic
+            ? TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))
+            : TokenList(Token(SyntaxKind.PublicKeyword));
 
-        // public (static)? CacheInfo NameCacheInfo() => __NameCache.CacheInfo();
-        var cacheInfoMethod = MethodDeclaration(cacheInfoType, publicName + "CacheInfo")
-            .WithModifiers(TokenList(modifiers))
-            .WithParameterList(ParameterList())
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName(cacheFieldName),
-                    IdentifierName("CacheInfo")))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-
-        // public (static)? void NameCacheClear() => __NameCache.CacheClear();
-        var cacheClearMethod = MethodDeclaration(
-                PredefinedType(Token(SyntaxKind.VoidKeyword)),
-                publicName + "CacheClear")
-            .WithModifiers(TokenList(modifiers))
-            .WithParameterList(ParameterList())
-            .WithExpressionBody(ArrowExpressionClause(InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    IdentifierName(cacheFieldName),
-                    IdentifierName("CacheClear")))))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-
-        yield return cacheInfoMethod;
-        yield return cacheClearMethod;
+        yield return LruCacheAccessor(cacheInfoType, publicName, cacheFieldName, "CacheInfo", modifiers);
+        yield return LruCacheAccessor(
+            PredefinedType(Token(SyntaxKind.VoidKeyword)), publicName, cacheFieldName, "CacheClear", modifiers);
     }
 }

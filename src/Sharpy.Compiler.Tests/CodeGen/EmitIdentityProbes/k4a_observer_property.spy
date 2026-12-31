@@ -1,0 +1,18 @@
+# probe: features=property_observers
+# Reaches the attribute step of a property with observers, beside a bare twin.
+class Gauge:
+    @[system.component_model.description("observed")]
+    property level: int = 1
+        before_set(new_value):
+            print(new_value)
+        after_set(old_value):
+            print(old_value)
+
+    property bare: int = 1
+        after_set(old_value):
+            print(old_value)
+
+def main():
+    gauge = Gauge()
+    gauge.level = 4
+    gauge.bare = 5

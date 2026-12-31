@@ -70,10 +70,9 @@ namespace Sharpy
         /// </summary>
         /// <param name="rawStart">The raw start value from the Slice (already defaulted).</param>
         /// <param name="rawEnd">The raw end value from the Slice (already defaulted).</param>
-        /// <param name="step">The step value (must be negative).</param>
         /// <param name="length">The length of the sequence being sliced.</param>
         /// <returns>Normalized (start, end) where iteration should go from start down to end (exclusive).</returns>
-        private static (int, int) NormalizeForNegativeStep(int rawStart, int rawEnd, int step, int length)
+        internal static (int, int) NormalizeForNegativeStep(int rawStart, int rawEnd, int length)
         {
             // For negative step, start defaults to length-1 and end defaults to
             // "before index 0" (represented as -1 after normalization).
@@ -113,7 +112,7 @@ namespace Sharpy
 
             if (s.step < 0)
             {
-                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, s.step, count);
+                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, count);
                 for (int i = nStart; i > nEnd; i += s.step)
                     result.Add(list[i]);
             }
@@ -158,7 +157,7 @@ namespace Sharpy
 
             if (s.step < 0)
             {
-                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, s.step, array.Length);
+                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, array.Length);
                 for (int i = nStart; i > nEnd; i += s.step)
                     result.Add(array[i]);
             }
@@ -184,7 +183,7 @@ namespace Sharpy
 
             if (s.step < 0)
             {
-                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, s.step, str.Length);
+                var (nStart, nEnd) = NormalizeForNegativeStep(s.start, s.end, str.Length);
                 if (nStart <= nEnd)
                     return "";
 

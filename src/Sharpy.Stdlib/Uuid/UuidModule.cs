@@ -31,14 +31,7 @@ namespace Sharpy
             long timestamp = (System.DateTime.UtcNow - epoch).Ticks;
 
             var randomBytes = new byte[8];
-#if NET10_0_OR_GREATER
             RandomNumberGenerator.Fill(randomBytes);
-#else
-            using (var rng = RandomNumberGenerator.Create())
-            {
-                rng.GetBytes(randomBytes);
-            }
-#endif
 
             int clockSeq = ((randomBytes[0] & 0x3F) << 8) | randomBytes[1];
             var node = new byte[6];

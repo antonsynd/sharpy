@@ -3,7 +3,6 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using Sharpy.Compiler.Semantic;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 using LspSymbolKind = OmniSharp.Extensions.LanguageServer.Protocol.Models.SymbolKind;
 
 namespace Sharpy.Lsp.Handlers;
@@ -43,8 +42,7 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
             if (analysis?.SymbolTable == null)
                 continue;
 
-            foreach (var symbol in analysis.SymbolTable.GlobalScope.GetAllSymbols()
-                .Concat(analysis.SymbolTable.GetAllModuleScopeSymbols()))
+            foreach (var symbol in analysis.SymbolTable.AllSymbols())
             {
                 // Skip builtins (no declaration location)
                 if (symbol.DeclarationLine == null)
@@ -57,16 +55,9 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
                     continue;
 
                 var kind = MapSymbolKind(symbol);
-                var line = System.Math.Max(0, (symbol.EffectiveNameLine ?? 1) - 1);
-                var col = System.Math.Max(0, (symbol.EffectiveNameColumn ?? 1) - 1);
-                var endCol = col + SymbolExtents.NameExtentLength(symbol);
-
-                var symbolUri = symbol.DeclaringFilePath != null
-                    && symbol.DeclaringFilePath.StartsWith("file://", StringComparison.Ordinal)
-                    ? DocumentUri.From(symbol.DeclaringFilePath)
-                    : symbol.DeclaringFilePath != null
-                        ? DocumentUri.FromFileSystemPath(symbol.DeclaringFilePath)
-                        : DocumentUri.From(uri);
+                var symbolUri = symbol.DeclaringFilePath is { } declaringFile
+                    ? SymbolLocationHelper.ToDocumentUri(declaringFile)
+                    : DocumentUri.From(uri);
 
                 results.Add(new WorkspaceSymbol
                 {
@@ -75,9 +66,7 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
                     Location = new Location
                     {
                         Uri = symbolUri,
-                        Range = new LspRange(
-                            new Position(line, col),
-                            new Position(line, endCol))
+                        Range = SymbolLocationHelper.NameRange(symbol)
                     }
                 });
             }
@@ -90,14 +79,7 @@ internal sealed class SharpyWorkspaceSymbolHandler : WorkspaceSymbolsHandlerBase
     {
         return symbol switch
         {
-            TypeSymbol ts => ts.TypeKind switch
-            {
-                TypeKind.Class => LspSymbolKind.Class,
-                TypeKind.Struct => LspSymbolKind.Struct,
-                TypeKind.Interface => LspSymbolKind.Interface,
-                TypeKind.Enum => LspSymbolKind.Enum,
-                _ => LspSymbolKind.Class
-            },
+            TypeSymbol ts => TypeHierarchyHelper.MapTypeKind(ts.TypeKind),
             FunctionSymbol => LspSymbolKind.Function,
             VariableSymbol v => v.IsConstant ? LspSymbolKind.Constant : LspSymbolKind.Variable,
             ModuleSymbol => LspSymbolKind.Module,

@@ -1,0 +1,26 @@
+const LATE2: float = float(2)
+const V: float = LATE2 if 1 < 2 < 3 else X
+const W: float = LATE2 + X
+const X: float = 3.5
+const Y: float = X + 1.0
+const Z: bool = 1.0 < LATE2 < X
+const N: float = -LATE2
+
+class H:
+    @[system.component_model.default_value(1 + 2)]
+    @[system.component_model.default_value(-X)]
+    @[system.component_model.default_value(1 if True else 2)]
+    @[system.component_model.default_value(1 < 2 < 3)]
+    @[system.component_model.default_value((1.5m))]
+    @[system.component_model.default_value(-1.5m)]
+    @[system.component_model.default_value(1.5m if True else 2.5m)]
+    @[system.component_model.default_value(1.5m + 2.5m)]
+    @[system.component_model.default_value(1.5m < 2.5m)]
+    def m(self) -> None:
+        pass
+
+def f(e: float = V, g: float = LATE2, h: float = W, i: float = X, j: float = Y, k: bool = Z, l: float = N) -> float:
+    return e
+
+def main() -> None:
+    print(1)

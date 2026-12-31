@@ -1,0 +1,70 @@
+# The case of a union as a type, positional and property pattern, dotted or not, with `as` and over object.
+union Shape:
+    case Circle(radius: int)
+    case Rect(w: int, h: str)
+    case Empty
+
+union Tree[T]:
+    case Node(value: T)
+    case Leaf
+
+enum Color:
+    RED = 1
+
+def main() -> None:
+    s: Shape = Shape.Empty()
+    t: Tree[int] = Tree.Leaf()
+    u: Tree[int] | None = None
+    o: object = s
+    match s:
+        case Circle(radius=r) as c:
+            print(r.nope, c.nope)
+        case Circle(r) as c:
+            print(r.nope, c.nope)
+        case Circle() as c:
+            print(c.nope)
+        case Shape.Rect(h=1, w="a", z=q):
+            print(q)
+        case Rect("a", 1):
+            print(1)
+        case Rect(a):
+            print(a)
+        case Shape.Nope(a):
+            print(a)
+        case Nope(a, nope()):
+            print(a)
+        case Circle(Circle(a)):
+            print(a)
+        case Empty as e:
+            print(e.nope)
+        case Empty | Color.RED:
+            print(1)
+        case Empty | Circle(_) | nope:
+            print(1)
+    match t:
+        case Node("a"):
+            print(1)
+        case Node(value="a"):
+            print(1)
+        case Node(v):
+            print(v.nope)
+        case Leaf:
+            print(1)
+    match u:
+        case Node(v):
+            print(v.nope)
+        case Tree.Leaf:
+            print(1)
+        case None:
+            print(1)
+    match o:
+        case Shape.Circle(a, b):
+            print(a)
+        case Shape.Circle(r):
+            print(r.nope)
+        case Circle(r):
+            print(r)
+        case Shape.Empty:
+            print(1)
+        case _:
+            pass

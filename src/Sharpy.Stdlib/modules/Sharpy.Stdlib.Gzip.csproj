@@ -6,6 +6,11 @@
 
   <ItemGroup>
     <Compile Include="../Gzip/**/*.cs" />
+    <!-- the file opens and directory creation shared by gzip, tarfile and zipfile;
+         in the combined Sharpy.Stdlib assembly it is a sibling file. -->
+    <Compile Include="../ArchiveFiles.cs" />
+    <!-- the python compression level mapping shared by gzip and zlib. -->
+    <Compile Include="../CompressionLevels.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,73 @@
+# `with` on optional, generic, inherited and builtin types, and on values that are no manager at all.
+from system import IDisposable
+from system.collections.generic import IEnumerator
+
+class D(IDisposable):
+    def dispose(self) -> None:
+        pass
+
+class D2(D):
+    pass
+
+class R[T](IDisposable):
+    def dispose(self) -> None:
+        pass
+
+class M:
+    def __enter__(self) -> None:
+        pass
+
+    def __exit__(self) -> None:
+        pass
+
+class OnlyEnter:
+    def __enter__(self) -> int:
+        return 1
+
+class A:
+    async def __aenter__(self) -> int:
+        return 1
+
+    async def __aexit__(self) -> None:
+        pass
+
+def f(a: D | None, b: D?, c: M | None, d: M?, e: IEnumerator[int], g: int?, h: str | None) -> None:
+    with a:
+        pass
+    with b as b2:
+        print(b2.nope)
+    with c as c2:
+        print(c2.nope)
+    with d as d2:
+        print(d2.nope)
+    with e:
+        pass
+    with g:
+        pass
+    with h as h2:
+        print(h2.nope)
+    with D2() as x:
+        print(x.nope)
+    with R[int]() as r:
+        print(r.nope)
+    with OnlyEnter() as o:
+        print(o)
+    with [1] as xs:
+        print(xs.nope)
+    with 5, nope as n, "a" as s:
+        print(n, s)
+    with A() as a1:
+        print(a1)
+    async with A() as a3:
+        print(a3)
+
+async def g2() -> None:
+    async with M() as m:
+        print(m)
+    async with open("f") as h:
+        print(h)
+    async with A() as a2:
+        print(a2.nope)
+
+def main() -> None:
+    pass

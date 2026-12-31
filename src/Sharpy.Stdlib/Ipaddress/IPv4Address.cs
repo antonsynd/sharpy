@@ -331,16 +331,5 @@ namespace Sharpy
         {
             return ((uint)bytes[0] << 24) | ((uint)bytes[1] << 16) | ((uint)bytes[2] << 8) | bytes[3];
         }
-
-        internal static byte[] UintToBytes(uint value)
-        {
-            return new byte[]
-            {
-                (byte)((value >> 24) & 0xFF),
-                (byte)((value >> 16) & 0xFF),
-                (byte)((value >> 8) & 0xFF),
-                (byte)(value & 0xFF)
-            };
-        }
     }
 }

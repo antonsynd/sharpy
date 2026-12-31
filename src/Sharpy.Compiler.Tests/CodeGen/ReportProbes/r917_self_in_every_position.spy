@@ -1,0 +1,86 @@
+class Node[T]:
+    kept: list[Self] = []
+    pair: tuple[Self, int] | None = None
+
+    def me(self) -> Self:
+        return self
+
+    def many(self) -> list[Self]:
+        return [self]
+
+    def perhaps(self) -> Self?:
+        return Some(self)
+
+    def opt(self) -> Self | None:
+        return self
+
+    def res(self) -> Self !str:
+        return Ok(self)
+
+    def err(self) -> int !Self:
+        return Ok(1)
+
+    def fun(self) -> () -> Self:
+        return lambda: self
+
+    def back(self, f: (Self) -> int) -> int:
+        return f(self)
+
+    def both(self) -> tuple[Self, Self]:
+        return (self, self)
+
+    def named(self) -> dict[str, Self?]:
+        return {"a": Some(self)}
+
+    def same(self, other: Self) -> bool:
+        return self is other
+
+    @static
+    def make() -> Self:
+        return Node[T]()
+
+
+class Leaf(Node[int]):
+    y: int = 1
+
+
+interface Fluent:
+    def step(self) -> Self: ...
+
+    def steps(self) -> list[Self]: ...
+
+    def take(self, other: Self) -> Self?: ...
+
+
+class Runs(Fluent):
+    z: int = 1
+
+    def step(self) -> Self:
+        return self
+
+    def steps(self) -> list[Self]:
+        return [self]
+
+    def take(self, other: Self) -> Self?:
+        return Some(self)
+
+
+def outside(a: Self) -> Self:
+    return a
+
+
+def main():
+    n = Leaf()
+    print(n.me().y, n.many()[0].y, n.perhaps().unwrap().y, n.fun()().y, n.back(lambda q: q.y), n.both()[0].y)
+    o = n.opt()
+    if o is not None:
+        print(o.y)
+    match n.res():
+        case Ok(v):
+            print(v.y)
+        case Err(m):
+            print(m)
+    print(n.named()["a"].unwrap().y, n.same(n), n.same(Node[int]()), n.err().unwrap(), n.kept[0].y, Leaf.make())
+    r = Runs()
+    f: Fluent = r
+    print(r.step().z, r.steps()[0].z, r.take(r).unwrap().z, f.step().z, f.steps()[0], f.take(f))

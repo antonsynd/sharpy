@@ -46,17 +46,7 @@ namespace Sharpy
             byte[] input = _buffer.ToArray();
             _buffer.Dispose();
 
-            if (_wbits < 0)
-            {
-                return ZlibModule.DecompressRaw(input);
-            }
-
-            if (_wbits > 16)
-            {
-                return ZlibModule.DecompressGzip(input);
-            }
-
-            return ZlibModule.DecompressZlib(input);
+            return ZlibModule.DecompressBytes(input, _wbits);
         }
 
         /// <summary>Gets compressed data that was not consumed.</summary>

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
@@ -7,106 +8,100 @@ namespace Sharpy.Compiler.Semantic;
 
 internal partial class NameResolver
 {
+    /// <summary>The parameters as declared; the type checker resolves their types.</summary>
+    private static List<ParameterSymbol> DeclaredParameters(ImmutableArray<Parameter> parameters)
+        => parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown, p.IsLateBound)).ToList();
+
+    /// <summary>
+    /// The symbol of a declared function or method. Internal because <c>ModuleLoader</c> builds the imported function
+    /// with it: an imported symbol that lacks one of these facts is not the same symbol (#1365) — overload dedup compares
+    /// SignatureKey, hover reads Documentation, SPY0466 reads DeprecationMessage, SPY0480 reads IsMustUse, an importer's
+    /// inference reads TypeParameters (#1142), the emitter the escape (#1325/#1328), and ExplicitAccessLevel tells an
+    /// explicit <c>@private</c> from a private name (#1441). The two passes differ in the return type (name
+    /// resolution leaves it Unknown) and in the access of a module function. <paramref name="members"/> is a method's; a
+    /// module function has none.
+    /// </summary>
+    internal static FunctionSymbol DeclaredFunction(FunctionDef def, List<ParameterSymbol> parameters,
+        SemanticType returnType, AccessLevel access, string? filePath, MemberClassification.Result members = default)
+        => new()
+        {
+            Name = def.Name,
+            Kind = SymbolKind.Function,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            AccessLevel = access,
+            ExplicitAccessLevel = members.ExplicitAccess,
+            Parameters = parameters,
+            ReturnType = returnType,
+            TypeParameters = def.TypeParameters.ToList(),
+            IsStatic = members.IsStatic,
+            IsAbstract = members.IsAbstract,
+            IsVirtual = members.IsVirtual,
+            IsOverride = members.IsOverride,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd,
+            SignatureKey = GetMethodSignatureKey(def),
+            Documentation = def.DocString,
+            DeprecationMessage = GetDeprecationMessage(def.Decorators),
+            IsMustUse = HasMustUse(def.Decorators)
+        };
+
     private void ResolveFunctionDeclaration(FunctionDef functionDef)
     {
         _logger.LogDebug($"Resolving function declaration: {functionDef.Name}");
 
-        // Add parameters to the function symbol (types will be resolved later by TypeChecker)
-        var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
-
-        var funcSymbol = new FunctionSymbol
-        {
-            Name = functionDef.Name,
-            Kind = SymbolKind.Function,
-            IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            TypeParameters = functionDef.TypeParameters.ToList(),
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = functionDef.Span,
-            DeclarationLine = functionDef.LineStart,
-            DeclarationColumn = functionDef.ColumnStart,
-            NameDeclarationLine = functionDef.NameLineStart,
-            NameDeclarationColumn = functionDef.NameColumnStart,
-            NameDeclarationColumnEnd = functionDef.NameColumnEnd,
-            SignatureKey = GetMethodSignatureKey(functionDef),
-            Documentation = functionDef.DocString,
-            DeprecationMessage = GetDeprecationMessage(functionDef.Decorators),
-            IsMustUse = HasMustUse(functionDef.Decorators)
-        };
+        var funcSymbol = DeclaredFunction(functionDef, DeclaredParameters(functionDef.Parameters), SemanticType.Unknown,
+            AccessLevel.Public, _currentFilePath);
 
         var existingSymbol = _symbolTable.Lookup(functionDef.Name, searchParents: false);
-        if (existingSymbol != null)
+
+        // If this function was already registered by the pre-pass, skip it
+        if (existingSymbol is FunctionSymbol && existingSymbol.DeclarationSpan == functionDef.Span)
+            return;
+
+        // The name is free, or a builtin holds it (no source location): user code can shadow builtins, as in Python.
+        if (existingSymbol?.DeclarationLine == null)
         {
-            // If this function was already registered by the pre-pass, skip it
-            if (existingSymbol is FunctionSymbol && existingSymbol.DeclarationSpan == functionDef.Span)
-            {
-                return;
-            }
-
-            // Allow shadowing builtins (which have no source location)
-            // This matches Python behavior where user code can shadow builtins
-            bool isBuiltin = existingSymbol.DeclarationLine == null;
-            if (isBuiltin)
-            {
-                // Replace the builtin symbol with the user-defined function
-                _symbolTable.Define(funcSymbol);
-                return;
-            }
-
-            // Module-level function overloading by arity/signature:
-            // when the existing symbol is a user-defined function, allow additional
-            // overloads as long as they have distinct signatures.
-            if (existingSymbol is FunctionSymbol existingFunc)
-            {
-                // Reuse the existing overload list if one was already registered,
-                // otherwise seed a new list with the primary (first) symbol.
-                var overloads = _symbolTable.LookupFunctionOverloads(functionDef.Name)
-                    ?? new List<FunctionSymbol> { existingFunc };
-
-                // If this exact overload was already registered (e.g., by an earlier
-                // resolution pass over the same FunctionDef), skip re-registering it.
-                if (overloads.Any(o => o.DeclarationSpan == functionDef.Span))
-                {
-                    return;
-                }
-
-                bool isDuplicate = overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey);
-                if (isDuplicate)
-                {
-                    AddError($"Function '{functionDef.Name}' is already defined with the same signature",
-                        functionDef.LineStart, functionDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
-                    return;
-                }
-
-                overloads.Add(funcSymbol);
-                // The first overload remains the primary symbol in the symbol table;
-                // all overloads (including the primary) are tracked in the overload list.
-                _symbolTable.DefineFunctionOverloads(functionDef.Name, overloads);
-                _logger.LogDebug($"Registered module-level function overload: {functionDef.Name} (params: {functionDef.Parameters.Length})");
-                return;
-            }
-
-            // Existing symbol is not a function (e.g., variable, type) — genuine duplicate.
-            AddError($"Function '{functionDef.Name}' is already defined",
-                functionDef.LineStart, functionDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: functionDef.Span);
+            _symbolTable.Define(funcSymbol);
             return;
         }
 
-        _symbolTable.Define(funcSymbol);
+        // Existing symbol is not a function (e.g., variable, type) — genuine duplicate.
+        if (existingSymbol is not FunctionSymbol existingFunc)
+        {
+            AddError($"Function '{functionDef.Name}' is already defined",
+                functionDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+            return;
+        }
+
+        // Module-level function overloading by arity/signature: a user-defined function holds the name,
+        // so allow additional overloads as long as they have distinct signatures.
+        // Reuse the existing overload list if one was already registered,
+        // otherwise seed a new list with the primary (first) symbol.
+        var overloads = _symbolTable.LookupFunctionOverloads(functionDef.Name)
+            ?? new List<FunctionSymbol> { existingFunc };
+
+        // If this exact overload was already registered (e.g., by an earlier
+        // resolution pass over the same FunctionDef), skip re-registering it.
+        if (overloads.Any(o => o.DeclarationSpan == functionDef.Span))
+            return;
+
+        if (overloads.Any(o => o.SignatureKey == funcSymbol.SignatureKey))
+        {
+            AddError($"Function '{functionDef.Name}' is already defined with the same signature",
+                functionDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+            return;
+        }
+
+        overloads.Add(funcSymbol);
+        // The first overload remains the primary symbol in the symbol table;
+        // all overloads (including the primary) are tracked in the overload list.
+        _symbolTable.DefineFunctionOverloads(functionDef.Name, overloads);
+        _logger.LogDebug($"Registered module-level function overload: {functionDef.Name} (params: {functionDef.Parameters.Length})");
     }
 
     private void ResolveMethodDeclaration(FunctionDef method, TypeSymbol owningType)
@@ -114,52 +109,8 @@ internal partial class NameResolver
         _logger.LogDebug($"Resolving method declaration: {owningType.Name}.{method.Name}");
 
         var classification = Shared.MemberClassification.Classify(method, owningType.TypeKind, owningType.IsAbstract);
-        var accessLevel = classification.Access;
-        bool isStatic = classification.IsStatic;
-        bool isAbstract = classification.IsAbstract;
-        bool isVirtual = classification.IsVirtual;
-        bool isOverride = classification.IsOverride;
-
-        // Add parameters to the method symbol (types will be resolved later by TypeChecker)
-        var parameters = method.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
-
-        var funcSymbol = new FunctionSymbol
-        {
-            Name = method.Name,
-            Kind = SymbolKind.Function,
-            IsNameBacktickEscaped = method.IsNameBacktickEscaped,
-            AccessLevel = accessLevel,
-            ExplicitAccessLevel = classification.ExplicitAccess,
-            Parameters = parameters,
-            TypeParameters = method.TypeParameters.ToList(),
-            IsStatic = isStatic,
-            IsAbstract = isAbstract,
-            IsVirtual = isVirtual,
-            IsOverride = isOverride,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = method.Span,
-            DeclarationLine = method.LineStart,
-            DeclarationColumn = method.ColumnStart,
-            NameDeclarationLine = method.NameLineStart,
-            NameDeclarationColumn = method.NameColumnStart,
-            NameDeclarationColumnEnd = method.NameColumnEnd,
-            SignatureKey = GetMethodSignatureKey(method),
-            Documentation = method.DocString,
-            DeprecationMessage = GetDeprecationMessage(method.Decorators),
-            IsMustUse = HasMustUse(method.Decorators)
-        };
+        var funcSymbol = DeclaredFunction(method, DeclaredParameters(method.Parameters), SemanticType.Unknown,
+            classification.Access, _currentFilePath, classification);
 
         owningType.Methods.Add(funcSymbol);
 
@@ -191,12 +142,8 @@ internal partial class NameResolver
             }
 
             // Check for duplicate signatures (same parameter count and type annotations)
-            // Build a signature key from parameter type annotation names
-            var newSignature = GetMethodSignatureKey(method);
-            bool isDuplicate = methodOverloads.Any(existing =>
-                existing.SignatureKey == newSignature);
-
-            if (isDuplicate)
+            var newSignature = funcSymbol.SignatureKey;
+            if (methodOverloads.Any(existing => existing.SignatureKey == newSignature))
             {
                 AddError($"Method '{owningType.Name}.{method.Name}' is already defined with the same signature",
                     method.LineStart, method.ColumnStart,
@@ -234,31 +181,26 @@ internal partial class NameResolver
         return string.Join(",", paramTypes);
     }
 
-    private void ResolveFieldDeclaration(VariableDeclaration field, TypeSymbol owningType)
+    /// <summary>
+    /// The symbol of a declared field. <c>ModuleLoader.ExtractFields</c> builds the imported one with it, so the two are
+    /// classified by one formula (#1441); only the type differs, which this pass leaves Unknown.
+    /// </summary>
+    internal static VariableSymbol DeclaredField(VariableDeclaration field, TypeKind ownerKind, SemanticType type, string? filePath)
     {
-        _logger.LogDebug($"Resolving field declaration: {owningType.Name}.{field.Name}");
-
-        // The same authority ModuleLoader.ExtractFields consumes, so a declared field and an
-        // imported one are classified by one formula rather than two (#1441, the #1267 rule
-        // extended from methods to fields).
-        var classification = Shared.MemberClassification.ClassifyField(field, owningType.TypeKind);
-        var accessLevel = classification.Access;
-        var explicitAccess = classification.ExplicitAccess;
-        bool isStatic = classification.IsStatic;
-        bool isFinal = classification.IsFinal;
-
-        var varSymbol = new VariableSymbol
+        var classification = MemberClassification.ClassifyField(field, ownerKind);
+        return new VariableSymbol
         {
             Name = field.Name,
             Kind = SymbolKind.Variable,
             IsNameBacktickEscaped = field.IsNameBacktickEscaped,
-            AccessLevel = accessLevel,
-            ExplicitAccessLevel = explicitAccess,
+            Type = type,
+            AccessLevel = classification.Access,
+            ExplicitAccessLevel = classification.ExplicitAccess,
             IsConstant = field.IsConst,
-            IsStatic = isStatic,
-            IsFinal = isFinal,
+            IsStatic = classification.IsStatic,
+            IsFinal = classification.IsFinal,
             HasDefaultValue = field.InitialValue != null,
-            DeclaringFilePath = _currentFilePath,
+            DeclaringFilePath = filePath,
             DeclarationSpan = field.Span,
             DeclarationLine = field.LineStart,
             DeclarationColumn = field.ColumnStart,
@@ -266,6 +208,13 @@ internal partial class NameResolver
             NameDeclarationColumn = field.NameColumnStart,
             NameDeclarationColumnEnd = field.NameColumnEnd
         };
+    }
+
+    private void ResolveFieldDeclaration(VariableDeclaration field, TypeSymbol owningType)
+    {
+        _logger.LogDebug($"Resolving field declaration: {owningType.Name}.{field.Name}");
+
+        var varSymbol = DeclaredField(field, owningType.TypeKind, SemanticType.Unknown, _currentFilePath);
 
         // The member seam (P21g D2, #2360): a field over ANY same-named member — a field included
         // (field × field was a silent Scope.Define replacement and CS0102 under run) — is SPY0204 at
@@ -331,8 +280,7 @@ internal partial class NameResolver
         {
             AddError(MemberConflictMessage(propDef.Name, owningType,
                     recorded.IsStatic ? "a '@static' property" : "a property", accessors.Line),
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
             _refusedMemberNames.Add((owningType, propDef.Name, propDef.ExplicitInterface));
             owningType.RefuseDeclaration(propDef);
             return;
@@ -351,8 +299,7 @@ internal partial class NameResolver
                 $"'{propDef.Name}' mixes an abstract accessor with an accessor that has a body in interface "
                 + $"'{owningType.Name}' (line {accessors.Line}): C# interface accessors are all abstract or all "
                 + "default implementations — give both halves a body, or make both abstract ('...')",
-                propDef.LineStart, propDef.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.InterfaceAccessorsMustAgreeOnBody, span: propDef.Span);
+                propDef, code: DiagnosticCodes.SemanticOverflow.InterfaceAccessorsMustAgreeOnBody);
             _refusedMemberNames.Add((owningType, propDef.Name, propDef.ExplicitInterface));
             owningType.RefuseDeclaration(propDef);
             return;
@@ -365,59 +312,11 @@ internal partial class NameResolver
         // finds the object to rewrite, by the same (Name, ExplicitInterface) key.
         var existingProp = owningType.FindProperty(propDef.Name, propDef.ExplicitInterface);
 
-        bool isVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-        bool isAbstract = Shared.MemberClassification.IsAbstract(
-            propDef, owningType.TypeKind, owningType.IsAbstract);
-        bool isOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        bool isFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-
-        bool hasGetter = propDef.Accessor == PropertyAccessor.Get || propDef.Accessor == PropertyAccessor.None;
-        bool hasSetter = propDef.Accessor == PropertyAccessor.Set;
-        bool hasInit = propDef.Accessor == PropertyAccessor.Init;
-
-        // The one access rule with the host axis (#1937) — a struct's `_p` is private, not protected.
-        var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-            propDef.Name, propDef.Decorators, owningType.TypeKind, propDef.IsNameBacktickEscaped);
-
+        var propSymbol = PropertySymbol.OfHalf(propDef, existingProp, owningType.TypeKind, owningType.IsAbstract, isStatic);
         if (existingProp != null)
-        {
-            // Merge: combine accessor info from additional PropertyDef
-            // This handles the case where getter and setter are defined separately
-            var merged = existingProp with
-            {
-                HasGetter = existingProp.HasGetter || hasGetter,
-                HasSetter = existingProp.HasSetter || hasSetter,
-                HasInit = existingProp.HasInit || hasInit,
-                GetterAccess = hasGetter && !existingProp.HasGetter ? accessLevel : existingProp.GetterAccess,
-                SetterAccess = hasSetter || hasInit ? accessLevel : existingProp.SetterAccess,
-            };
-
-            // Replace existing in the list
-            var index = owningType.Properties.IndexOf(existingProp);
-            owningType.Properties[index] = merged;
-        }
+            owningType.Properties[owningType.Properties.IndexOf(existingProp)] = propSymbol;
         else
-        {
-            var propSymbol = new PropertySymbol
-            {
-                Name = propDef.Name,
-                IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                HasGetter = hasGetter,
-                HasSetter = hasSetter,
-                HasInit = hasInit,
-                IsStatic = isStatic,
-                IsVirtual = isVirtual,
-                IsAbstract = isAbstract,
-                IsOverride = isOverride,
-                IsFinal = isFinal,
-                GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-                SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-                ExplicitInterface = propDef.ExplicitInterface,
-                Observers = propDef.Observers,
-            };
-
             owningType.Properties.Add(propSymbol);
-        }
     }
 
     private void ResolveEventDeclaration(EventDef eventDef, TypeSymbol owningType)
@@ -458,73 +357,19 @@ internal partial class NameResolver
         bool isStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static)
             || eventDef.IsFunctionStyle
             && !eventDef.Parameters.Any(p => string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        bool isVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-        bool isAbstract = Shared.MemberClassification.IsAbstract(
-            eventDef, owningType.TypeKind, owningType.IsAbstract);
-        bool isOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override);
-        bool isFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-
-        bool hasAdd = eventDef.Accessor == EventAccessor.Add;
-        bool hasRemove = eventDef.Accessor == EventAccessor.Remove;
-
-        // Auto-events have both add and remove implicitly
-        if (!eventDef.IsFunctionStyle)
-        {
-            hasAdd = true;
-            hasRemove = true;
-        }
-
-        // The one access rule with the host axis (#1937) — a struct's `_e` is private, not protected.
-        var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-            eventDef.Name, eventDef.Decorators, owningType.TypeKind, eventDef.IsNameBacktickEscaped);
-
+        var eventSymbol = EventSymbol.OfHalf(eventDef, existingEvent, owningType.TypeKind, owningType.IsAbstract, isStatic);
         if (existingEvent != null)
-        {
-            // Merge: combine accessor info from additional EventDef (add + remove pair)
-            var merged = existingEvent with
-            {
-                HasAdd = existingEvent.HasAdd || hasAdd,
-                HasRemove = existingEvent.HasRemove || hasRemove,
-                AddAccessLevel = hasAdd ? accessLevel : existingEvent.AddAccessLevel,
-                RemoveAccessLevel = hasRemove ? accessLevel : existingEvent.RemoveAccessLevel,
-            };
-
-            // Replace existing in the list
-            var index = owningType.Events.IndexOf(existingEvent);
-            owningType.Events[index] = merged;
-        }
+            owningType.Events[owningType.Events.IndexOf(existingEvent)] = eventSymbol;
         else
-        {
-            var eventSymbol = new EventSymbol
-            {
-                Name = eventDef.Name,
-                IsNameBacktickEscaped = eventDef.IsNameBacktickEscaped,
-                HasAdd = hasAdd,
-                HasRemove = hasRemove,
-                IsStatic = isStatic,
-                IsVirtual = isVirtual,
-                IsAbstract = isAbstract,
-                IsOverride = isOverride,
-                IsFinal = isFinal,
-                AccessLevel = accessLevel,
-                AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-                RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
-            };
-
             owningType.Events.Add(eventSymbol);
-        }
     }
 
     private void ResolveConstantDeclaration(VariableDeclaration constDecl)
     {
         _logger.LogDebug($"Resolving constant declaration: {constDecl.Name}");
 
-        if (_symbolTable.Lookup(constDecl.Name, searchParents: false) != null)
-        {
-            AddError($"Constant '{constDecl.Name}' is already defined",
-                constDecl.LineStart, constDecl.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: constDecl.Span);
+        if (RefuseRedefinition("Constant", constDecl.Name, constDecl))
             return;
-        }
 
         var varSymbol = new VariableSymbol
         {
@@ -583,12 +428,60 @@ internal partial class NameResolver
     /// classification (see ResolvePropertyDeclaration): auto-properties (Accessor.None) and
     /// <c>property get</c> declare a getter, <c>property set</c> declares a setter. An <c>init</c>
     /// accessor records neither — it is meaningless at module level (no construction phase) and is
-    /// rejected during validation, not during name binding. The module loader's export arm calls
-    /// this formula rather than restating it, so the imported symbol and the declaration agree.
+    /// rejected during validation, not during name binding.
     /// </summary>
     internal static (bool HasGetter, bool HasSetter) ModulePropertyAccessors(PropertyDef propDef)
         => (propDef.Accessor is PropertyAccessor.Get or PropertyAccessor.None,
             propDef.Accessor == PropertyAccessor.Set);
+
+    /// <summary>
+    /// The symbol of a module property, here and in the module loader's export arm. The type and the access are the
+    /// caller's; the accessors come from <see cref="AddModulePropertyHalf"/>.
+    /// </summary>
+    internal static VariableSymbol DeclaredModuleProperty(
+        PropertyDef def, SemanticType type, AccessLevel access, string? filePath) => new()
+        {
+            Name = def.Name,
+            Kind = SymbolKind.Variable,
+            IsNameBacktickEscaped = def.IsNameBacktickEscaped,
+            Type = type,
+            AccessLevel = access,
+            // Module-level members are implicitly static (emitted on the static module class)
+            IsStatic = true,
+            IsModuleProperty = true,
+            HasDefaultValue = def.DefaultValue != null,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd
+        };
+
+    /// <summary>
+    /// Records one half of a module property on its symbol: which accessors it has, and their access
+    /// levels. The property's own explicit level is the getter's (the setter's, where there is no getter):
+    /// that is what a read and a from-import ask for. An auto property stands for both accessors, and each
+    /// gives way to one declared on its own, in either order. Called for the half that makes the symbol
+    /// and for one that merges into it, here and by the loader.
+    /// </summary>
+    internal static void AddModulePropertyHalf(VariableSymbol symbol, PropertyDef half)
+    {
+        var (hasGetter, hasSetter) = ModulePropertyAccessors(half);
+        var isAuto = half.Accessor == PropertyAccessor.None;
+        var explicitAccess = MemberClassification.GetExplicitAccessLevel(half.Decorators);
+        if (!symbol.HasPropertyGetter || (hasGetter && !isAuto))
+            symbol.ExplicitAccessLevel = explicitAccess;
+        if (hasSetter || (isAuto && !symbol.HasPropertySetter))
+        {
+            symbol.PropertySetterAccessLevel = explicitAccess
+                ?? AccessLevelConventions.FromName(half.Name, half.IsNameBacktickEscaped);
+        }
+
+        symbol.HasPropertyGetter |= hasGetter;
+        symbol.HasPropertySetter |= hasSetter;
+    }
 
     private void ResolveModulePropertyDeclaration(PropertyDef propDef)
     {
@@ -619,15 +512,12 @@ internal partial class NameResolver
                     : (hasGetter && existingProp.HasPropertyGetter) || (hasSetter && existingProp.HasPropertySetter);
                 if (duplicateAccessor)
                 {
-                    AddError($"Property '{propDef.Name}' is already defined",
-                        propDef.LineStart, propDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                    AddError($"Property '{propDef.Name}' is already defined", propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
                     return;
                 }
 
                 declared?.Add(form);
-                existingProp.HasPropertyGetter |= hasGetter;
-                existingProp.HasPropertySetter |= hasSetter;
+                AddModulePropertyHalf(existingProp, propDef);
                 return;
             }
 
@@ -636,34 +526,13 @@ internal partial class NameResolver
             bool isBuiltin = existingSymbol.DeclarationLine == null;
             if (!isBuiltin)
             {
-                AddError($"Property '{propDef.Name}' is already defined",
-                    propDef.LineStart, propDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DuplicateDefinition, span: propDef.Span);
+                AddError($"Property '{propDef.Name}' is already defined", propDef, code: DiagnosticCodes.Semantic.DuplicateDefinition);
                 return;
             }
         }
 
-        var propSymbol = new VariableSymbol
-        {
-            Name = propDef.Name,
-            Kind = SymbolKind.Variable,
-            IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-            AccessLevel = AccessLevel.Public,
-            // Module-level members are implicitly static (emitted on the static module class)
-            IsStatic = true,
-            IsModuleProperty = true,
-            HasPropertyGetter = hasGetter,
-            HasPropertySetter = hasSetter,
-            HasDefaultValue = propDef.DefaultValue != null,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = propDef.Span,
-            DeclarationLine = propDef.LineStart,
-            DeclarationColumn = propDef.ColumnStart,
-            NameDeclarationLine = propDef.NameLineStart,
-            NameDeclarationColumn = propDef.NameColumnStart,
-            NameDeclarationColumnEnd = propDef.NameColumnEnd
-        };
-
+        var propSymbol = DeclaredModuleProperty(propDef, SemanticType.Unknown, AccessLevel.Public, _currentFilePath);
+        AddModulePropertyHalf(propSymbol, propDef);
         _symbolTable.Define(propSymbol);
         var accessors = new AccessorDeclarations(isEvent: false, propDef.LineStart);
         accessors.Add(AccessorDeclarations.FormOf(propDef));
@@ -674,26 +543,20 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving type alias declaration: {typeAlias.Name}");
 
-        // Check for redefinition
-        if (_symbolTable.Lookup(typeAlias.Name, searchParents: false) != null)
-        {
-            AddError($"Type alias '{typeAlias.Name}' is already defined",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: typeAlias.Span);
+        if (RefuseRedefinition("Type alias", typeAlias.Name, typeAlias))
             return;
-        }
 
         // Validate that exactly one of Type or FunctionType is set
         if (typeAlias.Type == null && typeAlias.FunctionType == null)
         {
-            AddError($"Type alias '{typeAlias.Name}' must have a type",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
+            AddError($"Type alias '{typeAlias.Name}' must have a type", typeAlias, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
         if (typeAlias.Type != null && typeAlias.FunctionType != null)
         {
             AddError($"Type alias '{typeAlias.Name}' cannot have both Type and FunctionType",
-                typeAlias.LineStart, typeAlias.ColumnStart, code: DiagnosticCodes.Semantic.InvalidTypeAlias, span: typeAlias.Span);
+                typeAlias, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
             return;
         }
 
@@ -740,10 +603,9 @@ internal partial class NameResolver
                 break;
 
             default:
-                // One classifier decides the seven type-declaring kinds (#1729, R-I); anything else in
-                // a type body is a statement later passes own.
-                if (statement.TryGetNestedDeclaration(out _))
-                    ResolveNestedTypeDeclaration(statement, owner);
+                // The seven type-declaring kinds (#1729, R-I); it returns at once for anything else, a
+                // statement in a type body that later passes own.
+                ResolveNestedTypeDeclaration(statement, owner);
                 break;
         }
     }

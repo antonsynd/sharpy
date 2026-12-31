@@ -1,0 +1,5 @@
+from pkg.sub import h
+
+
+def main() -> None:
+    print(h())

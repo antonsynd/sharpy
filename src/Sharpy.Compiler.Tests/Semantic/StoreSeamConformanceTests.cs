@@ -73,10 +73,6 @@ public class StoreSeamConformanceTests
         // R-U (#1750): the needle of `in`/`not in` is an ARGUMENT into the container's element slot,
         // so the membership arm calls IsArgumentAssignable exactly as a call site does (plan-757fbb).
         "TypeChecker.Expressions.Operators.cs::ClassifyMembership",
-        // #1775: the same-argument overload rule probes each candidate's parameter at the failing
-        // index — it is a read-only assignability check, not a binding decision, and no conversion
-        // is applied; the only consumer is the SPY0220/SPY0354 decision in ReportOverloadError.
-        "TypeChecker.Expressions.Access.Calls.cs::TrySameArgumentOverloadRefusal",
     };
 
     [Fact]
@@ -343,8 +339,23 @@ public class StoreSeamConformanceTests
     /// — two identical <c>EnterStore(ArgumentPositional, …)</c> call sites, the binary <c>in</c> and
     /// the chain's needle pass — unified into the one <c>CheckMembershipNeedle</c> helper both now
     /// call (48 pushes + 14 clears, measured by this scan).
+    /// 62 -> 57 (plan-961087): the <c>Some</c>/<c>Ok</c>/<c>Err</c> arms clear the expectation for a
+    /// freely typed payload at one site instead of six (48 pushes + 9 clears, measured by this scan).
+    /// 57 -> 55 (plan-961087): <c>TryCheckDeferredLambdaArguments</c> keeps positional and keyword
+    /// arguments in one list, so its two phases push once each, not once per kind of argument
+    /// (46 pushes + 9 clears, measured by this scan).
+    /// 55 -> 54 (plan-961087): <c>CheckLambda</c> chooses the slot of a lambda's body first, the
+    /// written return type or the target's, and pushes it once (45 pushes + 9 clears, measured by this
+    /// scan).
+    /// 54 -> 53 (plan-273798, P8.2): a list and a set literal are checked by one method, which pushes the slot of
+    /// a spread element once (44 pushes + 9 clears, measured by this scan).
+    /// 53 -> 51 (plan-273798, P8.3): a list and a set comprehension are checked by one method, which pushes the
+    /// slot of the element once and clears the expectation once (43 pushes + 8 clears, measured by this
+    /// scan).
+    /// 51 -> 49 (plan-273798, P11.3): <c>CheckUnpackedValue</c> pushes the slot of an unpacked value for a name, a
+    /// member target and the elements beside a star (41 pushes + 8 clears, measured by this scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 62;
+    private const int ExpectedSeamCallSiteCount = 49;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {

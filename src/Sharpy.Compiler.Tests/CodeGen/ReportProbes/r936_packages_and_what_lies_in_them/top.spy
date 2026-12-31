@@ -1,0 +1,2 @@
+class Top:
+    a: int = 1

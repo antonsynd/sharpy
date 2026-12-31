@@ -39,8 +39,7 @@ internal partial class TypeChecker
             kind = "'@static' field";
 
         if (kind != null)
-            ReportDeclarationWithoutInitializer(kind, prefix: "", varDecl.Name, declaredType,
-                varDecl.LineStart, varDecl.ColumnStart, varDecl.Span);
+            ReportDeclarationWithoutInitializer(kind, prefix: "", varDecl.Name, declaredType, varDecl);
     }
 
     /// <summary>
@@ -81,12 +80,10 @@ internal partial class TypeChecker
         // Once per property: at its first auto half, the one this check is running for.
         if (!ReferenceEquals(defs.FirstOrDefault(d => !d.IsFunctionStyle), propDef))
             return;
-        ReportDeclarationWithoutInitializer(kind, prefix: "property ", propDef.Name, propertyType,
-            propDef.LineStart, propDef.ColumnStart, propDef.Span);
+        ReportDeclarationWithoutInitializer(kind, prefix: "property ", propDef.Name, propertyType, propDef);
     }
 
-    private void ReportDeclarationWithoutInitializer(string kind, string prefix, string name, SemanticType declaredType,
-        int line, int column, Text.TextSpan? span)
+    private void ReportDeclarationWithoutInitializer(string kind, string prefix, string name, SemanticType declaredType, Node at)
     {
         var declared = $"{prefix}{name}: {declaredType.GetDisplayName()}";
         var absent = declaredType is NullableType ? $"'{declared} = None'" : $"'{declared} | None = None'";
@@ -94,6 +91,6 @@ internal partial class TypeChecker
             $"{kind} '{name}' is declared without an initializer: nothing assigns it before it is read, so the " +
             $"read would see a default value nobody wrote. Give it a value, '{declared} = <value>', " +
             $"or make the absence explicit, {absent}",
-            line, column, code: DiagnosticCodes.SemanticOverflow.DeclarationWithoutInitializer, span: span);
+            at, code: DiagnosticCodes.SemanticOverflow.DeclarationWithoutInitializer);
     }
 }

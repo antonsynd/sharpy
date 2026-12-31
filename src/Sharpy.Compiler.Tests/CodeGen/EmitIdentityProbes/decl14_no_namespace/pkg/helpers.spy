@@ -1,0 +1,4 @@
+limit: int = 10
+
+def greet(name: str) -> str:
+    return "hello " + name

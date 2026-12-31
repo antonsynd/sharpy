@@ -1,0 +1,55 @@
+# Accessor kinds and the incoming value under another name: single, combined, mixed, abstract and
+# interface-default accessors. A function-style init accessor exists only in an interface (SPY0408).
+interface Thermostat:
+    property get target(self) -> int:
+        return 20
+    property set target(self, degrees: int):
+        print("target", [degrees + n for n in range(2)])
+    property init serial(self, digits: str):
+        print("serial", digits)
+    property get mode(self) -> str: ...
+    property set mode(self, `event`: str): ...
+    property init origin(self, city: str): ...
+
+@abstract
+class Device:
+    @abstract
+    property get power(self) -> int: ...
+    @abstract
+    property set power(self, watts: int): ...
+    @abstract
+    property get label(self) -> str: ...
+    @abstract
+    property set secret(self, code: int): ...
+
+class Heater(Device):
+    _power: int = 0
+
+    @override
+    property get power(self) -> int:
+        return self._power
+    @override
+    property set power(self, watts: int):
+        self._power = watts * 2
+
+    @override
+    property get label(self) -> str:
+        return "heater"
+    @override
+    property set secret(self, code: int):
+        print("secret", [code for n in range(2)])
+
+    property init batch: int = 7
+    property get batch(self) -> int:
+        return 8
+
+    property fan: int = 1
+    property set fan(self, speed: int):
+        print("fan", speed)
+
+def main():
+    h = Heater()
+    h.power = 5
+    h.secret = 9
+    h.fan = 3
+    print(h.power, h.label, h.batch)

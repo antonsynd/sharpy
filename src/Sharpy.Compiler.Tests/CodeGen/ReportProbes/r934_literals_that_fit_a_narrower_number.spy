@@ -1,0 +1,83 @@
+def f(a: uint, b: ulong, c: byte, d: sbyte, e: short, f: ushort, g: long, h: float32, i: decimal, j: float) -> None:
+    print(a, b)
+
+
+def give(n: int) -> long:
+    return n
+
+
+def small(n: long) -> int:
+    return n
+
+
+def tiny() -> byte:
+    return 300
+
+
+def whole() -> float32:
+    return 1.5
+
+
+def exact() -> decimal:
+    return 1.5
+
+
+def wide() -> decimal:
+    return 1e300
+
+
+def main():
+    n: int = 5
+    m: long = 5
+    a: uint = 5
+    b: ulong = 18446744073709551615
+    c: byte = 255
+    d: sbyte = -128
+    e: short = -32769
+    g: ushort = (65535)
+    h: long = 9223372036854775807
+    i: float32 = 1.5
+    j: decimal = 1.5
+    k: decimal = 1e300
+    l: float32 = 1e300
+    o: ulong = -1
+    p: uint = 5L
+    q: byte = 5u
+    r: int = 5L
+    s: int = 2147483648
+    t: float = 1
+    u: float32 = 1
+    v: decimal = 1
+    w: byte = n
+    x: uint = m
+    y: float32 = j
+    z: decimal = t
+    aa: byte = 1 + 1
+    ab: byte = 255 + 1
+    ac: byte = 2 ** 3
+    ad: uint = -(-5)
+    ae: ulong = 1 << 40
+    af: long = 1 << 40
+    ag: int = 0xFFFFFFFF
+    ah: long = 0xFFFFFFFFFFFFFFFF
+    ai: int = 0o17
+    aj: char = "a"
+    ak: char = "ab"
+    al: byte = True
+    am: bool = 1
+    an: float32 = -1.5
+    ao: decimal = -(1.5)
+    ap: float32 = 1.5 + 1.5
+    aq: list[byte] = [1, 2, 300]
+    ar: dict[uint, float32] = {1: 1.5}
+    ast: tuple[byte, decimal] = (1, 1.5)
+    au: byte? = Some(5)
+    av: byte | None = 5
+    aw: set[long] = {1, 2}
+    f(1, 2, 3, -4, 5, 6, 7, 8.5, 9.5, 10)
+    f(-1, -2, 256, 128, 70000, -6, 7, 1, 1, 1)
+    f(n, n, n, n, n, n, n, n, n, n)
+    a = 5
+    a = -5
+    c += 1
+    print(give(1), small(m), a if True else 5, [a, 5], {a: 5}, a == 5, c == 5, c + 5, a + 5, b + 5, i + 1.5, j + 1.5, m ** 2, n ** m, c ** 2, a ** 2)

@@ -1,0 +1,18 @@
+import system.linq
+
+def main():
+    xs: list[frozenset[int]] = [frozenset([1, 2]), frozenset([3])]
+    ys = xs.where(lambda s: len(s) > 1)
+    print(ys)
+    a = [{"a": 1}].where(lambda s: True)
+    print(a)
+    b = [{1, 2}].where(lambda s: True)
+    print(b)
+    c = [frozendict[int, int]({1: 2})].where(lambda s: True)
+    print(c)
+    d = [(1, 2)].where(lambda s: True)
+    print(d)
+    k = [3, 1].where(lambda x: x > 1).where(lambda x: x > 2)
+    k.append(1)
+    t = "a b".split(" ")
+    print(k, t)

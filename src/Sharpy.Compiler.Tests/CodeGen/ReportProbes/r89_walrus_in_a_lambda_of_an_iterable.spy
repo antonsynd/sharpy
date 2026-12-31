@@ -1,0 +1,4 @@
+# A walrus in a lambda that is called for the iterable of a comprehension.
+def main() -> None:
+    ys = [x for x in (lambda: (y := [1]))()]
+    print(ys)

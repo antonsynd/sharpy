@@ -1,0 +1,9 @@
+from lib import I
+
+struct S(I):
+    v: int
+    def n(self) -> int:
+        return self.v
+
+def main():
+    print("go")

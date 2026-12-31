@@ -1,0 +1,19 @@
+# List, set and dict displays with no, one and several elements, and dict() built from keywords.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def main():
+    no_items: list[int] = []
+    one_item = [seen(1)]
+    items = [seen(1), len([k for k in range(3)]), 3]
+    one_member = {4}
+    members = {1, 2, seen(3)}
+    no_entries: dict[str, int] = {}
+    one_entry = {"a": seen(1)}
+    entries = {"a": seen(1), "b": len([k for k in range(2)]), "c": 3}
+    by_number = {seen(7): "x", seen(8): "y"}
+    from_keywords = dict(a=1, b=seen(2))
+    from_keyword = dict(only=[1, 2])
+    print(no_items, one_item, items, one_member, len(members))
+    print(no_entries, one_entry, entries, by_number, from_keywords, from_keyword)

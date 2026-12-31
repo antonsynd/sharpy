@@ -1,0 +1,36 @@
+# Targets no store can have, alone, in a tuple and under an augmented operator, with a wrong value beside.
+delegate Changed(n: int) -> None
+
+class E:
+    event changed: Changed
+
+    @static
+    def s(self) -> int:
+        return 1
+
+def f() -> int:
+    return 1
+
+def on(s: str) -> None:
+    pass
+
+def main() -> None:
+    t = (1, 2)
+    e = E()
+    a, f() = t
+    a, 5 = 1, nope
+    (a, b) += t
+    [a, b] += nope
+    (a, b) ??= t
+    e.changed = nope
+    e.changed += nope
+    e.changed += on
+    e.changed += lambda s: s.nope
+    e.changed -= 5
+    e.changed *= nope
+    e.changed ??= on
+    a, b, c = t
+    a, b = 5
+    a, b = nope
+    nope.x = nada
+    print(a)

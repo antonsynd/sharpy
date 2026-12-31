@@ -1,0 +1,42 @@
+from system.io import StringReader
+
+
+class NoneEnter:
+    def __enter__(self) -> None:
+        print("in")
+
+    def __exit__(self):
+        print("out")
+
+
+class Suppress:
+    def __enter__(self) -> int:
+        return 3
+
+    def __exit__(self, a: object?, b: Exception?, c: object?) -> bool:
+        print("suppressed")
+        return True
+
+
+class AsyncInt:
+    async def __aenter__(self) -> int:
+        return 4
+
+    async def __aexit__(self):
+        print("aout")
+
+
+async def af() -> int:
+    async with AsyncInt() as b:
+        return b + 1
+
+
+def main():
+    with NoneEnter():
+        print("body")
+    with Suppress() as n:
+        print(n + 1)
+        raise ValueError("gone")
+    with StringReader("x") as r:
+        print(r.read_to_end())
+    print(af().result)

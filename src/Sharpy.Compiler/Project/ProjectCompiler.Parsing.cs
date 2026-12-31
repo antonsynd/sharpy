@@ -39,12 +39,13 @@ internal partial class ProjectCompiler
     /// un-imported file is still emitted). Rung 4 by necessity: no CLR surface spells "these two paths
     /// emit one identifier". Every name comes from <see cref="ModuleIdentifiers"/>, the authority the
     /// emitter spells them with, relative to the same common source root
-    /// (<see cref="ComputeSourceRootPath"/>), so the refusal and the emission cannot disagree.
+    /// (<see cref="ComputeModuleRoots"/>), so the refusal and the emission cannot disagree.
     /// </summary>
     /// <returns><c>true</c> when at least one collision was reported.</returns>
     private bool ReportPackageModuleNameCollisions(ProjectConfig config)
     {
         var sourceRoot = ComputeSourceRootPath(config);
+        var moduleRoots = ComputeModuleRoots(config);
         var reported = false;
         var besidePackage = new HashSet<string>(StringComparer.Ordinal);
 
@@ -52,7 +53,7 @@ internal partial class ProjectCompiler
         // only one of them, so the other's modules are unreachable. Compared by the module's own
         // namespace segment, which no longer depends on the entry bit (#2039).
         foreach (var (file, directory, identifier) in
-                 ModuleIdentifiers.FindModuleBesideSameNamedPackage(sourceRoot, config.SourceFiles))
+                 ModuleIdentifiers.FindModuleBesideSameNamedPackage(moduleRoots, config.SourceFiles))
         {
             besidePackage.Add(file);
             _diagnostics.AddError(
@@ -74,7 +75,7 @@ internal partial class ProjectCompiler
         // Every file after the first (by source-relative path) is refused, naming the first. A group
         // refusal 1 already covers (a module beside its own package's __init__) is not reported twice.
         foreach (var group in config.SourceFiles
-                     .GroupBy(f => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(sourceRoot, f)),
+                     .GroupBy(f => string.Join(".", ModuleIdentifiers.LayoutNamespaceSegments(moduleRoots, f)),
                          StringComparer.Ordinal)
                      .Where(g => g.Count() > 1 && !g.Any(besidePackage.Contains)))
         {
@@ -106,7 +107,7 @@ internal partial class ProjectCompiler
         foreach (var initFile in config.SourceFiles.Where(f => Path.GetFileNameWithoutExtension(f) == Sharpy.Compiler.Semantic.DunderNames.Init))
         {
             var children = ModuleIdentifiers.PackageChildIdentifiers(
-                sourceRoot, Path.GetDirectoryName(initFile)!, config.SourceFiles);
+                moduleRoots, Path.GetDirectoryName(initFile)!, config.SourceFiles);
             if (children.Count == 0)
                 continue;
 

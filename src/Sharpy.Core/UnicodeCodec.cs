@@ -288,18 +288,7 @@ namespace Sharpy
                     text.Append('?');
                     break;
                 case Handler.BackslashReplace:
-                    if (codePoint < 0x100)
-                    {
-                        text.Append("\\x").Append(codePoint.ToString("x2", CultureInfo.InvariantCulture));
-                    }
-                    else if (codePoint < 0x10000)
-                    {
-                        text.Append("\\u").Append(codePoint.ToString("x4", CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        text.Append("\\U").Append(codePoint.ToString("x8", CultureInfo.InvariantCulture));
-                    }
+                    text.Append(UnicodeEncodeError.EscapeCodePoint(codePoint));
                     break;
                 case Handler.XmlCharRefReplace:
                     text.Append("&#").Append(codePoint.ToString(CultureInfo.InvariantCulture)).Append(';');

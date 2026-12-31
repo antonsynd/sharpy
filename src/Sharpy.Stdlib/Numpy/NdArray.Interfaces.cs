@@ -27,43 +27,11 @@ namespace Sharpy
         /// </summary>
         public IEnumerator<T> GetEnumerator()
         {
-            if (Size == 0)
+            var iter = new BroadcastedIterator<T>(this, _shape);
+            for (int i = 0; i < Size; i++)
             {
-                yield break;
-            }
-
-            int ndim = _shape.Length;
-            if (ndim == 0)
-            {
-                yield return _data[_offset];
-                yield break;
-            }
-
-            var index = new int[ndim];
-            int flatOffset = _offset;
-
-            for (int flat = 0; flat < Size; flat++)
-            {
-                yield return _data[flatOffset];
-
-                // Increment N-D index in row-major order and update flatOffset incrementally.
-                bool wrapped;
-                int axis = ndim - 1;
-                do
-                {
-                    index[axis]++;
-                    flatOffset += _strides[axis];
-                    wrapped = false;
-
-                    if (index[axis] >= _shape[axis])
-                    {
-                        flatOffset -= _strides[axis] * _shape[axis];
-                        index[axis] = 0;
-                        wrapped = true;
-                        axis--;
-                    }
-                }
-                while (wrapped && axis >= 0);
+                yield return iter.Current;
+                iter.MoveNext();
             }
         }
 
@@ -131,10 +99,11 @@ namespace Sharpy
         public T[] ToArray()
         {
             var result = new T[Size];
-            int i = 0;
-            foreach (var item in this)
+            var iter = new BroadcastedIterator<T>(this, _shape);
+            for (int i = 0; i < result.Length; i++)
             {
-                result[i++] = item;
+                result[i] = iter.Current;
+                iter.MoveNext();
             }
 
             return result;

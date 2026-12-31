@@ -1,0 +1,12 @@
+# Two fields of one struct that close the same cycle: each is reported.
+struct A:
+    x: B
+    y: B
+
+
+struct B:
+    a: A
+
+
+def main() -> None:
+    print(1)

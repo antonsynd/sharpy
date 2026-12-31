@@ -1,0 +1,10 @@
+# Reaches the arm of a string enum that writes the member's name when its value is not a plain literal.
+const PREFIX: str = "m"
+
+enum Mode:
+    PLAIN = "p"
+    JOINED = "j" + "k"
+    NAMED = PREFIX
+
+def main():
+    print(Mode.PLAIN, Mode.JOINED, Mode.NAMED)

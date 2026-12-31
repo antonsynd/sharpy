@@ -1,0 +1,4 @@
+import lib
+def main():
+    print(list(map(lib.W, ["1"])))
+    print(list(map(lib.BY, [1])))

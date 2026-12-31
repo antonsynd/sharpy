@@ -1,0 +1,9 @@
+# Calls through an alias of a .NET type and a closed generic's name are not checked as calls on an instance (the C# compiler refuses them).
+from system import DateTime
+from system.collections.generic import List as NL
+type DT = DateTime
+
+
+def main():
+    DT.add_days("x")
+    NL[int].add(1, 2, 3)

@@ -34,46 +34,7 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when the iterable is empty</exception>
         public static T Max<T, TKey>(IEnumerable<T> iterable, Func<T, TKey> key)
         {
-            if (iterable is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
-
-            if (key is null)
-            {
-                throw TypeError.ArgNone("max", "key");
-            }
-
-            // The incumbent's key is CARRIED, not recomputed (#1416) — see Min for the full
-            // reasoning; this is its twin, and the two must not drift.
-            bool iterableIsEmpty = true;
-            T? biggest = default;
-            TKey? biggestKey = default;
-
-            foreach (var elem in iterable)
-            {
-                // Exactly once per element, the first included. A None element is not refused here:
-                // python compares keys, and only when a comparison happens (#2085).
-                TKey elemKey = key(elem);
-
-                if (iterableIsEmpty)
-                {
-                    biggest = elem;
-                    biggestKey = elemKey;
-                    iterableIsEmpty = false;
-
-                    continue;
-                }
-
-                // python's order: the new key against the incumbent's, with max's `>` (#2085).
-                if (Operator.Gt(elemKey, biggestKey!))
-                {
-                    biggest = elem;
-                    biggestKey = elemKey;
-                }
-            }
-
-            if (iterableIsEmpty)
+            if (!TryMaxByKey<T, TKey>(iterable, key, out T? biggest))
             {
                 throw new ValueError("max() arg is an empty sequence");
             }
@@ -95,6 +56,15 @@ namespace Sharpy
         /// </summary>
         public static T Max<T, TKey>(IEnumerable<T> iterable, Func<T, TKey> key, T @default)
         {
+            return TryMaxByKey<T, TKey>(iterable, key, out T? biggest) ? biggest! : @default;
+        }
+
+        /// <summary>
+        /// The selection loop of both keyed <c>max</c> overloads, which differ only in what an empty
+        /// iterable gives. Returns <see langword="false"/> for an empty iterable.
+        /// </summary>
+        private static bool TryMaxByKey<T, TKey>(IEnumerable<T> iterable, Func<T, TKey> key, out T? biggest)
+        {
             if (iterable is null)
             {
                 throw TypeError.IsNotInterface("NoneType", "iterable");
@@ -105,38 +75,37 @@ namespace Sharpy
                 throw TypeError.ArgNone("max", "key");
             }
 
-            // Carries the incumbent's key, exactly as the two-argument overload does (#1416). This
-            // overload holds its own copy of the loop, so it held its own copy of the defect.
+            // The incumbent's key is CARRIED, not recomputed (#1416) — see Min for the full
+            // reasoning; this is its twin, and the two must not drift.
             bool iterableIsEmpty = true;
-            T? biggest = default;
+            T? best = default;
             TKey? biggestKey = default;
 
             foreach (var elem in iterable)
             {
+                // Exactly once per element, the first included. A None element is not refused here:
+                // python compares keys, and only when a comparison happens (#2085).
                 TKey elemKey = key(elem);
 
                 if (iterableIsEmpty)
                 {
-                    biggest = elem;
+                    best = elem;
                     biggestKey = elemKey;
                     iterableIsEmpty = false;
+
                     continue;
                 }
 
                 // python's order: the new key against the incumbent's, with max's `>` (#2085).
                 if (Operator.Gt(elemKey, biggestKey!))
                 {
-                    biggest = elem;
+                    best = elem;
                     biggestKey = elemKey;
                 }
             }
 
-            if (iterableIsEmpty)
-            {
-                return @default;
-            }
-
-            return biggest!;
+            biggest = best;
+            return !iterableIsEmpty;
         }
 
         /// <summary>

@@ -6,7 +6,7 @@ namespace Sharpy.Cli.Commands;
 /// <summary>
 /// <c>sharpyc server</c> — start a keep-alive compile server on a named pipe (D2, #1049). The
 /// server is started explicitly (no daemon auto-spawn); clients opt in with
-/// <c>sharpyc build|run --server[=NAME]</c> and fall back to an in-process compile if none is
+/// <c>sharpyc build|run|project --server[=NAME]</c> and fall back to an in-process compile if none is
 /// running.
 /// </summary>
 internal static class ServerCommand

@@ -295,6 +295,7 @@ internal static class SymbolSerializer
             ["IsModuleProperty"] = vs.IsModuleProperty,
             ["HasPropertyGetter"] = vs.HasPropertyGetter,
             ["HasPropertySetter"] = vs.HasPropertySetter,
+            ["PropertySetterAccessLevel"] = vs.PropertySetterAccessLevel?.ToString() ?? "",
             // #1444 — the bag already carries six field flags; these two were simply missing,
             // and a warm build let a @final field be assigned outside a constructor.
             ["IsStatic"] = vs.IsStatic,
@@ -694,6 +695,7 @@ internal static class SymbolSerializer
             IsModuleProperty = GetBoolProperty(props, "IsModuleProperty"),
             HasPropertyGetter = GetBoolProperty(props, "HasPropertyGetter"),
             HasPropertySetter = GetBoolProperty(props, "HasPropertySetter"),
+            PropertySetterAccessLevel = ParseAccessLevel(GetStringProperty(props, "PropertySetterAccessLevel")),
             IsReExport = cached.IsReExport,
             OriginalModule = cached.OriginalModule,
             // #1444

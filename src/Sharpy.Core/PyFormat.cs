@@ -275,7 +275,7 @@ namespace Sharpy
         /// </summary>
         private static int GroupSizeFor(char type)
         {
-            return type == 'b' || type == 'o' || type == 'x' || type == 'X' ? 4 : 3;
+            return PyFormatSpec.IsRadixCode(type) ? 4 : 3;
         }
 
         /// <summary>
@@ -309,7 +309,7 @@ namespace Sharpy
 
         private static string PyTypeNameCore(Type type, bool message)
         {
-            if (TryBuiltinTypeName(type, out string builtinName))
+            if (BuiltinTypeName(type) is { } builtinName)
             {
                 return builtinName;
             }
@@ -349,10 +349,9 @@ namespace Sharpy
                 return "<enum '" + PyDunderName(type) + "'>";
             }
 
-            string name = TryBuiltinTypeName(type, out string builtinName)
-                ? builtinName
-                : IsBuiltinsModuleType(type) ? PyDunderName(type)
-                : IsSharpyDeclared(type) ? PyQualifiedName(type) : type.ToString();
+            string name = BuiltinTypeName(type)
+                ?? (IsBuiltinsModuleType(type) ? PyDunderName(type)
+                : IsSharpyDeclared(type) ? PyQualifiedName(type) : type.ToString());
             return "<class '" + name + "'>";
         }
 
@@ -379,15 +378,10 @@ namespace Sharpy
 
         /// <summary>
         /// The python builtin a CLR type IS (<c>int</c>, <c>str</c>, <c>list</c>, …): the part of
-        /// <see cref="PyTypeName(Type)"/> that never depends on how the type was declared.
+        /// <see cref="PyTypeName(Type)"/> that never depends on how the type was declared. Null when
+        /// the type is not a builtin.
         /// </summary>
-        private static bool TryBuiltinTypeName(Type type, out string name)
-        {
-            name = TryBuiltinTypeNameCore(type) ?? string.Empty;
-            return name.Length > 0;
-        }
-
-        private static string? TryBuiltinTypeNameCore(Type type)
+        private static string? BuiltinTypeName(Type type)
         {
             if (type == typeof(object))
             {
@@ -673,11 +667,7 @@ namespace Sharpy
             string result;
             if (double.IsNaN(part) || double.IsInfinity(part))
             {
-                result = Builtins.Str(part);
-                if (type == 'E' || type == 'F' || type == 'G')
-                {
-                    result = result.ToUpperInvariant();
-                }
+                result = NonFiniteText(part, type);
             }
             else if (type == 'r')
             {
@@ -693,19 +683,8 @@ namespace Sharpy
                     isFloat: true, isIntegral: false);
             }
 
-            if (spec.NegativeZeroCoercion && IsNegativeZeroText(result))
-            {
-                result = result.Substring(1);
-            }
-            if (result.Length > 0 && result[0] != '-' && (sign == '+' || sign == ' '))
-            {
-                result = sign + result;
-            }
-            if (spec.Grouping != '\0')
-            {
-                result = GroupAndZeroFill(result, type, false, spec.Grouping, minWidthTotal: 0);
-            }
-            return result;
+            result = ApplyZeroCoercionAndSign(result, spec.NegativeZeroCoercion, sign);
+            return GroupAndZeroFill(result, type, false, spec.Grouping, minWidthTotal: 0);
         }
 
         private static string FormatValue(object value, FormatOperandKind kind, PyFormatSpec spec)
@@ -713,21 +692,12 @@ namespace Sharpy
             bool isFloat = kind == FormatOperandKind.Float;
             bool isIntegral = kind == FormatOperandKind.Integral || kind == FormatOperandKind.Bool;
             char type = spec.Type;
-            char sign = spec.Sign;
 
             string result;
 
-            // A non-finite float is spelled inf/-inf/nan under EVERY float presentation type —
-            // uppercased for the uppercase codes, with '%' still appended, and with the precision
-            // ignored. .NET's ToString("F6")/("E6") says "Infinity"/"NaN" instead, which is a second
-            // spelling of the same value; Builtins.Str is the authority for the first one.
             if (isFloat && IsNonFinite(value))
             {
-                string nonFinite = Builtins.Str(ToDouble(value));
-                if (type == 'F' || type == 'E' || type == 'G')
-                {
-                    nonFinite = nonFinite.ToUpperInvariant();
-                }
+                string nonFinite = NonFiniteText(ToDouble(value), type);
                 result = type == '%' ? nonFinite + "%" : nonFinite;
             }
             else
@@ -735,30 +705,35 @@ namespace Sharpy
                 result = FormatFinite(value, type, spec.Precision, spec.HasPrecision, spec.AlternateForm, isFloat, isIntegral);
             }
 
-            // PEP 682: coerce a formatted negative zero to positive zero.
-            if (spec.NegativeZeroCoercion && IsNegativeZeroText(result))
-            {
-                result = result.Substring(1);
-            }
+            // No operand or type check: PyFormatSpec.Validate refuses z and a sign with str, z with the
+            // integer presentations and a sign with 'c' (#1944).
+            return ApplyZeroCoercionAndSign(result, spec.NegativeZeroCoercion, spec.Sign);
+        }
 
-            // Apply sign — to every numeric presentation type including '%'. The validator refuses a
-            // sign with 'c' (#1944), so a 'c' rendering never carries one.
-            if (sign != '\0' && (isIntegral || isFloat) && type != 'c')
-            {
-                if (result.Length > 0 && result[0] != '-')
-                {
-                    if (sign == '+')
-                    {
-                        result = "+" + result;
-                    }
-                    else if (sign == ' ')
-                    {
-                        result = " " + result;
-                    }
-                }
-            }
+        /// <summary>
+        /// A non-finite float is spelled <c>inf</c>/<c>-inf</c>/<c>nan</c> under EVERY float
+        /// presentation type — uppercased for the uppercase codes, and with the precision ignored.
+        /// .NET's <c>ToString("F6")</c>/<c>("E6")</c> says "Infinity"/"NaN" instead, which is a second
+        /// spelling of the same value; <see cref="Builtins.Str(double)"/> is the authority for the
+        /// first one. The caller appends the <c>%</c> of the percent type.
+        /// </summary>
+        private static string NonFiniteText(double d, char type)
+        {
+            string text = Builtins.Str(d);
+            return type == 'E' || type == 'F' || type == 'G' ? text.ToUpperInvariant() : text;
+        }
 
-            return result;
+        /// <summary>
+        /// PEP 682's <c>z</c> (a formatted negative zero becomes positive zero), then the <c>+</c> or
+        /// space <paramref name="sign"/> on a text with no leading <c>-</c>.
+        /// </summary>
+        private static string ApplyZeroCoercionAndSign(string text, bool negativeZeroCoercion, char sign)
+        {
+            if (negativeZeroCoercion && IsNegativeZeroText(text))
+            {
+                text = text.Substring(1);
+            }
+            return (sign == '+' || sign == ' ') && text.Length > 0 && text[0] != '-' ? sign + text : text;
         }
 
         /// <summary>
@@ -780,7 +755,7 @@ namespace Sharpy
                 case 'n':
                     // Locale-aware in CPython; we use the invariant locale, so 'n' == 'd'/'g'.
                     result = isFloat
-                        ? FormatGeneral(value, precision, hasPrecision, false, altForm)
+                        ? FormatSignificant(value, hasPrecision ? precision : 6, 'e', noType: false, altForm)
                         : FormatInteger(value);
                     break;
                 case 'f':
@@ -788,20 +763,15 @@ namespace Sharpy
                     result = FormatFloat(value, hasPrecision ? precision : 6);
                     break;
                 case 'e':
-                    result = NormalizeScientific(ToDouble(value).ToString(
-                        "e" + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
-                        CultureInfo.InvariantCulture));
-                    break;
                 case 'E':
                     result = NormalizeScientific(ToDouble(value).ToString(
-                        "E" + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
+                        type + (hasPrecision ? precision : 6).ToString(CultureInfo.InvariantCulture),
                         CultureInfo.InvariantCulture));
                     break;
                 case 'g':
-                    result = FormatGeneral(value, precision, hasPrecision, false, altForm);
-                    break;
                 case 'G':
-                    result = FormatGeneral(value, precision, hasPrecision, true, altForm);
+                    result = FormatSignificant(
+                        value, hasPrecision ? precision : 6, type == 'G' ? 'E' : 'e', noType: false, altForm);
                     break;
                 case 'x':
                     result = FormatRadix(value, 16, false, altForm ? "0x" : null);
@@ -844,7 +814,7 @@ namespace Sharpy
                         // #1883: str(value) is Builtins.Str — the one float authority — not .NET's
                         // ToString(), which drops the trailing ".0" and spells inf/nan its own way.
                         result = hasPrecision
-                            ? FormatFloatSignificant(value, precision, altForm)
+                            ? FormatSignificant(value, precision, 'e', noType: true, altForm)
                             : Builtins.Str(value);
                     }
                     else if (type == '\0' && isIntegral)
@@ -869,7 +839,7 @@ namespace Sharpy
 
             // #1958: '#' is ONE rule for the whole float presentation family — the result always
             // carries a decimal point (format(42, '#.0f') is '42.', format(3.5, '#.0') is '4.e+00').
-            // The trailing-zero half of the rule lives in FormatGeneral/FormatFloatSignificant.
+            // The trailing-zero half of the rule lives in FormatSignificant.
             // Integral presentations ('d', int 'n'/absent type, radix, 'c') are untouched, and this
             // runs BEFORE GroupAndZeroFill so grouping stops at the forced point ('1_234.').
             if (altForm && IsFloatPresentation(type, isFloat))
@@ -884,25 +854,8 @@ namespace Sharpy
         /// Whether <paramref name="type"/> renders a float: <c>e E f F g G %</c> for any numeric
         /// operand, and <c>n</c> or the absent type when the operand itself is a float.
         /// </summary>
-        private static bool IsFloatPresentation(char type, bool isFloat)
-        {
-            switch (type)
-            {
-                case 'e':
-                case 'E':
-                case 'f':
-                case 'F':
-                case 'g':
-                case 'G':
-                case '%':
-                    return true;
-                case 'n':
-                case '\0':
-                    return isFloat;
-                default:
-                    return false;
-            }
-        }
+        private static bool IsFloatPresentation(char type, bool isFloat) =>
+            type == '%' || PyFormatSpec.IsFloatCode(type) || (isFloat && (type == 'n' || type == '\0'));
 
         /// <summary>
         /// CPython's alternate-form decimal point (<c>Py_DTSF_ALT</c>): a finite float rendering with
@@ -914,11 +867,7 @@ namespace Sharpy
             {
                 return s;
             }
-            int at = s.IndexOf('e');
-            if (at < 0)
-            {
-                at = s.IndexOf('E');
-            }
+            int at = ExponentIndex(s);
             if (at < 0 && s.EndsWith("%", StringComparison.Ordinal))
             {
                 at = s.Length - 1;
@@ -938,33 +887,25 @@ namespace Sharpy
             {
                 return (big.Sign < 0 ? "-" : "") + (prefix ?? "") + BigRadixDigits(BigInteger.Abs(big), radix, upper);
             }
-            bool negative = v < 0;
-            // long.MinValue has no positive counterpart; render its magnitude unsigned.
-            ulong magnitude = negative
-                ? (v == long.MinValue ? (ulong)long.MaxValue + 1 : (ulong)(-v))
-                : (ulong)v;
-
-            string digits;
-            if (radix == 16)
+            if (upper)
             {
-                digits = magnitude.ToString(upper ? "X" : "x", CultureInfo.InvariantCulture);
+                // Only 'X' asks for upper case. The format string cases the digits, so the finished
+                // text is not copied again; the unchecked negation is long.MinValue's own magnitude.
+                ulong magnitude = v < 0 ? unchecked((ulong)(-v)) : (ulong)v;
+                return (v < 0 ? "-" : "") + (prefix ?? "") + magnitude.ToString("X", CultureInfo.InvariantCulture);
             }
-            else
-            {
-                var sb = new System.Text.StringBuilder();
-                if (magnitude == 0)
-                {
-                    sb.Append('0');
-                }
-                while (magnitude > 0)
-                {
-                    sb.Insert(0, (char)('0' + (int)(magnitude % (ulong)radix)));
-                    magnitude /= (ulong)radix;
-                }
-                digits = sb.ToString();
-            }
+            return RadixText(v, radix, prefix ?? "");
+        }
 
-            return (negative ? "-" : "") + (prefix ?? "") + digits;
+        /// <summary>
+        /// The sign, <paramref name="prefix"/> and the lowercase base-<paramref name="radix"/> (2, 8 or
+        /// 16) digits of the magnitude of <paramref name="value"/>.
+        /// </summary>
+        internal static string RadixText(long value, int radix, string prefix)
+        {
+            // long.MinValue has no positive counterpart: the unchecked negation leaves it unchanged, and
+            // Convert.ToString reads the bits as unsigned, which is exactly its magnitude.
+            return (value < 0 ? "-" : "") + prefix + Convert.ToString(value < 0 ? unchecked(-value) : value, radix);
         }
 
         /// <summary>
@@ -1070,71 +1011,44 @@ namespace Sharpy
 
         /// <summary>
         /// CPython's <c>g</c>/<c>G</c> presentation: <paramref name="precision"/> significant digits
-        /// (default 6, minimum 1), fixed when the decimal exponent is in <c>[-4, precision)</c> and
-        /// scientific otherwise, with trailing zeros stripped — unless <paramref name="altForm"/>
-        /// (<c>#</c>) is set, which keeps them (<c>format(3.5, '#g')</c> is <c>3.50000</c>).
+        /// (minimum 1), fixed when the decimal exponent is in <c>[-4, precision)</c> and scientific
+        /// otherwise, with trailing zeros stripped — unless <paramref name="altForm"/> (<c>#</c>) is
+        /// set, which keeps them (<c>format(3.5, '#g')</c> is <c>3.50000</c>). With
+        /// <paramref name="noType"/> it is CPython's float format with NO type character but a
+        /// precision: the switch to scientific happens one exponent earlier
+        /// (<c>exp &gt;= precision - 1</c>) and a fixed result always keeps at least one fractional
+        /// digit. <paramref name="eForm"/> is the exponent letter, <c>e</c> or <c>E</c>.
         /// </summary>
-        private static string FormatGeneral(object value, int precision, bool hasPrecision, bool upper,
+        private static string FormatSignificant(object value, int precision, char eForm, bool noType,
             bool altForm)
         {
             double d = ToDouble(value);
-            int p = hasPrecision ? (precision == 0 ? 1 : precision) : 6;
-            string eForm = upper ? "E" : "e";
-            string precStr = (p - 1).ToString(CultureInfo.InvariantCulture);
-            int exp = ParseExponent(d.ToString(eForm + precStr, CultureInfo.InvariantCulture));
+            int p = precision == 0 ? 1 : precision;
+            string sci = d.ToString(
+                eForm + (p - 1).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            int exp = ParseExponent(sci);
 
-            if (exp >= -4 && exp < p)
+            if (exp >= -4 && exp < (noType ? p - 1 : p))
             {
-                int frac = p - 1 - exp;
-                if (frac < 0)
-                {
-                    frac = 0;
-                }
                 string fixedText = d.ToString(
-                    "F" + frac.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-                return altForm ? fixedText : StripFixedZeros(fixedText, false);
+                    "F" + (p - 1 - exp).ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+                return altForm ? fixedText : StripFixedZeros(fixedText, noType);
             }
 
-            string sci = NormalizeScientific(d.ToString(eForm + precStr, CultureInfo.InvariantCulture));
+            sci = NormalizeScientific(sci);
             return altForm ? sci : StripSciZeros(sci);
         }
 
-        /// <summary>
-        /// CPython's float format with NO type character but a precision: like <c>g</c> but the
-        /// switch to scientific happens one exponent earlier (<c>exp &gt;= precision - 1</c>) and a
-        /// fixed result always keeps at least one fractional digit. <paramref name="altForm"/>
-        /// (<c>#</c>) keeps every trailing zero, as it does for <c>g</c>.
-        /// </summary>
-        private static string FormatFloatSignificant(object value, int precision, bool altForm)
+        /// <summary>The index of the exponent marker <c>e</c> or <c>E</c>, or -1.</summary>
+        private static int ExponentIndex(string s)
         {
-            double d = ToDouble(value);
-            int p = precision == 0 ? 1 : precision;
-            string precStr = (p - 1).ToString(CultureInfo.InvariantCulture);
-            int exp = ParseExponent(d.ToString("e" + precStr, CultureInfo.InvariantCulture));
-
-            if (exp >= -4 && exp < p - 1)
-            {
-                int frac = p - 1 - exp;
-                if (frac < 0)
-                {
-                    frac = 0;
-                }
-                string fixedText = d.ToString(
-                    "F" + frac.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-                return altForm ? fixedText : StripFixedZeros(fixedText, true);
-            }
-
-            string sci = NormalizeScientific(d.ToString("e" + precStr, CultureInfo.InvariantCulture));
-            return altForm ? sci : StripSciZeros(sci);
+            int at = s.IndexOf('e');
+            return at >= 0 ? at : s.IndexOf('E');
         }
 
         private static int ParseExponent(string sci)
         {
-            int ePos = sci.IndexOf('e');
-            if (ePos < 0)
-            {
-                ePos = sci.IndexOf('E');
-            }
+            int ePos = ExponentIndex(sci);
             if (ePos < 0)
             {
                 return 0;
@@ -1158,11 +1072,7 @@ namespace Sharpy
 
         private static string StripSciZeros(string s)
         {
-            int ePos = s.IndexOf('e');
-            if (ePos < 0)
-            {
-                ePos = s.IndexOf('E');
-            }
+            int ePos = ExponentIndex(s);
             if (ePos < 0)
             {
                 return StripFixedZeros(s, false);
@@ -1174,9 +1084,7 @@ namespace Sharpy
         private static string NormalizeScientific(string s)
         {
             // .NET may produce 3-digit exponents (e+000), Python uses 2-digit minimum (e+00)
-            int ePos = s.IndexOf('e');
-            if (ePos < 0)
-                ePos = s.IndexOf('E');
+            int ePos = ExponentIndex(s);
             if (ePos < 0)
                 return s;
 
@@ -1317,7 +1225,7 @@ namespace Sharpy
         {
             int signLen = formatted.Length > 0
                 && (formatted[0] == '-' || formatted[0] == '+' || formatted[0] == ' ') ? 1 : 0;
-            int prefixLen = altForm && (type == 'x' || type == 'X' || type == 'o' || type == 'b') ? 2 : 0;
+            int prefixLen = altForm && PyFormatSpec.IsRadixCode(type) ? 2 : 0;
             return signLen + prefixLen;
         }
 
@@ -1339,6 +1247,11 @@ namespace Sharpy
         private static string GroupAndZeroFill(
             string formatted, char type, bool altForm, char grouping, int minWidthTotal)
         {
+            if (grouping == '\0' && minWidthTotal <= 0)
+            {
+                return formatted;
+            }
+
             int digitsStart = NumericPrefixLength(formatted, type, altForm);
             if (digitsStart > formatted.Length)
             {
@@ -1349,7 +1262,7 @@ namespace Sharpy
             // (a-f are digits in base 16); otherwise the run is the ASCII digits before the '.',
             // the exponent or the '%'.
             int digitsEnd;
-            if (type == 'x' || type == 'X' || type == 'o' || type == 'b')
+            if (PyFormatSpec.IsRadixCode(type))
             {
                 digitsEnd = formatted.Length;
             }
@@ -1373,11 +1286,6 @@ namespace Sharpy
 
             string digits = formatted.Substring(digitsStart, digitsEnd - digitsStart);
             string tail = formatted.Substring(digitsEnd);
-
-            if (separator == '\0' && minWidthTotal <= 0)
-            {
-                return formatted;
-            }
 
             int minWidth = minWidthTotal <= 0 ? 0 : minWidthTotal - digitsStart - tail.Length;
             string grouped = InsertThousandsGrouping(digits, minWidth, GroupSizeFor(type), separator);

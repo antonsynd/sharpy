@@ -1,0 +1,39 @@
+# Slices of each kind of receiver, optional and nullable, of a class with and without a slice protocol, with two wrong bounds.
+class Window:
+    def __getitem__(self, s: slice) -> str:
+        return "window"
+
+
+class Keyed:
+    def __getitem__(self, k: str) -> str:
+        return k
+
+
+class Row[T]:
+    item: T
+
+    def __init__(self, item: T) -> None:
+        self.item = item
+
+    def __getitem__(self, s: slice) -> T:
+        return self.item
+
+
+def main() -> None:
+    xs: list[int] | None = [1, 2]
+    s: str | None = "abc"
+    ys: list[int]? = Some([1])
+    b = b"abc"
+    a: array[int] = array[int](3)
+    n: str = xs[0:1]
+    o: int = s[0:1]
+    p: str = b[0:1]
+    q: str = a[0:1]
+    print(ys[0:1], ys["a":"b"])
+    r: int = Window()[1:2]
+    t: str = Row[int](1)[1:2]
+    print(Keyed()[1:2], Keyed()["a":2.5])
+    print(5[1:2], undefined_name["a":1], (5["a":], {1: 2}[::"b"]))
+    f = lambda: 5[1:2]
+    print({1, 2}[0:1], main[0:1], [1, "a"][0:"c"], f)
+    print(n, o, p, q, r, t)

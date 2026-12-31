@@ -1,0 +1,24 @@
+enum Perm:
+    READ = 1
+    WRITE = 2
+    ALL = Perm.READ | 4
+    BAD = 3 @ 4
+
+class C:
+    x: int = 3
+    def m(self, a: int = x, b: int = 1 + x) -> int:
+        return a
+    def k(self, a: int = 3 @ 4, b: str = 3 * "a", c: bool = 1 not in [1], d: float = 2.0 ** 3.0, e: str = "a" + str(1)) -> int:
+        return 1
+
+class Fld:
+    @static
+    v: int = 3
+    @static
+    property p: int = 3
+
+def f(a: int = Fld.v, b: int = Fld.p) -> int:
+    return a
+
+def main() -> None:
+    print(1)

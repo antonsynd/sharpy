@@ -1,0 +1,63 @@
+# Bare reads of instance members and events in every class-level position: a '@static' initializer, a parameter default, a field default of a struct and of a dataclass.
+from system import EventHandler
+
+
+class C:
+    inst: int = 1
+    event changed: EventHandler
+    property size: int = 2
+
+    @static
+    event started: EventHandler
+
+    @static
+    a: int = inst
+
+    @static
+    b: int = size
+
+    @static
+    c: object = changed
+
+    @static
+    d: int = area()
+
+    const E: int = inst
+
+    f: int = inst
+
+    @static
+    g: int = 3
+
+    h: object = started
+
+    @static
+    i: object = started
+
+    property j: object = started
+
+    def area(self) -> int:
+        return 1
+
+    def m(self, p: int = inst, q: int = size, r: int = area(), s: int = g, t: object = changed, u: object = started) -> None:
+        pass
+
+
+struct S:
+    x: int
+    y: int = x
+
+
+@dataclass
+class D:
+    x: int
+    y: int = x
+    z: tuple[int, int] = (x, undefined_a)
+
+    @static
+    event raised: EventHandler
+    w: object = raised
+
+
+def main() -> None:
+    print(C.a)

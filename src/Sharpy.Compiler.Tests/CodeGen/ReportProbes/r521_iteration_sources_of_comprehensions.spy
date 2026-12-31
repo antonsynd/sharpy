@@ -1,0 +1,22 @@
+# Sources, targets and filters of comprehensions: an enum, what is not iterable, two faults of one clause, a filter with no truth.
+enum Color:
+    RED = 1
+    BLUE = 2
+
+
+class Plain:
+    size: int = 0
+
+
+def main() -> None:
+    p = Plain()
+    print([c for c in Color], {c: 1 for c in Color}, [c for c in Plain])
+    print([x for x in 5], {x for x in p if p}, [x.nope for x in undefined_name if x])
+    print([1 for p.size in undefined_name], [1 for p.nope in [1]], [1 for p.size in ["a"]])
+    print([x for x in (1, "a")], [x for x in (None, None)], {x: y for x in [1] for y in x})
+    print([x for x in [1] if x for y in [undefined_too] if (1, 2) if p])
+    print([a for a, b in undefined_name], [a for a, b in [1]], (z for z in 5))
+    print([int(`int`) for `int` in ["1"]], [`int` for int in [1]])
+    print([[x for x in y if p] for y in [[1]] if p], sum(x for x in p))
+    f = lambda q: [x for x in 5 if p]
+    print({**d for d in [1]}, {**d for d in [{1: "a"}]}, {*x for x in [1]}, [*x for x in p], f)

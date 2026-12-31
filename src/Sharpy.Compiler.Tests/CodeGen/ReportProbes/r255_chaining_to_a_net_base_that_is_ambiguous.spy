@@ -1,0 +1,46 @@
+# super().__init__ over the constructors of a .NET class: an argument of unknown type fits two of them
+# equally well, directly, through a class in between and beside a keyword; one chosen; a count none accepts.
+from system.io import StringWriter, StreamReader
+
+
+class Ambiguous(StringWriter):
+    def __init__(self):
+        super().__init__(missing)
+
+
+class AmbiguousReader(StreamReader):
+    def __init__(self, path: str):
+        super().__init__(missing, True)
+
+
+class ByKeyword(StreamReader):
+    def __init__(self, path: str):
+        super().__init__(missing, nothing=True)
+
+
+class Chosen(StreamReader):
+    def __init__(self, path: str):
+        super().__init__(path)
+
+
+class Middle(StringWriter):
+    pass
+
+
+class Through(Middle):
+    def __init__(self):
+        super().__init__(missing)
+
+
+class NoSuchCount(StringWriter):
+    def __init__(self):
+        super().__init__(1, 2, 3, 4)
+
+
+class SpreadIn(StringWriter):
+    def __init__(self):
+        super().__init__(*[missing])
+
+
+def main():
+    print(1)

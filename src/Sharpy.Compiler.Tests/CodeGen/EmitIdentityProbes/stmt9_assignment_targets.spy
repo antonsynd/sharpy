@@ -1,0 +1,126 @@
+# `=`, `+=` and `??=` on identifier, member, list-index and array-index targets, with operands that
+# hoist (a comprehension) or have an effect (a printing call), and list `+=` on each target kind.
+import system
+
+class Account:
+    value: int
+    items: list[int]
+    note: int?
+    label: str | None
+
+    def __init__(self):
+        self.value = 1
+        self.items = [1]
+        self.note = None()
+        self.label = None
+
+    def self_with_effect(self) -> Account:
+        print("me")
+        return self
+
+history: list[int] = [0]
+
+def zero() -> int:
+    print("zero")
+    return 0
+
+def numbers() -> list[int]:
+    return [1, 2, 3]
+
+def pair() -> tuple[int, int]:
+    return (1, 2)
+
+def plain() -> None:
+    account = Account()
+    cells = [0, 0, 0]
+    slots: array[int] = array[int](3)
+    tuples = [(0, 0)]
+    pairs: array[tuple[int, int]] = array[tuple[int, int]](1)
+    n = 1
+    n = len([k for k in numbers()])
+    account.value = 2
+    account.self_with_effect().value = len([k for k in numbers()])
+    cells[zero()] = 3
+    cells[len([k for k in cells]) - 1] = 4
+    cells[-1] = len([k for k in cells])
+    slots[zero()] = 5
+    slots[-1] = len([k for k in cells])
+    slots[len([k for k in cells]) - 2] = 6
+    numbers()[0] = 7
+    tuples[0] = (1, 2)
+    pairs[0] = pair()
+    print(n, account.value, cells, slots[0], slots[1], slots[2], tuples, pairs[0])
+
+def augmented() -> None:
+    account = Account()
+    cells = [1, 2, 3]
+    slots: array[int] = array[int](3)
+    n = 1
+    n += len([k for k in numbers()])
+    account.value += 1
+    account.self_with_effect().value += len([k for k in numbers()])
+    cells[zero()] += 3
+    cells[len([k for k in cells]) - 1] += zero()
+    cells[-1] += len([k for k in cells])
+    slots[zero()] += 5
+    slots[-1] += len([k for k in cells])
+    slots[len([k for k in cells]) - 2] += 6
+    print(n, account.value, cells, slots[0], slots[1], slots[2])
+
+def extended(found_items: list[int]?) -> None:
+    account = Account()
+    items = [1]
+    nested = [[1], [2]]
+    rows: array[list[int]] = array[list[int]](2)
+    rows[0] = [0]
+    rows[-1] = [1]
+    items += [2]
+    items += [k for k in numbers()]
+    account.items += [2]
+    account.self_with_effect().items += [k for k in numbers()]
+    nested[zero()] += [3]
+    nested[len([k for k in items]) - 4] += [k for k in numbers()]
+    rows[zero()] += [2]
+    if found_items is not None:
+        found_items += [4]
+        print(found_items)
+    print(items, account.items, nested, rows[0], rows[1])
+
+def other_mutations() -> None:
+    global history
+    history += [1]
+    seen = {1}
+    seen |= {2}
+    seen -= {1}
+    seen &= {2, 3}
+    seen ^= {4}
+    table = {"a": 1}
+    table |= {"b": 2}
+    rows = [(1, 2)]
+    rows += ((3, 4),)
+    print(history, len(seen), table, rows)
+
+def extend_last_row(rows: array[list[int]]) -> None:
+    # Not called: the receiver is read as rows[-1], which .NET refuses at run time.
+    rows[-1] += [3]
+
+def coalesced() -> None:
+    account = Account()
+    note: int? = None()
+    label: str | None = None
+    notes: list[int?] = [None(), Some(1)]
+    labels: list[str | None] = [None, "b"]
+    note ??= 4
+    label ??= "q"
+    account.note ??= 3
+    account.self_with_effect().label ??= "p"
+    notes[zero()] ??= 5
+    labels[len([k for k in notes]) - 2] ??= "z"
+    print(note, label, account.note, account.label, notes, labels)
+
+def main():
+    plain()
+    augmented()
+    extended(Some([1]))
+    other_mutations()
+    coalesced()

@@ -1,0 +1,91 @@
+# Bases that are no plain class: with arguments a plain class does not take, a generic without them, an enum, a union.
+class Plain:
+    pass
+
+
+class Box[T]:
+    pass
+
+
+class Filled[T = int]:
+    pass
+
+
+struct Value:
+    n: int
+
+
+interface ISource[T = str]:
+    def read(self) -> T: ...
+
+
+interface IPlain:
+    def go(self) -> int: ...
+
+
+enum Color:
+    RED = 1
+
+
+union Shape:
+    case Dot()
+
+
+delegate Work(n: int) -> int
+
+
+class A(Plain[int]):
+    pass
+
+
+class B(Box):
+    pass
+
+
+class C(Filled, ISource):
+    def read(self) -> str:
+        return ""
+
+
+class D(Color):
+    pass
+
+
+class E(Shape):
+    pass
+
+
+class F(Work):
+    pass
+
+
+class G(Filled[str], ISource[int]):
+    def read(self) -> int:
+        return 1
+
+
+struct H(ISource):
+    def read(self) -> str:
+        return ""
+
+
+interface IWide(ISource):
+    def more(self) -> int: ...
+
+
+class I(Value):
+    pass
+
+
+class J(IPlain[int]):
+    def go(self) -> int:
+        return 1
+
+
+class K(ISource, ISource):
+    def read(self) -> str:
+        return ""
+
+
+def main() -> None:
+    print(1)

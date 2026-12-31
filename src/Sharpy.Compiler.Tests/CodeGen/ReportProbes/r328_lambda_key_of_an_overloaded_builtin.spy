@@ -1,0 +1,5 @@
+# SPY0203 inside a `key=` lambda of sorted and max: keywords count when the overload is chosen, so the parameter has the element type.
+def main():
+    xs = [3, 1, 2]
+    print(sorted(xs, key=lambda x: x.zork, reverse=True))
+    print(max(xs, key=lambda x: x.zork))

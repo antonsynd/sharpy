@@ -156,36 +156,14 @@ internal class SemanticContext
     /// </summary>
     public IReadOnlySet<string>? DeferredCycleFiles { get; set; }
 
-    // Centralized AST traversal state (recommended for new validators)
-    /// <summary>
-    /// Centralized AST traversal state for validators.
-    /// Use this instead of the individual state properties for stack-based scope tracking.
-    /// </summary>
-    public AstTraversalContext Traversal { get; } = new();
-
     public SemanticContext(
         SymbolTable symbolTable,
         SemanticInfo semanticInfo,
         TypeResolver typeResolver,
         ICompilerLogger? logger = null)
-        : this((IGlobalSymbolTable)symbolTable, symbolTable.BuiltinRegistry, semanticInfo, typeResolver, logger)
-    {
-    }
-
-    /// <summary>
-    /// Internal constructor used when only the read-only symbol-table view is available.
-    /// Callers must provide the BuiltinRegistry separately because it is not exposed on
-    /// <see cref="IGlobalSymbolTable"/>.
-    /// </summary>
-    internal SemanticContext(
-        IGlobalSymbolTable symbolTable,
-        BuiltinRegistry builtins,
-        SemanticInfo semanticInfo,
-        TypeResolver typeResolver,
-        ICompilerLogger? logger = null)
     {
         SymbolTable = symbolTable;
-        Builtins = builtins;
+        Builtins = symbolTable.BuiltinRegistry;
         SemanticInfo = semanticInfo;
         TypeResolver = typeResolver;
         Logger = logger ?? NullLogger.Instance;
@@ -214,26 +192,6 @@ internal class SemanticContext
         // Propagate configuration from CompilerServices
         ContinueAfterErrors = services.Configuration.ContinueAfterErrors;
         MaxErrors = services.Configuration.MaxErrors;
-    }
-
-    /// <summary>
-    /// Create a context with shared infrastructure but fresh diagnostics.
-    /// Useful for validating individual files in a project.
-    /// </summary>
-    public SemanticContext CreateForFile(string filePath)
-    {
-        return new SemanticContext(SymbolTable, Builtins, SemanticInfo, TypeResolver, Logger)
-        {
-            CurrentFilePath = filePath,
-            ContinueAfterErrors = ContinueAfterErrors,
-            MaxErrors = MaxErrors,
-            SemanticBinding = SemanticBinding,
-            DeferredCycleSymbols = DeferredCycleSymbols,
-            DeferredCycleFiles = DeferredCycleFiles,
-            ControlFlowGraphs = ControlFlowGraphs,
-            Features = Features,
-            // Share the ClrCache across files for efficiency
-        };
     }
 
     /// <summary>

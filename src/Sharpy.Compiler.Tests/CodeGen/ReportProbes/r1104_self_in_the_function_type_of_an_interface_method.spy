@@ -1,0 +1,25 @@
+interface INode:
+    def visit(self, f: (Self) -> int) -> int: ...
+    def maker(self) -> () -> Self: ...
+
+
+class Leaf(INode):
+    def visit(self, f: (Self) -> int) -> int:
+        return f(self)
+
+    def maker(self) -> () -> Self:
+        return lambda: self
+
+
+def main() -> None:
+    n: INode = Leaf()
+    print(Leaf().visit(lambda x: 1), n.visit(lambda x: 2))
+
+
+interface IBoth:
+    def both(self, other: Self, f: (Self) -> int) -> Self: ...
+
+
+class Two(IBoth):
+    def both(self, other: Self, f: (Self) -> int) -> Self:
+        return other

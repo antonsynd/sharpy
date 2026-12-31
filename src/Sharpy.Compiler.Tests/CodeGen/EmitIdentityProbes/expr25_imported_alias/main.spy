@@ -1,0 +1,7 @@
+# An alias of a builtin type called through the module that declares it, and by name.
+import names
+import names as n
+from names import Handle
+
+def main():
+    print(names.Handle("42"), n.Handle("43"), Handle("44"))

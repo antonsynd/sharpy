@@ -198,7 +198,7 @@ public class NameResolverDeclarationsTotalityTests
 
     // The one member dispatcher every type-body walk (class, struct, interface, union) hands its
     // statements to. Its case arms are the member kinds; the seven type-declaring kinds reach
-    // ResolveNestedTypeDeclaration through the default arm's classifier (TryGetNestedDeclaration).
+    // ResolveNestedTypeDeclaration through the default arm; its classifier (TryGetNestedDeclaration) admits them.
     private static readonly HashSet<string> ResolveTypeBodyMember_Handled = new()
     {
         nameof(FunctionDef),
@@ -270,7 +270,7 @@ public class NameResolverDeclarationsTotalityTests
     [Fact]
     public void ResolveTypeBodyMember_NestedClassifierKinds_AreTheNestedDispatchersKinds()
     {
-        // The default arm hands a statement to ResolveNestedTypeDeclaration when the classifier says
+        // The default arm hands a statement to ResolveNestedTypeDeclaration, whose classifier says whether
         // it declares a type; the kinds that dispatcher resolves are exactly the ones this one routes.
         Assert.True(ResolveTypeBodyMember_ViaNestedClassifier.SetEquals(ResolveNestedTypeDeclaration_Handled));
         Assert.Empty(ResolveTypeBodyMember_Handled.Intersect(ResolveTypeBodyMember_ViaNestedClassifier).ToList());

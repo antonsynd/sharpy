@@ -985,14 +985,11 @@ public sealed partial class ScopeMeaningDifferentialTests
             new ConstantHost("lambda", ShowIn("f()", "    f = lambda p: {T} = {e}: p\n"), "SPY0401", NoCallableSlot: true,
                 Inside: "class H:\n{above}    def r(self) -> {T}:\n        f = lambda p: {T} = {e}: p\n        return f()\n{below}{after}" + ShowIn("H().r()"), InMethod: true),
         },
-        // The two loops of one method: an attribute's positional arguments, then its named ones.
+        // One loop: an attribute's positional arguments, then its named ones.
         ["ConstantPositionValidator.cs:ValidateDecoratorConstantArguments"] = new[]
         {
             new ConstantHost("attribute", "class H:\n    @[system.component_model.default_value({e})]\n" + AttributeTarget, "SPY0425", PrintsOne: true,
                 Inside: "class H:\n{above}    @[system.component_model.default_value({e})]\n" + AttributeTargetInside),
-        },
-        ["ConstantPositionValidator.cs:ValidateDecoratorConstantArguments#2"] = new[]
-        {
             new ConstantHost("attribute-keyword", "class Mark(Attribute):\n    w: object = 0\nclass H:\n    @[Mark(w={e})]\n" + AttributeTarget, "SPY0425",
                 Imports: "from system import Attribute", PrintsOne: true,
                 Inside: "class Mark(Attribute):\n    w: object = 0\nclass H:\n{above}    @[Mark(w={e})]\n" + AttributeTargetInside),

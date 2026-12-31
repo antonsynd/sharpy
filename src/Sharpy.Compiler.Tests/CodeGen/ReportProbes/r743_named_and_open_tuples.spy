@@ -1,0 +1,10 @@
+# A tuple literal keeps its names, and an open slot does not lend its element types.
+def f[T](v: T) -> None:
+    t: tuple[T, int8] = (v, 1)
+    print(t)
+
+
+def main() -> None:
+    n = (x=1, y=2)
+    print(n.x)
+    f("a")

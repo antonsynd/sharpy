@@ -1,0 +1,56 @@
+enum Color:
+    RED = 1
+    GREEN = 2
+
+class A:
+    x: int = 1
+
+class B(A):
+    y: int = 2
+
+class Outer:
+    class In:
+        def f(self, a: A, c: Color) -> int:
+            match a:
+                case (A() as q) as r:
+                    return 1
+                case _ if c == Color.RED:
+                    return 2
+            return 0
+        def f(self, a: A, c: Color, z: int) -> int:
+            match c:
+                case Color.RED | Color.GREEN:
+                    return match a:
+                        case B(): 1
+                        case A() | B(): 2
+                        case _: 3
+        def g(self, a: object, c: Color) -> int:
+            match a:
+                case A():
+                    match c:
+                        case Color.RED:
+                            return 3
+                case B():
+                    return match c:
+                        case Color.RED: 1
+                case _:
+                    return 9
+
+def h(b: bool, o: A | None) -> str:
+    match b:
+        case True:
+            try:
+                match o:
+                    case None:
+                        return "n"
+            except Exception:
+                return "x"
+            except ValueError:
+                return "v"
+        case (False):
+            return "f"
+
+def main() -> None:
+    f: () -> str = lambda: match 3:
+        case 3: "a"
+    print(h(True, None))

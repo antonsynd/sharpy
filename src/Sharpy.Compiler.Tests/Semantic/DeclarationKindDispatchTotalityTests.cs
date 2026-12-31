@@ -192,37 +192,18 @@ public class DeclarationKindDispatchTotalityTests
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // TypeDeclarationOf — NestedTypeIndex
+    // TryGetNestedDeclaration — StatementExtensions (the classifier the nested-type index asks)
     // Same nested-type universe as ExtractNestedTypes (mirror).
     // ═══════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public void TypeDeclarationOf_Arms_MatchNestedTypeUniverse()
+    public void TryGetNestedDeclaration_Arms_MatchNestedTypeUniverse()
     {
         var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Semantic/Validation/NestedTypeIndex.cs",
-            "TypeDeclarationOf");
+            "src/Sharpy.Compiler/Parser/Ast/StatementExtensions.cs",
+            "TryGetNestedDeclaration");
         Assert.NotEmpty(arms);
-        _output.WriteLine($"TypeDeclarationOf arms: {string.Join(", ", arms)}");
-        Assert.True(arms.SetEquals(NestedTypeUniverse),
-            $"Arms differ from nested-type universe.\n" +
-            $"  Extra: {string.Join(", ", arms.Except(NestedTypeUniverse))}\n" +
-            $"  Missing: {string.Join(", ", NestedTypeUniverse.Except(arms))}");
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════
-    // NestedTypeDecorators — NameResolver (the access decorators ClassifyAccess reads, #1937)
-    // Same nested-type universe: only types that can be nested carry access decorators.
-    // ═══════════════════════════════════════════════════════════════════════
-
-    [Fact]
-    public void NestedTypeDecorators_Arms_MatchNestedTypeUniverse()
-    {
-        var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs",
-            "NestedTypeDecorators");
-        Assert.NotEmpty(arms);
-        _output.WriteLine($"NestedTypeDecorators arms: {string.Join(", ", arms)}");
+        _output.WriteLine($"TryGetNestedDeclaration arms: {string.Join(", ", arms)}");
         Assert.True(arms.SetEquals(NestedTypeUniverse),
             $"Arms differ from nested-type universe.\n" +
             $"  Extra: {string.Join(", ", arms.Except(NestedTypeUniverse))}\n" +
@@ -231,7 +212,7 @@ public class DeclarationKindDispatchTotalityTests
 
     // ═══════════════════════════════════════════════════════════════════════
     // IsTypeDeclarationNameBacktickEscaped — MemberClassification (the escape input ClassifyAccess
-    // reads for a nested type, #2033). Same nested-type universe as the decorator reader beside it.
+    // reads for a nested type, #2033). Same nested-type universe as the classifier above.
     // ═══════════════════════════════════════════════════════════════════════
 
     [Fact]

@@ -1,0 +1,11 @@
+# A union with two cases of one name, one with its own name, and a field whose type does not exist.
+union Shape:
+    case Dot(x: int)
+    case Dot(y: str, z: Nowhere)
+    case Shape(n: int)
+    case Line(a: Nowhere)
+
+
+def main() -> None:
+    s = Shape.Dot(1)
+    print(1)

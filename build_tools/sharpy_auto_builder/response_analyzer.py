@@ -460,25 +460,6 @@ class ResponseAnalyzer:
 
         return actions[:5]  # Limit to 5 actions
 
-    def is_question_response(self, response: str, task_title: str = "") -> bool:
-        """
-        Quick check if a response is primarily asking questions.
-
-        This is a convenience method for common use case.
-        """
-        analysis = self.analyze(response, task_title)
-        return analysis.response_type == ResponseType.QUESTION
-
-    def has_work_done(self, response: str, task_title: str = "") -> bool:
-        """
-        Quick check if a response indicates actual work was done.
-        """
-        analysis = self.analyze(response, task_title)
-        return analysis.response_type in (
-            ResponseType.IMPLEMENTATION,
-            ResponseType.AUDIT,
-        )
-
 
 # Test cases for development
 if __name__ == "__main__":

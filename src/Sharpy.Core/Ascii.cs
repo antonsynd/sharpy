@@ -43,17 +43,12 @@ namespace Sharpy
                 }
                 else if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]))
                 {
-                    int codePoint = char.ConvertToUtf32(c, s[i + 1]);
-                    sb.Append("\\U" + codePoint.ToString("x8"));
+                    sb.Append(UnicodeEncodeError.EscapeCodePoint(char.ConvertToUtf32(c, s[i + 1])));
                     i++;
-                }
-                else if (c <= 0xFF)
-                {
-                    sb.Append("\\x" + ((int)c).ToString("x2"));
                 }
                 else
                 {
-                    sb.Append("\\u" + ((int)c).ToString("x4"));
+                    sb.Append(UnicodeEncodeError.EscapeCodePoint(c));
                 }
             }
 

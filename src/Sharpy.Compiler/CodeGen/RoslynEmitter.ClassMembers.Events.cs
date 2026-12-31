@@ -47,9 +47,7 @@ internal partial class RoslynEmitter
         var eventName = NameCasing.ResolveMethod(eventDef.Name, eventDef.IsNameBacktickEscaped);
 
         // Map the delegate type (nullable for auto-events, since no subscribers initially)
-        var delegateType = eventDef.Type != null
-            ? _typeMapper.MapType(eventDef.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var delegateType = _typeMapper.MapType(eventDef.Type);
 
         // Auto-events are nullable (no subscribers initially → null)
         var nullableType = NullableType(delegateType);
@@ -75,13 +73,7 @@ internal partial class RoslynEmitter
         var eventField = BuildEventFieldDeclaration(eventType, eventName, modifiers);
 
         // Add C# attributes from unknown decorators
-        var eventAttributes = GenerateAttributeListsFromDecorators(eventDef.Decorators);
-        if (eventAttributes.Count > 0)
-        {
-            eventField = eventField.WithAttributeLists(eventAttributes);
-        }
-
-        return eventField;
+        return eventField.WithAttributeLists(GenerateAttributeListsFromDecorators(eventDef.Decorators));
     }
 
     /// <summary>
@@ -110,28 +102,16 @@ internal partial class RoslynEmitter
         var eventName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
 
         // Determine the event type from the handler parameter of the first accessor
-        TypeSyntax eventType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        var handlerParam = first.Parameters
-            .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        if (handlerParam?.Type != null)
-        {
-            eventType = _typeMapper.MapType(handlerParam.Type);
-        }
+        var handlerParam = FirstNonSelfParameter(first.Parameters);
+        var eventType = _typeMapper.MapType(handlerParam?.Type);
 
         // Determine event-level modifiers from decorators
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(first, accessorLevel: false), first.Decorators);
+        var eventAccess = MemberAccessKeyword(first, accessorLevel: false);
+        var modifiers = GenerateMethodModifiers(eventAccess, first.Decorators);
 
         // Handle static: if any accessor has self, event is not static
-        bool hasSelfParameter = eventGroup.Any(e => e.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
+        bool hasSelfParameter = eventGroup.Any(e => e.Parameters.Any(p => IsSelfName(p.Name)));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         // Add C# attributes from unknown decorators
         var funcEventAttributes = GenerateAttributeListsFromDecorators(first.Decorators);
@@ -159,27 +139,20 @@ internal partial class RoslynEmitter
             }
             modifiers = ResolveModifierConflicts(modifiers);
 
-            var abstractEvent = BuildEventFieldDeclaration(eventType, eventName, modifiers);
-            return funcEventAttributes.Count > 0
-                ? abstractEvent.WithAttributeLists(funcEventAttributes)
-                : abstractEvent;
+            return BuildEventFieldDeclaration(eventType, eventName, modifiers).WithAttributeLists(funcEventAttributes);
         }
-
-        // Determine event-level access modifier (widest access)
-        var eventAccess = GetWidestAccessModifier(modifiers);
 
         var accessors = new List<AccessorDeclarationSyntax>();
 
         foreach (var eventDef in eventGroup)
         {
-            // Clear method scope tracking for each accessor
             ResetMethodScope();
 
             // Identify the handler parameter name (to rewrite to 'value')
             string? handlerParamName = null;
             foreach (var param in eventDef.Parameters)
             {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+                if (IsSelfName(param.Name))
                     continue;
                 handlerParamName = param.Name;
                 // Don't register the handler param — it maps to C#'s implicit 'value'
@@ -205,28 +178,14 @@ internal partial class RoslynEmitter
                 accessor = accessor.WithBody(Block(bodyStatements));
             }
 
-            // Apply accessor-level access modifier if it differs from event-level
-            var accessorModifiers = GenerateMethodModifiers(MemberAccessKeyword(eventDef, accessorLevel: true), eventDef.Decorators);
-            var accessorAccess = GetAccessModifier(accessorModifiers);
-
-            if (accessorAccess != null && accessorAccess != eventAccess)
-            {
-                accessor = accessor.WithModifiers(TokenList(Token(accessorAccess.Value)));
-            }
-
-            accessors.Add(accessor);
+            accessors.Add(WithAccessorAccess(
+                accessor, MemberAccessKeyword(eventDef, accessorLevel: true), eventAccess));
         }
 
-        var eventDecl = EventDeclaration(eventType, eventName)
+        return EventDeclaration(eventType, eventName)
             .WithModifiers(modifiers)
-            .WithAccessorList(AccessorList(List(accessors)));
-
-        if (funcEventAttributes.Count > 0)
-        {
-            eventDecl = eventDecl.WithAttributeLists(funcEventAttributes);
-        }
-
-        return eventDecl;
+            .WithAccessorList(AccessorList(List(accessors)))
+            .WithAttributeLists(funcEventAttributes);
     }
 
     /// <summary>
@@ -249,11 +208,8 @@ internal partial class RoslynEmitter
         else
         {
             // Function-style interface event: get type from handler parameter
-            var handlerParam = eventDef.Parameters
-                .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-            eventType = handlerParam?.Type != null
-                ? _typeMapper.MapType(handlerParam.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            var handlerParam = FirstNonSelfParameter(eventDef.Parameters);
+            eventType = _typeMapper.MapType(handlerParam?.Type);
         }
 
         // Interface events are always abstract event field declarations, and an interface permits

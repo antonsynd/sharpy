@@ -1,0 +1,40 @@
+# A member as a named argument of an attribute: a const, a static value, a value of an instance, an enum's.
+from system import Attribute
+
+
+class Mark(Attribute):
+    w: int
+
+    def __init__(self, w: int):
+        self.w = w
+
+
+class Values:
+    const FIXED: int = 1
+    @static
+    loose: int = 2
+
+    def made() -> int:
+        return 3
+
+
+class Host:
+    @[Mark(w=Values.FIXED)]
+    def a(self) -> None:
+        pass
+
+    @[Mark(w=Values.loose)]
+    def b(self) -> None:
+        pass
+
+    @[Mark(w=Values.made())]
+    def c(self) -> None:
+        pass
+
+    @[Mark(w=Values.absent)]
+    def d(self) -> None:
+        pass
+
+
+def main():
+    print(Values.FIXED)

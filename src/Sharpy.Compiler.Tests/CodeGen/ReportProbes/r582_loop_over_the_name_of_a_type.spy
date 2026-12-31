@@ -1,0 +1,35 @@
+# `for` over an enum, a class, an alias, a member type and a name that is nothing, with every target.
+enum Color:
+    RED = 1
+
+class K:
+    n: int = 1
+
+type Al = Color
+
+class Outer:
+    enum In:
+        A = 1
+
+def main() -> None:
+    k = K()
+    for c in Color:
+        print(c.nope)
+    for c in (Color):
+        print(c)
+    for d in K:
+        print(d)
+    for e in Al:
+        print(e)
+    for f in Outer.In:
+        print(f.nope)
+    for g in nope:
+        print(g)
+    for h, i in Color:
+        print(h, i)
+    for k.n in Color:
+        print(k.n)
+    for a, b in nada:
+        print(a, b)
+    for k.n in nil:
+        pass

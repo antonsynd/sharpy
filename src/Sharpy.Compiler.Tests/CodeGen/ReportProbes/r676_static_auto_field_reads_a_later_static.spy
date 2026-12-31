@@ -1,0 +1,8 @@
+class C:
+    @static
+    s: auto = later
+    @static
+    later: auto = 2
+
+def main():
+    print(C.s)

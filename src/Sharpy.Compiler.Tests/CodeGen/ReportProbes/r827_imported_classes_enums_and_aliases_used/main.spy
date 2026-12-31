@@ -1,0 +1,24 @@
+from lib import *
+import lib
+
+def main():
+    with Sub() as s:
+        print(s.name)
+    for b in Box[int](3):
+        print(b + 1)
+    if Box[str]("a"):
+        print("full")
+    for c in Color:
+        print(c.name)
+    print([c.name for c in lib.Color])
+    print(list(map(Num, ["1", "2"])))
+    x: int? = Some(3)
+    if x is not None:
+        x = 5
+        print(x)
+    k: Cloner[int] = C()
+    print(k.clone() is k)
+    u: uint64 = 3
+    u **= 2
+    u //= 2
+    print(u)

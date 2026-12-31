@@ -1,0 +1,8 @@
+from system.io import StringReader
+
+class R(StringReader):
+    def __init__(self):
+        super().__init__(3)
+
+def main():
+    print(1)

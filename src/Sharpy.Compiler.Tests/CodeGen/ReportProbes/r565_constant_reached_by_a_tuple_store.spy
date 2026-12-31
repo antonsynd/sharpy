@@ -1,0 +1,13 @@
+# A const among the targets of a flat, a starred, a nested and a `let` tuple.
+const TOP: int = 1
+
+def main() -> None:
+    const X: int = 1
+    X, y = 1, 2
+    y, X = nope, nada
+    X, *r = 1, 2
+    (X, z), w = (1, 2), 3
+    let X, q = 1, 2
+    TOP, u = 1, 2
+    let TOP, v = 1, 2
+    print(X, y, r, z, w, q, u, v)

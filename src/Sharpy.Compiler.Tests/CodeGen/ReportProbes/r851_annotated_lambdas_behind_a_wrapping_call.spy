@@ -1,0 +1,12 @@
+def g(f: (int) -> str) -> str:
+    return f(1)
+
+def h(f: (int) -> str) -> str:
+    return f(1)
+
+def main():
+    print(g(Some((x: int) -> str: 5)))
+    print(g(f=Some((x: int) -> str: None)))
+    print(g([(x: int) -> str: 5 for _ in range(2)]))
+    print(g(map((x: int) -> str: 5, [1])))
+    print(g({(x: int) -> str: 5 for _ in range(2)}))

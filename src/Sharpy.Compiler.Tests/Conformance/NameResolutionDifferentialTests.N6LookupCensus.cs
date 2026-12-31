@@ -215,9 +215,9 @@ public partial class NameResolutionDifferentialTests
     {
         ["AccessValidator.cs"] = (3, LookupOut.Module),
         ["CodeGenContext.cs"] = (1, LookupOut.Impl),
-        ["CodeGenInfoComputer.cs"] = (17, LookupOut.Decl),
+        ["CodeGenInfoComputer.cs"] = (15, LookupOut.Decl),
         ["CompilerServices.cs"] = (1, LookupOut.Impl),
-        ["ConstEligibility.cs"] = (4, LookupOut.Const),
+        ["ConstEligibility.cs"] = (2, LookupOut.Const),
         ["ConstantPositionValidator.cs:ResolveConstSymbol"] = (1, LookupOut.Const),
         ["ConstantPositionValidator.cs:ValidateBracketAttributeArguments"] = (1, LookupOut.Decorator),
         ["ControlFlowGraphBuilder.cs:BuildTry"] = (3, N6Consumer.Narrowing),
@@ -242,24 +242,22 @@ public partial class NameResolutionDifferentialTests
         ["DunderSignatureValidator.cs"] = (1, LookupOut.Decl),
         ["FunctoolsPartialHelper.cs"] = (1, LookupOut.Module),
         ["GenericInstantiationWalker.cs"] = (1, LookupOut.Type),
-        ["GenericReferenceResolver.cs"] = (4, LookupOut.Type),
+        ["GenericReferenceResolver.cs"] = (3, LookupOut.Type),
         ["GenericTypeInferenceService.cs"] = (1, LookupOut.Type),
         ["ImportResolver.Symbols.cs"] = (5, LookupOut.Decl),
         ["InheritanceResolver.cs"] = (2, LookupOut.Type),
         ["InitializerCycleValidator.cs"] = (2, LookupOut.Decl),
-        ["NameResolver.Declarations.cs"] = (8, LookupOut.Decl),
-        ["NameResolver.Members.cs"] = (7, LookupOut.Decl),
-        ["NameResolver.cs"] = (4, LookupOut.Decl),
+        ["NameResolver.Declarations.cs"] = (3, LookupOut.Decl),
+        ["NameResolver.Members.cs"] = (5, LookupOut.Decl),
+        ["NameResolver.cs"] = (3, LookupOut.Decl),
         ["NarrowingFlowAnalysis.cs:DescribeTypeExpression"] = (2, LookupOut.Type),
         ["NarrowingFlowAnalysis.cs:Kill"] = (1, N6Consumer.Walrus),
         ["NestedTypeIndex.cs"] = (2, LookupOut.Type),
-        ["OperatorValidator.cs"] = (1, LookupOut.Type),
         ["ProjectCompiler.Generators.cs"] = (1, LookupOut.Decl),
         ["ProjectCompiler.Phases.cs"] = (5, LookupOut.Decl),
         ["PropertyValidator.cs"] = (1, LookupOut.Decl),
         ["ProtocolMembership.cs"] = (4, LookupOut.Type),
         ["RoslynEmitter.ClassMembers.LruCache.cs"] = (2, LookupOut.Decl),
-        ["RoslynEmitter.ClassMembers.cs"] = (1, LookupOut.Decl),
         ["RoslynEmitter.CompilationUnit.cs"] = (3, LookupOut.Module),
         ["RoslynEmitter.Expressions.Access.Calls.cs:IsFunctionReference"] = (1, N6Consumer.Read),
         ["RoslynEmitter.Expressions.Access.cs:BuildModuleAccessExpression"] = (1, LookupOut.Module),
@@ -270,7 +268,6 @@ public partial class NameResolutionDifferentialTests
         ["RoslynEmitter.Expressions.Access.cs:ResolveModuleFromExpression"] = (1, LookupOut.Module),
         ["RoslynEmitter.Expressions.Access.cs:ResolveNestedTypeFromAccess"] = (2, LookupOut.Type),
         ["RoslynEmitter.Expressions.Access.cs:ResolveUnionFromAccessObject"] = (1, LookupOut.Type),
-        ["RoslynEmitter.Expressions.Access.cs:TryExtractModulePath"] = (1, LookupOut.Module),
         ["RoslynEmitter.Expressions.Operators.cs:GeneratePipeCallTarget"] = (1, N6Consumer.PipeCall),
         ["RoslynEmitter.Expressions.Operators.cs:GeneratePipeForward"] = (1, N6Consumer.PipeCall),
         ["RoslynEmitter.Expressions.cs:GenerateIdentifierExpression"] = (1, N6Consumer.Read),
@@ -285,7 +282,7 @@ public partial class NameResolutionDifferentialTests
         ["RoslynEmitter.Statements.ControlFlow.cs:QualifyExceptionTypeName"] = (1, LookupOut.Type),
         ["RoslynEmitter.Statements.LocalDeclarations.cs:DeclaredTargetSymbol"] = (1, N6Consumer.Store),
         ["RoslynEmitter.StaticValues.cs"] = (1, LookupOut.Decl),
-        ["RoslynEmitter.TypeDeclarations.cs"] = (11, LookupOut.Decl),
+        ["RoslynEmitter.TypeDeclarations.cs"] = (7, LookupOut.Decl),
         ["RoslynEmitter.cs:GetMangledVariableName"] = (1, N6Consumer.Read),
         ["RoslynEmitter.cs:TryGetCSharpNameFromCodeGenInfo"] = (1, N6Consumer.Read),
         ["Scope.cs"] = (3, LookupOut.Impl),
@@ -324,16 +321,14 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.Access.Calls.cs:TryResolveTypeSymbolFromMemberAccess"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.cs:CheckIndexAccess"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.Access.cs:CheckMemberAccess"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Expressions.Access.cs:CheckMemberAccessCore"] = (2, LookupOut.Type),
+        ["TypeChecker.Expressions.Access.cs:CheckMemberAccessCore"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.cs:RecordTypeArgumentIdentifierSymbol"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.cs:TryBuildTupleTypeReference"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Access.cs:TryCheckTaggedUnionConstructor"] = (6, LookupOut.Fixed),
+        ["TypeChecker.Expressions.Access.cs:TryCheckTaggedUnionConstructor"] = (1, LookupOut.Fixed),
         ["TypeChecker.Expressions.Access.cs:TryReadGenericDefinition"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Access.cs:TryResolveExpressionAsType"] = (1, LookupOut.Type),
-        ["TypeChecker.Expressions.Literals.cs:CheckComprehensionForClause"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.Operators.cs:CheckPipeForward"] = (2, N6Consumer.PipeCall),
         ["TypeChecker.Expressions.Operators.cs:CheckPipeForwardWithFunctionCall"] = (1, N6Consumer.PipeCall),
-        ["TypeChecker.Expressions.Operators.cs:IntBackedEnumOf"] = (1, LookupOut.Type),
         // plan-4f7aad T5 (D3, R-TA): the narrowing sites keep their spelling keys (the facts and context entries are symbolic); each is gated by the
         // binding the read or the store resolved (NarrowsBinding: D1's record for `global`, the declaration's own target for `nonlocal`), which reads no
         // name, so no site moved and none was added.
@@ -360,7 +355,6 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.Patterns.cs:GetTypeSymbolFromSemanticType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Unpacking.cs"] = (2, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Statements.cs:CheckFor"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
         ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
@@ -373,16 +367,16 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Utilities.cs:ClassifyTypeTestAnnotation"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:DenotesBuiltinsModule"] = (1, LookupOut.Module),
         ["TypeChecker.Utilities.cs:LookupBySpelling"] = (1, N6Consumer.Read),
-        ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (3, LookupOut.Decl),
+        ["TypeChecker.Utilities.cs:RecordIterationSourceFacts"] = (1, LookupOut.Type),
+        ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (2, LookupOut.Decl),
         ["TypeChecker.Utilities.cs:ResolveEventOwner"] = (1, LookupOut.Event),
         ["TypeChecker.Utilities.cs:ResolveNarrowedOperandType"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Utilities.cs:TryGetClrType"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:TryReportNonVariableRedefinition"] = (2, N6Consumer.Store),
-        ["TypeChecker.Utilities.cs:TryResolveEventAccess"] = (1, LookupOut.Event),
         ["TypeChecker.cs"] = (2, LookupOut.Const),
-        ["TypeInferenceService.cs"] = (3, LookupOut.Type),
+        ["TypeInferenceService.cs"] = (2, LookupOut.Type),
         ["TypeNarrowingContext.cs"] = (1, LookupOut.Impl),
-        ["TypeResolver.cs"] = (11, LookupOut.Type),
+        ["TypeResolver.cs"] = (10, LookupOut.Type),
         ["TypeSyntaxMapper.cs"] = (3, LookupOut.Type),
         ["VarianceValidator.cs"] = (1, LookupOut.Type),
     };
@@ -444,7 +438,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(309, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(277, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -452,8 +446,24 @@ public partial class NameResolutionDifferentialTests
             + "T4: 315 - 2 flow keys moved onto D1's record (DefiniteAssignmentAnalysis.Analyze's `global` / `nonlocal` name spellings) = 313; "
             + "T9: 313 + 1 (the declaration producer's import-binding check, 7430743614) - 1 (BareBindingOf's walk, now the read's seam) = 313; "
             + "simplify: 313 - 1 (IsModuleBinding's module lookup, now GlobalModuleBinding's) + 1 (OwnN6Declaration's own-declaration read) = 313; "
-            + "verify: 313 - 4 (the bare constant folds LookupFoldedConst, ResolveConstant, MakeConstantResolver, ResolveConst, now FoldedConstOf on the read's seam) = 309");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(309);
+            + "verify: 313 - 4 (the bare constant folds LookupFoldedConst, ResolveConstant, MakeConstantResolver, ResolveConst, now FoldedConstOf on the read's seam) = 309; "
+            + "plan-fc5ee1 DECL-9: 309 - 4 (the emitter's lookups of a declared type's own symbol, now DeclaredTypeSymbol's) = 305; "
+            + "DECL-13: 305 - 1 (the second lookup of a named base interface) = 304; "
+            + "EXPR-24: 304 - 1 (TryExtractModulePath's base lookup, now ResolveModuleFromExpression's) = 303; "
+            + "plan-607bbb B5.2: 303 - 1 (the operator validator's enum lookup, now TypeInferenceService.IsEnumType's) = 302; "
+            + "plan-961087: 302 - 1 (the second lookup of a qualifier's type in CheckMemberAccessCore) = 301; "
+            + "plan-961087: 301 - 5 (Some/Ok/Err: the three constructors' lookups of a user's own name, now one) = 296; "
+            + "plan-273798: 296 - 1 (TryResolveEventAccess's lookup of the receiver, now ResolveEventOwner's) = 295; "
+            + "295 - 1 (RegisterScopedTypeAlias's second lookup of the alias's own name) = 294; "
+            + "294 - 1 (the enum named as a source of iteration, looked up once for the statement and the comprehension) = 293; "
+            + "plan-bbe06b: 293 - 2 (the look-ups of a class, a struct and an interface by its name, now one in ProcessTypeDef) = 291; "
+            + "291 - 2 (a const by its spelling and escape, looked up in three places of ConstEligibility, now in ConstInScope) = 289; "
+            + "289 - 2 (the look-ups of an enum's name in IsEnumType and IntBackedEnumOf, now EnumSymbolOf's) = 287; "
+            + "287 - 1 (the bare callee of a generic reference, looked up once for the tuple arm and the rest) = 286; "
+            + "286 - 1 (the module of a dotted alias, now looked up with a dotted type's, in QualifyingModuleOf) = 285; "
+            + "285 - 7 (the eight declarations that ask whether their name is taken, now RefuseRedefinition's one lookup) = 278; "
+            + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(277);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

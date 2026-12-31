@@ -14,7 +14,6 @@ of semantic rules.
 - `ValidationPipelineFactory.cs` - Creates configured pipelines
 - `ISemanticValidator.cs` - Interface for all validators
 - `SemanticContext.cs` - Shared context passed to validators
-- `AstTraversalContext.cs` - Tracks traversal state
 
 ### Validators (ordered by execution priority)
 

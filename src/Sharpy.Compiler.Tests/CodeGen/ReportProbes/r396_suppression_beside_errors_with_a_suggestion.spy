@@ -1,0 +1,18 @@
+# A '@suppress' over a warning of the checker, in a file with errors that carry data and errors that carry none: only the warning is dropped.
+
+
+@suppress("SPY0480")
+def f() -> None:
+    f
+    print(prnt)
+
+
+@suppress("SPY0200", "SPY0480")
+def g() -> int:
+    f
+    return "b"
+
+
+def main() -> None:
+    f
+    f()

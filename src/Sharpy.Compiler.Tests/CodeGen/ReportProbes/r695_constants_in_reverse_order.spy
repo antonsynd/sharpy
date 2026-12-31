@@ -1,0 +1,10 @@
+# Integer constants in reverse order, before one that does not fold.
+const C: int = B
+const B: int = A
+const A: int = 200
+const Q: int = 1 if True else 2
+
+def main():
+    u: uint8 = C
+    print(u)
+    print(Q)

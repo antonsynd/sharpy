@@ -1,0 +1,57 @@
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+
+class NoMethod(SourceGenerator):
+    def helper(self) -> int:
+        return 0
+
+
+@abstract
+class Half(SourceGenerator):
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        return GeneratorOutput()
+
+
+class Short(SourceGenerator):
+    def generate(self) -> GeneratorOutput:
+        return GeneratorOutput()
+
+
+class Wrong(SourceGenerator):
+    def generate(this: object, context: int) -> int:
+        return 1
+
+
+class Outer:
+    class Inner(SourceGenerator):
+        def generate(self, context: str) -> str:
+            return ""
+
+
+@[Wrong]
+class Chained(SourceGenerator):
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        return GeneratorOutput()
+
+
+class Host:
+    @[Wrong]
+    field: int = 1
+
+    @[Wrong]
+    def method(self) -> None:
+        pass
+
+
+@[Wrong]
+enum Colour:
+    RED = 1
+
+
+@[Wrong]
+interface Face:
+    def f(self) -> None: ...
+
+
+def main() -> None:
+    print(1)

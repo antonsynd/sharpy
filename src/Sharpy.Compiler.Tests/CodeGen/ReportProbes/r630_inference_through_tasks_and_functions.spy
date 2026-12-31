@@ -1,0 +1,32 @@
+# Type arguments inferred from a lambda whose parameter type mentions the type parameter inside a task, a result, an optional,
+# a tuple, a function: alone, and with an argument that disagrees or is itself wrong.
+import asyncio
+from system.threading.tasks import Task
+
+
+def a[T](x: Task[T], f: (Task[T]) -> int) -> T:
+    ...
+
+
+def b[T](f: (Task[T]) -> int) -> T:
+    ...
+
+
+def c[T](f: (T !str) -> int, g: (T?) -> int) -> T:
+    ...
+
+
+def d[T](f: (tuple[T, int]) -> int, g: ((T) -> int) -> int) -> list[T]:
+    ...
+
+
+async def one() -> int:
+    return 1
+
+
+async def main() -> None:
+    print(a(one(), lambda t: 1))
+    print(a(nope, lambda t: 1))
+    print(b(lambda t: 1))
+    print(c(lambda r: 1, lambda o: 1))
+    print(d(lambda t: t[1], lambda h: nope))

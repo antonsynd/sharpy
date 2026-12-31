@@ -1,0 +1,15 @@
+# Two source generators with a wrong shape, one declared in the other: the outer one is reported first.
+from sharpy.generators import SourceGenerator
+
+
+class Outer(SourceGenerator):
+    def helper(self) -> int:
+        return 0
+
+    class Inner(SourceGenerator):
+        def helper(self) -> int:
+            return 0
+
+
+def main():
+    pass

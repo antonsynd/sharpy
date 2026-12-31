@@ -1,0 +1,52 @@
+# SPY0623 of declarations whose name is written escaped: the text keeps the backticks, and the accepted twins.
+`count`: int = 1
+plain: int = 2
+
+
+def outer(`arg`: int) -> None:
+    `near`: int = 0
+
+    def inner() -> None:
+        nonlocal `near`
+        global `count`, `plain`
+        `near` = 1
+        `count` = 2
+        `plain` = 3
+        near = 4
+
+    def wrong() -> None:
+        nonlocal `gone`
+        global `nowhere`
+
+    def param(`p`: int) -> None:
+        global `p`
+
+    inner()
+    wrong()
+    param(1)
+
+
+global `count`
+
+
+def helper() -> int:
+    return 1
+
+
+def `odd`() -> int:
+    return 2
+
+
+def use() -> None:
+    global `helper`, `odd`
+    print(helper())
+    print(odd())
+    print(`odd`())
+
+
+class Host:
+    nonlocal `count`
+
+
+def main() -> None:
+    outer(1)

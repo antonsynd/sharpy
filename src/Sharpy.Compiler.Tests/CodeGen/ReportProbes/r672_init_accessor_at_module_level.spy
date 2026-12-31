@@ -1,0 +1,5 @@
+property init level(value: int):
+    return 5
+
+def main():
+    print("x")

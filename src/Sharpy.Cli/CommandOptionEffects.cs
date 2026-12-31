@@ -273,6 +273,7 @@ internal static class CommandOptionEffects
                     ["--reference"] = H("added to the .spyproj's <Reference> items; a reference that cannot be found is SPY0305"),
                     ["--module-path"] = H("added to the .spyproj's <ModulePath> items; a directory that does not exist is an error"),
                     ["--no-deps"] = H("runtime dependencies are not copied beside the output"),
+                    ["--server"] = H("compiles through a running 'sharpyc server'"),
                 }),
 
             ["emit tokens"] = Table(CommandPerforms.Lexes, new[] { InputKind.SpyFile },

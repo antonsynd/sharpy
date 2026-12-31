@@ -72,9 +72,9 @@ namespace Sharpy.Compiler.Tests.Conformance;
 /// comprehension-target and nested-def binders leaked on every property mechanism (unprobed when
 /// #1500 was filed), and <c>eventAddAccessor::nestedDefParam</c> did not compile at all — a nested
 /// <c>def</c> inside an event accessor was never registered as a symbol, because
-/// <c>CheckEvent</c> alone among the accessor paths left <c>_currentFunctionReturnType</c> null and
-/// that is the gate <c>CheckFunction</c> uses to recognise a nested function. Fixed in the same
-/// change; the cell is what made it visible.</para>
+/// <c>CheckEvent</c> alone among the accessor paths left <c>_currentFunctionReturnType</c> null,
+/// and <c>CheckFunction</c> recognises a nested function by it (<c>AtNonDeclaringPosition</c>
+/// today). Fixed in the same change; the cell is what made it visible.</para>
 ///
 /// <para><b>Ratchet.</b> <c>Conformance/rewrite-shadowing-allowlist.txt</c>: a leaking cell whose
 /// key is not listed fails the suite, every listed key cites the issue that will drain it, and a

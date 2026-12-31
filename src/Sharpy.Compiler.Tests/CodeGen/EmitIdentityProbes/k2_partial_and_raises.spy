@@ -1,0 +1,22 @@
+# functools.partial captures an effectful argument; assert_raises declares its exception local and its flag.
+import functools
+from unittest import assert_raises
+
+def add(a: int, b: int) -> int:
+    return a + b
+
+def eff() -> int:
+    print("eff")
+    return 5
+
+def boom() -> None:
+    raise ValueError("bad input")
+
+def main():
+    p = functools.partial(add, eff())
+    print(p(1))
+    with assert_raises(ValueError) as `event`:
+        boom()
+    print(str(`event`))
+    with assert_raises(ValueError, "bad.*input"):
+        boom()

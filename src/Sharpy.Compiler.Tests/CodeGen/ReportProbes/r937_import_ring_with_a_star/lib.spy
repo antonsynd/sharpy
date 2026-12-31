@@ -1,0 +1,17 @@
+from aaa import Q
+from zzz import *
+
+
+class P:
+    x: int = 1
+
+    def other(self, q: Q, r: R) -> list[Q]:
+        return []
+
+
+interface Told:
+    def told(self) -> int: ...
+
+
+enum Tone:
+    LOW = 1

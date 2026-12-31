@@ -1,0 +1,39 @@
+# The elements of a tuple literal against the slot of each, and of a list, a set and a dict literal against one: the first
+# refused element is named, casts of the accepted ones are kept back; two refused, one itself wrong, a count that differs, a
+# spread that is refused.
+def take(t: tuple[int8, str]) -> int:
+    return 1
+
+
+def take(t: tuple[int8, str], u: int) -> int:
+    return 2
+
+
+def main() -> None:
+    xs = ["a"]
+    a: tuple[int, int8] = (1, 5)
+    b: tuple[int8, str] = (300, "a")
+    c: tuple[int8, str] = (300, 1)
+    d: tuple[int8, str] = (nope, 1)
+    e: tuple[int8, str] = (1, "a", 2)
+    f: tuple[float32, int8] = (1.5, "a")
+    g: list[float32] = [1.5, "a", 2.5, 1]
+    h: list[int8] = [1, 300, nope, 400]
+    i: set[int8] = {1, 300}
+    j: dict[int8, int8] = {1: 300, 300: 1, "a": nope}
+    k: list[int] = [1, *xs]
+    l: list[int] = [*xs, "b"]
+    m: tuple[tuple[int8, str], list[int8]] = ((300, 1), [1, "a"])
+    n: () -> tuple[int8, str] = lambda: (300, "a")
+    o: tuple[int8, str] = (300, "a") if len(xs) > 0 else (1, 2)
+    p: tuple[int, str] = (*xs, 1)
+    q: tuple[int, int, str] = (1, *xs)
+    print(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q)
+    print(take((300, "a")), take((1, 2), 1), take((1, "a"), "x"))
+    match xs:
+        case [r]:
+            s: tuple[int8, str] = (300, r)
+            print(s)
+        case _:
+            t: tuple[None, int] = (None, "a")
+            print(t)

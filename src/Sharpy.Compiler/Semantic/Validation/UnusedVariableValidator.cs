@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
@@ -13,10 +14,6 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     public override string Name => "UnusedVariableValidator";
     public override int Order => 420;
 
-    // Per-function state for tracking definitions from within expressions (walrus operator)
-    private Dictionary<string, VariableInfo> _currentDefined = null!;
-    private HashSet<string> _currentParameters = null!;
-
     // Override Visit methods to dispatch to per-function validation.
     // We don't call base for these because ValidateFunction handles its own traversal.
 
@@ -26,24 +23,17 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         // Don't call base — ValidateFunction handles its own traversal
     }
 
-    public override void VisitClassDef(ClassDef node)
-    {
-        foreach (var member in node.Body)
-        {
-            if (member is FunctionDef method)
-                ValidateFunction(method);
-        }
-        // Don't call base — we've handled method traversal
-    }
+    public override void VisitClassDef(ClassDef node) => ValidateMethods(node.Body);
 
-    public override void VisitStructDef(StructDef node)
+    public override void VisitStructDef(StructDef node) => ValidateMethods(node.Body);
+
+    private void ValidateMethods(ImmutableArray<Statement> body)
     {
-        foreach (var member in node.Body)
+        foreach (var member in body)
         {
             if (member is FunctionDef method)
                 ValidateFunction(method);
         }
-        // Don't call base — we've handled method traversal
     }
 
     private void ValidateFunction(FunctionDef func)
@@ -60,30 +50,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
         // Parameters are defined but should not be warned about
         var parameters = new HashSet<string>();
         foreach (var param in func.Parameters)
-        {
             parameters.Add(param.Name);
-        }
 
-        // Save and restore per-function instance state for walrus operator tracking.
-        // This is necessary because ValidateFunction is called recursively for nested
-        // functions, and without save/restore the instance fields would point to the
-        // nested function's data after the recursive call returns.
-        var savedDefined = _currentDefined;
-        var savedParameters = _currentParameters;
-        _currentDefined = defined;
-        _currentParameters = parameters;
-
-        var readCollector = new ReadCollector(read, this);
-
-        // Collect definitions and reads from the function body
-        foreach (var stmt in func.Body)
-        {
-            CollectFromStatement(stmt, defined, read, parameters, readCollector);
-        }
-
-        // Restore outer scope state
-        _currentDefined = savedDefined;
-        _currentParameters = savedParameters;
+        CollectFromStatements(func.Body, defined, read, parameters,
+            new ReadCollector(read, defined, parameters, this));
 
         // Emit warnings for unused variables
         foreach (var (name, info) in defined)
@@ -121,6 +91,14 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     /// </summary>
     private bool IsRebindingStore(Node node)
         => Context.SemanticInfo?.GetTargetBinding(node)?.Kind == TargetBindingKind.Rebinds;
+
+    private void CollectFromStatements(ImmutableArray<Statement> body,
+        Dictionary<string, VariableInfo> defined, HashSet<string> read, HashSet<string> parameters,
+        ReadCollector readCollector)
+    {
+        foreach (var stmt in body)
+            CollectFromStatement(stmt, defined, read, parameters, readCollector);
+    }
 
     private void CollectFromStatement(Statement stmt, Dictionary<string, VariableInfo> defined,
         HashSet<string> read, HashSet<string> parameters, ReadCollector readCollector)
@@ -196,39 +174,31 @@ internal class UnusedVariableValidator : ValidatingAstWalker
 
             case IfStatement ifStmt:
                 readCollector.Visit(ifStmt.Test);
-                foreach (var s in ifStmt.ThenBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(ifStmt.ThenBody, defined, read, parameters, readCollector);
                 foreach (var elif in ifStmt.ElifClauses)
                 {
                     readCollector.Visit(elif.Test);
-                    foreach (var s in elif.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(elif.Body, defined, read, parameters, readCollector);
                 }
-                foreach (var s in ifStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(ifStmt.ElseBody, defined, read, parameters, readCollector);
                 break;
 
             case WhileStatement whileStmt:
                 readCollector.Visit(whileStmt.Test);
-                foreach (var s in whileStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in whileStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(whileStmt.Body, defined, read, parameters, readCollector);
+                CollectFromStatements(whileStmt.ElseBody, defined, read, parameters, readCollector);
                 break;
 
             case ForStatement forStmt:
                 readCollector.Visit(forStmt.Iterator);
                 // Loop variable is defined but marked as loop variable (skip warning)
-                CollectForTarget(forStmt.Target, defined, parameters, isLoopVariable: true);
-                foreach (var s in forStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in forStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectForTarget(forStmt.Target, defined, parameters);
+                CollectFromStatements(forStmt.Body, defined, read, parameters, readCollector);
+                CollectFromStatements(forStmt.ElseBody, defined, read, parameters, readCollector);
                 break;
 
             case TryStatement tryStmt:
-                foreach (var s in tryStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(tryStmt.Body, defined, read, parameters, readCollector);
                 foreach (var handler in tryStmt.Handlers)
                 {
                     if (handler.Name != null)
@@ -237,13 +207,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                         defined[handler.Name] = new VariableInfo(
                             handler.LineStart, handler.ColumnStart, handler.Span, false);
                     }
-                    foreach (var s in handler.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(handler.Body, defined, read, parameters, readCollector);
                 }
-                foreach (var s in tryStmt.ElseBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
-                foreach (var s in tryStmt.FinallyBody)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(tryStmt.ElseBody, defined, read, parameters, readCollector);
+                CollectFromStatements(tryStmt.FinallyBody, defined, read, parameters, readCollector);
                 break;
 
             case WithStatement withStmt:
@@ -260,8 +227,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                         readCollector.Visit(item.Target);
                     }
                 }
-                foreach (var s in withStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(withStmt.Body, defined, read, parameters, readCollector);
                 break;
 
             case RaiseStatement raiseStmt:
@@ -289,8 +255,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                     CollectDefinitionsFromPattern(matchCase.Pattern, defined, parameters, read);
                     if (matchCase.Guard != null)
                         readCollector.Visit(matchCase.Guard);
-                    foreach (var s in matchCase.Body)
-                        CollectFromStatement(s, defined, read, parameters, readCollector);
+                    CollectFromStatements(matchCase.Body, defined, read, parameters, readCollector);
                 }
                 break;
 
@@ -304,8 +269,7 @@ internal class UnusedVariableValidator : ValidatingAstWalker
                 break;
 
             case DeferStatement deferStmt:
-                foreach (var s in deferStmt.Body)
-                    CollectFromStatement(s, defined, read, parameters, readCollector);
+                CollectFromStatements(deferStmt.Body, defined, read, parameters, readCollector);
                 break;
 
             case YieldStatement yieldStmt:
@@ -416,17 +380,17 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     }
 
     private static void CollectForTarget(Expression target, Dictionary<string, VariableInfo> defined,
-        HashSet<string> parameters, bool isLoopVariable)
+        HashSet<string> parameters)
     {
         if (target is Identifier id && !parameters.Contains(id.Name))
         {
             defined[id.Name] = new VariableInfo(
-                id.LineStart, id.ColumnStart, id.Span, isLoopVariable);
+                id.LineStart, id.ColumnStart, id.Span, IsLoopVariable: true);
         }
         else if (target is TupleLiteral tuple)
         {
             foreach (var elem in tuple.Elements)
-                CollectForTarget(elem, defined, parameters, isLoopVariable);
+                CollectForTarget(elem, defined, parameters);
         }
     }
 
@@ -475,19 +439,21 @@ internal class UnusedVariableValidator : ValidatingAstWalker
     private sealed class ReadCollector : AstVisitor
     {
         private readonly HashSet<string> _read;
+        private readonly Dictionary<string, VariableInfo>? _defined;
+        private readonly HashSet<string>? _parameters;
         private readonly UnusedVariableValidator? _validator;
 
-        public ReadCollector(HashSet<string> read, UnusedVariableValidator validator)
+        public ReadCollector(HashSet<string> read, Dictionary<string, VariableInfo> defined,
+            HashSet<string> parameters, UnusedVariableValidator validator)
         {
             _read = read;
+            _defined = defined;
+            _parameters = parameters;
             _validator = validator;
         }
 
-        public ReadCollector(HashSet<string> read)
-        {
-            _read = read;
-            _validator = null;
-        }
+        /// <summary>Collects reads only: the closure scan of a nested function.</summary>
+        public ReadCollector(HashSet<string> read) => _read = read;
 
         public override void VisitIdentifier(Identifier node) => _read.Add(node.Name);
 
@@ -497,10 +463,10 @@ internal class UnusedVariableValidator : ValidatingAstWalker
             // classified it as a rebinding (TargetBinding.Rebinds), meaning the walrus
             // stores into a name owned by an enclosing scope (#1787).
             if (_validator != null
-                && !_validator._currentParameters.Contains(node.Target)
+                && !_parameters!.Contains(node.Target)
                 && !_validator.IsRebindingStore(node))
             {
-                _validator._currentDefined[node.Target] = new VariableInfo(
+                _defined![node.Target] = new VariableInfo(
                     node.LineStart, node.ColumnStart, node.Span, false);
             }
             // Visit value for reads but don't visit node as a whole (which would add target as read)

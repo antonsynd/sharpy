@@ -1,0 +1,23 @@
+class `list`[T]:
+    v: int = 7
+
+class `Exception`:
+    v: int = 9
+
+class Failure(Exception):
+    pass
+
+def first(x: list[int]):
+    print(x[0])
+
+def test(o: object):
+    print(isinstance(o, `Exception`))
+    print(isinstance(o, Exception))
+    a = o as? `Exception`
+    b = o as? Exception
+    print(a is None, b is None)
+
+def main():
+    first([1])
+    test(`Exception`())
+    test(Failure("x"))

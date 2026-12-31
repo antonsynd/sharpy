@@ -22,62 +22,20 @@ internal static class SharpySourceGenerator
         {
             UnknownType => "",
             BuiltinType bt => bt.Name,
-            GenericType gt => FormatGenericType(gt),
+            GenericType gt => $"{gt.Name}[{Join(gt.TypeArguments)}]",
             UserDefinedType udt => udt.Name,
             OptionalType opt => $"{FormatTypeAnnotation(opt.UnderlyingType)}?",
             NullableType nt => $"{FormatTypeAnnotation(nt.UnderlyingType)} | None",
-            TupleType tt => FormatTupleType(tt),
-            FunctionType ft => FormatFunctionType(ft),
+            TupleType tt => $"tuple[{Join(tt.ElementTypes)}]",
+            FunctionType ft => $"Callable[[{Join(ft.ParameterTypes)}], {FormatTypeAnnotation(ft.ReturnType)}]",
             VoidType => "None",
             TypeParameterType tpt => tpt.Name,
             _ => type.GetDisplayName()
         };
     }
 
-    private static string FormatGenericType(GenericType gt)
-    {
-        var sb = new StringBuilder();
-        sb.Append(gt.Name);
-        sb.Append('[');
-        for (var i = 0; i < gt.TypeArguments.Count; i++)
-        {
-            if (i > 0)
-                sb.Append(", ");
-            sb.Append(FormatTypeAnnotation(gt.TypeArguments[i]));
-        }
-        sb.Append(']');
-        return sb.ToString();
-    }
-
-    private static string FormatTupleType(TupleType tt)
-    {
-        var sb = new StringBuilder();
-        sb.Append("tuple[");
-        for (var i = 0; i < tt.ElementTypes.Count; i++)
-        {
-            if (i > 0)
-                sb.Append(", ");
-            sb.Append(FormatTypeAnnotation(tt.ElementTypes[i]));
-        }
-        sb.Append(']');
-        return sb.ToString();
-    }
-
-    private static string FormatFunctionType(FunctionType ft)
-    {
-        var sb = new StringBuilder();
-        sb.Append("Callable[[");
-        for (var i = 0; i < ft.ParameterTypes.Count; i++)
-        {
-            if (i > 0)
-                sb.Append(", ");
-            sb.Append(FormatTypeAnnotation(ft.ParameterTypes[i]));
-        }
-        sb.Append("], ");
-        sb.Append(FormatTypeAnnotation(ft.ReturnType));
-        sb.Append(']');
-        return sb.ToString();
-    }
+    private static string Join(IEnumerable<SemanticType> types) =>
+        string.Join(", ", types.Select(FormatTypeAnnotation));
 
     /// <summary>
     /// Formats a parameter as a Sharpy parameter string.
@@ -138,14 +96,7 @@ internal static class SharpySourceGenerator
         sb.Append("def ");
         sb.Append(name);
         sb.Append('(');
-
-        for (var i = 0; i < parameters.Count; i++)
-        {
-            if (i > 0)
-                sb.Append(", ");
-            sb.Append(FormatParameter(parameters[i].Name, parameters[i].Type));
-        }
-
+        sb.Append(string.Join(", ", parameters.Select(p => FormatParameter(p.Name, p.Type))));
         sb.Append(')');
 
         if (returnType is not null and not VoidType and not UnknownType)

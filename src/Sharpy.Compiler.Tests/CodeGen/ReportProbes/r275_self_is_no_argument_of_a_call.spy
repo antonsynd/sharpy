@@ -1,0 +1,27 @@
+# `self` is not counted (SPY0224) and cannot be named (SPY0234) in calls of an object with `__call__`, of one method and of an overloaded one.
+class Pair:
+    def __call__(self, a: int, b: str) -> int:
+        return a
+
+    def m(self, a: int) -> int:
+        return a
+
+    def two(self, f: (int) -> int, a: int) -> int:
+        return f(a)
+
+    def two(self, f: (str) -> int, a: str, b: int) -> int:
+        return f(a)
+
+
+def main() -> None:
+    p = Pair()
+    p(1)
+    p(1, "a", 3)
+    p(1, b="a")
+    p(1, b="a", self=p)
+    p.m(self=1, a=2)
+    p.m(a=2)
+    p.m(1, 2)
+    p.two(lambda q: q + 1, 3)
+    p.two(lambda q: q.zork, "a", 3)
+    p.two(lambda q: q)

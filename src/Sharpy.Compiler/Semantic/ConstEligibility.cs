@@ -272,12 +272,15 @@ internal sealed class ConstEligibility
         if (_semanticInfo?.GetDeclarationSymbol(decl) is VariableSymbol declared)
             return declared;
 
-        return _symbolTable.Lookup(decl.Name) is VariableSymbol looked
-            && looked.IsConstant
-            && looked.IsNameBacktickEscaped == decl.IsNameBacktickEscaped
-                ? looked
-                : null;
+        return ConstInScope(decl.Name, decl.IsNameBacktickEscaped);
     }
+
+    /// <summary>The <c>const</c> of this spelling and escape the symbol table holds, or null.</summary>
+    private VariableSymbol? ConstInScope(string name, bool isNameBacktickEscaped)
+        => _symbolTable.Lookup(name) is VariableSymbol { IsConstant: true } sym
+            && sym.IsNameBacktickEscaped == isNameBacktickEscaped
+                ? sym
+                : null;
 
     // ── The fact ─────────────────────────────────────────────────────────────────────────────
 
@@ -300,25 +303,27 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return false;
 
-        var type = GetVariableType(entry.Symbol);
+        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
         if (!IsConstEligibleSemanticType(type))
             return false;
 
-        var kind = Validation.ConstantDefaultClassifier.Classify(
-            entry.Decl.InitialValue,
-            id => ResolvesToCompileTimeConst(id, entry),
-            LowersToConstantExpression,
-            ResolvesToCompileTimeMemberConst);
+        var kind = ClassifyInitializer(entry, entry.Decl.InitialValue);
         if (!Validation.ConstantDefaultClassifier.IsAdmitted(kind, Validation.AdmissionTable.ConstInitializer))
             return false;
 
         // Integer kinds require a folded value (range/overflow gate #1460) — at EVERY host.
-        var primitiveInfo = Registry.PrimitiveCatalog.GetPrimitiveInfo(type);
-        if (primitiveInfo != null && IsIntegerKind(primitiveInfo))
+        if (Registry.PrimitiveCatalog.IsInteger(type))
             return entry.Symbol.ConstantValue != null;
 
         return true;
     }
+
+    private Validation.EmittableConstantKind ClassifyInitializer(ConstEntry entry, Expression initializer)
+        => Validation.ConstantDefaultClassifier.Classify(
+            initializer,
+            id => ResolvesToCompileTimeConst(id, entry),
+            LowersToConstantExpression,
+            ResolvesToCompileTimeMemberConst);
 
     /// <summary>
     /// The cause a refusing consumer steers from. Reads the same inputs the fact read, in the same
@@ -329,21 +334,15 @@ internal sealed class ConstEligibility
         if (isCompileTime)
             return ConstIneligibilityCause.None;
 
-        var type = GetVariableType(entry.Symbol);
+        var type = TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol);
         if (type is OptionalType)
             return ConstIneligibilityCause.OptionalType;
         if (type is NullableType)
             return ConstIneligibilityCause.NullableType;
-        if (!IsConstEligibleSemanticType(type))
-            return ConstIneligibilityCause.IneligibleType;
-        if (entry.Decl.InitialValue == null)
+        if (!IsConstEligibleSemanticType(type) || entry.Decl.InitialValue == null)
             return ConstIneligibilityCause.IneligibleType;
 
-        var kind = Validation.ConstantDefaultClassifier.Classify(
-            entry.Decl.InitialValue,
-            id => ResolvesToCompileTimeConst(id, entry),
-            LowersToConstantExpression,
-            ResolvesToCompileTimeMemberConst);
+        var kind = ClassifyInitializer(entry, entry.Decl.InitialValue);
 
         return kind switch
         {
@@ -362,10 +361,6 @@ internal sealed class ConstEligibility
         };
     }
 
-    private static bool IsIntegerKind(Registry.PrimitiveCatalog.PrimitiveInfo info)
-        => info.Kind is Registry.PrimitiveCatalog.NumericKind.SignedInteger
-            or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger;
-
     // ── The fold (one seam for every host) ───────────────────────────────────────────────────
 
     /// <summary>
@@ -381,8 +376,7 @@ internal sealed class ConstEligibility
         if (entry.Decl.InitialValue == null)
             return null;
 
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(GetVariableType(entry.Symbol));
-        if (info == null || !IsIntegerKind(info))
+        if (!Registry.PrimitiveCatalog.IsInteger(TypeUtils.VariableTypeOrOwn(_semanticBinding, entry.Symbol)))
             return null;
 
         if (!_foldInProgress.Add(entry))
@@ -403,10 +397,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return EnsureFolded(referenced);
 
-        return _symbolTable.Lookup(id.Name) is VariableSymbol { IsConstant: true } sym
-            && sym.IsNameBacktickEscaped == id.IsNameBacktickEscaped
-                ? sym.ConstantValue
-                : null;
+        return ConstInScope(id.Name, id.IsNameBacktickEscaped)?.ConstantValue;
     }
 
     // ── The classifier's two hooks ───────────────────────────────────────────────────────────
@@ -430,9 +421,7 @@ internal sealed class ConstEligibility
         if (Resolve(id, from) is { } referenced)
             return ComputeFact(referenced);
 
-        return _symbolTable.Lookup(id.Name) is VariableSymbol { IsConstant: true } sym
-            && sym.IsNameBacktickEscaped == id.IsNameBacktickEscaped
-            && IsImportedCompileTimeConstant(sym);
+        return ConstInScope(id.Name, id.IsNameBacktickEscaped) is { } sym && IsImportedCompileTimeConstant(sym);
     }
 
     /// <summary>
@@ -799,8 +788,7 @@ internal sealed class ConstEligibility
         if (!IsConstEligibleSemanticType(declaredType))
             return false;
 
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(declaredType);
-        if (info != null && IsIntegerKind(info))
+        if (Registry.PrimitiveCatalog.IsInteger(declaredType))
             return foldedValue != null;
 
         var kind = Validation.ConstantDefaultClassifier.Classify(
@@ -809,28 +797,26 @@ internal sealed class ConstEligibility
             kind, Validation.AdmissionTable.ConstInitializer);
     }
 
-    private static bool IsOperandTypeIndependentNativeOperator(Expression node)
-        => IsOperandTypeIndependentNativeOperator(node, lookup: null);
-
-    private static bool IsOperandTypeIndependentNativeOperator(Expression node, TrueDivisionRules.ConstantLookup? lookup) => node switch
-    {
-        // `/` is native only over a divisor that is a constant known non-zero — the checker's rule, read
-        // from the same predicate (#2517); any other divisor routes through the guarded Builtins.TrueDiv.
-        BinaryOp binary => binary.Operator == BinaryOperator.Divide
-            ? TrueDivisionRules.IsNonZeroConstantDivisor(binary.Right, lookup)
-            : binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
-            or BinaryOperator.Equal or BinaryOperator.NotEqual
-            or BinaryOperator.And or BinaryOperator.Or
-            or BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor
-            or BinaryOperator.LeftShift or BinaryOperator.RightShift,
-        UnaryOp unary => unary.Operator is UnaryOperator.Not or UnaryOperator.Minus
-            or UnaryOperator.Plus or UnaryOperator.BitwiseNot,
-        ConditionalExpression => true,
-        // A chain's ordering links lower by their operands' types (an ordinal string compare is a call), which this
-        // route cannot see.
-        ComparisonChain => false,
-        _ => true,
-    };
+    private static bool IsOperandTypeIndependentNativeOperator(
+        Expression node, TrueDivisionRules.ConstantLookup? lookup = null) => node switch
+        {
+            // `/` is native only over a divisor that is a constant known non-zero — the checker's rule, read
+            // from the same predicate (#2517); any other divisor routes through the guarded Builtins.TrueDiv.
+            BinaryOp binary => binary.Operator == BinaryOperator.Divide
+                ? TrueDivisionRules.IsNonZeroConstantDivisor(binary.Right, lookup)
+                : binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
+                or BinaryOperator.Equal or BinaryOperator.NotEqual
+                or BinaryOperator.And or BinaryOperator.Or
+                or BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor
+                or BinaryOperator.LeftShift or BinaryOperator.RightShift,
+            UnaryOp unary => unary.Operator is UnaryOperator.Not or UnaryOperator.Minus
+                or UnaryOperator.Plus or UnaryOperator.BitwiseNot,
+            ConditionalExpression => true,
+            // A chain's ordering links lower by their operands' types (an ordinal string compare is a call), which this
+            // route cannot see.
+            ComparisonChain => false,
+            _ => true,
+        };
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────
 
@@ -856,14 +842,5 @@ internal sealed class ConstEligibility
             return true;
         return semanticInfo?.GetExpressionType(unwrapped) is { } type
             && (Registry.PrimitiveCatalog.GetPrimitiveInfo(type) != null || TypeUtils.IsString(type));
-    }
-
-    /// <summary>
-    /// Gets the resolved type for a variable, falling back to the symbol's Type property.
-    /// </summary>
-    private SemanticType GetVariableType(VariableSymbol symbol)
-    {
-        var type = _semanticBinding.GetVariableType(symbol);
-        return type is UnknownType ? symbol.Type : type;
     }
 }

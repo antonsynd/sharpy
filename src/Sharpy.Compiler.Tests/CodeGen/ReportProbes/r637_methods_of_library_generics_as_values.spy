@@ -1,0 +1,28 @@
+# Methods and properties of the generic classes of the library, read without a call and called: one overload or several, a
+# result of the class itself, of object, of a tuple; a wrong argument, an absent member, a use in a tuple, a lambda and a
+# conditional.
+from collections import Counter, ChainMap, OrderedDict, defaultdict, deque
+from difflib import SequenceMatcher
+from functools import lru_cache
+
+
+def main() -> None:
+    c = Counter[str](["a", "b"])
+    o = OrderedDict[str, int]()
+    m = ChainMap[str, int]()
+    q = deque[int]([1])
+    s = SequenceMatcher[str](["a"], ["b"])
+    a = c.copy
+    b = c.most_common
+    d = (c.elements, c.total, c.update, c.subtract, c.keys, c.values, c.items, c.get)
+    e = (o.copy, o.move_to_end, o.popitem, o.keys, o.pop, o.update, o.get, o.to_string, o.get_type, o.equals)
+    f = (m.new_child, m.parents, m.maps, m.get, m.keys, m.pop, m.equals, m.get_hash_code)
+    g = (q.copy, q.append, q.pop, q.rotate, q.maxlen, q.index, q.to_string)
+    h = (s.ratio, s.get_opcodes, s.find_longest_match, s.quick_ratio, s.get_matching_blocks, s.set_seq1)
+    print(a, b, d, e, f, g, h)
+    print(c.most_common(1)[0][0], c.elements("x"), c.nope, o.move_to_end(1), q.append("x"), q.rotate("a"))
+    k = lambda: q.append("x")
+    print((q.append("x"), o.nope), q.append("x") if q.nope else q.rotate("a"), k())
+    p: (int) -> None = q.append
+    r: (str) -> None = q.append
+    print(p, r, s.find_longest_match("a", 1, 2, 3))

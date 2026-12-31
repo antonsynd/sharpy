@@ -1,0 +1,36 @@
+# A base whose argument comes from a type parameter's default, on a class, a struct and an interface: SPY0220 shows it.
+class Box[T = int]:
+    value: T
+
+    def __init__(self, value: T) -> None:
+        self.value = value
+
+
+interface ISource[T = str]:
+    def read(self) -> T: ...
+
+
+class Child(Box, ISource):
+    def __init__(self) -> None:
+        super().__init__("a")
+
+    def read(self) -> int:
+        return 1
+
+
+struct Point(ISource):
+    def read(self) -> str:
+        return 1
+
+
+interface IWide(ISource):
+    def more(self) -> int: ...
+
+
+def use(w: IWide, c: Child) -> None:
+    a: int = w.read()
+    b: str = c.value
+
+
+def main() -> None:
+    print(1)

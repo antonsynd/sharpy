@@ -31,8 +31,8 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             FloatLiteral a => a.Value == ((FloatLiteral)y).Value && a.Suffix == ((FloatLiteral)y).Suffix,
             StringLiteral a => a.Value == ((StringLiteral)y).Value && a.IsRaw == ((StringLiteral)y).IsRaw,
             BytesLiteralExpression a => a.Value == ((BytesLiteralExpression)y).Value,
-            FStringLiteral a => FStringEquals(a, (FStringLiteral)y),
-            TStringLiteral a => TStringEquals(a, (TStringLiteral)y),
+            FStringLiteral a => FStringPartsEqual(a.Parts, ((FStringLiteral)y).Parts),
+            TStringLiteral a => FStringPartsEqual(a.Parts, ((TStringLiteral)y).Parts),
             BooleanLiteral a => a.Value == ((BooleanLiteral)y).Value,
             NoneLiteral => true,
             EllipsisLiteral => true,
@@ -80,15 +80,15 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             DecoratedStatement a => DecoratorsEqual(a.Decorators, ((DecoratedStatement)y).Decorators) && Equals(a.Statement, ((DecoratedStatement)y).Statement),
             Assignment a => AssignmentEquals(a, (Assignment)y),
             VariableDeclaration a => VarDeclEquals(a, (VariableDeclaration)y),
-            AssertStatement a => Equals(a.Test, ((AssertStatement)y).Test) && NullableNodeEquals(a.Message, ((AssertStatement)y).Message),
+            AssertStatement a => Equals(a.Test, ((AssertStatement)y).Test) && Equals(a.Message, ((AssertStatement)y).Message),
             PassStatement => true,
             GlobalStatement a => DeclaredNamesEqual(a.Names, ((GlobalStatement)y).Names),
             NonlocalStatement a => DeclaredNamesEqual(a.Names, ((NonlocalStatement)y).Names),
             BreakStatement => true,
             ContinueStatement => true,
-            ReturnStatement a => NullableNodeEquals(a.Value, ((ReturnStatement)y).Value),
+            ReturnStatement a => Equals(a.Value, ((ReturnStatement)y).Value),
             YieldStatement a => a.IsFrom == ((YieldStatement)y).IsFrom && Equals(a.Value, ((YieldStatement)y).Value),
-            RaiseStatement a => NullableNodeEquals(a.Exception, ((RaiseStatement)y).Exception) && NullableNodeEquals(a.Cause, ((RaiseStatement)y).Cause),
+            RaiseStatement a => Equals(a.Exception, ((RaiseStatement)y).Exception) && Equals(a.Cause, ((RaiseStatement)y).Cause),
             IfStatement a => IfEquals(a, (IfStatement)y),
             WhileStatement a => Equals(a.Test, ((WhileStatement)y).Test) && StatementsEqual(a.Body, ((WhileStatement)y).Body) && StatementsEqual(a.ElseBody, ((WhileStatement)y).ElseBody),
             ForStatement a => ForEquals(a, (ForStatement)y),
@@ -102,7 +102,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             EnumDef a => EnumDefEquals(a, (EnumDef)y),
             TypeAlias a => TypeAliasEquals(a, (TypeAlias)y),
             PropertyDef a => PropertyDefEquals(a, (PropertyDef)y),
-            ImportStatement a => ImportEquals(a, (ImportStatement)y),
+            ImportStatement a => ImportAliasesEqual(a.Names, ((ImportStatement)y).Names),
             FromImportStatement a => FromImportEquals(a, (FromImportStatement)y),
             MatchStatement a => MatchStmtEquals(a, (MatchStatement)y),
             UnionDef a => UnionDefEquals(a, (UnionDef)y),
@@ -113,8 +113,8 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             LiteralPattern a => Equals(a.Literal, ((LiteralPattern)y).Literal),
             TypePattern a => TypeAnnotationEquals(a.Type, ((TypePattern)y).Type),
             TuplePattern a => NodesEqual(a.Elements, ((TuplePattern)y).Elements),
-            ListPattern a => ListPatternEquals(a, (ListPattern)y),
-            StarPattern a => NullableNodeEquals(a.Capture, ((StarPattern)y).Capture),
+            ListPattern a => NodesEqual(a.Elements, ((ListPattern)y).Elements),
+            StarPattern a => Equals(a.Capture, ((StarPattern)y).Capture),
             OrPattern a => NodesEqual(a.Alternatives, ((OrPattern)y).Alternatives),
             AndPattern a => Equals(a.Left, ((AndPattern)y).Left) && Equals(a.Right, ((AndPattern)y).Right),
             GuardPattern a => Equals(a.Inner, ((GuardPattern)y).Inner) && Equals(a.Guard, ((GuardPattern)y).Guard),
@@ -154,7 +154,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             return false;
         for (int i = 0; i < a.Entries.Length; i++)
         {
-            if (!NullableNodeEquals(a.Entries[i].Key, b.Entries[i].Key))
+            if (!Equals(a.Entries[i].Key, b.Entries[i].Key))
                 return false;
             if (!Equals(a.Entries[i].Value, b.Entries[i].Value))
                 return false;
@@ -169,12 +169,6 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         && a.HasTrailingComma == b.HasTrailingComma
         // `[a, b] = t` and `(a, b) = t` are different spellings the unparser writes back (P22b).
         && a.IsListDisplay == b.IsListDisplay;
-
-    private bool FStringEquals(FStringLiteral a, FStringLiteral b) =>
-        FStringPartsEqual(a.Parts, b.Parts);
-
-    private bool TStringEquals(TStringLiteral a, TStringLiteral b) =>
-        FStringPartsEqual(a.Parts, b.Parts);
 
     private bool FStringPartsEqual(ImmutableArray<FStringPart> a, ImmutableArray<FStringPart> b)
     {
@@ -198,7 +192,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
                 return false;
             if (a[i].RawText != null && b[i].RawText != null && a[i].RawText != b[i].RawText)
                 return false;
-            if (!NullableNodeEquals(a[i].Expression, b[i].Expression))
+            if (!Equals(a[i].Expression, b[i].Expression))
                 return false;
         }
         return true;
@@ -219,14 +213,14 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         && a.IsNullConditional == b.IsNullConditional && Equals(a.Object, b.Object);
 
     private bool SliceEquals(SliceAccess a, SliceAccess b) =>
-        Equals(a.Object, b.Object) && NullableNodeEquals(a.Start, b.Start) && NullableNodeEquals(a.Stop, b.Stop) && NullableNodeEquals(a.Step, b.Step);
+        Equals(a.Object, b.Object) && Equals(a.Start, b.Start) && Equals(a.Stop, b.Stop) && Equals(a.Step, b.Step);
 
     private bool SubscriptDimensionEquals(SubscriptDimension a, SubscriptDimension b) =>
         a.IsSlice == b.IsSlice
-        && NullableNodeEquals(a.Index, b.Index)
-        && NullableNodeEquals(a.Start, b.Start)
-        && NullableNodeEquals(a.Stop, b.Stop)
-        && NullableNodeEquals(a.Step, b.Step);
+        && Equals(a.Index, b.Index)
+        && Equals(a.Start, b.Start)
+        && Equals(a.Stop, b.Stop)
+        && Equals(a.Step, b.Step);
 
     private bool FunctionCallEquals(FunctionCall a, FunctionCall b)
     {
@@ -265,7 +259,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         {
             if (!Equals(a.Arms[i].Pattern, b.Arms[i].Pattern))
                 return false;
-            if (!NullableNodeEquals(a.Arms[i].Guard, b.Arms[i].Guard))
+            if (!Equals(a.Arms[i].Guard, b.Arms[i].Guard))
                 return false;
             if (a.Arms[i].IsRaise != b.Arms[i].IsRaise || !Equals(a.Arms[i].Result, b.Arms[i].Result))
                 return false;
@@ -282,7 +276,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         && a.IsConst == b.IsConst
         && a.IsLet == b.IsLet
         && NullableTypeEquals(a.Type, b.Type)
-        && NullableNodeEquals(a.InitialValue, b.InitialValue)
+        && Equals(a.InitialValue, b.InitialValue)
         && DecoratorsEqual(a.Decorators, b.Decorators);
 
     private bool IfEquals(IfStatement a, IfStatement b)
@@ -323,7 +317,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
                 return false;
             if (!NullableTypeEquals(ha.ExceptionType, hb.ExceptionType))
                 return false;
-            if (!NullableNodeEquals(ha.Filter, hb.Filter))
+            if (!Equals(ha.Filter, hb.Filter))
                 return false;
             if (!StatementsEqual(ha.Body, hb.Body))
                 return false;
@@ -397,7 +391,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             if (a.Members[i].Name != b.Members[i].Name
                 || a.Members[i].IsNameBacktickEscaped != b.Members[i].IsNameBacktickEscaped)
                 return false;
-            if (!NullableNodeEquals(a.Members[i].Value, b.Members[i].Value))
+            if (!Equals(a.Members[i].Value, b.Members[i].Value))
                 return false;
         }
         return true;
@@ -416,7 +410,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         && a.IsExplicitInterfaceBacktickEscaped == b.IsExplicitInterfaceBacktickEscaped
         && NullableTypeEquals(a.Type, b.Type)
         && NullableTypeEquals(a.ReturnType, b.ReturnType)
-        && NullableNodeEquals(a.DefaultValue, b.DefaultValue)
+        && Equals(a.DefaultValue, b.DefaultValue)
         && ParametersEqual(a.Parameters, b.Parameters)
         && DecoratorsEqual(a.Decorators, b.Decorators)
         && StatementsEqual(a.Body, b.Body)
@@ -435,9 +429,6 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         }
         return true;
     }
-
-    private bool ImportEquals(ImportStatement a, ImportStatement b) =>
-        ImportAliasesEqual(a.Names, b.Names);
 
     /// <summary>A <c>global</c> / <c>nonlocal</c> name list: the names and their escape spelling, in order.</summary>
     private static bool DeclaredNamesEqual(ImmutableArray<DeclaredName> a, ImmutableArray<DeclaredName> b) =>
@@ -463,7 +454,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
         {
             if (!Equals(a.Cases[i].Pattern, b.Cases[i].Pattern))
                 return false;
-            if (!NullableNodeEquals(a.Cases[i].Guard, b.Cases[i].Guard))
+            if (!Equals(a.Cases[i].Guard, b.Cases[i].Guard))
                 return false;
             if (!StatementsEqual(a.Cases[i].Body, b.Cases[i].Body))
                 return false;
@@ -523,9 +514,6 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
     private bool BindingPatternEquals(BindingPattern a, BindingPattern b) =>
         Equals(a.Name, b.Name) && NullableTypeEquals(a.Type, b.Type);
 
-    private bool ListPatternEquals(ListPattern a, ListPattern b) =>
-        NodesEqual(a.Elements, b.Elements);
-
     private bool PropertyPatternEquals(PropertyPattern a, PropertyPattern b) =>
         NullableTypeEquals(a.Type, b.Type) && NodesEqual(a.Fields, b.Fields);
 
@@ -557,15 +545,6 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
 
     private bool DictComprehensionEquals(DictComprehension a, DictComprehension b) =>
         Equals(a.Key, b.Key) && Equals(a.Value, b.Value) && ClausesEqual(a.Clauses, b.Clauses);
-
-    private bool NullableNodeEquals(Node? a, Node? b)
-    {
-        if (a is null && b is null)
-            return true;
-        if (a is null || b is null)
-            return false;
-        return Equals(a, b);
-    }
 
     private static bool NullableTypeEquals(TypeAnnotation? a, TypeAnnotation? b)
     {
@@ -644,7 +623,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
                 return false;
             if (!NullableTypeEquals(a[i].Type, b[i].Type))
                 return false;
-            if (!NullableNodeEquals(a[i].DefaultValue, b[i].DefaultValue))
+            if (!Equals(a[i].DefaultValue, b[i].DefaultValue))
                 return false;
         }
         return true;

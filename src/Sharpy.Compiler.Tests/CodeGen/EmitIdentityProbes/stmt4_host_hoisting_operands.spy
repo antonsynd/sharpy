@@ -1,0 +1,63 @@
+# probe: host=on
+# Test-host asserts whose operands hoist: the left operand is spilled when the right one hoists.
+# Every binary operator has a hoisting operand on each side.
+from unittest import approx, assert_greater, assert_in
+
+class Node:
+    value: int
+
+    def __init__(self, value: int):
+        self.value = value
+
+def effect() -> int:
+    print("effect")
+    return 3
+
+def numbers() -> list[int]:
+    return [1, 2, 3]
+
+def pick(nodes: list[Node]) -> Node:
+    return nodes[0]
+
+@test
+def equality():
+    assert effect() == len([k for k in numbers()])
+    assert len([k for k in numbers()]) == effect(), "message"
+    assert effect() != len([k for k in range(2)])
+    assert len([k for k in range(2)]) != effect(), "message"
+
+@test
+def identity():
+    node = Node(1)
+    assert pick([node]) is pick([n for n in [node]])
+    assert pick([n for n in [node]]) is pick([node]), "message"
+    assert pick([node]) is not pick([Node(k) for k in numbers()])
+    assert pick([Node(k) for k in numbers()]) is not pick([node]), "message"
+
+@test
+def comparisons():
+    assert effect() >= len([k for k in numbers()])
+    assert len([k for k in numbers()]) <= effect(), "message"
+    assert effect() > len([k for k in range(2)])
+    assert len([k for k in range(2)]) < effect(), "message"
+
+@test
+def one_operand():
+    assert pick([n for n in [Node(1)]]) != None
+    assert [k for k in numbers()] is not None
+    assert isinstance(pick([n for n in [Node(1)]]), Node)
+    assert not isinstance([k for k in numbers()], str), "message"
+    assert ",".join([str(k) for k in numbers()]).startswith("1")
+    assert ",".join([str(k) for k in numbers()]).endswith(",".join([str(k) for k in range(3, 4)]))
+    assert not [k for k in numbers() if k > 5], "message"
+    assert all([k > 0 for k in numbers()])
+    assert effect() in [k for k in numbers()], "message"
+
+@test
+def helpers():
+    assert float(effect()) == approx(float(len([k for k in numbers()])))
+    assert_greater(effect(), len([k for k in range(2)]))
+    assert_in(effect(), [k for k in numbers()])
+
+def main():
+    print("ok")

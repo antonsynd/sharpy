@@ -1,0 +1,32 @@
+# Keys that a CLR indexer refuses: None where the key is not nullable, with and without a second indexer, a key
+# that no indexer takes, for a read, a store and an augmented store, and an indexer with two keys.
+from system.collections import Hashtable
+from system.collections.specialized import NameValueCollection, StringDictionary
+from system.security.cryptography.x509_certificates import X509Certificate2Collection
+from system.text.regular_expressions import Regex
+from system.xml import XmlDocument
+
+
+def main() -> None:
+    h = Hashtable()
+    print(h[None])
+    h[None] = 3
+    sd = StringDictionary()
+    print(sd[None], sd[5])
+    sd[None] = 5
+    sd[None] += "x"
+    g = Regex("a").match("a").groups
+    print(g[1.5])
+    print(g[None])
+    print(g[g[None]])
+    print(X509Certificate2Collection()["a"])
+    n = NameValueCollection()
+    print(n[None], n[1.5])
+    n[1.5] = "x"
+    n[1] = "x"
+    d = XmlDocument()
+    print(d["a"], d[1])
+    root = d.document_element
+    if root is not None:
+        print(root.attributes["a", "b"])
+        print(root.attributes[1.5])

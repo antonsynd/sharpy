@@ -1,5 +1,3 @@
-using System;
-using System.Globalization;
 namespace Sharpy
 {
     /// <summary>
@@ -55,10 +53,6 @@ namespace Sharpy
             {
                 throw new ValueError("cannot convert float NaN to int");
             }
-            if (float.IsPositiveInfinity(f) || float.IsNegativeInfinity(f))
-            {
-                throw new OverflowError($"Value {f} is out of range for int");
-            }
             if (f < int.MinValue || f > int.MaxValue)
             {
                 throw new OverflowError($"Value {f} is out of range for int");
@@ -75,7 +69,7 @@ namespace Sharpy
             {
                 throw new ValueError("cannot convert float NaN to int");
             }
-            if (double.IsInfinity(d) || d < int.MinValue || d > int.MaxValue)
+            if (d < int.MinValue || d > int.MaxValue)
             {
                 throw new OverflowError($"Value {d} is out of range for int");
             }

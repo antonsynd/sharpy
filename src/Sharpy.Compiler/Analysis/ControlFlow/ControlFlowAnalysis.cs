@@ -22,17 +22,7 @@ internal static class ControlFlowAnalysis
         var missingReturn = new List<BasicBlock>();
 
         // First, find all reachable blocks
-        var reachable = new HashSet<BasicBlock>();
-        var worklist = new Queue<BasicBlock>();
-        worklist.Enqueue(cfg.Entry);
-        while (worklist.Count > 0)
-        {
-            var block = worklist.Dequeue();
-            if (!reachable.Add(block))
-                continue;
-            foreach (var succ in block.Successors)
-                worklist.Enqueue(succ);
-        }
+        var reachable = cfg.FindReachableBlocks();
 
         foreach (var block in cfg.Blocks)
         {
@@ -91,7 +81,7 @@ internal static class ControlFlowAnalysis
                 // If target is null or not a loop exit, it's an error
                 // (The builder sets target to null if not in a loop)
                 if (breakTerm.SourceStatement != null &&
-                    !IsLoopExitBlock(breakTerm.Target, cfg))
+                    !IsLoopExitBlock(breakTerm.Target))
                 {
                     errors.Add(new ControlFlowError(
                         "'break' statement outside loop",
@@ -103,7 +93,7 @@ internal static class ControlFlowAnalysis
             if (block.Terminator is ContinueTerminator contTerm)
             {
                 if (contTerm.SourceStatement != null &&
-                    !IsLoopHeaderBlock(contTerm.Target, cfg))
+                    !IsLoopHeaderBlock(contTerm.Target))
                 {
                     errors.Add(new ControlFlowError(
                         "'continue' statement outside loop",
@@ -212,7 +202,7 @@ internal static class ControlFlowAnalysis
         return null;
     }
 
-    private static bool IsLoopExitBlock(BasicBlock? block, ControlFlowGraph cfg)
+    private static bool IsLoopExitBlock(BasicBlock? block)
     {
         // Check if the block is a loop exit block by looking for specific labels.
         // Loop exit blocks are labeled "while_exit" or "for_exit".
@@ -222,7 +212,7 @@ internal static class ControlFlowAnalysis
                 block.Label.Contains("for_exit", StringComparison.Ordinal));
     }
 
-    private static bool IsLoopHeaderBlock(BasicBlock? block, ControlFlowGraph cfg)
+    private static bool IsLoopHeaderBlock(BasicBlock? block)
     {
         // Check if the block is a loop header block by looking for specific labels.
         // Loop header blocks are labeled "while_header" or "for_header".

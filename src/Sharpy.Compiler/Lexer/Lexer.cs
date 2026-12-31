@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Text;
@@ -562,23 +561,7 @@ public partial class Lexer
 
         // Advance past the newline if present (handle \n, \r\n, and bare \r)
         if (_position < _source.Length)
-        {
-            if (_source[_position] == '\r')
-            {
-                _position++;
-                // Handle \r\n sequence
-                if (_position < _source.Length && _source[_position] == '\n')
-                {
-                    _position++;
-                }
-            }
-            else if (_source[_position] == '\n')
-            {
-                _position++;
-            }
-            _line++;
-            _column = 1;
-        }
+            ConsumeLineBreak();
 
         // Reset line-start state so indentation processing restarts cleanly
         _atLineStart = true;
@@ -745,13 +728,7 @@ public partial class Lexer
 
                         // Valid line continuation - skip the backslash and newline
                         _position = tempPos;
-                        if (_source[_position] == '\r' && _position + 1 < _source.Length && _source[_position + 1] == '\n')
-                            _position += 2;
-                        else
-                            _position++;
-
-                        _line++;
-                        _column = 1;
+                        ConsumeLineBreak();
                         continue;  // Loop to get next token
                     }
                     else if (tempPos >= _source.Length && tempPos != nextPos)
@@ -766,47 +743,14 @@ public partial class Lexer
             // Newlines
             if (current == '\n' || current == '\r')
             {
+                ConsumeLineBreak();
+                _atLineStart = true;
+
+                // Inside brackets, skip newlines
                 if (_bracketDepth > 0)
-                {
-                    // Inside brackets, skip newlines
-                    if (current == '\r')
-                    {
-                        _position++;
-                        _column++;
-                        // Check for \r\n sequence
-                        if (_position < _source.Length && _source[_position] == '\n')
-                        {
-                            _position++;
-                        }
-                    }
-                    else
-                    {
-                        _position++;
-                    }
-                    _line++;
-                    _column = 1;
-                    _atLineStart = true;
                     continue;  // Loop to get next token
-                }
 
                 // Normal newline token
-                if (current == '\r')
-                {
-                    _position++;
-                    _column++;
-                    // Check for \r\n sequence
-                    if (_position < _source.Length && _source[_position] == '\n')
-                    {
-                        _position++;
-                    }
-                }
-                else
-                {
-                    _position++;
-                }
-                _line++;
-                _column = 1;
-                _atLineStart = true;
                 return LogAndReturn(CreateToken(TokenType.Newline, "\n", startLine, startColumn, startPosition));
             }
 
@@ -831,9 +775,9 @@ public partial class Lexer
     private static readonly ImmutableArray<(string Prefix, Func<Lexer, Token> Read)> StringLiteralStarts =
         ImmutableArray.Create<(string, Func<Lexer, Token>)>(
             ("dr", lexer => lexer.ReadDedentedRawString()),
-            ("df", lexer => lexer.ReadDedentedFStringStart()),
-            ("f", lexer => lexer.ReadFStringStart()),
-            ("t", lexer => lexer.ReadTStringStart()),
+            ("df", lexer => lexer.ReadFormattedStringStart("df")),
+            ("f", lexer => lexer.ReadFormattedStringStart("f")),
+            ("t", lexer => lexer.ReadFormattedStringStart("t")),
             ("r", lexer => lexer.ReadRawString()),
             ("b", lexer => lexer.ReadByteString()),
             ("d", lexer => lexer.ReadDedentedString()),
@@ -1011,15 +955,9 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
-
-        // Skip the '#'
-        _position++;
-        _column++;
 
         while (_position < _source.Length && _source[_position] != '\n' && _source[_position] != '\r')
         {
-            sb.Append(_source[_position]);
             _position++;
             _column++;
         }
@@ -1029,7 +967,7 @@ public partial class Lexer
             _pendingTrivia!.Add(new Trivia
             {
                 Kind = TriviaKind.Comment,
-                Text = "#" + sb.ToString(),
+                Text = _source.Substring(startPosition, _position - startPosition),
                 Line = startLine,
                 Column = startColumn,
                 Position = startPosition
@@ -1042,17 +980,15 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
 
         while (_position < _source.Length &&
                (char.IsLetterOrDigit(_source[_position]) || _source[_position] == '_'))
         {
-            sb.Append(_source[_position]);
             _position++;
             _column++;
         }
 
-        var value = sb.ToString();
+        var value = _source.Substring(startPosition, _position - startPosition);
 
         // Check if it's a keyword
         if (Keywords.TryGetValue(value, out var tokenType))
@@ -1066,7 +1002,6 @@ public partial class Lexer
         var startLine = _line;
         var startColumn = _column;
         var startPosition = _position;
-        var sb = new StringBuilder();
 
         // Skip opening backtick
         _position++;
@@ -1081,9 +1016,10 @@ public partial class Lexer
                 // Found closing backtick. The token's source extent must include both
                 // backticks (value stays bare) — LSP ranges and rename edit lengths are
                 // computed from the span, and Name.Length is 2 short for `name` (#1281).
+                var value = _source.Substring(startPosition + 1, _position - startPosition - 1);
                 _position++;
                 _column++;
-                return CreateToken(TokenType.Identifier, sb.ToString(), startLine, startColumn, startPosition,
+                return CreateToken(TokenType.Identifier, value, startLine, startColumn, startPosition,
                     sourceLength: _position - startPosition)
                     with
                 { IsBacktickEscaped = true };
@@ -1097,7 +1033,6 @@ public partial class Lexer
             // Dots are allowed inside backtick-delimited identifiers (#713), enabling
             // natural .NET interop like `System.Collections.Generic`.
 
-            sb.Append(c);
             _position++;
             _column++;
         }
@@ -1113,132 +1048,58 @@ public partial class Lexer
         var c = _source[_position];
 
         // Two-character and three-character operators
+        (TokenType Type, string Text)? op = null;
         if (_position + 2 < _source.Length)
         {
-            var threeChar = _source.Substring(_position, 3);
-            switch (threeChar)
+            ReadOnlySpan<char> threeChar = _source.AsSpan(_position, 3);
+            op = threeChar switch
             {
-                case "...":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.Ellipsis, threeChar, startLine, startColumn, startPosition);
-                case "<<=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.LeftShiftAssign, threeChar, startLine, startColumn, startPosition);
-                case ">>=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.RightShiftAssign, threeChar, startLine, startColumn, startPosition);
-                case "**=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.DoubleStarAssign, threeChar, startLine, startColumn, startPosition);
-                case "//=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.DoubleSlashAssign, threeChar, startLine, startColumn, startPosition);
-                case "??=":
-                    _position += 3;
-                    _column += 3;
-                    return CreateToken(TokenType.NullCoalesceAssign, threeChar, startLine, startColumn, startPosition);
-            }
+                "..." => (TokenType.Ellipsis, "..."),
+                "<<=" => (TokenType.LeftShiftAssign, "<<="),
+                ">>=" => (TokenType.RightShiftAssign, ">>="),
+                "**=" => (TokenType.DoubleStarAssign, "**="),
+                "//=" => (TokenType.DoubleSlashAssign, "//="),
+                "??=" => (TokenType.NullCoalesceAssign, "??="),
+                _ => null
+            };
         }
 
-        if (_position + 1 < _source.Length)
+        if (op is null && _position + 1 < _source.Length)
         {
-            var twoChar = _source.Substring(_position, 2);
-            switch (twoChar)
+            ReadOnlySpan<char> twoChar = _source.AsSpan(_position, 2);
+            op = twoChar switch
             {
-                case "==":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.Equal, twoChar, startLine, startColumn, startPosition);
-                case "!=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.NotEqual, twoChar, startLine, startColumn, startPosition);
-                case "<=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.LessEqual, twoChar, startLine, startColumn, startPosition);
-                case ">=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.GreaterEqual, twoChar, startLine, startColumn, startPosition);
-                case "<<":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.LeftShift, twoChar, startLine, startColumn, startPosition);
-                case ">>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.RightShift, twoChar, startLine, startColumn, startPosition);
-                case "**":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.DoubleStar, twoChar, startLine, startColumn, startPosition);
-                case "//":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.DoubleSlash, twoChar, startLine, startColumn, startPosition);
-                case "->":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.Arrow, twoChar, startLine, startColumn, startPosition);
-                case "=>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.FatArrow, twoChar, startLine, startColumn, startPosition);
-                case "?.":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.NullConditional, twoChar, startLine, startColumn, startPosition);
-                case "+=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PlusAssign, twoChar, startLine, startColumn, startPosition);
-                case "-=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.MinusAssign, twoChar, startLine, startColumn, startPosition);
-                case "*=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.StarAssign, twoChar, startLine, startColumn, startPosition);
-                case "/=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.SlashAssign, twoChar, startLine, startColumn, startPosition);
-                case "%=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PercentAssign, twoChar, startLine, startColumn, startPosition);
-                case "&=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.AmpersandAssign, twoChar, startLine, startColumn, startPosition);
-                case "|=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PipeAssign, twoChar, startLine, startColumn, startPosition);
-                case "|>":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.PipeForward, twoChar, startLine, startColumn, startPosition);
-                case "^=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.CaretAssign, twoChar, startLine, startColumn, startPosition);
-                case "@=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.AtAssign, twoChar, startLine, startColumn, startPosition);
-                case ":=":
-                    _position += 2;
-                    _column += 2;
-                    return CreateToken(TokenType.ColonAssign, twoChar, startLine, startColumn, startPosition);
-            }
+                "==" => (TokenType.Equal, "=="),
+                "!=" => (TokenType.NotEqual, "!="),
+                "<=" => (TokenType.LessEqual, "<="),
+                ">=" => (TokenType.GreaterEqual, ">="),
+                "<<" => (TokenType.LeftShift, "<<"),
+                ">>" => (TokenType.RightShift, ">>"),
+                "**" => (TokenType.DoubleStar, "**"),
+                "//" => (TokenType.DoubleSlash, "//"),
+                "->" => (TokenType.Arrow, "->"),
+                "=>" => (TokenType.FatArrow, "=>"),
+                "?." => (TokenType.NullConditional, "?."),
+                "+=" => (TokenType.PlusAssign, "+="),
+                "-=" => (TokenType.MinusAssign, "-="),
+                "*=" => (TokenType.StarAssign, "*="),
+                "/=" => (TokenType.SlashAssign, "/="),
+                "%=" => (TokenType.PercentAssign, "%="),
+                "&=" => (TokenType.AmpersandAssign, "&="),
+                "|=" => (TokenType.PipeAssign, "|="),
+                "|>" => (TokenType.PipeForward, "|>"),
+                "^=" => (TokenType.CaretAssign, "^="),
+                "@=" => (TokenType.AtAssign, "@="),
+                ":=" => (TokenType.ColonAssign, ":="),
+                _ => null
+            };
+        }
+
+        if (op is var (type, text))
+        {
+            _position += text.Length;
+            _column += text.Length;
+            return CreateToken(type, text, startLine, startColumn, startPosition);
         }
 
         // Float starting with decimal point (.5, .123)

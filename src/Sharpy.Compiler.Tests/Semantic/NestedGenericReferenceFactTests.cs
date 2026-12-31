@@ -172,4 +172,21 @@ def use() -> None:
         reference.Should().NotBeNull();
         reference!.Kind.Should().Be(GenericReferenceKind.InstanceMethod);
     }
+
+    /// <summary>A method that reflection found keeps its own kind; the emitter's two arms differ in the arguments they write.</summary>
+    [Fact]
+    public void GenericMethodOfANetReceiver_RecordsBclInstanceMethod()
+    {
+        var result = new CompilerApi().Analyze("""
+            from system.collections.generic import List
+
+            def use(numbers: List[int]) -> None:
+                words = numbers.convert_all[str](lambda n: str(n))
+            """.ReplaceLineEndings("\n"));
+
+        var reference = result.SemanticInfo!.GetGenericReference(MemberQualifiedIndexAccess(result.Ast!));
+
+        reference.Should().NotBeNull();
+        reference!.Kind.Should().Be(GenericReferenceKind.BclInstanceMethod);
+    }
 }

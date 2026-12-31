@@ -1,0 +1,13 @@
+type Bad = Nowhere
+
+
+def a(x: Bad?) -> int:
+    y: int = x
+    print(x.foo)
+    return x
+
+
+def main() -> None:
+    z: Bad? = 1
+    w: str = z
+    a("b")

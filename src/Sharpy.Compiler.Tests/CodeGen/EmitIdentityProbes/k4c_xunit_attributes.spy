@@ -1,0 +1,45 @@
+# probe: host=on; output=library
+# Reaches the xUnit attributes that take strings: DisplayName, Skip, both, a trait and a collection.
+@test("shown \"q\" \\ é\n")
+def test_display_name():
+    assert 1 == 1
+
+@test("shown and skipped")
+@test.skip("why \"not\"")
+def test_name_and_skip():
+    assert 1 == 1
+
+@test
+@test.skip_if(True, "always")
+def test_skip():
+    assert 1 == 1
+
+@test
+@test.skip_if(False, "never")
+def test_neither():
+    assert 1 == 1
+
+@test.skip("no other marker")
+def test_only_skip():
+    assert 1 == 1
+
+@test.parametrize([(1, 2), (3, 4)])
+@test.skip("skipped theory")
+def test_skipped_theory(a: int, b: int):
+    assert a < b
+
+@test.parametrize([(1, 2)])
+def test_theory(a: int, b: int):
+    assert a < b
+
+@test
+@test.mark("slow \"x\"")
+@test.mark("net")
+def test_marked():
+    assert 1 == 1
+
+@test.collection("db \"c\"")
+class SuiteOne:
+    @test
+    def test_in_collection(self):
+        assert 1 == 1

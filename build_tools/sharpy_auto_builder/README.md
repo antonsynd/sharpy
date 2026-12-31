@@ -905,7 +905,7 @@ sharpy_auto_builder/
 │   ├── Node methods         # _select_task_node, _execute_implementation_node, etc.
 │   ├── Routing methods      # _route_after_tests, _route_after_validation, etc.
 │   ├── Memory methods       # _extract_solution_summary, _categorize_error
-│   ├── Interrupt methods    # _request_human_review_node, _ask_human_question
+│   ├── Interrupt methods    # _request_human_review_node
 │   └── Checkpoint methods   # _setup_checkpoint_cleanup, get_checkpoint_stats
 ├── response_analyzer.py     # Overseer: Analyze AI response quality
 ├── auto_decision.py         # Overseer: Make automatic decisions
@@ -1099,13 +1099,6 @@ def validate_review_response(response: dict) -> tuple[bool, Optional[str]]:
         return False, "Response must include 'approved' or 'retry'"
 
     return True, None
-
-# Use with interrupt_with_validation
-response = self._interrupt_with_validation(
-    payload=review_payload,
-    validator=validate_review_response,
-    max_attempts=3
-)
 ```
 
 ### Performance Considerations

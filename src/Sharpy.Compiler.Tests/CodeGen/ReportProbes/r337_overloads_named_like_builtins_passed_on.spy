@@ -1,0 +1,17 @@
+# Escaped overloads `int8` and `bytes` passed to a generic function and to a typed variable: which family the builtin of that name gives them
+# (the C# compiler refuses the result).
+def `int8`(a: int) -> str:
+    return "user"
+def `int8`(a: int, b: int) -> str:
+    return "user2"
+def `bytes`(a: int) -> str:
+    return "user"
+def `bytes`(a: int, b: int) -> str:
+    return "user2"
+def ap[T, U](xs: IEnumerable[T], f: (T) -> U) -> list[U]:
+    return [f(x) for x in xs]
+def main() -> None:
+    f: (int) -> str = `bytes`
+    print(f(1))
+    print(ap([1], `bytes`))
+    print(ap([1], `int8`))

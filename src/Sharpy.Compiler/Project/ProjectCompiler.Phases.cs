@@ -303,7 +303,7 @@ internal partial class ProjectCompiler
                                 unit.FromImportBoundNames[fromImport] = boundNames;
                                 foreach (var (name, symbol) in symbolsToImport)
                                 {
-                                    if (BuiltinNameShadowing.ShadowsBuiltin(SymbolTable.BuiltinRegistry, name))
+                                    if (SymbolTable.BuiltinRegistry.IsReservedBuiltinName(name))
                                         SymbolTable.AmbiguousGlobImports[name] = fromImport.Module;
 
                                     var symbolToRegister = ResolveImportSymbol(symbol, name, sourceModuleScope);
@@ -869,7 +869,7 @@ internal partial class ProjectCompiler
         }
 
         var referenceClosure = BuildReferenceClosure(config);
-        var sourceRoot = ComputeSourceRootPath(config);
+        var moduleRoots = ComputeModuleRoots(config);
         foreach (var sourceFile in modulesToProcess)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -955,29 +955,10 @@ internal partial class ProjectCompiler
                     features: fileFeatures,
                     referenceClosure: referenceClosure,
                     moduleIdentityFilePath: unit.FilePath,
-                    sourceRootPath: sourceRoot,
+                    moduleRoots: moduleRoots,
                     rootNamespace: config.RootNamespace);
                 var typeChecker = typeCheckResult.TypeChecker;
 
-                if (typeCheckResult.Aborted)
-                {
-                    // End the Type Checking phase even on error for consistent metrics
-                    fileMetrics.EndPhase();
-                    LogPhaseEndEvent(fileMetrics, unit.FilePath, typeChecker.Diagnostics.ErrorCount);
-
-                    // Capture artifact counts even on error paths for better observability
-                    fileMetrics.SymbolCount = SymbolTable.GlobalScope.GetAllSymbols().Count();
-                    if (typeChecker.ValidatorTimes is Dictionary<string, TimeSpan> errorValidatorDict)
-                    {
-                        fileMetrics.SetValidatorTimes(errorValidatorDict);
-                    }
-                    fileMetrics.DiagnosticCount = unit.Diagnostics.GetAll().Count + typeChecker.Diagnostics.GetAll().Count;
-
-                    // Preserve all accumulated diagnostics from the type checker
-                    MergeWithPhase(_diagnostics, typeChecker.Diagnostics, CompilerPhase.TypeChecking, unit.FilePath);
-                    unit.Phase = CompilationPhase.Failed;
-                    continue;
-                }
                 fileMetrics.EndPhase();
                 LogPhaseEndEvent(fileMetrics, unit.FilePath, typeChecker.Diagnostics.ErrorCount);
 

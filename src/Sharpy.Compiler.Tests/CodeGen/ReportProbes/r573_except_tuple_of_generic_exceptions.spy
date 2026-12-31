@@ -1,0 +1,40 @@
+# The type that `except (A, B) as e` binds: a generic base, a name shadowed by a nested type, a plain base.
+class G[T](Exception):
+    v: int = 1
+
+class X(G[int]):
+    pass
+
+class Y(G[int]):
+    pass
+
+class Mid(Exception):
+    pass
+
+class M1(Mid):
+    pass
+
+class M2(Mid):
+    pass
+
+class Host:
+    class Mid:
+        pass
+
+    def f(self) -> None:
+        try:
+            print(1)
+        except (M1, M2) as e:
+            print(e.nope)
+
+def main() -> None:
+    try:
+        print(1)
+    except (X, Y) as a:
+        print(a.nope)
+    except (M1, M2) as b:
+        print(b.nope)
+    except (G[int], G[int]) as c:
+        print(c.nope)
+    except (X, ValueError) as d:
+        print(d.nope)

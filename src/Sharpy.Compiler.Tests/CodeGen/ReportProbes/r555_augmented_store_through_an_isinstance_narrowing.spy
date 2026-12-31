@@ -1,0 +1,16 @@
+# `+=` on a receiver that isinstance narrowed: a name, a member and an element, each with its text.
+class P:
+    items: object = 1
+
+def f(o: object, p: P, os: list[object]) -> None:
+    if isinstance(o, list[int]):
+        o += [1]
+        o *= "a"
+    if isinstance(p.items, list[int]):
+        p.items += [1]
+        p.items += nope
+    if isinstance(os[0], set[int]):
+        os[0] |= [1]
+
+def main() -> None:
+    f(1, P(), [1])

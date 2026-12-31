@@ -184,6 +184,43 @@ def list_sessions(config: Config) -> list[dict]:
     return sessions
 
 
+def _config_from_args(args) -> Config:
+    """Default config, with --project-root applied when given."""
+    config = Config()
+    if args.project_root:
+        config.project_root = Path(args.project_root)
+    return config
+
+
+def _require_ground_truth(config: Config) -> None:
+    """Exit with an error unless 'init' has written the ground truth."""
+    if not config.ground_truth_path.exists():
+        print("Error: Ground truth not found. Run 'init' first.")
+        sys.exit(1)
+
+
+# Map namespace names to tuples
+_MEMORY_NAMESPACES = {
+    "implementation": MemoryManager.NS_IMPLEMENTATION,
+    "errors": MemoryManager.NS_ERRORS,
+    "codebase": MemoryManager.NS_CODEBASE,
+    "spec": MemoryManager.NS_SPEC,
+}
+
+
+def _make_memory_manager(config: Config):
+    """Create the (store, memory manager) pair; exit if the manager fails."""
+    from langgraph.store.memory import InMemoryStore
+
+    try:
+        store = InMemoryStore()
+        memory_manager = MemoryManager(store, config.memory)
+    except Exception as e:
+        print(f"Error initializing memory manager: {e}")
+        sys.exit(1)
+    return store, memory_manager
+
+
 def cmd_init(args):
     """Initialize the auto builder state."""
     # Load from config file if provided, otherwise use defaults
@@ -233,13 +270,9 @@ def cmd_init(args):
 
 def cmd_status(args):
     """Show current status."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
-    if not config.ground_truth_path.exists():
-        print("Error: Ground truth not found. Run 'init' first.")
-        sys.exit(1)
+    _require_ground_truth(config)
 
     ground_truth = GroundTruth.load(config.ground_truth_path)
     human_loop = HumanLoopManager(
@@ -301,9 +334,7 @@ def cmd_status(args):
 def cmd_run(args):
     """Run the auto builder."""
     # Load config from file if it exists, otherwise use defaults
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     config_path = config.state_dir / "config.json"
     if config_path.exists():
@@ -330,9 +361,7 @@ def cmd_run(args):
             print()
         return
 
-    if not config.ground_truth_path.exists():
-        print("Error: Ground truth not found. Run 'init' first.")
-        sys.exit(1)
+    _require_ground_truth(config)
 
     # Configure backends
     if args.backend:
@@ -410,13 +439,9 @@ def cmd_run(args):
 
 def cmd_report(args):
     """Generate a detailed report."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
-    if not config.ground_truth_path.exists():
-        print("Error: Ground truth not found. Run 'init' first.")
-        sys.exit(1)
+    _require_ground_truth(config)
 
     orchestrator = Orchestrator(config)
     report = orchestrator.generate_status_report()
@@ -431,9 +456,7 @@ def cmd_report(args):
 
 def cmd_answer(args):
     """Submit an answer to a pending question."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     answer_data = {
         "answer": args.answer,
@@ -449,9 +472,7 @@ def cmd_answer(args):
 
 def cmd_review(args):
     """Submit a review response."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     if args.status not in ["approved", "rejected", "needs_changes"]:
         print(
@@ -473,13 +494,9 @@ def cmd_review(args):
 
 def cmd_reset(args):
     """Reset a task to pending status."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
-    if not config.ground_truth_path.exists():
-        print("Error: Ground truth not found. Run 'init' first.")
-        sys.exit(1)
+    _require_ground_truth(config)
 
     ground_truth = GroundTruth.load(config.ground_truth_path)
 
@@ -546,13 +563,9 @@ def cmd_reset(args):
 
 def cmd_skip(args):
     """Skip a task."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
-    if not config.ground_truth_path.exists():
-        print("Error: Ground truth not found. Run 'init' first.")
-        sys.exit(1)
+    _require_ground_truth(config)
 
     ground_truth = GroundTruth.load(config.ground_truth_path)
     task = ground_truth.get_task(args.task_id)
@@ -572,9 +585,7 @@ def cmd_skip(args):
 
 def cmd_logs(args):
     """View execution logs."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     log_path = config.execution_log_path
     if not log_path.exists():
@@ -655,9 +666,7 @@ def cmd_logs(args):
 
 def cmd_checkpoint_stats(args):
     """Show checkpoint storage statistics."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     db_path = config.checkpoint_db_path
     if not db_path.exists():
@@ -696,9 +705,7 @@ def cmd_checkpoint_stats(args):
 
 def cmd_checkpoint_cleanup(args):
     """Clean up old checkpoints."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     db_path = config.checkpoint_db_path
     if not db_path.exists():
@@ -836,9 +843,7 @@ def cmd_checkpoint_cleanup(args):
 
 def cmd_memory_search(args):
     """Search for patterns in memory store."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     if not config.memory.enabled:
         print("Memory store is disabled in configuration.")
@@ -851,32 +856,16 @@ def cmd_memory_search(args):
         print("  Run the auto builder first to create patterns.")
         return
 
-    # Create memory manager
-    from langgraph.store.memory import InMemoryStore
-
-    try:
-        store = InMemoryStore()
-        memory_manager = MemoryManager(store, config.memory)
-    except Exception as e:
-        print(f"Error initializing memory manager: {e}")
-        sys.exit(1)
-
-    # Map namespace names to tuples
-    namespace_map = {
-        "implementation": MemoryManager.NS_IMPLEMENTATION,
-        "errors": MemoryManager.NS_ERRORS,
-        "codebase": MemoryManager.NS_CODEBASE,
-        "spec": MemoryManager.NS_SPEC,
-    }
+    _, memory_manager = _make_memory_manager(config)
 
     namespace = None
     if args.namespace:
-        if args.namespace not in namespace_map:
+        if args.namespace not in _MEMORY_NAMESPACES:
             print(
-                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(namespace_map.keys())}"
+                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(_MEMORY_NAMESPACES.keys())}"
             )
             sys.exit(1)
-        namespace = namespace_map[args.namespace]
+        namespace = _MEMORY_NAMESPACES[args.namespace]
 
     # Search patterns
     try:
@@ -887,7 +876,7 @@ def cmd_memory_search(args):
         else:
             # Search across all namespaces
             all_patterns = []
-            for ns in namespace_map.values():
+            for ns in _MEMORY_NAMESPACES.values():
                 patterns = memory_manager.search_patterns(
                     query=args.query, namespace=ns, limit=args.limit
                 )
@@ -928,9 +917,7 @@ def cmd_memory_search(args):
 
 def cmd_memory_stats(args):
     """Show memory store statistics."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     if not config.memory.enabled:
         print("Memory store is disabled in configuration.")
@@ -942,23 +929,7 @@ def cmd_memory_stats(args):
         print(f"  (Expected at {db_path})")
         return
 
-    # Create memory manager
-    from langgraph.store.memory import InMemoryStore
-
-    try:
-        store = InMemoryStore()
-        memory_manager = MemoryManager(store, config.memory)
-    except Exception as e:
-        print(f"Error initializing memory manager: {e}")
-        sys.exit(1)
-
-    # Get stats for each namespace
-    namespace_map = {
-        "implementation": MemoryManager.NS_IMPLEMENTATION,
-        "errors": MemoryManager.NS_ERRORS,
-        "codebase": MemoryManager.NS_CODEBASE,
-        "spec": MemoryManager.NS_SPEC,
-    }
+    _, memory_manager = _make_memory_manager(config)
 
     print(f"\n{'='*60}")
     print("MEMORY STORE STATISTICS")
@@ -979,14 +950,14 @@ def cmd_memory_stats(args):
 
     # Filter by namespace if specified
     if args.namespace:
-        if args.namespace not in namespace_map:
+        if args.namespace not in _MEMORY_NAMESPACES:
             print(
-                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(namespace_map.keys())}"
+                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(_MEMORY_NAMESPACES.keys())}"
             )
             sys.exit(1)
-        namespaces_to_query = {args.namespace: namespace_map[args.namespace]}
+        namespaces_to_query = {args.namespace: _MEMORY_NAMESPACES[args.namespace]}
     else:
-        namespaces_to_query = namespace_map
+        namespaces_to_query = _MEMORY_NAMESPACES
 
     print(f"\nPatterns by namespace:")
     total_patterns = 0
@@ -1019,9 +990,7 @@ def cmd_memory_stats(args):
 
 def cmd_memory_clear(args):
     """Clear patterns from memory store."""
-    config = Config()
-    if args.project_root:
-        config.project_root = Path(args.project_root)
+    config = _config_from_args(args)
 
     if not config.memory.enabled:
         print("Memory store is disabled in configuration.")
@@ -1032,22 +1001,14 @@ def cmd_memory_clear(args):
         print("No memory store database found.")
         return
 
-    # Map namespace names to tuples
-    namespace_map = {
-        "implementation": MemoryManager.NS_IMPLEMENTATION,
-        "errors": MemoryManager.NS_ERRORS,
-        "codebase": MemoryManager.NS_CODEBASE,
-        "spec": MemoryManager.NS_SPEC,
-    }
-
     namespace = None
     if args.namespace:
-        if args.namespace not in namespace_map:
+        if args.namespace not in _MEMORY_NAMESPACES:
             print(
-                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(namespace_map.keys())}"
+                f"Error: Invalid namespace '{args.namespace}'. Must be one of: {', '.join(_MEMORY_NAMESPACES.keys())}"
             )
             sys.exit(1)
-        namespace = namespace_map[args.namespace]
+        namespace = _MEMORY_NAMESPACES[args.namespace]
 
     # Require confirmation
     if not args.confirm:
@@ -1058,15 +1019,7 @@ def cmd_memory_clear(args):
         print("Add --confirm to proceed.")
         return
 
-    # Create memory manager
-    from langgraph.store.memory import InMemoryStore
-
-    try:
-        store = InMemoryStore()
-        memory_manager = MemoryManager(store, config.memory)
-    except Exception as e:
-        print(f"Error initializing memory manager: {e}")
-        sys.exit(1)
+    store, memory_manager = _make_memory_manager(config)
 
     # Delete patterns
     try:
@@ -1087,7 +1040,7 @@ def cmd_memory_clear(args):
         else:
             # Delete from all namespaces
             total_deleted = 0
-            for name, ns in namespace_map.items():
+            for name, ns in _MEMORY_NAMESPACES.items():
                 patterns = memory_manager.search_patterns(
                     query="", namespace=ns, limit=10000
                 )

@@ -1,0 +1,52 @@
+# functools.partial: no target, a target that is not callable or not defined, one that is not a named
+# function (a lambda, a function value, a module function), too many arguments, keywords it cannot
+# bind, and a target from .NET whose parameter names are kept as they are.
+import functools
+import math
+from math import pow as power
+from statistics import mean
+
+
+class Point:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+
+def add(a: int, b: int, c: int = 0) -> int:
+    return a + b + c
+
+
+def pick[T](x: T, y: T) -> T:
+    return x
+
+
+def main():
+    none = functools.partial()
+    kw = functools.partial(f=add)
+    bad = functools.partial(5, missing)
+    text = functools.partial("a", b=1)
+    unknown = functools.partial(missing, missing)
+    many = functools.partial(add, 1, 2, 3, 4, d=5)
+    few = functools.partial(add, 1, b=2, z=3)
+    f = lambda x: int, y: int: x + y
+    one = functools.partial(f, 1)
+    print(one(2))
+    three = functools.partial(f, 1, 2, 3)
+    named = functools.partial(f, y=1)
+    both = functools.partial(f, 1, 2, 3, y=1)
+    g: (int, int) -> int = add
+    print(functools.partial(g, 1)(2))
+    p = functools.partial(power, 2.0)
+    q = functools.partial(power, y=2.0)
+    r = functools.partial(power, x=2.0, y=3.0)
+    s = functools.partial(math.pow, 2.0)
+    t = functools.partial(pick, 1)
+    u = functools.partial(Point, 1)
+    v = functools.partial(int, "1")
+    w = functools.partial(print, 1)
+    x = functools.partial(sorted, [2, 1])
+    y = functools.partial(mean, [1.0])
+    z = functools.partial(len)
+    pw = functools.partial(pow, exp=2)

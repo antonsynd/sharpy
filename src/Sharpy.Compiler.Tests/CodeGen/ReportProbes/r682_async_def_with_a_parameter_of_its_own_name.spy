@@ -1,0 +1,7 @@
+async def f(f: int) -> int:
+    return f
+
+async def main():
+    x: int = f(1)
+    print(x)
+    print(await f(1))

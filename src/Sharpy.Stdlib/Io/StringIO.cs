@@ -36,15 +36,10 @@ namespace Sharpy
         public override void Write(char value)
         {
             ThrowIfClosed();
+            PadTo(_position);
 
             if (_position == _buffer.Length)
             {
-                _buffer.Append(value);
-            }
-            else if (_position > _buffer.Length)
-            {
-                int padding = _position - _buffer.Length;
-                _buffer.Append(new string('\0', padding));
                 _buffer.Append(value);
             }
             else
@@ -75,34 +70,17 @@ namespace Sharpy
                 throw new TypeError("string argument expected, got 'NoneType'");
             }
 
+            PadTo(_position);
+
+            // Overwrite what is already there, then append the rest
             int length = s.Length;
-
-            if (_position == _buffer.Length)
+            int overwriteLen = System.Math.Min(length, _buffer.Length - _position);
+            for (int i = 0; i < overwriteLen; i++)
             {
-                _buffer.Append(s);
-            }
-            else if (_position > _buffer.Length)
-            {
-                // Pad with null characters if position is past end
-                int padding = _position - _buffer.Length;
-                _buffer.Append(new string('\0', padding));
-                _buffer.Append(s);
-            }
-            else
-            {
-                // Overwrite at position
-                int overwriteLen = System.Math.Min(length, _buffer.Length - _position);
-                for (int i = 0; i < overwriteLen; i++)
-                {
-                    _buffer[_position + i] = s[i];
-                }
-
-                if (length > overwriteLen)
-                {
-                    _buffer.Append(s.Substring(overwriteLen));
-                }
+                _buffer[_position + i] = s[i];
             }
 
+            _buffer.Append(s, overwriteLen, length - overwriteLen);
             _position += length;
             return length;
         }
@@ -145,22 +123,10 @@ namespace Sharpy
 
             string content = _buffer.ToString();
             int newlineIndex = content.IndexOf('\n', _position);
-
-            if (newlineIndex < 0)
-            {
-                // No newline found, read to end
-                string result = content.Substring(_position);
-                _position = _buffer.Length;
-                return result;
-            }
-            else
-            {
-                // Include the newline character
-                int count = newlineIndex - _position + 1;
-                string result = content.Substring(_position, count);
-                _position = newlineIndex + 1;
-                return result;
-            }
+            int end = newlineIndex < 0 ? content.Length : newlineIndex + 1;
+            string result = content.Substring(_position, end - _position);
+            _position = end;
+            return result;
         }
 
         /// <summary>
@@ -214,17 +180,9 @@ namespace Sharpy
             ThrowIfClosed();
             int truncateAt = (size < 0) ? _position : size;
 
-            if (truncateAt < _buffer.Length)
-            {
-                _buffer.Remove(truncateAt, _buffer.Length - truncateAt);
-            }
-            else if (truncateAt > _buffer.Length)
-            {
-                // Extend with null characters
-                _buffer.Append(new string('\0', truncateAt - _buffer.Length));
-            }
-
-            return _buffer.Length;
+            PadTo(truncateAt);
+            _buffer.Length = truncateAt;
+            return truncateAt;
         }
 
         /// <summary>
@@ -241,6 +199,15 @@ namespace Sharpy
         {
             _closed = true;
             base.Dispose(disposing);
+        }
+
+        /// <summary>Extend the buffer with null characters up to the given length.</summary>
+        private void PadTo(int length)
+        {
+            if (length > _buffer.Length)
+            {
+                _buffer.Append(new string('\0', length - _buffer.Length));
+            }
         }
 
         private void ThrowIfClosed()

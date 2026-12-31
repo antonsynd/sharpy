@@ -49,71 +49,34 @@ namespace Sharpy
             if (nameBody.Contains("__", StringComparison.Ordinal))
                 return NameForm.Unrecognized;
 
-            bool hasUnderscore = nameBody.Contains('_', StringComparison.Ordinal);
+            // '_' and digits are neither upper nor lower, so they affect neither flag.
+            bool allLower = true;
+            bool allUpper = true;
 
-            if (!hasUnderscore)
+            foreach (char c in nameBody)
             {
-                bool allLower = true;
-                bool allUpper = true;
-                bool hasUpperChar = false;
+                if (char.IsUpper(c))
+                    allLower = false;
+                else if (char.IsLower(c))
+                    allUpper = false;
+            }
 
-                foreach (char c in nameBody)
-                {
-                    if (char.IsUpper(c))
-                    {
-                        allLower = false;
-                        hasUpperChar = true;
-                    }
-                    else if (char.IsLower(c))
-                    {
-                        allUpper = false;
-                    }
-                    // digits don't affect upper/lower classification
-                }
-
+            if (nameBody.Contains('_', StringComparison.Ordinal))
+            {
                 if (allLower)
-                    return NameForm.SingleWordLower;
-                if (allUpper)
-                    return NameForm.SingleWordUpper;
-                if (char.IsUpper(nameBody[0]))
-                    return NameForm.PascalCase;
-                if (char.IsLower(nameBody[0]) && hasUpperChar)
-                    return NameForm.CamelCase;
+                    return NameForm.SnakeCase;
 
-                return NameForm.Unrecognized;
+                return allUpper ? NameForm.ScreamingSnakeCase : NameForm.Unrecognized;
             }
 
-            // Has single underscores — classify segments. Leading/trailing _ produce empty
-            // segments, which are skipped.
-            bool allSegmentsLower = true;
-            bool allSegmentsUpper = true;
-
-            foreach (var segment in nameBody.Split('_'))
-            {
-                if (segment.Length == 0)
-                    continue;
-
-                bool segmentAllLower = true;
-                bool segmentAllUpper = true;
-
-                foreach (char c in segment)
-                {
-                    if (char.IsUpper(c))
-                        segmentAllLower = false;
-                    else if (char.IsLower(c))
-                        segmentAllUpper = false;
-                }
-
-                if (!segmentAllLower)
-                    allSegmentsLower = false;
-                if (!segmentAllUpper)
-                    allSegmentsUpper = false;
-            }
-
-            if (allSegmentsLower)
-                return NameForm.SnakeCase;
-            if (allSegmentsUpper)
-                return NameForm.ScreamingSnakeCase;
+            if (allLower)
+                return NameForm.SingleWordLower;
+            if (allUpper)
+                return NameForm.SingleWordUpper;
+            if (char.IsUpper(nameBody[0]))
+                return NameForm.PascalCase;
+            if (char.IsLower(nameBody[0]))
+                return NameForm.CamelCase;
 
             return NameForm.Unrecognized;
         }

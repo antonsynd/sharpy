@@ -172,20 +172,17 @@ namespace Sharpy
                 return parseError;
             }
 
+            char type = parsed.Type != '\0' ? parsed.Type : defaultType;
+
             // Grouping x presentation type is checked while parsing in CPython — before the type is
             // checked against the operand: format(1.5, ',b') is "Cannot specify ',' with 'b'.". An
             // absent type stands for the operand's default one, so format('a', '_') is refused.
-            if (parsed.Grouping != '\0')
+            if (parsed.Grouping != '\0' && !GroupingAllowedWith(parsed.Grouping, type))
             {
-                char effectiveType = parsed.Type != '\0' ? parsed.Type : defaultType;
-                if (!GroupingAllowedWith(parsed.Grouping, effectiveType))
-                {
-                    return FormatSpecError.Value(
-                        "Cannot specify '" + parsed.Grouping + "' with " + QuoteCode(effectiveType) + ".");
-                }
+                return FormatSpecError.Value(
+                    "Cannot specify '" + parsed.Grouping + "' with " + QuoteCode(type) + ".");
             }
 
-            char type = parsed.Type != '\0' ? parsed.Type : defaultType;
             switch (kind)
             {
                 case FormatOperandKind.Str:
@@ -247,34 +244,16 @@ namespace Sharpy
                                     "Alternate form (#) not allowed with integer format specifier 'c'");
                             }
                             return null;
-                        case 'e':
-                        case 'E':
-                        case 'f':
-                        case 'F':
-                        case 'g':
-                        case 'G':
-                        case '%':
-                            return null;
                         default:
-                            return UnknownCode(type, pyTypeName);
+                            return IsFloatCode(type) || type == '%' ? null : UnknownCode(type, pyTypeName);
                     }
 
                 case FormatOperandKind.Complex:
                     // complex.__format__'s switch, then format_complex_internal: no zero padding
                     // (an explicit '0' fill or the '0' flag), no '=' alignment (#2018).
-                    switch (type)
+                    if (type != '\0' && type != 'n' && !IsFloatCode(type))
                     {
-                        case '\0':
-                        case 'e':
-                        case 'E':
-                        case 'f':
-                        case 'F':
-                        case 'g':
-                        case 'G':
-                        case 'n':
-                            break;
-                        default:
-                            return UnknownCode(type, pyTypeName);
+                        return UnknownCode(type, pyTypeName);
                     }
                     if (parsed.Fill == '0')
                     {
@@ -288,21 +267,9 @@ namespace Sharpy
 
                 default:
                     // FormatOperandKind.Float: float.__format__'s switch is the only rule.
-                    switch (type)
-                    {
-                        case '\0':
-                        case 'e':
-                        case 'E':
-                        case 'f':
-                        case 'F':
-                        case 'g':
-                        case 'G':
-                        case 'n':
-                        case '%':
-                            return null;
-                        default:
-                            return UnknownCode(type, pyTypeName);
-                    }
+                    return type == '\0' || type == 'n' || type == '%' || IsFloatCode(type)
+                        ? null
+                        : UnknownCode(type, pyTypeName);
             }
         }
 
@@ -483,28 +450,16 @@ namespace Sharpy
         /// <c>b o x X</c> (grouping every four digits) and <c>,</c> does not. Everything else,
         /// including <c>c</c>, <c>n</c>, <c>s</c> and unknown codes, is refused.
         /// </summary>
-        private static bool GroupingAllowedWith(char grouping, char type)
-        {
-            switch (type)
-            {
-                case '\0':
-                case 'd':
-                case 'e':
-                case 'E':
-                case 'f':
-                case 'F':
-                case 'g':
-                case 'G':
-                case '%':
-                    return true;
-                case 'b':
-                case 'o':
-                case 'x':
-                case 'X':
-                    return grouping == '_';
-                default:
-                    return false;
-            }
-        }
+        private static bool GroupingAllowedWith(char grouping, char type) =>
+            type == '\0' || type == 'd' || type == '%' || IsFloatCode(type)
+            || (grouping == '_' && IsRadixCode(type));
+
+        /// <summary>
+        /// The float presentation types <c>e E f F g G</c>. Not <c>%</c>, which complex refuses.
+        /// </summary>
+        internal static bool IsFloatCode(char type) => type is 'e' or 'E' or 'f' or 'F' or 'g' or 'G';
+
+        /// <summary>The radix presentation types <c>b o x X</c>.</summary>
+        internal static bool IsRadixCode(char type) => type is 'b' or 'o' or 'x' or 'X';
     }
 }

@@ -58,7 +58,6 @@ namespace Sharpy
             }
 
             string addrPart = address.Substring(0, slashIdx);
-            string prefixPart = address.Substring(slashIdx + 1);
 
             Ip = new IPv4Address(addrPart);
             Network = new IPv4Network(address, strict: false);

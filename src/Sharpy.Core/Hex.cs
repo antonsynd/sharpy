@@ -1,4 +1,3 @@
-using System;
 namespace Sharpy
 {
     public static partial class Builtins
@@ -17,12 +16,7 @@ namespace Sharpy
         /// </example>
         public static string Hex(int x)
         {
-            if (x >= 0)
-            {
-                return "0x" + Convert.ToString(x, 16);
-            }
-
-            return "-0x" + Convert.ToString(-(long)x, 16);
+            return PyFormat.RadixText(x, 16, "0x");
         }
 
         /// <summary>
@@ -32,17 +26,7 @@ namespace Sharpy
         /// <returns>A hexadecimal string representation</returns>
         public static string Hex(long x)
         {
-            if (x >= 0)
-            {
-                return "0x" + Convert.ToString(x, 16);
-            }
-
-            if (x == long.MinValue)
-            {
-                return "-0x8000000000000000";
-            }
-
-            return "-0x" + Convert.ToString(-x, 16);
+            return PyFormat.RadixText(x, 16, "0x");
         }
     }
 }

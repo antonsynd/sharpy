@@ -1,0 +1,28 @@
+# Every kind of capture on both sides of an and-pattern, and the order of two reports.
+class P:
+    x: int
+
+    def __init__(self, x: int):
+        self.x = x
+
+
+def f(p: P, i: int, t: tuple[int, int]) -> None:
+    match p:
+        case P(x=v) and v:
+            print(v)
+        case _:
+            pass
+    match i:
+        case (int() as v) and v:
+            print(v)
+        case _:
+            pass
+    match t:
+        case ((a, b) as c) and ((a, _) as c):
+            print(a, b, c)
+        case _:
+            pass
+
+
+def main() -> None:
+    f(P(1), 1, (1, 2))

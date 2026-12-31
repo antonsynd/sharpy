@@ -151,9 +151,8 @@ internal partial class TypeChecker
     /// <summary>
     /// Single resolution step for a generic reference <c>callee[T, ...]</c>. Normalizes every callee
     /// kind (array/type/function, bare or module- or instance-qualified) into one
-    /// <see cref="GenericReference"/> fact and records it node-keyed in <see cref="SemanticInfo"/>,
-    /// alongside the same <see cref="GenericFunctionType"/>/<see cref="GenericType"/> expression type the
-    /// per-arm code recorded before. Returns <c>true</c> when the index access IS a generic reference —
+    /// <see cref="GenericReference"/> fact and records it node-keyed in <see cref="SemanticInfo"/>;
+    /// <c>CheckExpression</c> stores the expression type. Returns <c>true</c> when the index access IS a generic reference —
     /// either resolved cleanly (<paramref name="resultType"/> is the reference type) or rejected with a
     /// deliberate arity diagnostic (<paramref name="resultType"/> is <see cref="SemanticType.Unknown"/>).
     /// Returns <c>false</c> for ordinary value indexing, having emitted no diagnostic, so
@@ -189,7 +188,6 @@ internal partial class TypeChecker
                         Name = BuiltinNames.Array,
                         TypeArguments = arrayTypeArgs
                     };
-                    _semanticInfo.SetExpressionType(indexAccess, arrayType);
                     _semanticInfo.SetGenericReference(indexAccess, new GenericReference
                     {
                         Kind = GenericReferenceKind.ArrayTypeRef,
@@ -210,10 +208,10 @@ internal partial class TypeChecker
             // Access.cs), shared with the type-ARGUMENT resolver — this arm adds only the
             // SemanticInfo recording a top-level reference needs. #1470 was this rule holding here
             // and nowhere else.
-            if (_symbolTable.Lookup(typeId.Name) is TypeSymbol tupleSymbol
+            var symbol = _symbolTable.Lookup(typeId.Name);
+            if (symbol is TypeSymbol tupleSymbol
                 && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
             {
-                _semanticInfo.SetExpressionType(indexAccess, tupleType);
                 _semanticInfo.SetGenericReference(indexAccess, new GenericReference
                 {
                     Kind = GenericReferenceKind.TupleTypeRef,
@@ -223,8 +221,6 @@ internal partial class TypeChecker
                 resultType = tupleType;
                 return true;
             }
-
-            var symbol = _symbolTable.Lookup(typeId.Name);
 
             // Box[int] -> GenericType. As before, no expression type is recorded for indexAccess.Object
             // (the bare Box identifier), keeping ProtocolValidator quiet.
@@ -268,32 +264,13 @@ internal partial class TypeChecker
                     // for user symbols SelectArityMatchingOverload returns the same instance (#999/#1002).
                     var resolvedFuncSymbol = SelectArityMatchingOverload(
                         typeId.Name, typeArgs.Count, genericFuncSymbol);
-                    if (!CheckGenericReferenceArity(
-                            typeId.Name, resolvedFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                        return true; // arity error emitted; handled
-
-                    if (!CheckGenericReferenceConstraints(
-                            resolvedFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                        return true; // constraint error emitted; handled (#1289)
-
-                    _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol); // #2242, as above
-
-                    var funcType = new GenericFunctionType
-                    {
-                        FunctionSymbol = resolvedFuncSymbol,
-                        TypeArguments = typeArgs
-                    };
-                    _semanticInfo.SetExpressionType(indexAccess, funcType);
-                    _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                    {
-                        Kind = IsBuiltinGenericFunction(typeId.Name, resolvedFuncSymbol)
-                            ? GenericReferenceKind.Builtin
-                            : GenericReferenceKind.UserFunction,
-                        TargetSymbol = resolvedFuncSymbol,
-                        TypeArgs = typeArgs,
-                        SelectedOverload = resolvedFuncSymbol,
-                    });
-                    resultType = funcType;
+                    if (BindGenericFunctionReference(
+                            indexAccess, typeId.Name, resolvedFuncSymbol,
+                            IsBuiltinGenericFunction(typeId.Name, resolvedFuncSymbol)
+                                ? GenericReferenceKind.Builtin
+                                : GenericReferenceKind.UserFunction,
+                            receiverType: null, typeArgs, out resultType))
+                        _semanticInfo.SetIdentifierSymbol(typeId, resolvedFuncSymbol); // #2242, as above
                     return true;
                 }
             }
@@ -316,15 +293,7 @@ internal partial class TypeChecker
 
             if (ownerType is ModuleType modType)
             {
-                var memName = memberAccessObj.Member;
-                if (!modType.Symbol.Exports.ContainsKey(memName) && modType.Symbol.IsNetModule)
-                {
-                    var pascalName = NameMangler.ToPascalCase(memName);
-                    if (modType.Symbol.Exports.ContainsKey(pascalName))
-                        memName = pascalName;
-                }
-
-                if (modType.Symbol.Exports.TryGetValue(memName, out var exportedSym))
+                if (modType.Symbol.TryGetExport(memberAccessObj.Member, out var exportedSym))
                 {
                     // json.loads[int] / mathlib.identity[int] -> GenericFunctionType.
                     if (exportedSym is FunctionSymbol modFuncSymbol && modFuncSymbol.IsGeneric)
@@ -332,33 +301,12 @@ internal partial class TypeChecker
                         var typeArgs = TryResolveTypeArguments(indexAccess.Index);
                         if (typeArgs != null)
                         {
-                            if (!CheckGenericReferenceArity(
-                                    memberAccessObj.Member, modFuncSymbol.TypeParameters,
-                                    typeArgs, indexAccess))
-                                return true;
-
-                            if (!CheckGenericReferenceConstraints(
-                                    modFuncSymbol.TypeParameters, typeArgs, indexAccess))
-                                return true; // #1289
-
-                            var funcType = new GenericFunctionType
-                            {
-                                FunctionSymbol = modFuncSymbol,
-                                TypeArguments = typeArgs
-                            };
-                            _semanticInfo.SetExpressionType(indexAccess, funcType);
-                            _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                            {
-                                Kind = GenericReferenceKind.ModuleFunction,
-                                TargetSymbol = modFuncSymbol,
-                                ReceiverType = modType,
-                                TypeArgs = typeArgs,
-                                SelectedOverload = modFuncSymbol,
-                            });
                             // #2242 (D6): this arm binds the member access WITHOUT CheckMemberAccess
                             // visiting it, so the module-member fact is recorded here too.
-                            _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
-                            resultType = funcType;
+                            if (BindGenericFunctionReference(
+                                    indexAccess, memberAccessObj.Member, modFuncSymbol,
+                                    GenericReferenceKind.ModuleFunction, modType, typeArgs, out resultType))
+                                _semanticInfo.SetModuleMemberResolution(memberAccessObj, modType.Symbol, modFuncSymbol);
                             return true;
                         }
                     }
@@ -405,40 +353,20 @@ internal partial class TypeChecker
                     && !IsZeroArityTupleTypeSpelling(argTuple)
                         ? argTuple.Elements.Length
                         : 1;
-                if (TryResolveGenericInstanceMethod(ownerType, memberAccessObj.Member, typeArgCount)
+                var call = IsCurrentCallCallee(indexAccess) ? _currentCall : null;
+                if (TryResolveGenericInstanceMethod(ownerType, memberAccessObj.Member, typeArgCount, call)
                         is { } instanceMethod
                     && TryResolveTypeArguments(indexAccess.Index) is { } typeArgs)
                 {
-                    if (!CheckGenericReferenceArity(
-                            memberAccessObj.Member, instanceMethod.TypeParameters,
-                            typeArgs, indexAccess))
-                        return true;
-
-                    // A BCL-reflected method's type parameters carry no reconstructed constraints
-                    // (BuildBclGenericMethodSymbol leaves them to Roslyn), so this is a no-op for that
-                    // kind and a real check for a user-declared generic method (#1289).
-                    if (!CheckGenericReferenceConstraints(
-                            instanceMethod.TypeParameters, typeArgs, indexAccess))
-                        return true;
-
-                    var funcType = new GenericFunctionType
-                    {
-                        FunctionSymbol = instanceMethod,
-                        TypeArguments = typeArgs
-                    };
-                    _semanticInfo.SetExpressionType(indexAccess, funcType);
-                    _semanticInfo.SetGenericReference(indexAccess, new GenericReference
-                    {
-                        // A BCL-reflected method carries its CLR MethodInfo (#1136); a user method does not.
-                        Kind = instanceMethod.ClrMethod != null
+                    // A BCL-reflected method carries its CLR MethodInfo (#1136); a user method does not. Its type
+                    // parameters carry no reconstructed constraints (BuildBclGenericMethodSymbol leaves them to
+                    // Roslyn), so the binder's constraint check is a no-op for it (#1289).
+                    BindGenericFunctionReference(
+                        indexAccess, memberAccessObj.Member, instanceMethod,
+                        instanceMethod.ClrMethod != null
                             ? GenericReferenceKind.BclInstanceMethod
                             : GenericReferenceKind.InstanceMethod,
-                        TargetSymbol = instanceMethod,
-                        ReceiverType = ownerType,
-                        TypeArgs = typeArgs,
-                        SelectedOverload = instanceMethod,
-                    });
-                    resultType = funcType;
+                        ownerType, typeArgs, out resultType);
                     return true;
                 }
 
@@ -467,17 +395,7 @@ internal partial class TypeChecker
                 if (ClrReflectionProvesMemberAbsent(ownerType, memberAccessObj.Member, out var suggestion)
                     && TryResolveTypeArguments(indexAccess.Index) != null)
                 {
-                    var message = $"Type '{ownerType.GetDisplayName()}' has no member '{memberAccessObj.Member}'";
-                    if (suggestion != null)
-                        message += $". Did you mean '{suggestion}'?";
-
-                    AddError(
-                        message,
-                        memberAccessObj.LineStart,
-                        memberAccessObj.ColumnStart,
-                        code: DiagnosticCodes.Semantic.UndefinedMember,
-                        span: memberAccessObj.Span,
-                        data: SuggestionData(suggestion));
+                    ReportAbsentMember(memberAccessObj, $"Type '{ownerType.GetDisplayName()}'", suggestion);
                     return true;
                 }
             }
@@ -488,7 +406,7 @@ internal partial class TypeChecker
             // shape the emitter used to re-derive with its own symbol-table walk (#1164): it records
             // the fact and then DECLINES, leaving the reference with exactly the type and diagnostics
             // it had before — the access itself is typed by the value-indexing path in
-            // CheckIndexAccessCore and the enclosing construction by CheckCall, both untouched.
+            // CheckIndexAccessCore and the enclosing construction by CheckFunctionCall, both untouched.
             // The one shape it HANDLES is a wrong-arity vector (#1192), which has no fact to record.
             if (RecordNestedGenericTypeRef(indexAccess, memberAccessObj))
                 return true;
@@ -504,6 +422,33 @@ internal partial class TypeChecker
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Binds the written vector <paramref name="typeArgs"/> to <paramref name="function"/>: arity and
+    /// constraints first, then the <see cref="GenericReference"/> fact and the reference's type. False
+    /// when a check reported; <paramref name="resultType"/> is then <see cref="SemanticType.Unknown"/>
+    /// and nothing is recorded.
+    /// </summary>
+    private bool BindGenericFunctionReference(
+        IndexAccess indexAccess, string calleeName, FunctionSymbol function, GenericReferenceKind kind,
+        SemanticType? receiverType, List<SemanticType> typeArgs, out SemanticType resultType)
+    {
+        resultType = SemanticType.Unknown;
+        if (!CheckGenericReferenceArity(calleeName, function.TypeParameters, typeArgs, indexAccess)
+            || !CheckGenericReferenceConstraints(function.TypeParameters, typeArgs, indexAccess))
+            return false;
+
+        _semanticInfo.SetGenericReference(indexAccess, new GenericReference
+        {
+            Kind = kind,
+            TargetSymbol = function,
+            ReceiverType = receiverType,
+            TypeArgs = typeArgs,
+            SelectedOverload = function,
+        });
+        resultType = new GenericFunctionType { FunctionSymbol = function, TypeArguments = typeArgs };
+        return true;
     }
 
     /// <summary>
@@ -561,10 +506,6 @@ internal partial class TypeChecker
             return true;
         }
 
-        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
-        foreach (var clrArg in resolution.TypeArguments)
-            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
-
         // Uncalled is meaningless for this kind, exactly as for a generic function reference (#1138):
         // the reference is a carrier for the type arguments of its call, not a value. Erroring here
         // keeps `g = lst.select[str]` a deliberate diagnostic instead of element access on a method
@@ -574,17 +515,14 @@ internal partial class TypeChecker
         {
             AddError(
                 $"an extension method reference must be called; '{memberAccess.Member}[...]' cannot be used as a value",
-                indexAccess.LineStart,
-                indexAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled,
-                span: indexAccess.Span);
+                indexAccess, code: DiagnosticCodes.Semantic.GenericFunctionReferenceNotCalled);
             return true;
         }
 
         // The vector that makes the call spellable also closes its signature, so the reference is
         // typed from the closed return type rather than left Unknown, and the value parameters (the
         // `this` receiver dropped) travel in the fact for the call site to check against (#1195).
-        resultType = RecordBclExtensionMethodFact(indexAccess, ownerType, typeArgs, loweredTypeArgs, resolution);
+        resultType = RecordBclExtensionMethodFact(indexAccess, ownerType, typeArgs, resolution);
         return true;
     }
 
@@ -603,9 +541,12 @@ internal partial class TypeChecker
         Expression key,
         SemanticType ownerType,
         IReadOnlyList<SemanticType> writtenTypeArgs,
-        IReadOnlyList<SemanticType> loweredTypeArgs,
         Discovery.ClrExtensionMethodResolver.Resolution resolution)
     {
+        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
+        foreach (var clrArg in resolution.TypeArguments)
+            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
+
         var closedParameters = resolution.ClosedMethod.GetParameters();
         var closedParameterTypes = new List<SemanticType>(Math.Max(0, closedParameters.Length - 1));
         for (int i = 1; i < closedParameters.Length; i++)
@@ -629,7 +570,7 @@ internal partial class TypeChecker
     /// <summary>
     /// A no-type-args extension call whose receiver-determined type parameters are bound and whose
     /// remaining ones are waiting on the arguments (#1206). Held across the argument-checking seam by
-    /// <c>CheckCall</c>: opened by <see cref="TryBeginStagedExtensionCall"/> before the arguments are
+    /// <c>CheckFunctionCall</c>: opened by <see cref="TryBeginStagedExtensionCall"/> before the arguments are
     /// checked, closed by <see cref="CompleteStagedExtensionCall"/> after.
     /// </summary>
     private sealed record StagedExtensionCall(
@@ -729,18 +670,14 @@ internal partial class TypeChecker
                 receiverClrType, memberAccess.Member))
         {
             var extends = Discovery.ClrExtensionMethodResolver.ReceiverTypeNames(memberAccess.Member);
-            var message = $"Type '{receiverType.GetDisplayName()}' has no member '{memberAccess.Member}'";
-            if (extends.Count > 0)
-            {
-                // Naming what the member DOES extend is the whole steer: for `then_by` it says
-                // IOrderedEnumerable, which is what tells a reader to chain rather than slot.
-                message += $". '{memberAccess.Member}' is a .NET extension method on "
+            // Naming what the member DOES extend is the whole steer: for `then_by` it says
+            // IOrderedEnumerable, which is what tells a reader to chain rather than slot.
+            var remedy = extends.Count == 0
+                ? ""
+                : $". '{memberAccess.Member}' is a .NET extension method on "
                     + string.Join(" or ", extends.Select(n => $"'{n}'"))
                     + "; chain it onto an expression of that type";
-            }
-
-            AddError(message, memberAccess.LineStart, memberAccess.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedMember, span: memberAccess.Span);
+            ReportAbsentMember(memberAccess, $"Type '{receiverType.GetDisplayName()}'", suggestion: null, remedy);
             return null;
         }
 
@@ -790,7 +727,7 @@ internal partial class TypeChecker
         // prematurely. CompleteStagedExtensionCall picks the right one by argument types.
         return new StagedExtensionCall(
             memberAccess, receiverType, allCandidates[0],
-            BuildPermissiveStagedExtensionSymbol(memberAccess.Member, allCandidates[0]))
+            BuildStagedExtensionSymbol(memberAccess.Member, allCandidates[0], permissive: true))
         {
             AlternateCandidates = allCandidates
         };
@@ -815,9 +752,14 @@ internal partial class TypeChecker
     /// <c>Unknown</c>, never <c>object</c>), which is what makes an unannotated lambda argument
     /// deferrable and what <c>SubstituteExpectedLambdaType</c> later fills in.
     /// </para>
+    ///
+    /// <para>
+    /// The <paramref name="permissive"/> form stands for several same-arity candidates: its parameters
+    /// and return type are <c>Unknown</c>, and it names no CLR method.
+    /// </para>
     /// </summary>
     private FunctionSymbol BuildStagedExtensionSymbol(
-        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial)
+        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial, bool permissive = false)
     {
         var clrParameters = partial.OpenMethod.GetParameters();
         var parameters = new List<ParameterSymbol>(partial.ParameterTypes.Count);
@@ -830,7 +772,7 @@ internal partial class TypeChecker
                 // live on the declaration, not on the constructed Type — read from the open
                 // method's own ParameterInfo, the same seam every other member-derived mapping
                 // uses (#1705).
-                Type = Discovery.ClrDeclaredNullability.Apply(
+                Type = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
                     _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ParameterTypes[i]),
                     Discovery.ClrDeclaredNullability.DescribeArgument(clrParameters[i + 1]))
             });
@@ -842,43 +784,14 @@ internal partial class TypeChecker
             Kind = SymbolKind.Function,
             AccessLevel = AccessLevel.Public,
             ClrMethodName = partial.ClrMethodName,
-            ClrMethod = partial.OpenMethod,
+            ClrMethod = permissive ? null : partial.OpenMethod,
             TypeParameters = partial.OpenTypeParameterNames
                 .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
                 .ToList(),
             Parameters = parameters,
-            ReturnType = Discovery.ClrDeclaredNullability.Apply(
+            ReturnType = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
                 _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ReturnType),
                 Discovery.ClrDeclaredNullability.DescribeReturn(partial.OpenMethod)),
-            IsStatic = false
-        };
-    }
-
-    private FunctionSymbol BuildPermissiveStagedExtensionSymbol(
-        string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial)
-    {
-        var clrParameters = partial.OpenMethod.GetParameters();
-        var parameters = new List<ParameterSymbol>(partial.ParameterTypes.Count);
-        for (int i = 0; i < partial.ParameterTypes.Count; i++)
-        {
-            parameters.Add(new ParameterSymbol
-            {
-                Name = clrParameters[i + 1].Name ?? $"arg{i}",
-                Type = SemanticType.Unknown
-            });
-        }
-
-        return new FunctionSymbol
-        {
-            Name = memberName,
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            ClrMethodName = partial.ClrMethodName,
-            TypeParameters = partial.OpenTypeParameterNames
-                .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
-                .ToList(),
-            Parameters = parameters,
-            ReturnType = SemanticType.Unknown,
             IsStatic = false
         };
     }
@@ -974,12 +887,8 @@ internal partial class TypeChecker
             }
         }
 
-        var loweredTypeArgs = new List<SemanticType>(resolution.TypeArguments.Count);
-        foreach (var clrArg in resolution.TypeArguments)
-            loweredTypeArgs.Add(_clrTypeBridge.Value.MapClrTypeToSemanticType(clrArg));
-
         RecordBclExtensionMethodFact(
-            staged.Callee, staged.ReceiverType, Array.Empty<SemanticType>(), loweredTypeArgs, resolution);
+            staged.Callee, staged.ReceiverType, Array.Empty<SemanticType>(), resolution);
     }
 
     /// <summary>
@@ -996,10 +905,7 @@ internal partial class TypeChecker
             $"Cannot determine the type arguments of extension method '{memberAccess.Member}[{written}]' " +
             "on this receiver. Write every type argument the method declares, or drop them and let them " +
             "be inferred from the arguments.",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferGenericType,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
     }
 
     /// <summary>
@@ -1061,17 +967,7 @@ internal partial class TypeChecker
             return false;
 
         var suggestion = Utilities.EditDistance.FindClosestMatch(memberAccess.Member, memberNames);
-        var message = $"Type '{qualifier.Name}' has no member '{memberAccess.Member}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-
-        AddError(
-            message,
-            memberAccess.LineStart,
-            memberAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedMember,
-            span: memberAccess.Span,
-            data: SuggestionData(suggestion));
+        ReportAbsentMember(memberAccess, $"Type '{qualifier.Name}'", suggestion);
         return true;
     }
 
@@ -1122,7 +1018,7 @@ internal partial class TypeChecker
     /// <summary>
     /// The single arity-check seam for generic FUNCTION references (#1004, generalized). Fills a
     /// short vector's trailing PEP-696 defaults through the shared
-    /// <see cref="FillTrailingTypeArgumentDefaults"/>, then emits the deliberate
+    /// <see cref="TypeResolver.TryCompleteTypeArguments"/>, then emits the deliberate
     /// wrong-type-argument-count diagnostic (SPY0224) and returns <c>false</c> only if the vector is
     /// still incomplete or is excessive.
     ///
@@ -1148,23 +1044,12 @@ internal partial class TypeChecker
         string calleeName, IReadOnlyList<TypeParameterDef> typeParameters,
         List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        var expected = typeParameters.Count;
-        if (typeArgs.Count == expected)
+        if (_typeResolver.TryCompleteTypeArguments(typeParameters, typeArgs))
             return true;
 
-        if (typeArgs.Count < expected)
-        {
-            FillTrailingTypeArgumentDefaults(typeParameters, typeArgs);
-            if (typeArgs.Count == expected)
-                return true;
-        }
-
         AddError(
-            $"Generic function '{calleeName}' expects {expected} type argument(s) but got {typeArgs.Count}",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: indexAccess.Span);
+            $"Generic function '{calleeName}' expects {typeParameters.Count} type argument(s) but got {typeArgs.Count}",
+            indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
@@ -1196,46 +1081,17 @@ internal partial class TypeChecker
 
         AddError(
             result.ErrorMessage ?? "Type argument does not satisfy its constraint",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferGenericType,
-            span: indexAccess.Span);
+            indexAccess, code: DiagnosticCodes.Semantic.CannotInferGenericType);
         return false;
-    }
-
-    /// <summary>
-    /// Completes a short type-argument vector from its parameters' declared PEP-696 defaults, in
-    /// place, stopping at the first parameter without one (defaults are trailing-only, enforced by
-    /// <c>ValidateTypeParameterDefaultOrdering</c>). The one answer to "what does a short vector
-    /// mean?", shared by the function and type seams (#1219) — the two keep their own diagnostic
-    /// wording, which is user-visible and pinned, but not their own notion of completeness.
-    ///
-    /// <para>Each default resolves through <c>TypeResolver.ResolveTypeParameterDefault</c>, which
-    /// puts the PRECEDING parameters in scope and substitutes the arguments filled so far. That is
-    /// what makes <c>class Dup[K, V = K]</c> referenced as <c>Dup[str]</c> mean <c>Dup[str, str]</c>
-    /// rather than failing SPY0202 on a <c>K</c> that is defined one position to the left (#1245).
-    /// Filling in order matters: <paramref name="typeArgs"/> grows as it goes, so a chained default
-    /// (the PEP's <c>slice</c> example) sees the value its predecessor just resolved to.</para>
-    /// </summary>
-    private void FillTrailingTypeArgumentDefaults(
-        IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
-    {
-        for (int i = typeArgs.Count; i < typeParameters.Count; i++)
-        {
-            var typeParam = typeParameters[i];
-            if (typeParam.DefaultType == null)
-                break;
-            typeArgs.Add(_typeResolver.ResolveTypeParameterDefault(typeParameters, i, typeArgs));
-        }
     }
 
     /// <summary>
     /// The arity-check seam for generic TYPE references — <c>Box[int]</c>, <c>difflib.SequenceMatcher[str]</c>,
     /// <c>Outer.Inner[int]</c> — the type-side counterpart of <see cref="CheckGenericReferenceArity"/>
     /// (#1192). PEP-696 default-aware: a short vector fills its trailing parameters from their
-    /// declared defaults through the shared <see cref="FillTrailingTypeArgumentDefaults"/>, and only
+    /// declared defaults through the shared <see cref="TypeResolver.TryCompleteTypeArguments"/>, and only
     /// an excess or unfillable vector is rejected. The function seam does the same since #1219.
-    /// Both the filling and the diagnostic mirror <c>TypeResolver.ResolveTypeAnnotation</c> exactly, so
+    /// Both the filling and the diagnostic mirror <c>TypeResolver.ResolveGenericType</c> exactly, so
     /// <c>Box[int, str]</c> reads identically whether it is written as an annotation or as an expression.
     /// <para><paramref name="typeArgs"/> is completed IN PLACE when defaults are filled: the caller's
     /// recorded <see cref="GenericReference.TypeArgs"/> and <see cref="GenericType.TypeArguments"/> then
@@ -1244,23 +1100,12 @@ internal partial class TypeChecker
     private bool CheckGenericTypeReferenceArity(
         TypeSymbol typeSymbol, List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        var expected = typeSymbol.TypeParameters.Count;
-        if (typeArgs.Count == expected)
+        if (_typeResolver.TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
             return true;
 
-        if (typeArgs.Count < expected)
-        {
-            FillTrailingTypeArgumentDefaults(typeSymbol.TypeParameters, typeArgs);
-            if (typeArgs.Count == expected)
-                return true;
-        }
-
         AddError(
-            $"Type '{typeSymbol.Name}' expects {expected} type arguments but got {typeArgs.Count}",
-            indexAccess.LineStart,
-            indexAccess.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount,
-            span: indexAccess.Span);
+            $"Type '{typeSymbol.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
+            indexAccess, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
@@ -1270,15 +1115,5 @@ internal partial class TypeChecker
     /// Mirrors the reference-identity check in <see cref="SelectArityMatchingOverload"/>.
     /// </summary>
     private bool IsBuiltinGenericFunction(string name, FunctionSymbol symbol)
-    {
-        var overloads = BareCalleeOf(name, symbol).BuiltinOverloads;
-        if (overloads == null)
-            return false;
-        foreach (var overload in overloads)
-        {
-            if (ReferenceEquals(overload, symbol))
-                return true;
-        }
-        return false;
-    }
+        => BareCalleeOf(name, symbol).BuiltinOverloads?.Contains(symbol) == true;
 }

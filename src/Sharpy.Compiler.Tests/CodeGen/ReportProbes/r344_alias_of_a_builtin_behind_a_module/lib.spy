@@ -1,0 +1,6 @@
+type Handle = int
+class Point:
+    x: int
+    def __init__(self, x: int):
+        self.x = x
+type P = Point

@@ -1,0 +1,26 @@
+class Animal:
+    pass
+class Dog(Animal):
+    pass
+def eat(xs: IEnumerable[Animal]) -> int:
+    return 1
+def main():
+    ds: list[Dog] = [Dog()]
+    ie: IEnumerable[Dog] = ds
+    eat(ie)
+    ia: IEnumerable[Animal] = ie
+    la: list[Animal] = ds
+    xs: list[int] = [1, 2]
+    s1: str = xs.pop() + 1
+    t: tuple[int, str] = (1, "a")
+    s2: str = t[0]
+    t2: tuple = (1, 2)
+    u: list = [1]
+    v: list[int, int] = [1]
+    w: dict[str, int] = {"a": 1}
+    s3: str = w.get("a")
+    s4: str = xs.copy()
+    q: tuple[int] = (1,)
+    s5: str = {1, 2}.union({3})
+    s6: str = w.items()
+    s7: str = type(t)

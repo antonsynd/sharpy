@@ -1,0 +1,16 @@
+delegate Act(x: int)
+@abstract
+class Base:
+    def area(self) -> int: ...
+    property get size(self) -> int: ...
+class Bell:
+    event remove rang(self, h: Act):
+        print("remove")
+    event add rang(self, h: Act):
+        print("add")
+union Shape[T]:
+    case Circle(r: T)
+    case Empty()
+    def other(self, o: T) -> T:
+        return o
+property `Level`: int = 3

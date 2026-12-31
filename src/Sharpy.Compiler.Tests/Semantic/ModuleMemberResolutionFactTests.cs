@@ -241,10 +241,10 @@ public class ModuleMemberResolutionFactTests
     }
 
     /// <summary>
-    /// The <c>builtins.</c>-qualified CALLEE arms bind a registry type that is not among the
-    /// module's discovered exports: <c>builtins.dict()</c> (the registry-type arm) and
-    /// <c>builtins.int("5")</c> (the primitive-overload carve-out fallback, #1667). Both record the
-    /// symbol the checker typed the access with, by reference.
+    /// The <c>builtins.</c>-qualified CALLEE arm binds a registry type that is not among the
+    /// module's discovered exports: <c>builtins.dict()</c>, and <c>builtins.int("5")</c>, whose call
+    /// resolves through the conversion overloads (#1667). Both record the symbol the checker typed
+    /// the access with, by reference.
     /// </summary>
     [Fact]
     public void BuiltinsQualifiedCallee_RecordsTheRegistryType()

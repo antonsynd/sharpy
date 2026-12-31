@@ -1,0 +1,20 @@
+# Bases written with a dot. The collection of interface methods looks the whole dotted text up, finds no
+# type and adds nothing, for a base of an interface (Middle) and for a base of a class (Twig), so the
+# stub of `deep` is missing and the C# does not compile (CS0535).
+class Outer:
+    interface Inner:
+        def deep(self) -> int: ...
+
+interface Middle(Outer.Inner):
+    def mid(self) -> int: ...
+
+@abstract
+class Leaf(Middle):
+    pass
+
+@abstract
+class Twig(Outer.Inner):
+    pass
+
+def main():
+    print(1)

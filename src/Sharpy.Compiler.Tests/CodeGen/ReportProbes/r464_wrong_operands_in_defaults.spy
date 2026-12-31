@@ -1,0 +1,36 @@
+# A wrong operand inside a default: in a tuple, a lambda, a conditional, a call and a collection, once each.
+def pick(a: int) -> int:
+    return a
+
+
+def pick(a: str) -> int:
+    return 1
+
+
+def f(
+    a: tuple[int, int] = (1, undefined_a),
+    c: int = 1 if undefined_c else "x",
+    d: int = pick(undefined_d),
+    e: list[int] = [1, undefined_e],
+    b: (int) -> int = lambda n: undefined_b,
+) -> int:
+    return 1
+
+
+def late(g: int => pick(undefined_g) + "a") -> int:
+    return g
+
+
+class Host:
+    property size: int = undefined_h
+    property pair: tuple[int, int] = (undefined_i, "x")
+
+    def go(self, a: tuple[int, int] = (1, undefined_j)) -> int:
+        return undefined_k
+
+
+property top: tuple[int, int] = (undefined_l, "x")
+
+
+def main() -> None:
+    print(1)

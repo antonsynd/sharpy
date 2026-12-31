@@ -78,11 +78,8 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
             // Edit declaration — use the name token position, not the statement start
             if (binding.DeclaringFilePath != null || binding.DeclarationSpan != null)
             {
-                var declLine = System.Math.Max(0, (binding.EffectiveNameLine ?? 1) - 1);
-                var declCol = System.Math.Max(0, (binding.EffectiveNameColumn ?? 1) - 1);
-
                 AddEdit(edits, seen, ToDocumentUri(binding.DeclaringFilePath, uri),
-                    declLine, declCol, NameExtentLength(binding), newText);
+                    SymbolLocationHelper.NameRange(binding), newText);
             }
 
             // Edit all references in current file
@@ -91,43 +88,10 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
         }
 
         // Edit references in other workspace files
-        var allUris = _workspace.GetAllDocumentUris();
-        var otherUris = allUris.Where(u => !string.Equals(u, uri, StringComparison.Ordinal)).ToList();
-
-        if (otherUris.Count > 0)
-        {
-            var reporter = _languageService.ProgressReporter;
-            using var progress = reporter != null
-                ? await reporter.BeginAsync("Renaming across files", ct).ConfigureAwait(false)
-                : ProgressScope.NoOp;
-
-            for (var i = 0; i < otherUris.Count; i++)
-            {
-                var otherUri = otherUris[i];
-                progress.Report(
-                    $"Renaming in {System.IO.Path.GetFileName(UriToFilePath(otherUri) ?? otherUri)}",
-                    (i + 1) * 100 / otherUris.Count);
-
-                try
-                {
-                    var otherAnalysis = await _languageService.GetAnalysisAsync(otherUri, ct).ConfigureAwait(false);
-                    if (otherAnalysis?.SemanticQuery == null)
-                        continue;
-
-                    var crossRefs = otherAnalysis.SemanticQuery.FindReferencesBySymbolIdentity(
-                        symbol.Name, symbol.DeclaringFilePath);
-                    AddReferenceEdits(edits, seen, crossRefs, symbol.Name, otherUri, newText);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch
-                {
-                    // Skip files that fail to analyze
-                }
-            }
-        }
+        await SharpyReferencesHandler.VisitOtherFilesAsync(
+            _workspace, _languageService, uri, symbol, "Renaming across files", "Renaming in",
+            (references, otherUri) => AddReferenceEdits(edits, seen, references, symbol.Name, otherUri, newText),
+            ct).ConfigureAwait(false);
 
         return new WorkspaceEdit
         {
@@ -142,12 +106,6 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
         return DeclarationCursorResolver.Resolve(node, query, line, col, _logger);
     }
 
-    private static int NameExtentLength(Symbol symbol) =>
-        SymbolExtents.NameExtentLength(symbol);
-
-    private static int ReferenceExtentLength(Compiler.Semantic.SymbolReference reference, string symbolName) =>
-        SymbolExtents.ReferenceExtentLength(reference, symbolName);
-
     private static void AddReferenceEdits(
         Dictionary<DocumentUri, System.Collections.Generic.IList<TextEdit>> edits,
         RangeDedupe seen,
@@ -158,11 +116,8 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
     {
         foreach (var refLoc in references)
         {
-            var refLine = System.Math.Max(0, refLoc.Line - 1);
-            var refCol = System.Math.Max(0, refLoc.Column - 1);
-
             AddEdit(edits, seen, ToDocumentUri(refLoc.FilePath, fallbackUri),
-                refLine, refCol, ReferenceExtentLength(refLoc, symbolName), newText);
+                SymbolLocationHelper.ReferenceRange(refLoc, symbolName), newText);
         }
     }
 
@@ -189,24 +144,16 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
     {
         var path = filePath is null or InMemorySourcePath ? requestUri : filePath;
 
-        return path.StartsWith("file://", StringComparison.Ordinal)
-            ? DocumentUri.From(path)
-            : DocumentUri.FromFileSystemPath(path);
+        return SymbolLocationHelper.ToDocumentUri(path);
     }
 
     private static void AddEdit(
         Dictionary<DocumentUri, System.Collections.Generic.IList<TextEdit>> edits,
         RangeDedupe seen,
         DocumentUri uri,
-        int line,
-        int col,
-        int oldNameLength,
+        LspRange range,
         string newName)
     {
-        var range = new LspRange(
-            new Position(line, col),
-            new Position(line, col + oldNameLength));
-
         if (!seen.IsFirst(uri, range))
             return;
 
@@ -221,14 +168,6 @@ internal sealed class SharpyRenameHandler : RenameHandlerBase
             Range = range,
             NewText = newName
         });
-    }
-
-    private static string? UriToFilePath(string uri)
-    {
-        if (Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile)
-            return parsed.LocalPath;
-
-        return System.IO.Path.IsPathRooted(uri) ? uri : null;
     }
 
     /// <summary>

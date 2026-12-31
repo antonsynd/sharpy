@@ -1,12 +1,10 @@
 using Newtonsoft.Json.Linq;
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 using LspSymbolKind = OmniSharp.Extensions.LanguageServer.Protocol.Models.SymbolKind;
 
 namespace Sharpy.Lsp.Handlers;
@@ -31,15 +29,8 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
-            return null;
-
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, _, _))
             return null;
 
         var symbol = ResolveSymbol(node, analysis);
@@ -72,23 +63,12 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
             return null;
 
         // Try top-level function first (current scope, then module scopes).
-        var sym = analysis.SymbolTable.Lookup(fd.Name)
-            ?? analysis.SymbolTable.LookupInModuleScopes(fd.Name);
+        var sym = analysis.SymbolTable.LookupAnyScope(fd.Name);
         if (sym is FunctionSymbol)
             return sym;
 
         // Search class methods by name + line.
-        foreach (var ts in analysis.SymbolTable.GlobalScope.GetAllSymbols()
-            .Concat(analysis.SymbolTable.GetAllModuleScopeSymbols()).OfType<TypeSymbol>())
-        {
-            var method = ts.Methods.Find(m =>
-                string.Equals(m.Name, fd.Name, StringComparison.Ordinal)
-                && m.DeclarationLine == fd.LineStart);
-            if (method != null)
-                return method;
-        }
-
-        return null;
+        return analysis.SymbolTable.FindMethodAt(fd.Name, fd.LineStart)?.Method;
     }
 
     internal static CallHierarchyItem? CreateCallHierarchyItem(FunctionSymbol symbol, string fallbackUri)
@@ -96,20 +76,8 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
         if (symbol.DeclarationLine == null || symbol.DeclarationColumn == null)
             return null;
 
-        var startLine = System.Math.Max(0, (symbol.EffectiveNameLine ?? symbol.DeclarationLine!.Value) - 1);
-        var startCol = System.Math.Max(0, (symbol.EffectiveNameColumn ?? symbol.DeclarationColumn!.Value) - 1);
-        var endCol = startCol + SymbolExtents.NameExtentLength(symbol);
-
         var filePath = symbol.DeclaringFilePath ?? fallbackUri;
-        var docUri = filePath.StartsWith("file://", StringComparison.Ordinal)
-            ? DocumentUri.From(filePath)
-            : DocumentUri.FromFileSystemPath(filePath);
-
-        var selectionRange = new LspRange(
-            new Position(startLine, startCol),
-            new Position(startLine, endCol));
-
-        var range = selectionRange;
+        var selectionRange = SymbolLocationHelper.NameRange(symbol);
 
         var data = new JObject
         {
@@ -123,8 +91,8 @@ internal sealed class SharpyCallHierarchyPrepareHandler : CallHierarchyPrepareHa
         {
             Name = symbol.Name,
             Kind = LspSymbolKind.Function,
-            Uri = docUri,
-            Range = range,
+            Uri = SymbolLocationHelper.ToDocumentUri(filePath),
+            Range = selectionRange,
             SelectionRange = selectionRange,
             Data = data
         };

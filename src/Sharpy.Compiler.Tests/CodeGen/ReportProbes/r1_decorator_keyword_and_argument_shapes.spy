@@ -1,0 +1,51 @@
+@cache(1)
+def cached(n: int) -> int:
+    return n
+
+
+@cache(size=1)
+def cached_by_keyword(n: int) -> int:
+    return n
+
+
+@lru_cache(size=3)
+def unknown_option(n: int) -> int:
+    return n
+
+
+@lru_cache(maxsize=-1)
+def negative(n: int) -> int:
+    return n
+
+
+@lru_cache(-2)
+def negative_positional(n: int) -> int:
+    return n
+
+
+@deprecated("old", since="1")
+def old() -> None:
+    pass
+
+
+@deprecated("one", "two")
+def older() -> None:
+    pass
+
+
+@suppress("SPY0451", reason="x")
+def quiet() -> None:
+    pass
+
+
+@suppress()
+def quieter() -> None:
+    pass
+
+
+@deprecated("a variable")
+counter: int = 1
+
+
+def main() -> None:
+    print(cached(1) + unknown_option(2) + counter)

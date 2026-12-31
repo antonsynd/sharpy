@@ -23,7 +23,7 @@ namespace Sharpy
         public static List<object> Unpack(string format, Bytes buffer)
         {
             FormatSpec spec = FormatParser.Parse(format);
-            return UnpackWithSpec(spec, buffer, 0);
+            return UnpackWithSpec(spec, buffer);
         }
 
         /// <summary>
@@ -102,27 +102,27 @@ namespace Sharpy
             return new Bytes(result);
         }
 
-        internal static List<object> UnpackWithSpec(FormatSpec spec, Bytes buffer, int startOffset)
+        internal static List<object> UnpackWithSpec(FormatSpec spec, Bytes buffer)
         {
             int totalSize = FormatParser.CalcSize(spec);
             byte[] data = buffer.ToArray();
 
-            if (data.Length - startOffset < totalSize)
+            if (data.Length < totalSize)
             {
                 throw new StructError(
                     "unpack requires a buffer of at least " + totalSize.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " bytes for unpacking " + totalSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes (got "
-                    + (data.Length - startOffset).ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
+                    + data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
             }
 
-            if (startOffset == 0 && data.Length != totalSize)
+            if (data.Length != totalSize)
             {
                 throw new StructError(
                     "unpack requires a buffer of " + totalSize.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " bytes (got " + data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
             }
 
-            return UnpackFromData(spec, data, startOffset);
+            return UnpackFromData(spec, data, 0);
         }
 
         internal static List<object> UnpackFromWithSpec(FormatSpec spec, Bytes buffer, int offset)
@@ -214,9 +214,6 @@ namespace Sharpy
                     return true;
                 case ByteOrder.BigEndian:
                     return false;
-                case ByteOrder.Native:
-                case ByteOrder.NativeStandard:
-                    return BitConverter.IsLittleEndian;
                 default:
                     return BitConverter.IsLittleEndian;
             }
@@ -335,39 +332,6 @@ namespace Sharpy
                     }
 
                 case 'q':
-                    {
-                        long v = ConvertToLong(value);
-                        if (isLittleEndian)
-                        {
-                            BinaryPrimitives.WriteInt64LittleEndian(span, v);
-                        }
-                        else
-                        {
-                            BinaryPrimitives.WriteInt64BigEndian(span, v);
-                        }
-                        offset += 8;
-                        break;
-                    }
-
-                case 'Q':
-                    {
-                        long v = ConvertToLong(value);
-                        if (v < 0)
-                        {
-                            throw new StructError("uint64 format requires 0 <= number");
-                        }
-                        if (isLittleEndian)
-                        {
-                            BinaryPrimitives.WriteUInt64LittleEndian(span, (ulong)v);
-                        }
-                        else
-                        {
-                            BinaryPrimitives.WriteUInt64BigEndian(span, (ulong)v);
-                        }
-                        offset += 8;
-                        break;
-                    }
-
                 case 'n':
                     {
                         long v = ConvertToLong(value);
@@ -383,12 +347,13 @@ namespace Sharpy
                         break;
                     }
 
+                case 'Q':
                 case 'N':
                     {
                         long v = ConvertToLong(value);
                         if (v < 0)
                         {
-                            throw new StructError("size_t format requires 0 <= number");
+                            throw new StructError((type == 'Q' ? "uint64" : "size_t") + " format requires 0 <= number");
                         }
                         if (isLittleEndian)
                         {
@@ -527,24 +492,6 @@ namespace Sharpy
                     }
 
                 case 'q':
-                    {
-                        long v = isLittleEndian
-                            ? BinaryPrimitives.ReadInt64LittleEndian(span)
-                            : BinaryPrimitives.ReadInt64BigEndian(span);
-                        offset += 8;
-                        return v;
-                    }
-
-                case 'Q':
-                    {
-                        ulong v = isLittleEndian
-                            ? BinaryPrimitives.ReadUInt64LittleEndian(span)
-                            : BinaryPrimitives.ReadUInt64BigEndian(span);
-                        offset += 8;
-                        // Sharpy uses long for large unsigned values
-                        return (long)v;
-                    }
-
                 case 'n':
                     {
                         long v = isLittleEndian
@@ -554,12 +501,14 @@ namespace Sharpy
                         return v;
                     }
 
+                case 'Q':
                 case 'N':
                     {
                         ulong v = isLittleEndian
                             ? BinaryPrimitives.ReadUInt64LittleEndian(span)
                             : BinaryPrimitives.ReadUInt64BigEndian(span);
                         offset += 8;
+                        // Sharpy uses long for large unsigned values
                         return (long)v;
                     }
 
@@ -606,22 +555,23 @@ namespace Sharpy
             }
         }
 
-        private static void PackBytes(byte[] buffer, ref int offset, object value, int count)
+        private static byte[] ToSourceBytes(object value, char code)
         {
-            byte[] sourceBytes;
-
             if (value is Bytes bytesVal)
             {
-                sourceBytes = bytesVal.ToArray();
+                return bytesVal.ToArray();
             }
-            else if (value is string strVal)
+            if (value is string strVal)
             {
-                sourceBytes = Encoding.UTF8.GetBytes(strVal);
+                return Encoding.UTF8.GetBytes(strVal);
             }
-            else
-            {
-                throw new StructError("argument for 's' must be a bytes-like object");
-            }
+
+            throw new StructError("argument for '" + code + "' must be a bytes-like object");
+        }
+
+        private static void PackBytes(byte[] buffer, ref int offset, object value, int count)
+        {
+            byte[] sourceBytes = ToSourceBytes(value, 's');
 
             int copyLen = System.Math.Min(sourceBytes.Length, count);
             Array.Copy(sourceBytes, 0, buffer, offset, copyLen);
@@ -641,20 +591,7 @@ namespace Sharpy
                 return;
             }
 
-            byte[] sourceBytes;
-
-            if (value is Bytes bytesVal)
-            {
-                sourceBytes = bytesVal.ToArray();
-            }
-            else if (value is string strVal)
-            {
-                sourceBytes = Encoding.UTF8.GetBytes(strVal);
-            }
-            else
-            {
-                throw new StructError("argument for 'p' must be a bytes-like object");
-            }
+            byte[] sourceBytes = ToSourceBytes(value, 'p');
 
             // First byte is the length, max is count-1 or 255
             int maxLen = count - 1;

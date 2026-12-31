@@ -1,0 +1,23 @@
+class B:
+    @virtual
+    property get x(self) -> int:
+        return 1
+    @virtual
+    property get y(self) -> int:
+        return 1
+
+class C(B):
+    @override
+    property get x(self) -> int:
+        return super().x
+    @override
+    property get y(self) -> int:
+        return super().x
+    property get z(self) -> int:
+        return super().x
+    property w: int = 0
+        before_set(v):
+            print(super().x)
+
+def main():
+    print(C().x)

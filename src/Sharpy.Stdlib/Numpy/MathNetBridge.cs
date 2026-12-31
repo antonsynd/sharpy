@@ -76,10 +76,7 @@ namespace Sharpy
                 throw new ValueError($"expected 1-D array, got {a.Ndim}-D array");
             }
 
-            int n = a._shape[0];
-            var flat = new double[n];
-            a.CopyToFlat(flat);
-            return DenseVector.OfArray(flat);
+            return DenseVector.OfArray(a.ToArray());
         }
 
         /// <summary>

@@ -1,0 +1,25 @@
+class Animal:
+    pass
+class Dog(Animal):
+    pass
+def g(x: int, y: str) -> int:
+    return x
+def ident[T](x: T) -> T:
+    return x
+def many(x: int) -> int:
+    return x
+def many(x: str) -> int:
+    return 1
+def main():
+    c = True
+    a: str = "a" if g(1, "b") > 0 else 3
+    b: str = "a" if ident(1) > 0 else 3
+    d: str = "a" if [many(i) for i in range(3)] else 3
+    e: str = "a" if c else (3 if g(1, "a") > 0 else "b")
+    f: str = ("a" if [i for i in range(3)] else 3)
+    h: int = g(int, str)
+    i: int = g(g(1, "a"), int)
+    j: list[int8] = [ident(1), 7, 8 if g(1, "a") > 0 else 9]
+    k: int = g((int), (str))
+    l: int = g(int if c else str, "a")
+    m: str = "a" if many([1]) > 0 else 3

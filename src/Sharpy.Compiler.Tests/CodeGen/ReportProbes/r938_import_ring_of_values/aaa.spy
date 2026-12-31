@@ -1,0 +1,10 @@
+from lib import make, P, LIMIT, Nothing
+import lib
+
+
+class Q(P):
+    y: int = LIMIT
+
+
+def back() -> P:
+    return make()

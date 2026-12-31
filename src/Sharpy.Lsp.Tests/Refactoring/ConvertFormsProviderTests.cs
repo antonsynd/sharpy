@@ -336,7 +336,7 @@ public class ConvertFormsProviderTests
     public async Task AddTypeAnnotation_BacktickEscapedName_NotOffered()
     {
         // In Sharpy, VariableDeclaration always carries a type annotation, so the
-        // add-type-annotation code path (ConvertFormsProvider.cs:365) is unreachable.
+        // add-type-annotation code path (ConvertFormsProvider.TryAddTypeAnnotationAction) is unreachable.
         // This test pins that fact — if it ever starts returning an action, the
         // reconstruction defect at ColumnStart + Name.Length must be fixed first (#1454).
         var source = "def main():\n    `class`: int = 1\n    print(`class`)";

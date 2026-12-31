@@ -1,0 +1,41 @@
+# `Self` as a return type, a parameter, a generic argument, an optional and a nullable, on a class, a generic
+# class and an interface.
+interface IChain:
+    def link(self, other: Self) -> Self: ...
+
+class Node(IChain):
+    name: str
+
+    def __init__(self, name: str):
+        self.name = name
+
+    def link(self, other: Self) -> Self:
+        return other
+
+    def all(self, other: Self) -> list[Self]:
+        return [self, other]
+
+    def wrapped(self) -> Self?:
+        return Some(self)
+
+    def nullable(self) -> Self | None:
+        return self
+
+class Holder[T]:
+    item: T
+
+    def __init__(self, item: T):
+        self.item = item
+
+    def same(self, other: Self) -> Self:
+        return self
+
+    def table(self) -> dict[str, list[Self]]:
+        return {"self": [self]}
+
+def main():
+    a = Node("a")
+    b = Node("b")
+    print(a.link(b).name, len(a.all(b)), a.wrapped().unwrap().name)
+    holder = Holder[int](5)
+    print(holder.item, holder.table()["self"][0].item)

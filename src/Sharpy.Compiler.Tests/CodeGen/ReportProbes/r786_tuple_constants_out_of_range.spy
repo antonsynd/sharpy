@@ -1,0 +1,6 @@
+def main():
+    t: tuple[int8, str] = (300, "a")
+    u: tuple[str, int8] = ("a", 300)
+    v: tuple[int8, int8] = (300, 301)
+    n: tuple[int8, tuple[int8, str]] = (1, (300, "a"))
+    print(t, u, v, n)

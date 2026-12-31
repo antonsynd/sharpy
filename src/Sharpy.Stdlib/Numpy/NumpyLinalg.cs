@@ -110,16 +110,7 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 2-D, not square, or is singular.</exception>
         public static NdArray<double> Inv(NdArray<double> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            var m = MathNetBridge.ToMathNetMatrix(a);
-            if (m.RowCount != m.ColumnCount)
-            {
-                throw new ValueError($"expected square matrix, got ({m.RowCount},{m.ColumnCount})");
-            }
+            var m = ToSquareMatrix(a);
 
             double det = m.Determinant();
             if (double.IsNaN(det) || double.IsInfinity(det) || System.Math.Abs(det) < 1e-15)
@@ -150,18 +141,7 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 2-D or not square.</exception>
         public static double Det(NdArray<double> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            var m = MathNetBridge.ToMathNetMatrix(a);
-            if (m.RowCount != m.ColumnCount)
-            {
-                throw new ValueError($"expected square matrix, got ({m.RowCount},{m.ColumnCount})");
-            }
-
-            return m.Determinant();
+            return ToSquareMatrix(a).Determinant();
         }
 
         /// <summary>
@@ -177,16 +157,7 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 2-D or not square.</exception>
         public static (NdArray<double> eigenvalues, NdArray<double> eigenvectors) Eig(NdArray<double> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
-            var m = MathNetBridge.ToMathNetMatrix(a);
-            if (m.RowCount != m.ColumnCount)
-            {
-                throw new ValueError($"expected square matrix, got ({m.RowCount},{m.ColumnCount})");
-            }
+            var m = ToSquareMatrix(a);
 
             try
             {
@@ -221,11 +192,6 @@ namespace Sharpy
         /// <exception cref="ValueError">Thrown when <paramref name="a"/> is not 2-D.</exception>
         public static (NdArray<double> U, NdArray<double> S, NdArray<double> Vh) Svd(NdArray<double> a)
         {
-            if (a == null)
-            {
-                throw new ArgumentNullException(nameof(a));
-            }
-
             var m = MathNetBridge.ToMathNetMatrix(a);
 
             try
@@ -343,6 +309,18 @@ namespace Sharpy
             }
 
             throw new ValueError($"norm is only implemented for arrays of rank 1 or 2 (got {a.Ndim})");
+        }
+
+        // ToMathNetMatrix rejects a null or non-2-D argument.
+        private static Matrix<double> ToSquareMatrix(NdArray<double> a)
+        {
+            var m = MathNetBridge.ToMathNetMatrix(a);
+            if (m.RowCount != m.ColumnCount)
+            {
+                throw new ValueError($"expected square matrix, got ({m.RowCount},{m.ColumnCount})");
+            }
+
+            return m;
         }
     }
 }

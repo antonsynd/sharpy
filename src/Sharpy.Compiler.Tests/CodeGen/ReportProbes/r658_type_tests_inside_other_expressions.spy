@@ -1,0 +1,40 @@
+# Type tests that are refused or name nothing, as parts of a tuple, a lambda, a conditional, a match arm and an argument of an
+# overloaded function: each is reported once. Two stand in one 'and', and a subject is itself wrong.
+class Box[T]:
+    v: T
+
+    def __init__(self, v: T):
+        self.v = v
+
+
+class `set`:
+    n: int = 1
+
+
+def g(a: bool) -> int:
+    return 1
+
+
+def g(a: bool, b: bool) -> int:
+    return 2
+
+
+def f(x: object, n: int, b: Box[int], arr: array[int], m: list[int] | None) -> None:
+    print((isinstance(x, Box), isinstance(x, `list`), isinstance(x, Missing)))
+    h = lambda: isinstance(x, Box) and isinstance(x, dict)
+    print(h(), isinstance(x, Box) if isinstance(x, list) else x as? Box)
+    print(g(isinstance(x, Box)), g(isinstance(x, Box), isinstance(nope, dict)), g(isinstance(x, Box), 1))
+    match x:
+        case Box():
+            print(isinstance(x, Box))
+        case _ if isinstance(x, Box):
+            print((x as? Box, x as! list))
+        case _:
+            print(1)
+    print(isinstance(x, `int`), isinstance(x, `set`), isinstance(x, set), isinstance(x, `Box`), isinstance(x, `Missing`))
+    print(isinstance(b, Box) and b.v > 0, isinstance(arr, list) and arr[0] > 0, isinstance(m, list) and m[0] > 0)
+    print(nope as? Box, nope as! Missing, x as? Missing[int], x as? list[Missing])
+
+
+def main() -> None:
+    f(1, 1, Box(1), [1], None)

@@ -7,7 +7,6 @@ This module has been refactored to use shared backends from build_tools.shared.b
 - ClaudeCodeBackend: Claude Code CLI with heartbeat logging
 - CopilotBackend: GitHub Copilot CLI with heartbeat logging
 - BackendManager (defined in this module): Automatic failover and rate limiting
-- ExecutionLogger: JSONL-based execution logging
 
 The shared backends provide:
 - Rate limit detection and automatic backoff
@@ -33,7 +32,6 @@ from build_tools.shared.backends import (
     ToolPermission,
 )
 from build_tools.shared.rate_limiting import RateLimitState
-from build_tools.shared.logging import ExecutionLogger, LogEventType
 
 from .config import Config, BackendConfig, RateLimitConfig, BackendType
 
@@ -212,7 +210,42 @@ class DogfoodRateLimitState(RateLimitState):
         return False, 0.0
 
 
-class ClaudeBackend:
+class _AdapterBackend:
+    """Members shared by the dogfood ClaudeBackend and CopilotBackend adapters.
+
+    Subclasses set config, rate_limit_state and _shared_backend in __init__.
+    """
+
+    @property
+    def name(self) -> str:
+        return self.config.name
+
+    @property
+    def is_available(self) -> bool:
+        """Check if this backend is currently available.
+
+        Checks both the shared backend (CLI exists, disabled_until) and the
+        dogfood-specific rate limit state (cooldown, backoff, window limits).
+        """
+        if not self.config.enabled:
+            return False
+        if not self._shared_backend.is_available():
+            return False
+        # Also check dogfood-specific rate limit (cooldown + backoff)
+        should_wait, _ = self.rate_limit_state.should_wait_with_config(
+            self.config.rate_limit
+        )
+        return not should_wait
+
+    def get_wait_time(self) -> float:
+        """Get time to wait before next request."""
+        _, wait_time = self.rate_limit_state.should_wait_with_config(
+            self.config.rate_limit
+        )
+        return wait_time
+
+
+class ClaudeBackend(_AdapterBackend):
     """Backend adapter for Claude Code CLI using shared implementation.
 
     Wraps the shared ClaudeCodeBackend to provide the dogfood-specific
@@ -251,46 +284,6 @@ class ClaudeBackend:
             verbose=verbose,
             extra_env=extra_env,
         )
-
-    @property
-    def name(self) -> str:
-        return self.config.name
-
-    @property
-    def is_available(self) -> bool:
-        """Check if this backend is currently available.
-
-        Checks both the shared backend (CLI exists, disabled_until) and the
-        dogfood-specific rate limit state (cooldown, backoff, window limits).
-        """
-        if not self.config.enabled:
-            return False
-        if not self._shared_backend.is_available():
-            return False
-        # Also check dogfood-specific rate limit (cooldown + backoff)
-        should_wait, _ = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        return not should_wait
-
-    def get_wait_time(self) -> float:
-        """Get time to wait before next request."""
-        _, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        return wait_time
-
-    async def wait_for_availability(self) -> None:
-        """Wait until this backend is available."""
-        should_wait, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        if should_wait and wait_time > 0:
-            print(
-                f"[{self.name}] Waiting {wait_time:.1f}s for rate limit...",
-                file=sys.stderr,
-            )
-            await asyncio.sleep(wait_time)
 
     async def execute(
         self, prompt: str, timeout: Optional[float] = None
@@ -334,8 +327,6 @@ class ClaudeBackend:
                 backend=self.name,
                 timed_out=True,
             )
-        except Exception:
-            raise
 
         if self._verbose:
             print(
@@ -353,7 +344,7 @@ class ClaudeBackend:
         return ExecutionResult.from_backend_response(response, self.name)
 
 
-class CopilotBackend:
+class CopilotBackend(_AdapterBackend):
     """Backend adapter for GitHub Copilot CLI using shared implementation.
 
     Wraps the shared CopilotBackend to provide the dogfood-specific
@@ -375,46 +366,6 @@ class CopilotBackend:
             cli_path=config.copilot_cli_path,
             project_root=project_root,
         )
-
-    @property
-    def name(self) -> str:
-        return self.config.name
-
-    @property
-    def is_available(self) -> bool:
-        """Check if this backend is currently available.
-
-        Checks both the shared backend (CLI exists, disabled_until) and the
-        dogfood-specific rate limit state (cooldown, backoff, window limits).
-        """
-        if not self.config.enabled:
-            return False
-        if not self._shared_backend.is_available():
-            return False
-        # Also check dogfood-specific rate limit (cooldown + backoff)
-        should_wait, _ = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        return not should_wait
-
-    def get_wait_time(self) -> float:
-        """Get time to wait before next request."""
-        _, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        return wait_time
-
-    async def wait_for_availability(self) -> None:
-        """Wait until this backend is available."""
-        should_wait, wait_time = self.rate_limit_state.should_wait_with_config(
-            self.config.rate_limit
-        )
-        if should_wait and wait_time > 0:
-            print(
-                f"[{self.name}] Waiting {wait_time:.1f}s for rate limit...",
-                file=sys.stderr,
-            )
-            await asyncio.sleep(wait_time)
 
     async def execute(
         self, prompt: str, timeout: Optional[float] = None
@@ -451,8 +402,6 @@ class CopilotBackend:
                 backend=self.name,
                 timed_out=True,
             )
-        except Exception:
-            raise
 
         # Update our rate limit state based on response
         if response.rate_limited:
@@ -524,13 +473,6 @@ class BackendManager:
                         f"[backend-mgr:verbose] Backend '{name}' not configured",
                         file=sys.stderr,
                     )
-
-    def get_available_backend(self) -> Optional[DogfoodBackend]:
-        """Get the best available backend."""
-        for name in self.BACKEND_PRIORITY:
-            if name in self.backends and self.backends[name].is_available:
-                return self.backends[name]
-        return None
 
     async def execute(
         self, prompt: str, timeout: Optional[float] = None, max_retries: int = 3

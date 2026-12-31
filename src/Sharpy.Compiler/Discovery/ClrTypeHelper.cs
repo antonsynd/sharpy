@@ -109,25 +109,43 @@ internal static class ClrTypeHelper
         if (_clrMethodNameCache.TryGetValue((clrType, memberName), out var cached))
             return cached;
 
-        string? resolved = null;
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
-        foreach (var method in clrType.GetMethods(flags))
+        var resolved = UniqueReverseMangledName(clrType.GetMethods(flags), memberName, ReverseNameContext.Method);
+
+        AssemblyVisibility.SetIfProcessStable(_clrMethodNameCache, (clrType, memberName), clrType, resolved);
+        return resolved;
+    }
+
+    /// <summary>
+    /// The CLR name among <paramref name="members"/> whose reverse-mangled Sharpy form equals
+    /// <paramref name="memberName"/>, or <c>null</c> when none matches or two distinct names do.
+    /// </summary>
+    private static string? UniqueReverseMangledName(
+        MemberInfo[] members, string memberName, ReverseNameContext context)
+    {
+        string? resolved = null;
+        foreach (var member in members)
         {
+            // Indexers carry index parameters and are never accessed by member name.
+            if (member is PropertyInfo prop && prop.GetIndexParameters().Length > 0)
+                continue;
+
             // A CLR name already written verbatim (PascalCase) should be left untouched;
             // only match when the Sharpy (reverse-mangled) form equals the written name.
-            if (NameMangler.ToSharpyName(method.Name, ReverseNameContext.Method) == memberName)
+            if (NameMangler.ToSharpyName(member.Name, context) == memberName)
             {
-                if (resolved != null && resolved != method.Name)
-                {
-                    // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
-                    resolved = null;
-                    break;
-                }
-                resolved = method.Name;
+                // An accessor or operator is not: `set_URL` must not hide the method SetURL (#2195).
+                if (member is MethodInfo method && !IsCallableByName(method))
+                    continue;
+
+                // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
+                if (resolved != null && resolved != member.Name)
+                    return null;
+
+                resolved = member.Name;
             }
         }
 
-        AssemblyVisibility.SetIfProcessStable(_clrMethodNameCache, (clrType, memberName), clrType, resolved);
         return resolved;
     }
 
@@ -251,12 +269,46 @@ internal static class ClrTypeHelper
         }
     }
 
+    /// <summary>
+    /// Whether C# lets a call name <paramref name="method"/>: not an operator, nor the accessor of a property
+    /// or an event (CS0571). The <c>specialname</c> flag alone does not say so: a library can set it on an
+    /// ordinary method, and the accessor of a property with parameters that is no indexer, which C# has no
+    /// syntax for, is called by its name.
+    /// </summary>
+    internal static bool IsCallableByName(MethodInfo method)
+    {
+        if (!method.IsSpecialName)
+            return true;
+
+        if (method.Name.StartsWith("op_", StringComparison.Ordinal))
+            return false;
+        if (method.DeclaringType is not { } owner)
+            return true;
+
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance
+            | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        if (owner.GetProperties(flags).FirstOrDefault(p => p.GetAccessors(nonPublic: true).Any(IsTheMethod)) is { } property)
+        {
+            return property.GetIndexParameters().Length > 0
+                && !owner.GetDefaultMembers().Any(indexer => indexer.Name == property.Name);
+        }
+
+        return !owner.GetEvents(flags).Any(e =>
+            IsTheMethod(e.GetAddMethod(true)) || IsTheMethod(e.GetRemoveMethod(true)) || IsTheMethod(e.GetRaiseMethod(true)));
+
+        // By token: an inherited method is another object than the one its declaring type gives.
+        bool IsTheMethod(MethodInfo? accessor) => accessor?.MetadataToken == method.MetadataToken;
+    }
+
     private static void CollectMemberNames(Type type, HashSet<string> names)
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance
             | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         foreach (var member in type.GetMembers(flags))
         {
+            if (member is MethodInfo method && !IsCallableByName(method))
+                continue;
+
             names.Add(member.Name);
             var context = member is MethodBase ? ReverseNameContext.Method : ReverseNameContext.Property;
             names.Add(NameMangler.ToSharpyName(member.Name, context));
@@ -359,27 +411,8 @@ internal static class ClrTypeHelper
         if (_clrPropertyNameCache.TryGetValue((clrType, memberName), out var cached))
             return cached;
 
-        string? resolved = null;
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
-        foreach (var prop in clrType.GetProperties(flags))
-        {
-            // Indexers carry index parameters and are never accessed by member name.
-            if (prop.GetIndexParameters().Length > 0)
-                continue;
-
-            // A CLR name already written verbatim should be left untouched; only match when the
-            // Sharpy (reverse-mangled) form equals the written name.
-            if (NameMangler.ToSharpyName(prop.Name, ReverseNameContext.Property) == memberName)
-            {
-                if (resolved != null && resolved != prop.Name)
-                {
-                    // Ambiguous (multiple distinct CLR names map to this Sharpy name) — bail out.
-                    resolved = null;
-                    break;
-                }
-                resolved = prop.Name;
-            }
-        }
+        var resolved = UniqueReverseMangledName(clrType.GetProperties(flags), memberName, ReverseNameContext.Property);
 
         AssemblyVisibility.SetIfProcessStable(_clrPropertyNameCache, (clrType, memberName), clrType, resolved);
         return resolved;
@@ -665,7 +698,7 @@ internal static class ClrTypeHelper
     /// A type's own supertype closure: the type itself, its base chain, then every interface it
     /// implements (including inherited ones — <see cref="Type.GetInterfaces"/> flattens). This is the
     /// ONE enumeration of "what a CLR type can be seen as": <see cref="FindGenericDefinitionInClosure"/>
-    /// walks it for assignability, and <c>GenericTypeInferenceService.TryUnifyViaClrReflection</c> walks
+    /// walks it for assignability, and <c>GenericTypeInferenceService.UnifyViaClrReflection</c> walks
     /// it (over an open definition) to bind type arguments through a provenance-carrying formal. Keeping
     /// both consumers on this method is the #1145 discipline — a second hand-rolled walk is how the two
     /// answers drift apart.

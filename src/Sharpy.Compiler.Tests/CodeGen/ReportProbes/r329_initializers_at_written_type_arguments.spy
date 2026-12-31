@@ -1,0 +1,18 @@
+# Accepted: float literals into an overloaded initializer at written type arguments, by position, by keyword and from a subclass, are float32.
+class G[T]:
+    v: T
+    def __init__(self, x: T, y: int):
+        self.v = x
+    def __init__(self, x: T, y: str):
+        self.v = x
+    def __init__(self, x: dict[str, T], y: bool, z: T):
+        self.v = z
+
+class K(G[float32]):
+    def __init__(self):
+        super().__init__(0.5, 1)
+
+def main():
+    a = G[float32](0.5, 1)
+    b = G[float32](x=0.5, y="a")
+    print(a.v, b.v, K().v)

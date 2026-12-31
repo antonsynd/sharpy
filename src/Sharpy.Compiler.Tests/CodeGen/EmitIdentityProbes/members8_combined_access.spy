@@ -1,0 +1,126 @@
+# A function-style getter beside a function-style setter, over every pair of access levels, by decorator and
+# by underscore name. The getter gives the property its level, a static pair included. A setter that is wider
+# than the getter is not valid C# (CS0273).
+class Combined:
+    property get pub_pub(self) -> int:
+        return 0
+    property set pub_pub(self, level: int):
+        print("pub_pub", level)
+    property get pub_prot(self) -> int:
+        return 1
+    @protected
+    property set pub_prot(self, level: int):
+        print("pub_prot", level)
+    property get pub_inter(self) -> int:
+        return 2
+    @internal
+    property set pub_inter(self, level: int):
+        print("pub_inter", level)
+    property get pub_priv(self) -> int:
+        return 3
+    @private
+    property set pub_priv(self, level: int):
+        print("pub_priv", level)
+    @protected
+    property get prot_pub(self) -> int:
+        return 4
+    property set prot_pub(self, level: int):
+        print("prot_pub", level)
+    @protected
+    property get prot_prot(self) -> int:
+        return 5
+    @protected
+    property set prot_prot(self, level: int):
+        print("prot_prot", level)
+    @protected
+    property get prot_inter(self) -> int:
+        return 6
+    @internal
+    property set prot_inter(self, level: int):
+        print("prot_inter", level)
+    @protected
+    property get prot_priv(self) -> int:
+        return 7
+    @private
+    property set prot_priv(self, level: int):
+        print("prot_priv", level)
+    @internal
+    property get inter_pub(self) -> int:
+        return 8
+    property set inter_pub(self, level: int):
+        print("inter_pub", level)
+    @internal
+    property get inter_prot(self) -> int:
+        return 9
+    @protected
+    property set inter_prot(self, level: int):
+        print("inter_prot", level)
+    @internal
+    property get inter_inter(self) -> int:
+        return 10
+    @internal
+    property set inter_inter(self, level: int):
+        print("inter_inter", level)
+    @internal
+    property get inter_priv(self) -> int:
+        return 11
+    @private
+    property set inter_priv(self, level: int):
+        print("inter_priv", level)
+    @private
+    property get priv_pub(self) -> int:
+        return 12
+    property set priv_pub(self, level: int):
+        print("priv_pub", level)
+    @private
+    property get priv_prot(self) -> int:
+        return 13
+    @protected
+    property set priv_prot(self, level: int):
+        print("priv_prot", level)
+    @private
+    property get priv_inter(self) -> int:
+        return 14
+    @internal
+    property set priv_inter(self, level: int):
+        print("priv_inter", level)
+    @private
+    property get priv_priv(self) -> int:
+        return 15
+    @private
+    property set priv_priv(self, level: int):
+        print("priv_priv", level)
+
+class SetterFirst:
+    @private
+    property set size(self, level: int):
+        print("size", level)
+    property get size(self) -> int:
+        return 5
+
+    def grow(self) -> None:
+        self.size = 6
+
+class ByName:
+    property get _shared(self) -> int:
+        return 1
+    property set _shared(self, level: int):
+        print(level)
+    property get __hidden(self) -> int:
+        return 1
+    @protected
+    property set __hidden(self, level: int):
+        print(level)
+
+class Shared:
+    property get total() -> int:
+        return 3
+    @private
+    property set total(level: int):
+        print("total", level)
+
+def main():
+    p = Combined()
+    p.pub_pub = 7
+    print(p.pub_pub, p.pub_priv, SetterFirst().size, Shared.total)
+    SetterFirst().grow()

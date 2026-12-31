@@ -64,16 +64,8 @@ namespace Sharpy
                 return cls.Encode(obj);
             }
 
-            string? itemSep = null;
-            string? keySep = null;
-
-            if (separators.HasValue)
-            {
-                itemSep = separators.Value.Item1;
-                keySep = separators.Value.Item2;
-            }
-
-            return JsonSerializer.Serialize(obj, indent, sortKeys, ensureAscii, itemSep, keySep, @default, allowNan);
+            return JsonSerializer.Serialize(
+                obj, indent, sortKeys, ensureAscii, separators?.Item1, separators?.Item2, @default, allowNan);
         }
 
         /// <summary>

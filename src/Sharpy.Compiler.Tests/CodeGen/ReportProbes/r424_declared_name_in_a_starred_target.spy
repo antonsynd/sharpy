@@ -1,0 +1,24 @@
+# SPY0623 of declared names in starred, bracketed and parenthesized targets of `for` and `with`.
+x: int = 1
+rest: list[int] = [1]
+
+
+def use(rows: list[tuple[int, int, int]]) -> None:
+    global x, rest
+    for a, *rest in rows:
+        print(a)
+    for [b, (x)] in [(1, 2)]:
+        print(b)
+
+
+def early(rows: list[tuple[int, int, int]]) -> None:
+    for c, *rest[0] in rows:
+        print(c)
+    for (rest[0], x) in [(1, 2)]:
+        print(1)
+    global x, rest
+
+
+def main() -> None:
+    use([(1, 2, 3)])
+    early([(1, 2, 3)])

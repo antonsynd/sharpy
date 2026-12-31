@@ -1,0 +1,36 @@
+# Bodies and parameters of event accessors: a value returned, a nested def, `*args`, no type, a second self, `super()`.
+delegate Work(n: int) -> None
+
+
+class Source:
+    _all: list[Work] = []
+
+    event add changed(self, handler: Work):
+        def helper() -> int:
+            return "a"
+
+        print(helper(), undefined_a)
+        self._all.append(handler)
+        return 1
+
+    event remove changed(self, handler: Work, self: int):
+        print(handler.missing, self)
+        super().changed
+
+    event add many(self, *handler: Work):
+        print(handler)
+
+    event remove many(self, *handler):
+        print(handler)
+
+    event add bare(handler: Work):
+        print(self)
+
+    event remove bare(handler: Work):
+        global nowhere
+        for nowhere in [1]:
+            pass
+
+
+def main() -> None:
+    print(1)

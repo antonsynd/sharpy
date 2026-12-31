@@ -142,6 +142,8 @@ public class ProcessGlobalStateConformanceTests
             "redirected inside TestHelpers.ConsoleLock; every other Compiler.Tests console redirector (ReplSessionTests) runs alone in ConsoleCapture"),
         new("src/Sharpy.Lsp.Tests/Conformance/FrontEndParityTests.cs", "Sharpy.Lsp.Tests.Conformance.FrontEndParityTests", "SweepSingleFileAsync", "ReplSession", null,
             "calls only ReplSession.ProbeFrontEndDiagnostics, which never reaches ExecuteAssembly's Console.SetOut"),
+        new("src/Sharpy.Compiler.Tests/CodeGen/EmittedCodeIdentityTests.Lsp.cs", "Sharpy.Compiler.Tests.CodeGen.EmittedCodeIdentityTests", "OtherDoors", "ReplSession", null,
+            "calls only ReplSession.ProbeFrontEndDiagnostics, which never reaches ExecuteAssembly's Console.SetOut"),
     };
 
     /// <summary>

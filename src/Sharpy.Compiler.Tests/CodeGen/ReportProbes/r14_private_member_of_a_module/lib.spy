@@ -1,0 +1,10 @@
+def __hidden() -> int:
+    return 1
+
+
+def _guarded() -> int:
+    return 2
+
+
+def shown() -> int:
+    return __hidden()

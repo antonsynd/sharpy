@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Text;
 
 namespace Sharpy.Compiler.Semantic;
 
@@ -128,21 +127,7 @@ internal partial class TypeChecker
     /// initializer) hosts its own store.
     /// </summary>
     private bool IsTypeBodyHostedStore()
-    {
-        for (var scope = _symbolTable.CurrentScope; scope != null; scope = scope.Parent)
-        {
-            switch (scope.Kind)
-            {
-                case SymbolTable.ScopeKind.TypeBody:
-                    return true;
-                case SymbolTable.ScopeKind.Module:
-                case SymbolTable.ScopeKind.FunctionLike:
-                    return false;
-            }
-        }
-
-        return false;
-    }
+        => HostScope(_symbolTable.CurrentScope)?.Kind == SymbolTable.ScopeKind.TypeBody;
 
     /// <summary>
     /// Whether a crossing store's binding is the module's: held by the module scope, or a chain member
@@ -157,10 +142,9 @@ internal partial class TypeChecker
         return GlobalModuleBinding(root.Name) is { } moduleBinding && ReferenceEquals(moduleBinding, root);
     }
 
-    /// <summary>The seam for the five bare store forms (<see cref="BareStoreForm"/>).</summary>
-    private bool TryRefuseBareStore(
-        string name, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
-        => TryRefuseStore(name, bindingNode, form, argumentKeyword: null, line, column, span);
+    /// <summary>The seam for the five bare store forms (<see cref="BareStoreForm"/>), reported at <paramref name="at"/>.</summary>
+    private bool TryRefuseBareStore(string name, Node bindingNode, BareStoreForm form, Node at)
+        => TryRefuseStore(name, bindingNode, form, argumentKeyword: null, at);
 
     /// <summary>
     /// The seam for an <c>out x</c> / <c>ref x</c> argument over an existing variable (Q2): the callee
@@ -168,8 +152,7 @@ internal partial class TypeChecker
     /// gets here (plan-775c50 D7).
     /// </summary>
     private bool TryRefuseArgumentStore(ModifiedArgument modArg, Identifier id)
-        => TryRefuseStore(id.Name, id, form: null, modArg.Modifier.ToString().ToLowerInvariant(),
-            id.LineStart, id.ColumnStart, id.Span);
+        => TryRefuseStore(id.Name, id, form: null, modArg.Modifier.ToString().ToLowerInvariant(), id);
 
     /// <summary>
     /// The ONE bare-store seam (D3). Reports true when the store is refused (and reported, here or by
@@ -179,8 +162,7 @@ internal partial class TypeChecker
     /// <see cref="TargetBinding.Writes"/>. A const it reaches is left to the caller's SPY0225 (an
     /// argument's SPY0389), so every route to a const keeps one code.
     /// </summary>
-    private bool TryRefuseStore(
-        string name, Node bindingNode, BareStoreForm? form, string? argumentKeyword, int line, int column, TextSpan? span)
+    private bool TryRefuseStore(string name, Node bindingNode, BareStoreForm? form, string? argumentKeyword, Node at)
     {
         var (reach, bound, declaration) = ClassifyStoreReach(name);
         switch (reach)
@@ -195,7 +177,7 @@ internal partial class TypeChecker
                 }
 
                 if (IsNonVariableStoreTarget(declaration.Target))
-                    return RefuseNonVariableStore(name, bindingNode, declaration.Target!, line, column, span);
+                    return RefuseNonVariableStore(name, bindingNode, declaration.Target!, at);
 
                 // A binder (plain, walrus, tuple and star element) records the written binding itself
                 // (StoreTargetBinding); a form that binds no new symbol records it here: its target
@@ -205,21 +187,17 @@ internal partial class TypeChecker
                 return false;
 
             case StoreReach.NonVariable:
-                return RefuseNonVariableStore(name, bindingNode, bound!, line, column, span);
+                return RefuseNonVariableStore(name, bindingNode, bound!, at);
 
             case StoreReach.CrossesToModule:
             case StoreReach.CrossesToEnclosingFunction:
-                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
-                    reach == StoreReach.CrossesToModule, form, argumentKeyword, line, column, span);
-
             case StoreReach.TypeBodyToModule:
-                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!,
-                    toModule: true, form, argumentKeyword, line, column, span, fromTypeBody: true);
+                return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!, reach, form, argumentKeyword, at);
         }
 
         // Same function, no function, or a name N6 does not own: the class-scope rule (#1786, R-Y) is
         // the bare forms' only other refusal.
-        return form is { } bareForm && TryRefuseBareClassAttributeStore(name, bindingNode, bareForm, line, column, span);
+        return form is { } bareForm && TryRefuseBareClassAttributeStore(name, bindingNode, bareForm, at);
     }
 
     /// <summary>
@@ -227,32 +205,30 @@ internal partial class TypeChecker
     /// writes the binding as its steer, and <c>let</c> for a new local. A const is left to the caller
     /// (SPY0225; an argument's SPY0389), as is a property passed as an argument (SPY0389); a
     /// <c>let</c> binding of another function is SPY0225, as declaring it is. A type body's initializer store
-    /// (<paramref name="fromTypeBody"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
+    /// (<see cref="StoreReach.TypeBodyToModule"/>, R-SY) gets the same refusal with the type-body steer: no function hosts it to
     /// declare the binding.
     /// </summary>
     private bool TryRefuseCrossingStore(
-        string name, Node bindingNode, VariableSymbol bound, bool toModule, BareStoreForm? form, string? argumentKeyword,
-        int line, int column, TextSpan? span, bool fromTypeBody = false)
+        string name, Node bindingNode, VariableSymbol bound, StoreReach reach, BareStoreForm? form, string? argumentKeyword, Node at)
     {
-        if (bound.IsConstant)
-            return false;
-        if (argumentKeyword != null && bound.IsModuleProperty)
+        if (bound.IsConstant || (argumentKeyword != null && bound.IsModuleProperty))
             return false;
 
         _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
 
-        var owner = toModule ? "the module's" : "the enclosing function's";
+        var toModule = reach != StoreReach.CrossesToEnclosingFunction;
+        var owner = toModule ? "the module" : "the enclosing function";
         if (IsLetBinding(bound))
         {
             AddError(
-                $"Cannot write '{name}' from this function: it is a 'let' binding of {(toModule ? "the module" : "the enclosing function")}, "
+                $"Cannot write '{name}' from this function: it is a 'let' binding of {owner}, "
                 + $"which no store from another function may write. Bind a new local of another name",
-                line, column, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: span);
+                at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
             return true;
         }
 
         var store = argumentKeyword != null
-            ? $"'{argumentKeyword} {name}'"
+            ? $"The '{argumentKeyword} {name}' argument"
             : form switch
             {
                 BareStoreForm.Augmented => $"The augmented store to '{name}'",
@@ -261,37 +237,20 @@ internal partial class TypeChecker
                 BareStoreForm.CoalesceAssign => $"The '??=' store to '{name}'",
                 _ => $"The store to '{name}'",
             };
-        if (argumentKeyword != null)
-            store = $"The {store} argument";
 
         var keyword = toModule ? "global" : "nonlocal";
         var what = bound.IsModuleProperty ? "property"
             : bound.IsParameter ? "parameter"
             : toModule && CurrentModuleScope()?.LookupImportBinding(name) != null ? "imported variable"
             : "variable";
-        if (fromTypeBody)
-        {
-            AddError(
-                $"{store} would write {owner} {what} '{name}' from a type body (an initializer or a default), where no "
-                + $"function hosts the store to declare 'global {name}' (N6, R-SY): write it from a method or function that "
-                + $"declares 'global {name}', or bind another name",
-                line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
-            return true;
-        }
-
-        string steer;
-        if (InnermostFunctionScope() is { Name: LambdaScopeName })
-        {
-            steer = $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name";
-        }
-        else
-        {
-            steer = $"declare '{keyword} {name}' in this function to write it, or bind a new local with 'let {name} = ...'";
-        }
-
-        AddError(
-            $"{store} would write {owner} {what} '{name}', and a bare store stays in its own function (N6): {steer}",
-            line, column, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore, span: span);
+        var rest = reach == StoreReach.TypeBodyToModule
+            ? $" from a type body (an initializer or a default), where no function hosts the store to declare 'global {name}' "
+                + $"(N6, R-SY): write it from a method or function that declares 'global {name}', or bind another name"
+            : ", and a bare store stays in its own function (N6): " + (InnermostFunctionScope() is { Name: LambdaScopeName }
+                ? $"a lambda cannot declare it; write it from a def that declares '{keyword} {name}', or bind another name"
+                : $"declare '{keyword} {name}' in this function to write it, or bind a new local with 'let {name} = ...'");
+        AddError($"{store} would write {owner}'s {what} '{name}'{rest}",
+            at, code: DiagnosticCodes.SemanticOverflow.UndeclaredCrossingStore);
         return true;
     }
 
@@ -307,7 +266,7 @@ internal partial class TypeChecker
     /// D4 (R-KY): a store, in any form and declared or not, to a name that is no variable is SPY0622. A
     /// definition is not storage a value can replace; <c>let</c> declares the new local the store meant.
     /// </summary>
-    private bool RefuseNonVariableStore(string name, Node bindingNode, Symbol bound, int line, int column, TextSpan? span)
+    private bool RefuseNonVariableStore(string name, Node bindingNode, Symbol bound, Node at)
     {
         _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
 
@@ -330,7 +289,7 @@ internal partial class TypeChecker
         AddError(
             $"Cannot store to '{name}': it is {kind}, not a variable, and a store cannot replace a definition (R-KY). "
             + $"Declare a new local with 'let {name} = ...'",
-            line, column, code: DiagnosticCodes.SemanticOverflow.StoreToNonVariableName, span: span);
+            at, code: DiagnosticCodes.SemanticOverflow.StoreToNonVariableName);
         return true;
     }
 

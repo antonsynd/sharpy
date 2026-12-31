@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
@@ -22,14 +21,12 @@ internal class EventValidator : SemanticValidatorBase
     public override string Name => "EventValidator";
     public override int Order => 412; // Between PropertyValidator (410) and VarianceValidator (415)
 
-    private ICompilerLogger _logger = NullLogger.Instance;
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
     {
         _context = context;
-        _logger = context.Logger;
-        _logger.LogDebug("Starting event validation");
+        context.Logger.LogDebug("Starting event validation");
 
         foreach (var stmt in module.Body)
         {
@@ -152,19 +149,8 @@ internal class EventValidator : SemanticValidatorBase
     private void ValidateNestedTypes(IReadOnlyList<Statement> body)
     {
         foreach (var member in body)
-        {
-            if (TypeStatementName(member) != null)
-                ValidateTypeStatement(member);
-        }
+            ValidateTypeStatement(member);
     }
-
-    private static string? TypeStatementName(Statement stmt) => stmt switch
-    {
-        ClassDef c => c.Name,
-        StructDef s => s.Name,
-        InterfaceDef i => i.Name,
-        _ => null
-    };
 
     private void ValidateTypeBody(string typeName, IReadOnlyList<Statement> body, TypeSymbol? ownerSymbol)
     {
@@ -181,31 +167,22 @@ internal class EventValidator : SemanticValidatorBase
             }
         }
 
-        // Group events by name to detect unpaired accessors
-        var eventGroups = new Dictionary<string, List<EventDef>>();
-        foreach (var eventDef in eventDefs)
-        {
-            if (!eventGroups.TryGetValue(eventDef.Name, out var group))
-            {
-                group = new List<EventDef>();
-                eventGroups[eventDef.Name] = group;
-            }
-            group.Add(eventDef);
-        }
+        if (eventDefs.Count == 0)
+            return;
 
         // Check each event definition
         foreach (var eventDef in eventDefs)
         {
             ValidateAbstractEventBody(typeName, eventDef);
-            ValidateFinalNotWithAbstractOrVirtual(typeName, eventDef);
+            ValidateFinalNotWithAbstractOrVirtual(_context, "Event", eventDef.Name, typeName, eventDef, eventDef.Decorators);
             ValidateMixedEscapeOverride(eventDef, ownerSymbol);
         }
 
         // Check for unpaired function-style accessors and abstractness agreement
-        foreach (var (eventName, group) in eventGroups)
+        foreach (var group in eventDefs.GroupBy(e => e.Name).Select(g => g.ToList()))
         {
-            ValidateUnpairedAccessors(typeName, eventName, group);
-            ValidateAccessorAbstractnessAgreement(typeName, eventName, group, ownerSymbol);
+            ValidateUnpairedAccessors(typeName, group[0].Name, group);
+            ValidateAccessorAbstractnessAgreement(typeName, group[0].Name, group, ownerSymbol);
         }
     }
 
@@ -234,9 +211,7 @@ internal class EventValidator : SemanticValidatorBase
                     + $"overrides '{baseType.Name}.{eventDef.Name}', which is declared as "
                     + $"{MemberClassification.Spelling(baseEvent.Name, baseEvent.IsNameBacktickEscaped)}; "
                     + "implement it with the same spelling",
-                    eventDef.LineStart, eventDef.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidOverride,
-                    span: eventDef.Span);
+                    eventDef, code: DiagnosticCodes.Semantic.InvalidOverride);
             }
             return;
         }
@@ -245,7 +220,6 @@ internal class EventValidator : SemanticValidatorBase
     private void ValidateInterfaceEvents(string typeName, IReadOnlyList<Statement> body)
     {
         var eventDefs = new List<EventDef>();
-        var eventGroups = new Dictionary<string, List<EventDef>>();
 
         foreach (var member in body)
         {
@@ -253,24 +227,21 @@ internal class EventValidator : SemanticValidatorBase
             {
                 case EventDef eventDef:
                     eventDefs.Add(eventDef);
-                    if (!eventGroups.TryGetValue(eventDef.Name, out var group))
-                    {
-                        group = new List<EventDef>();
-                        eventGroups[eventDef.Name] = group;
-                    }
-                    group.Add(eventDef);
                     break;
             }
         }
+
+        if (eventDefs.Count == 0)
+            return;
 
         foreach (var eventDef in eventDefs)
         {
             ValidateAbstractEventBody(typeName, eventDef);
         }
 
-        foreach (var (eventName, group) in eventGroups)
+        foreach (var group in eventDefs.GroupBy(e => e.Name).Select(g => g.ToList()))
         {
-            ValidateUnpairedAccessors(typeName, eventName, group);
+            ValidateUnpairedAccessors(typeName, group[0].Name, group);
         }
     }
 
@@ -291,18 +262,14 @@ internal class EventValidator : SemanticValidatorBase
             var addDef = group.First(e => e.Accessor == EventAccessor.Add);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event add' accessor but no matching 'event remove'",
-                addDef.LineStart, addDef.ColumnStart,
-                code: DiagnosticCodes.Validation.UnpairedEventAccessor,
-                span: addDef.Span);
+                addDef, code: DiagnosticCodes.Validation.UnpairedEventAccessor);
         }
         else if (hasRemove && !hasAdd)
         {
             var removeDef = group.First(e => e.Accessor == EventAccessor.Remove);
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has an 'event remove' accessor but no matching 'event add'",
-                removeDef.LineStart, removeDef.ColumnStart,
-                code: DiagnosticCodes.Validation.UnpairedEventAccessor,
-                span: removeDef.Span);
+                removeDef, code: DiagnosticCodes.Validation.UnpairedEventAccessor);
         }
     }
 
@@ -322,40 +289,7 @@ internal class EventValidator : SemanticValidatorBase
         {
             AddError(_context,
                 $"@abstract event '{eventDef.Name}' in '{typeName}' must have '...' (ellipsis) body",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.AbstractEventWithBody,
-                span: eventDef.Span);
-        }
-    }
-
-    /// <summary>
-    /// Rule 5: @final cannot be combined with @abstract or @virtual.
-    /// </summary>
-    private void ValidateFinalNotWithAbstractOrVirtual(string typeName, EventDef eventDef)
-    {
-        bool isFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final);
-        if (!isFinal)
-            return;
-
-        bool isAbstract = Shared.MemberClassification.HasAbstractDecorator(eventDef.Decorators);
-        bool isVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual);
-
-        if (isAbstract)
-        {
-            AddError(_context,
-                $"Event '{eventDef.Name}' in '{typeName}' cannot be both @final and @abstract",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: eventDef.Span);
-        }
-
-        if (isVirtual)
-        {
-            AddError(_context,
-                $"Event '{eventDef.Name}' in '{typeName}' cannot be both @final and @virtual",
-                eventDef.LineStart, eventDef.ColumnStart,
-                code: DiagnosticCodes.Validation.FinalWithAbstractOrVirtual,
-                span: eventDef.Span);
+                eventDef, code: DiagnosticCodes.Validation.AbstractEventWithBody);
         }
     }
 
@@ -388,9 +322,7 @@ internal class EventValidator : SemanticValidatorBase
             AddError(_context,
                 $"Event '{eventName}' in '{typeName}' has accessors that disagree about abstractness — "
                 + "all accessors must be abstract or all must be concrete",
-                first.LineStart, first.ColumnStart,
-                code: DiagnosticCodes.Validation.EventAccessorAbstractnessDisagreement,
-                span: first.Span);
+                first, code: DiagnosticCodes.Validation.EventAccessorAbstractnessDisagreement);
         }
     }
 }

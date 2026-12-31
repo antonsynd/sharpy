@@ -82,10 +82,10 @@ public partial class Lexer
     }
 
     /// <summary>
-    /// Called by the five arms that close a triple-quoted literal (<see cref="ReadTripleQuotedString"/>
-    /// for plain and <c>d</c>, <see cref="ReadTripleQuotedByteString"/>, the triple arms of
-    /// <see cref="ReadRawString"/> and <see cref="ReadDedentedRawString"/>, and the f-/t-/df-string
-    /// <c>FStringEnd</c> triple arm) with <see cref="_position"/> just past the closer and the line the
+    /// Called by the four arms that close a triple-quoted literal (<see cref="ReadTripleQuotedString"/>
+    /// for plain and <c>d</c>, <see cref="ReadTripleQuotedByteString"/>, <see cref="ReadTripleRawContent"/>
+    /// for <c>r</c> and <c>dr</c>, and the f-/t-/df-string <c>FStringEnd</c> triple arm)
+    /// with <see cref="_position"/> just past the closer and the line the
     /// literal started on. When the literal spanned lines, records the closer's context for
     /// <see cref="LiteralLoss.RePairedCloser"/>: (a) the closer is immediately followed by a quote character —
     /// implicit concatenation is not Sharpy syntax, so this never occurs in a program that parses: the closer

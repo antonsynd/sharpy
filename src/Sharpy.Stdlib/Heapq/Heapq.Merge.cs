@@ -10,7 +10,7 @@ namespace Sharpy.Heapq
         /// <summary>Merge multiple sorted inputs into a single sorted output.</summary>
         public static IEnumerable<T> Merge<T>(params Sharpy.List<T>[] iterables) where T : IComparable<T>
         {
-            return MergeInternal(iterables);
+            return MergeInternal(iterables, NaturalOrder<T>(false));
         }
 
         /// <summary>Merge two sorted inputs into a single sorted output, using a key function.</summary>
@@ -28,10 +28,7 @@ namespace Sharpy.Heapq
         /// <summary>Merge multiple sorted inputs into a single sorted output, with optional reverse ordering.</summary>
         public static IEnumerable<T> Merge<T>(Sharpy.List<T>[] iterables, bool reverse = false) where T : IComparable<T>
         {
-            Comparison<T> comparison = reverse
-                ? (x, y) => y.CompareTo(x)
-                : (Comparison<T>)((x, y) => x.CompareTo(y));
-            return MergeInternal(iterables, comparison);
+            return MergeInternal(iterables, NaturalOrder<T>(reverse));
         }
 
         /// <summary>Merge multiple sorted inputs into a single sorted output, using a key function.</summary>
@@ -43,93 +40,20 @@ namespace Sharpy.Heapq
         /// <summary>Merge two sorted inputs into a single sorted output, with optional reverse ordering.</summary>
         public static IEnumerable<T> Merge<T>(Sharpy.List<T> a, Sharpy.List<T> b, bool reverse) where T : IComparable<T>
         {
-            Comparison<T> comparison = reverse
-                ? (x, y) => y.CompareTo(x)
-                : (Comparison<T>)((x, y) => x.CompareTo(y));
-            return MergeInternal(new Sharpy.List<T>[] { a, b }, comparison);
+            return MergeInternal(new Sharpy.List<T>[] { a, b }, NaturalOrder<T>(reverse));
         }
 
         /// <summary>Merge three sorted inputs into a single sorted output, with optional reverse ordering.</summary>
         public static IEnumerable<T> Merge<T>(Sharpy.List<T> a, Sharpy.List<T> b, Sharpy.List<T> c, bool reverse) where T : IComparable<T>
         {
-            Comparison<T> comparison = reverse
+            return MergeInternal(new Sharpy.List<T>[] { a, b, c }, NaturalOrder<T>(reverse));
+        }
+
+        private static Comparison<T> NaturalOrder<T>(bool reverse) where T : IComparable<T>
+        {
+            return reverse
                 ? (x, y) => y.CompareTo(x)
                 : (Comparison<T>)((x, y) => x.CompareTo(y));
-            return MergeInternal(new Sharpy.List<T>[] { a, b, c }, comparison);
-        }
-
-        private static IEnumerable<T> MergeInternal<T>(Sharpy.List<T>[] iterables) where T : IComparable<T>
-        {
-            if (iterables == null || iterables.Length == 0)
-            {
-                yield break;
-            }
-
-            var enumerators = new System.Collections.Generic.List<IEnumerator<T>>(iterables.Length);
-            var heap = new System.Collections.Generic.List<(T value, int index)>();
-
-            for (int i = 0; i < iterables.Length; i++)
-            {
-                if (iterables[i] == null)
-                {
-                    continue;
-                }
-
-                var enumerator = ((IEnumerable<T>)iterables[i]).GetEnumerator();
-                enumerators.Add(enumerator);
-                int enumeratorIndex = enumerators.Count - 1;
-
-                if (enumerator.MoveNext())
-                {
-                    heap.Add((enumerator.Current, enumeratorIndex));
-                }
-            }
-
-            for (int i = heap.Count / 2 - 1; i >= 0; i--)
-            {
-                MergeSiftDown(heap, i);
-            }
-
-            try
-            {
-                while (heap.Count > 0)
-                {
-                    var (value, idx) = heap[0];
-                    yield return value;
-
-                    if (enumerators[idx].MoveNext())
-                    {
-                        heap[0] = (enumerators[idx].Current, idx);
-                        MergeSiftDown(heap, 0);
-                    }
-                    else
-                    {
-                        int lastIdx = heap.Count - 1;
-                        if (lastIdx > 0)
-                        {
-                            heap[0] = heap[lastIdx];
-                            heap.RemoveAt(lastIdx);
-                            MergeSiftDown(heap, 0);
-                        }
-                        else
-                        {
-                            heap.RemoveAt(0);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                foreach (var enumerator in enumerators)
-                {
-                    enumerator.Dispose();
-                }
-            }
-        }
-
-        private static void MergeSiftDown<T>(System.Collections.Generic.List<(T value, int index)> heap, int pos) where T : IComparable<T>
-        {
-            MergeSiftDown(heap, pos, (a, b) => a.CompareTo(b));
         }
 
         private static void MergeSiftDown<T>(System.Collections.Generic.List<(T value, int index)> heap, int pos, Comparison<T> comparison)

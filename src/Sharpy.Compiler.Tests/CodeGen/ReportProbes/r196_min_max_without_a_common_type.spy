@@ -1,0 +1,41 @@
+# min() and max() over numbers that no promotion covers, bare and as members of builtins, beside arguments that are errors
+# themselves and beside a member that builtins does not have.
+import builtins
+
+def bare(a: uint64, b: int64, xs: list[int], o: object):
+    print(min(a, b))
+    print(max(a, b))
+    print(min(a, b, default=1))
+    print(min(a, b, key=3))
+    print(max(nope, b))
+    print(min(nope, nope))
+    print(min(nope))
+    s: str = min([nope])
+    t: str = min(xs)
+    print(max(xs))
+    print(min(1, 2))
+    print(max(o))
+
+def qualified(a: uint64, b: int64, xs: list[int], o: object):
+    print(builtins.min(a, b))
+    print(builtins.max(a, b))
+    print(builtins.min(a, b, default=1))
+    print(builtins.min(a, b, key=3))
+    print(builtins.max(nope, b))
+    print(builtins.min(nope, nope))
+    print(builtins.min(nope))
+    s: str = builtins.min([nope])
+    t: str = builtins.min(xs)
+    print(builtins.max(xs))
+    print(builtins.min(1, 2))
+    print(builtins.max(o))
+    print(builtins.absent(1))
+    print(builtins.absent(nope))
+    print(builtins.len(3))
+    print(builtins.int("3"))
+    print(builtins.sorted(xs))
+    print(builtins.list(xs))
+    print(builtins.hash(o))
+
+def main():
+    pass

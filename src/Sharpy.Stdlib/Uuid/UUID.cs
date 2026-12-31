@@ -193,21 +193,7 @@ namespace Sharpy
             return _guid.CompareTo(other._guid);
         }
 
-        internal byte[] ToRfc4122Bytes()
-        {
-            var bytes = _guid.ToByteArray();
-            var rfc = new byte[16];
-            rfc[0] = bytes[3];
-            rfc[1] = bytes[2];
-            rfc[2] = bytes[1];
-            rfc[3] = bytes[0];
-            rfc[4] = bytes[5];
-            rfc[5] = bytes[4];
-            rfc[6] = bytes[7];
-            rfc[7] = bytes[6];
-            Array.Copy(bytes, 8, rfc, 8, 8);
-            return rfc;
-        }
+        internal byte[] ToRfc4122Bytes() => SwapGuidByteOrder(_guid.ToByteArray());
 
         internal static UUID FromRfc4122Bytes(byte[] rfc4122Bytes)
         {
@@ -216,18 +202,26 @@ namespace Sharpy
                 throw new ValueError("exactly 16 bytes required");
             }
 
-            var netBytes = new byte[16];
-            netBytes[0] = rfc4122Bytes[3];
-            netBytes[1] = rfc4122Bytes[2];
-            netBytes[2] = rfc4122Bytes[1];
-            netBytes[3] = rfc4122Bytes[0];
-            netBytes[4] = rfc4122Bytes[5];
-            netBytes[5] = rfc4122Bytes[4];
-            netBytes[6] = rfc4122Bytes[7];
-            netBytes[7] = rfc4122Bytes[6];
-            Array.Copy(rfc4122Bytes, 8, netBytes, 8, 8);
+            return new UUID(new Guid(SwapGuidByteOrder(rfc4122Bytes)));
+        }
 
-            return new UUID(new Guid(netBytes));
+        /// <summary>
+        /// Converts 16 bytes between the <see cref="Guid"/> and RFC 4122 byte orders, in either
+        /// direction: the first three fields are little-endian in a Guid and big-endian in RFC 4122.
+        /// </summary>
+        private static byte[] SwapGuidByteOrder(byte[] source)
+        {
+            var swapped = new byte[16];
+            swapped[0] = source[3];
+            swapped[1] = source[2];
+            swapped[2] = source[1];
+            swapped[3] = source[0];
+            swapped[4] = source[5];
+            swapped[5] = source[4];
+            swapped[6] = source[7];
+            swapped[7] = source[6];
+            Array.Copy(source, 8, swapped, 8, 8);
+            return swapped;
         }
     }
 }

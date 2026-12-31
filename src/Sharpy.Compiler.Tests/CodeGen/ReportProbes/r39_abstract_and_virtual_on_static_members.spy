@@ -1,0 +1,30 @@
+class B:
+    @virtual
+    def f(self) -> int:
+        return 1
+    event e: () -> None
+
+class C(B):
+    @final
+    def f(self) -> int:
+        return 1
+    @final
+    event e: () -> None
+    @virtual
+    def __str__(self) -> str:
+        return "a"
+    @virtual
+    def __eq__(self, o: object) -> bool:
+        return True
+
+@test.fixture
+def fx() -> int:
+    yield 1
+    yield 2
+
+@classmethod
+def k() -> int:
+    return 1
+
+def main():
+    pass

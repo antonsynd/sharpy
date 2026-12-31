@@ -53,18 +53,14 @@ internal class DunderInvocationValidator : ValidatingAstWalker
                 // SPY0427: Calling a dunder from outside a dunder method
                 AddError(
                     $"Cannot invoke dunder method '{dunderName}' directly. Use the corresponding operator or built-in function.",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Validation.DunderDirectInvocation,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Validation.DunderDirectInvocation);
             }
             else if (!IsSelfOrSuper(memberAccess.Object))
             {
                 // SPY0428: Dunder call on wrong receiver
                 AddError(
                     $"Dunder method '{dunderName}' can only be called on 'self' or 'super()' within another dunder method.",
-                    memberAccess.LineStart, memberAccess.ColumnStart,
-                    code: DiagnosticCodes.Validation.DunderWrongReceiver,
-                    span: memberAccess.Span);
+                    memberAccess, code: DiagnosticCodes.Validation.DunderWrongReceiver);
             }
 
             // Recurse into the receiver object (but not the MemberAccess itself — we handled it)
@@ -94,9 +90,7 @@ internal class DunderInvocationValidator : ValidatingAstWalker
             // and never reach here because we skip the base traversal for those.)
             AddError(
                 $"Cannot capture dunder method reference '{node.Member}'. Dunder methods must be called immediately.",
-                node.LineStart, node.ColumnStart,
-                code: DiagnosticCodes.Validation.DunderCapture,
-                span: node.Span);
+                node, code: DiagnosticCodes.Validation.DunderCapture);
         }
 
         base.VisitMemberAccess(node);

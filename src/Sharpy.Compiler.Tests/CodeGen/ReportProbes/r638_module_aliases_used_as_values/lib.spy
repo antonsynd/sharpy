@@ -1,0 +1,13 @@
+class Host:
+    class Sub:
+        k: int = 1
+
+
+type Gone = Missing
+type Fn = (int) -> int
+type Num = int
+type Open = list
+type Nothing = None
+type Inner = Host.Sub
+type Chain = Num
+type Lone = Host

@@ -1,0 +1,32 @@
+# A member of a named tuple that is not one of its elements, plain, optional and beside another error; the
+# numbered elements of a tuple, in and out of range; and the members of a task, with and without a result.
+
+
+async def work() -> int:
+    return 1
+
+
+async def nothing() -> None:
+    pass
+
+
+def main(u: tuple[x: int, y: str], o: tuple[x: int, y: str]?, n: tuple[x: int, y: str] | None) -> None:
+    print(u.x, u.z, u.count, u.item1, u.Item2, u.z.w, u.z())
+    print(o.x, o.z, o?.x, o?.z, u?.z, n.z, n?.z, n?.x)
+    print(u.z + undefined_name, u.x + u.y, u.z + u.w)
+    number: str = u.x
+    t = (1, "a")
+    print(t.item1, t.Item2, t.ITEM1, t.item3, t.item0, t.itemx, t.item, t.count, t.z, t.item1.nope)
+    first: str = t.item1
+    second: int = t.Item2
+    w = work()
+    print(w.result, w.Result, w.is_completed, w.IsCompleted, w.is_faulted, w.is_canceled, w.is_completed_successfully)
+    result: str = w.result
+    done: str = w.is_completed
+    faulted: str = w.IsFaulted
+    canceled: str = w.IsCanceled
+    successful: str = w.IsCompletedSuccessfully
+    other: str = w.other
+    m = nothing()
+    print(m.result, m.is_completed, m.is_faulted)
+    of_nothing: str = m.result

@@ -1,0 +1,59 @@
+# The constructor cases of an optional and a result: fields, captures, counts and payload types.
+def main() -> None:
+    q: int? = Some(1)
+    r: int !str = Ok(1)
+    n: int | None = 1
+    match q:
+        case Some(v):
+            print(v.nope)
+        case Some(a, b):
+            print(a)
+        case Some(value="x"):
+            print(1)
+        case Some(val=w):
+            print(w)
+        case None(1):
+            print(1)
+        case None:
+            print(1)
+        case None():
+            print(1)
+        case int():
+            print(1)
+        case int(k):
+            print(k)
+        case Optional.Some(m):
+            print(m.nope)
+        case Nope(z):
+            print(z)
+    match r:
+        case Ok(v):
+            print(v.nope)
+        case Err(e):
+            s: str = e
+            print(e.nope, s)
+        case Err(error=e):
+            print(e.nope)
+        case Err(value=e):
+            print(e)
+        case Err(a, b):
+            print(a)
+        case Ok("a"):
+            print(1)
+        case Err(1):
+            print(1)
+        case Ok():
+            print(1)
+        case int() | str():
+            print(1)
+        case Ok(c) as d:
+            print(c.nope, d.nope)
+    match n:
+        case None():
+            print(1)
+        case None:
+            print(1)
+        case Some(x):
+            print(x)
+        case int(x):
+            print(x.nope)

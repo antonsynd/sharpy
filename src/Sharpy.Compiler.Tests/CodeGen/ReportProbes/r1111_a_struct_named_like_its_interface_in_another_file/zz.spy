@@ -1,0 +1,2 @@
+class Last:
+    y: int = 1

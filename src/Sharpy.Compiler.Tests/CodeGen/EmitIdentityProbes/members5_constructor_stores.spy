@@ -1,0 +1,58 @@
+# Explicit constructors that store parameters, literals, None, lambdas, functions and hoisted
+# comprehensions into typed, untyped, nullable, Optional and inherited fields and into an auto-property.
+def show(value: int) -> str:
+    return str(value)
+
+class Record:
+    count: int
+    names: list[str]
+    label: str | None
+    size: int?
+    format: ((int) -> str)?
+    plain: auto = 1
+    const LIMIT = 9
+    property code: int
+
+    def __init__(self, count: int, label: str | None):
+        self.count = count
+        self.names = [str(n) for n in range(count)]
+        self.label = label
+        self.size = None()
+        self.format = Some(show)
+        self.plain = count + 1
+        self.code = len([n for n in range(4)])
+
+struct Point:
+    x: int
+    y: int
+
+    def __init__(self, x: int):
+        self.x = x
+        self.y = len([n for n in range(x)])
+
+class Box[T]:
+    item: T
+    extra: T?
+    items: list[T]
+
+    def __init__(self, item: T):
+        self.item = item
+        self.extra = None()
+        self.items = [item for _ in range(2)]
+
+class Labelled(Box[int]):
+    @static
+    made: int = 0
+    note: str
+
+    def __init__(self, note: str):
+        super().__init__(1)
+        self.item = 7
+        self.note = note
+
+def main():
+    record = Record(2, None)
+    print(record.count, record.names, record.label, record.size, record.plain, record.code)
+    print(record.format.unwrap()(9))
+    print(Point(3).y, Box[str]("b").item, len(Box[int](1).items))
+    print(Labelled("n").item, Labelled.made)

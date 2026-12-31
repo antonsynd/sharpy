@@ -1,0 +1,44 @@
+class D[T]:
+    def __eq__(self, o: object) -> bool:
+        return True
+    class Inner:
+        def __hash__(self) -> int:
+            return 1
+        def __len__(self) -> str:
+            return ""
+        struct Deep:
+            def __add__(self, o: int) -> None:
+                pass
+            def __lt__(self, o: int) -> int:
+                return 1
+            def __init__[V](self, v: V):
+                pass
+            def __add__[W](self, v: W) -> int:
+                return 1
+interface I:
+    def _p(self) -> int: ...
+    def __len__(self) -> int: ...
+    def ok(self, a: dict[str, list[Self]]) -> Self?: ...
+@dataclass
+class DC:
+    x: int
+class DD(DC):
+    def __eq__(self, o: object) -> bool:
+        return True
+class DE(DC):
+    def __hash__(self) -> int:
+        return True
+class Ex:
+    def __enter__(self) -> Ex:
+        return self
+    def __exit__(self, a: object?, b: Exception?, c: object?) -> bool:
+        return False
+class Ex2:
+    def __exit__(this, a: list[int]?, b: Exception, c: list[object]?) -> bool:
+        return False
+    def __exit__(self, a) -> None:
+        pass
+def main():
+    x = D[int]()
+    y = (x.__eq__)(1)
+    z = super().__eq__

@@ -42,13 +42,7 @@ internal partial class RoslynEmitter
         if (_context.Ir.StackAllocatedLiterals.Contains(list))
         {
             var arrayElements = GenerateExpressionsInOrder(list.Elements);
-            return ArrayCreationExpression(
-                    ArrayType(elementType)
-                        .WithRankSpecifiers(SingletonList(
-                            ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(OmittedArraySizeExpression())))))
-                .WithInitializer(InitializerExpression(
-                    SyntaxKind.ArrayInitializerExpression,
-                    SeparatedList(arrayElements)));
+            return NewArray(elementType, arrayElements);
         }
 
         var listType = TypeSyntaxMapper.QualifiedGenericName(CSharpTypeNames.SharpyList, elementType);
@@ -62,16 +56,12 @@ internal partial class RoslynEmitter
 
         var elements = GenerateExpressionsInOrder(list.Elements);
 
-        return ObjectCreationExpression(listType)
-            .WithArgumentList(ArgumentList())
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.CollectionInitializerExpression,
-                SeparatedList(elements)));
+        return NewCollection(listType, elements);
     }
 
     private ExpressionSyntax GenerateDictLiteral(DictLiteral dict)
     {
-        // new System.Collections.Generic.Dictionary<K,V> { { key1, value1 }, { key2, value2 } }
+        // new Sharpy.Dict<K, V>() { { key1, value1 }, { key2, value2 } }
         // Either argument Unknown -> both object.
         var dictArguments = _typeMapper.MapBuiltinTypeArguments(
             GetExpressionSemanticType(dict), BuiltinNames.Dict, arity: 2, requireKnownArguments: true);
@@ -99,15 +89,10 @@ internal partial class RoslynEmitter
         var initializers = new List<ExpressionSyntax>(dict.Entries.Length);
         for (int i = 0; i < dict.Entries.Length; i++)
         {
-            initializers.Add(InitializerExpression(SyntaxKind.ComplexElementInitializerExpression,
-                SeparatedList(new[] { entryExprs[i * 2], entryExprs[(i * 2) + 1] })));
+            initializers.Add(KeyValueInitializer(entryExprs[i * 2], entryExprs[(i * 2) + 1]));
         }
 
-        return ObjectCreationExpression(dictType)
-            .WithArgumentList(ArgumentList())
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.CollectionInitializerExpression,
-                SeparatedList<ExpressionSyntax>(initializers)));
+        return NewCollection(dictType, initializers);
     }
 
     /// <summary>
@@ -125,19 +110,10 @@ internal partial class RoslynEmitter
         var kwargValues = GenerateExpressionsInOrder(
             call.KeywordArguments.Select(kwarg => kwarg.Value).ToList());
         var initializers = call.KeywordArguments.Select((kwarg, i) =>
-            InitializerExpression(SyntaxKind.ComplexElementInitializerExpression,
-                SeparatedList(new[]
-                {
-                    (ExpressionSyntax)LiteralExpression(
-                        SyntaxKind.StringLiteralExpression, Literal(kwarg.Name)),
-                    kwargValues[i]
-                })));
+            KeyValueInitializer(
+                LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(kwarg.Name)), kwargValues[i]));
 
-        return ObjectCreationExpression(csharpDictType)
-            .WithArgumentList(ArgumentList())
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.CollectionInitializerExpression,
-                SeparatedList<ExpressionSyntax>(initializers)));
+        return NewCollection(csharpDictType, initializers);
     }
 
     private ExpressionSyntax GenerateSetLiteral(SetLiteral set)
@@ -158,11 +134,7 @@ internal partial class RoslynEmitter
 
         var elements = GenerateExpressionsInOrder(set.Elements);
 
-        return ObjectCreationExpression(setType)
-            .WithArgumentList(ArgumentList())
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.CollectionInitializerExpression,
-                SeparatedList(elements)));
+        return NewCollection(setType, elements);
     }
 
     private ExpressionSyntax GenerateTupleLiteral(TupleLiteral tuple)
@@ -183,11 +155,7 @@ internal partial class RoslynEmitter
                     {
                         // Hoist the spread expression into a temp to avoid duplicate evaluation
                         var tempName = GenerateTempVarName("tspread");
-                        HoistEvaluation(LocalDeclarationStatement(
-                            VariableDeclaration(IdentifierName("var"))
-                                .WithVariables(SingletonSeparatedList(
-                                    VariableDeclarator(EscapedIdentifier(tempName))
-                                        .WithInitializer(EqualsValueClause(spreadExpr))))));
+                        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName), spreadExpr));
 
                         for (int i = 0; i < tt.ElementTypes.Count; i++)
                         {
@@ -210,33 +178,7 @@ internal partial class RoslynEmitter
                 }
             }
 
-            // A single-element tuple expression like `(x,)` is not representable as a C#
-            // TupleExpression; use ValueTuple.Create(x) instead. C# tuple literals require
-            // at least two arguments.
-            if (expandedArgs.Count == 1)
-            {
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ValueTupleTypeAccess(),
-                        IdentifierName("Create")))
-                    .WithArgumentList(ArgumentList(SeparatedList(expandedArgs)));
-            }
-
-            if (expandedArgs.Count == 0)
-            {
-                // Empty tuple — fall back to ValueTuple.Create()
-                return InvocationExpression(
-                    MemberAccessExpression(
-                        SyntaxKind.SimpleMemberAccessExpression,
-                        ValueTupleTypeAccess(),
-                        IdentifierName("Create")))
-                    .WithArgumentList(ArgumentList());
-            }
-
-            // C#'s tuple literal syntax handles >7 elements automatically by nesting
-            // ValueTuple<...,TRest>; no manual handling required.
-            return TupleExpression(SeparatedList(expandedArgs));
+            return TupleOf(SeparatedList(expandedArgs));
         }
 
         var elements = GenerateExpressionsInOrder(tuple.Elements, elem =>
@@ -267,32 +209,10 @@ internal partial class RoslynEmitter
             return TupleExpression(SeparatedList(namedArgs));
         }
 
-        // A single-element tuple like `(x,)` is not representable as a C# TupleExpression
-        // (tuple literals require at least two elements); use ValueTuple.Create(x).
-        if (elements.Length == 1)
-        {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ValueTupleTypeAccess(),
-                    IdentifierName("Create")))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(elements[0]))));
-        }
-
-        // Empty tuple: () → System.ValueTuple.Create()
-        if (elements.Length == 0)
-        {
-            return InvocationExpression(
-                MemberAccessExpression(
-                    SyntaxKind.SimpleMemberAccessExpression,
-                    ValueTupleTypeAccess(),
-                    IdentifierName("Create")))
-                .WithArgumentList(ArgumentList());
-        }
-
         // Unnamed tuple: (elem1, elem2, ...)
-        return TupleExpression(SeparatedList(
-            elements.Select(e => Argument(e))));
+        return TupleOf(elements.Length == 1
+            ? SingletonSeparatedList(Argument(elements[0]))
+            : SeparatedList(elements.Select(e => Argument(e))));
     }
 
     /// <summary>
@@ -655,12 +575,7 @@ internal partial class RoslynEmitter
                 if (conversion != null)
                     arguments.Add(Argument(MakeStringLiteral(conversion)));
 
-                var interpolationExpr = ObjectCreationExpression(
-                    QualifiedName(
-                        AliasQualifiedName(
-                            IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                            IdentifierName("Sharpy")),
-                        IdentifierName("Interpolation")))
+                var interpolationExpr = ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Interpolation"))
                     .WithArgumentList(ArgumentList(SeparatedList(arguments)));
 
                 interpolationElements.Add(interpolationExpr);
@@ -671,37 +586,13 @@ internal partial class RoslynEmitter
         stringElements.Add(MakeStringLiteral(currentText));
 
         // Build: new string[] { "s0", "s1", ... }
-        var stringsArray = ArrayCreationExpression(
-            ArrayType(PredefinedType(Token(SyntaxKind.StringKeyword)))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(stringElements)));
+        var stringsArray = NewArray(PredefinedType(Token(SyntaxKind.StringKeyword)), stringElements);
 
         // Build: new global::Sharpy.Interpolation[] { ... }
-        var interpolationsArray = ArrayCreationExpression(
-            ArrayType(
-                QualifiedName(
-                    AliasQualifiedName(
-                        IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                        IdentifierName("Sharpy")),
-                    IdentifierName("Interpolation")))
-                .WithRankSpecifiers(SingletonList(
-                    ArrayRankSpecifier(SingletonSeparatedList<ExpressionSyntax>(
-                        OmittedArraySizeExpression())))))
-            .WithInitializer(InitializerExpression(
-                SyntaxKind.ArrayInitializerExpression,
-                SeparatedList(interpolationElements)));
+        var interpolationsArray = NewArray(MakeGlobalQualifiedName("Sharpy", "Interpolation"), interpolationElements);
 
         // Build: new global::Sharpy.Template(stringsArray, interpolationsArray)
-        return ObjectCreationExpression(
-            QualifiedName(
-                AliasQualifiedName(
-                    IdentifierName(Token(SyntaxKind.GlobalKeyword)),
-                    IdentifierName("Sharpy")),
-                IdentifierName("Template")))
+        return ObjectCreationExpression(MakeGlobalQualifiedName("Sharpy", "Template"))
             .WithArgumentList(ArgumentList(SeparatedList(new[]
             {
                 Argument(stringsArray),
@@ -780,15 +671,10 @@ internal partial class RoslynEmitter
                 ? _typeMapper.MapSemanticType(hoistValueType)
                 : IdentifierName("object");
 
-        HoistDeclaration(
-            LocalDeclarationStatement(
-                VariableDeclaration(declType)
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(varName))
-                            .WithInitializer(EqualsValueClause(
-                                PostfixUnaryExpression(
-                                    SyntaxKind.SuppressNullableWarningExpression,
-                                    LiteralExpression(SyntaxKind.DefaultLiteralExpression))))))));
+        HoistDeclaration(DeclareLocal(declType, EscapedIdentifier(varName),
+            PostfixUnaryExpression(
+                SyntaxKind.SuppressNullableWarningExpression,
+                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
 
         return ParenthesizedExpression(
             AssignmentExpression(
@@ -815,13 +701,8 @@ internal partial class RoslynEmitter
         var tempName = GenerateTempVarName("spread");
 
         // var __spread_N = new CollectionType();
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(collectionType)
-                                .WithArgumentList(ArgumentList())))))));
+        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(collectionType).WithArgumentList(ArgumentList())));
 
         foreach (var element in elements)
         {
@@ -832,48 +713,26 @@ internal partial class RoslynEmitter
                 {
                     // Tuple spread: expand to individual .Add(tup.ItemN) calls
                     var tupTemp = GenerateTempVarName("tspread");
-                    HoistEvaluation(LocalDeclarationStatement(
-                        VariableDeclaration(IdentifierName("var"))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(tupTemp))
-                                    .WithInitializer(EqualsValueClause(GenerateExpression(spread.Value)))))));
+                    HoistEvaluation(DeclareVar(EscapedIdentifier(tupTemp), GenerateExpression(spread.Value)));
                     for (int i = 0; i < tupleType.ElementTypes.Count; i++)
                     {
-                        HoistEvaluation(ExpressionStatement(
-                            InvocationExpression(
-                                MemberAccessExpression(
-                                    SyntaxKind.SimpleMemberAccessExpression,
-                                    IdentifierName(tempName),
-                                    IdentifierName(addMethod)))
-                                .AddArgumentListArguments(Argument(
-                                    MemberAccessExpression(
-                                        SyntaxKind.SimpleMemberAccessExpression,
-                                        IdentifierName(tupTemp),
-                                        IdentifierName($"Item{i + 1}"))))));
+                        HoistEvaluation(MethodCallStatement(tempName, addMethod,
+                            MemberAccessExpression(
+                                SyntaxKind.SimpleMemberAccessExpression,
+                                IdentifierName(tupTemp),
+                                IdentifierName($"Item{i + 1}"))));
                     }
                 }
                 else
                 {
                     // __spread_N.Extend(spreadValue) or __spread_N.UnionWith(spreadValue)
-                    HoistEvaluation(ExpressionStatement(
-                        InvocationExpression(
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                IdentifierName(tempName),
-                                IdentifierName(spreadMethod)))
-                            .AddArgumentListArguments(Argument(GenerateExpression(spread.Value)))));
+                    HoistEvaluation(MethodCallStatement(tempName, spreadMethod, GenerateExpression(spread.Value)));
                 }
             }
             else
             {
                 // __spread_N.Add(element)
-                HoistEvaluation(ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(addMethod)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(element)))));
+                HoistEvaluation(MethodCallStatement(tempName, addMethod, GenerateExpression(element)));
             }
         }
 
@@ -893,26 +752,15 @@ internal partial class RoslynEmitter
         var tempName = GenerateTempVarName("spread");
 
         // var __spread_N = new DictType();
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(
-                            ObjectCreationExpression(dictType)
-                                .WithArgumentList(ArgumentList())))))));
+        HoistEvaluation(DeclareVar(EscapedIdentifier(tempName),
+            ObjectCreationExpression(dictType).WithArgumentList(ArgumentList())));
 
         foreach (var entry in entries)
         {
             if (entry.Key == null)
             {
                 // __spread_N.{spreadMethodName}(spreadDict)
-                HoistEvaluation(ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            IdentifierName(tempName),
-                            IdentifierName(spreadMethodName)))
-                        .AddArgumentListArguments(Argument(GenerateExpression(entry.Value)))));
+                HoistEvaluation(MethodCallStatement(tempName, spreadMethodName, GenerateExpression(entry.Value)));
             }
             else
             {
@@ -921,13 +769,7 @@ internal partial class RoslynEmitter
                 var entryOperands = GenerateExpressionsInOrder(
                     new Expression[] { entry.Key!, entry.Value });
                 // __spread_N[key] = value
-                HoistEvaluation(ExpressionStatement(
-                    AssignmentExpression(
-                        SyntaxKind.SimpleAssignmentExpression,
-                        ElementAccessExpression(IdentifierName(tempName))
-                            .WithArgumentList(BracketedArgumentList(
-                                SingletonSeparatedList(Argument(entryOperands[0])))),
-                        entryOperands[1])));
+                HoistEvaluation(IndexStoreStatement(tempName, entryOperands[0], entryOperands[1]));
             }
         }
 

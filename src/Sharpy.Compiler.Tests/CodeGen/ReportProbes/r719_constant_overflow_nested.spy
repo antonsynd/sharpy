@@ -1,0 +1,12 @@
+# Constant sums and products whose operand is out of range itself, and widths that are not checked.
+
+
+def main():
+    a = (2147483647 + 1) + 1
+    b = (1 << 40) + 2147483647
+    c = -(2147483647 + 1) * 2
+    d = 2147483647 + 1 + 1
+    e = 3000000000U + 1U
+    f = ((9223372036854775807 + 1)) - 1
+    g = 1 + (((2147483647 * 2)))
+    h = +(2147483647 + 1) + 1

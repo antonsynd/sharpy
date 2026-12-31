@@ -1,0 +1,8 @@
+def first[T](x: T) -> T:
+    return x
+
+class Reader:
+    def read[T](self, x: T) -> T:
+        return x
+    def read[T](self, x: T, times: int) -> T:
+        return x

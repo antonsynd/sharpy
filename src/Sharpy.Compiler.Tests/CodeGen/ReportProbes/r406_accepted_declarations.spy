@@ -1,0 +1,32 @@
+# Programs that declare names and are accepted: bare over bare, escaped over bare, through two functions.
+x: int = 1
+`count`: int = 2
+
+
+def write() -> None:
+    global x, `count`
+    x = 5
+    `count` += 1
+    print(x, `count`)
+
+
+def outer() -> int:
+    near = 1
+    `far` = 2
+
+    def middle() -> None:
+        def inner() -> None:
+            nonlocal near, `far`
+            near = 10
+            `far` = 20
+
+        inner()
+
+    middle()
+    return near + `far`
+
+
+def main() -> None:
+    write()
+    print(outer())
+    print(x)

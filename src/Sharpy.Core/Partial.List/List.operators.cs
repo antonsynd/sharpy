@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Sharpy
 {
     /// <summary>
@@ -42,30 +44,9 @@ namespace Sharpy
         /// </summary>
         public static bool operator <(List<T>? left, List<T>? right)
         {
-            if (left is null)
-            {
-                throw TypeError.OpNotSupported("<", left, right);
-            }
-
-            if (right is null)
-            {
-                throw TypeError.OpNotSupported("<", left, right);
-            }
-
-            var minLen = System.Math.Min(left._list.Count, right._list.Count);
-
-            for (int i = 0; i < minLen; i++)
-            {
-                var leftElem = left._list[i];
-                var rightElem = right._list[i];
-
-                if (!Operator.Eq(leftElem, rightElem))
-                {
-                    return Operator.Lt(leftElem, rightElem);
-                }
-            }
-
-            return left._list.Count < right._list.Count;
+            return TryFirstDifference(left, right, "<", out var leftElem, out var rightElem)
+                ? Operator.Lt(leftElem, rightElem)
+                : left._list.Count < right._list.Count;
         }
 
         /// <summary>
@@ -73,30 +54,9 @@ namespace Sharpy
         /// </summary>
         public static bool operator <=(List<T>? left, List<T>? right)
         {
-            if (left is null)
-            {
-                throw TypeError.OpNotSupported("<=", left, right);
-            }
-
-            if (right is null)
-            {
-                throw TypeError.OpNotSupported("<=", left, right);
-            }
-
-            var minLen = System.Math.Min(left._list.Count, right._list.Count);
-
-            for (int i = 0; i < minLen; i++)
-            {
-                var leftElem = left._list[i];
-                var rightElem = right._list[i];
-
-                if (!Operator.Eq(leftElem, rightElem))
-                {
-                    return Operator.Lt(leftElem, rightElem);
-                }
-            }
-
-            return left._list.Count <= right._list.Count;
+            return TryFirstDifference(left, right, "<=", out var leftElem, out var rightElem)
+                ? Operator.Lt(leftElem, rightElem)
+                : left._list.Count <= right._list.Count;
         }
 
         /// <summary>
@@ -104,30 +64,9 @@ namespace Sharpy
         /// </summary>
         public static bool operator >(List<T>? left, List<T>? right)
         {
-            if (left is null)
-            {
-                throw TypeError.OpNotSupported(">", left, right);
-            }
-
-            if (right is null)
-            {
-                throw TypeError.OpNotSupported(">", left, right);
-            }
-
-            var minLen = System.Math.Min(left._list.Count, right._list.Count);
-
-            for (int i = 0; i < minLen; i++)
-            {
-                var leftElem = left._list[i];
-                var rightElem = right._list[i];
-
-                if (!Operator.Eq(leftElem, rightElem))
-                {
-                    return Operator.Gt(leftElem, rightElem);
-                }
-            }
-
-            return left._list.Count > right._list.Count;
+            return TryFirstDifference(left, right, ">", out var leftElem, out var rightElem)
+                ? Operator.Gt(leftElem, rightElem)
+                : left._list.Count > right._list.Count;
         }
 
         /// <summary>
@@ -135,30 +74,40 @@ namespace Sharpy
         /// </summary>
         public static bool operator >=(List<T>? left, List<T>? right)
         {
-            if (left is null)
-            {
-                throw TypeError.OpNotSupported(">=", left, right);
-            }
+            return TryFirstDifference(left, right, ">=", out var leftElem, out var rightElem)
+                ? Operator.Gt(leftElem, rightElem)
+                : left._list.Count >= right._list.Count;
+        }
 
-            if (right is null)
+        /// <summary>
+        /// Finds the first position where the two lists hold unequal elements, which decides their
+        /// order. Returns false when the shorter list is a prefix of the longer one.
+        /// </summary>
+        /// <exception cref="TypeError">Thrown if either list is null.</exception>
+        private static bool TryFirstDifference(
+            [NotNull] List<T>? left, [NotNull] List<T>? right, string op, out T leftElem, out T rightElem)
+        {
+            if (left is null || right is null)
             {
-                throw TypeError.OpNotSupported(">=", left, right);
+                throw TypeError.OpNotSupported(op, left, right);
             }
 
             var minLen = System.Math.Min(left._list.Count, right._list.Count);
 
             for (int i = 0; i < minLen; i++)
             {
-                var leftElem = left._list[i];
-                var rightElem = right._list[i];
+                leftElem = left._list[i];
+                rightElem = right._list[i];
 
                 if (!Operator.Eq(leftElem, rightElem))
                 {
-                    return Operator.Gt(leftElem, rightElem);
+                    return true;
                 }
             }
 
-            return left._list.Count >= right._list.Count;
+            leftElem = default!;
+            rightElem = default!;
+            return false;
         }
 
         #endregion

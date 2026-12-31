@@ -105,10 +105,8 @@ internal static class ImportedStaticFacts
     /// T2 ruling's: every Sharpy-compiled module emits a load entry, and a load of a host already
     /// loaded or sweeping returns at once, so a true only ever adds a call that does nothing.
     /// </summary>
-    public static bool RequiredSweep(SemanticBinding facts, ImportRequirement requirement, IReadOnlySet<string>? deferredCycleFiles)
-        => requirement.IsImported && requirement.FilePath != null
-            ? ImportedSweep(facts, requirement.FilePath, deferredCycleFiles)
-            : requirement.FilePath is { } path ? facts.GetModuleHasSweep(path) ?? true : requirement.LoadEntry?.HasSweep ?? true;
+    public static bool RequiredSweep(SemanticBinding facts, string path, bool isImported, IReadOnlySet<string>? deferredCycleFiles)
+        => isImported ? ImportedSweep(facts, path, deferredCycleFiles) : facts.GetModuleHasSweep(path) ?? true;
 
     /// <summary>
     /// The storage facts of an imported value (<paramref name="imported"/>: an export, or a from-import's

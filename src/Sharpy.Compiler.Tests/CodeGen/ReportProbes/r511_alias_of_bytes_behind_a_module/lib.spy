@@ -1,0 +1,8 @@
+# Aliases that another module reads as values: of a builtin under its own and under another name, of a class and a tuple.
+from builtins import int as bint
+
+type Whole = bint
+type Raw = bytes
+type Number = int
+type Anything = object
+type Pair = tuple[int, str]

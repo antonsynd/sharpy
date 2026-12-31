@@ -1,0 +1,40 @@
+# Overloads whose parameters are the same generic interface with other type arguments, called inside the generic class that
+# declares them: the one that names a type is better than the one that names a type parameter, in either order of declaration.
+interface Slot[K, V]:
+    def go(self) -> int: ...
+
+class Cell(Slot[str, int]):
+    def go(self) -> int:
+        return 1
+
+class C[T, U]:
+    def m(self, a: Slot[str, T]) -> int:
+        return 1
+    def m(self, a: Slot[str, int]) -> int:
+        return 2
+    def n(self, a: Slot[str, int]) -> int:
+        return 1
+    def n(self, a: Slot[str, T]) -> int:
+        return 2
+    def p(self, a: Slot[str, T]) -> int:
+        return 1
+    def p(self, a: Slot[str, U]) -> int:
+        return 2
+    def q(self, a: T) -> int:
+        return 1
+    def q(self, a: Slot[str, int]) -> int:
+        return 2
+    def r(self, a: Slot[T, int]) -> int:
+        return 1
+    def r(self, a: Slot[str, U]) -> int:
+        return 2
+    def run(self, i: Cell) -> int:
+        a = self.m(i) + self.n(i)
+        b = self.p(i)
+        c = self.q(i)
+        d = self.r(i)
+        s: str = self.m(i)
+        return a
+
+def main():
+    print(C[int, str]().run(Cell()))

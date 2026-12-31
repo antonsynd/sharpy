@@ -158,7 +158,6 @@ internal static class IndentationService
         var blockOpeners = new HashSet<int>();
         var unplaced = new HashSet<int>();
         var commentLines = new HashSet<int>();
-        var otherWhitespace = false;
         int? putativeBodyAbove = null; // the column width bounding the putative body being read (L8, L11): the shallowest
         for (var line = 1; line <= sourceLines.Count; line++)
         {
@@ -191,7 +190,7 @@ internal static class IndentationService
                 logicalLineStarts.Add(line);
                 if (lineOpensBlock)
                     blockOpeners.Add(line);
-                var width = LeadingWhitespaceWidth(sourceLines, line);
+                var width = LeadingWhitespaceWidth(sourceLines[line - 1]);
                 var columns = IndentColumns(sourceLines[line - 1]);
                 if (putativeBodyAbove is { } bound && columns <= bound)
                     putativeBodyAbove = null;
@@ -235,7 +234,7 @@ internal static class IndentationService
                 unplaced.Add(line);
         }
 
-        otherWhitespace = sourceLines.Any(HasOtherLeadingWhitespace);
+        var otherWhitespace = sourceLines.Any(HasOtherLeadingWhitespace);
 
         // While a bracket left open freezes a non-blank tail, the opener line is part of the statement the tail
         // continues and is frozen with it (lead ruling L9); an opener on the last line freezes nothing.
@@ -328,11 +327,8 @@ internal static class IndentationService
     /// <summary>Python's tab stop (<c>tokenize</c>): a tab advances to the next multiple of 8 columns.</summary>
     private const int TabStop = 8;
 
-    private static int LeadingWhitespaceWidth(IReadOnlyList<string> sourceLines, int line)
+    private static int LeadingWhitespaceWidth(string text)
     {
-        if (line < 1 || line > sourceLines.Count)
-            return 0;
-        var text = sourceLines[line - 1];
         var width = 0;
         while (width < text.Length && (text[width] == ' ' || text[width] == '\t'))
             width++;

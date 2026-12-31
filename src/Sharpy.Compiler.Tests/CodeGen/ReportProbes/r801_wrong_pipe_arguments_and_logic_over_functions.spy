@@ -1,0 +1,21 @@
+def f(a: int, multiplier: int = 2) -> int:
+    return a * multiplier
+
+def g() -> int:
+    return 3
+
+def v(*xs: int) -> int:
+    return 1
+
+def main() -> None:
+    print(1 |> f(multiplir=3))
+    print(1 |> f("s"))
+    print(1 |> f(a=2))
+    print(1 |> v(2, "a"))
+    print(1 |> (g()))
+    print(1 |> (g()()))
+    f2 = f
+    print(1 |> f2("s"))
+    print(f or True)
+    print(True and f)
+    print(True or f)

@@ -73,15 +73,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            // Track parameters (skip self)
-            foreach (var param in funcDef.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
             var body = GenerateSuiteBlock(funcDef.Body);
 
             var nextImpl = MethodDeclaration(elementType, "NextImpl")
@@ -173,21 +164,12 @@ internal partial class RoslynEmitter
         // Set up method scope — same pattern as GenerateClassMethod
         ResetMethodScope();
 
-        // Track parameters (skip self) — same as GenerateClassMethod
-        foreach (var param in funcDef.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            var baseName = ParameterCSharpName(param);
-        }
-
         // Generate body from user's __reversed__ implementation
         var body = GenerateSuiteBlock(funcDef.Body);
 
         // Build parameter list — skip self
         var parameters = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .Select(GenerateParameter)
             .ToArray();
 
@@ -196,13 +178,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)))
             .WithBody(body);
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(funcDef.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(funcDef.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, funcDef.DocString);
     }
 
     /// <summary>
@@ -242,15 +218,6 @@ internal partial class RoslynEmitter
         // Set up method scope
         ResetMethodScope();
 
-        // Track parameters (skip self)
-        foreach (var param in funcDef.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            var baseName = ParameterCSharpName(param);
-        }
-
         BlockSyntax body;
         if (isGenerator)
         {
@@ -265,7 +232,7 @@ internal partial class RoslynEmitter
         }
 
         var parameters = funcDef.Parameters
-            .Where(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
+            .Where(p => !IsSelfName(p.Name))
             .Select(GenerateParameter)
             .ToArray();
 
@@ -274,12 +241,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)))
             .WithBody(body);
 
-        if (!string.IsNullOrEmpty(funcDef.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(funcDef.DocString));
-        }
-
-        members.Add(method);
+        members.Add(WithDocComment(method, funcDef.DocString));
 
         // Non-generic IEnumerable.GetEnumerator() bridge
         members.Add(GenerateNonGenericGetEnumeratorBridge());
@@ -297,12 +259,7 @@ internal partial class RoslynEmitter
         var members = new List<MemberDeclarationSyntax>();
 
         // public IEnumerator<T> GetEnumerator() => this;
-        var returnType = QualifiedName(
-            QualifiedName(
-                QualifiedName(IdentifierName("System"), IdentifierName("Collections")),
-                IdentifierName("Generic")),
-            GenericName("IEnumerator")
-                .WithTypeArgumentList(TypeArgumentList(SingletonSeparatedList(elementType))));
+        var returnType = WrapInIEnumerator(elementType);
 
         members.Add(MethodDeclaration(returnType, "GetEnumerator")
             .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword)))

@@ -1,0 +1,20 @@
+# Accepted: of two overloads the one of the target's count is passed, whether the open type is the target's or the receiver's.
+def ap[T, U](g: (T) -> U, x: U) -> U:
+    return x
+class Q[KT]:
+    item: KT
+    def __init__(self, k: KT):
+        self.item = k
+    def m(self, a: int) -> str:
+        return "1"
+    def m(self, a: int, b: int) -> int:
+        return 2
+
+def over(a: int) -> str:
+    return "one"
+def over(a: int, b: int) -> int:
+    return 2
+
+def main():
+    print(ap(Q("k").m, "s"))
+    print(ap(over, "s"))

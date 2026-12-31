@@ -545,5 +545,26 @@ public class DualWriteAssertionsTests
         ex.Message.Should().Contain("data");
     }
 
+    /// <summary>The whole message, for a variable of the module and for a field, and for each side that holds the type.</summary>
+    [Theory]
+    [InlineData(false, false, "VariableSymbol 'data' has Type 'int32' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). This is a compiler bug - please report it.")]
+    [InlineData(false, true, "SemanticBinding has Type 'int32' for 'data' but Symbol.Type is Unknown (materialization missed). This is a compiler bug - please report it.")]
+    [InlineData(true, false, "Field 'Container.data' has Type 'int32' but SemanticBinding.GetVariableType() returned Unknown (materialization inconsistency). This is a compiler bug - please report it.")]
+    [InlineData(true, true, "SemanticBinding has Type 'int32' for field 'Container.data' but Symbol.Type is Unknown (materialization missed). This is a compiler bug - please report it.")]
+    public void AssertVariableTypeConsistency_SaysWhichSideHoldsTheType(bool field, bool inBinding, string expected)
+    {
+        var symbolTable = CreateSymbolTable();
+        var binding = new SemanticBinding();
+        var variable = new VariableSymbol { Name = "data", Kind = SymbolKind.Variable, Type = inBinding ? SemanticType.Unknown : SemanticType.Int };
+        symbolTable.Define(field
+            ? new TypeSymbol { Name = "Container", Kind = SymbolKind.Type, TypeKind = TypeKind.Class, Fields = new List<VariableSymbol> { variable } }
+            : variable);
+        if (inBinding)
+            binding.SetVariableType(variable, SemanticType.Int);
+
+        Assert.Throws<InvalidOperationException>(() => DualWriteAssertions.AssertVariableTypeConsistency(symbolTable, binding))
+            .Message.Should().Be(expected);
+    }
+
     #endregion
 }

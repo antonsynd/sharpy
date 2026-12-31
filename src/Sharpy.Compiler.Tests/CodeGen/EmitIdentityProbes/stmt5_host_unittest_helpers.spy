@@ -1,0 +1,37 @@
+# probe: host=on
+# The unittest helpers on the test host, where the emitted C# compiles and the tests can run.
+import unittest
+from unittest import (
+    assert_true, assert_almost_equal, assert_count_equal, assert_regex, assert_greater, assert_raises
+)
+
+class CheckTests(unittest.TestCase):
+    @test
+    def uses_helpers(self):
+        assert_true(1 == 1)
+        unittest.assert_less(1, 2)
+        assert_almost_equal(1.0, 1.1, delta=0.5)
+        assert_count_equal([1, 2], [2, 1])
+        assert_regex("abc", "b")
+
+@test
+def helpers():
+    assert_greater(2, 1)
+    assert_almost_equal(1.0, 1.0, places=3)
+    unittest.assert_in(1, [1, 2])
+
+@test
+def raising():
+    with assert_raises(ValueError):
+        raise ValueError("a")
+    with unittest.assert_raises(ValueError, "b.c"):
+        raise ValueError("b-c")
+    with assert_raises(ValueError, match="d") as error:
+        raise ValueError("d")
+    assert str(error) == "d"
+    with assert_raises(KeyError) as `event`:
+        raise KeyError("e")
+    assert `event` is not None
+
+def main():
+    print("ok")

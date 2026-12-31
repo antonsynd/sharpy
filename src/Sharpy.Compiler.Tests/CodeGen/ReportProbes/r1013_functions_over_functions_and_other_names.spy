@@ -1,0 +1,19 @@
+def f(a: int) -> int:
+    return a
+def f(b: int) -> int:
+    return b
+def f(b: str) -> str:
+    return b
+class K:
+    pass
+def K() -> int:
+    return 1
+const C: int = 1
+def C() -> int:
+    return 1
+def len(x: int) -> int:
+    return x
+def print2() -> None:
+    pass
+def main() -> None:
+    print(f(1), f("a"))

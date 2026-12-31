@@ -33,11 +33,9 @@ internal sealed class DunderCodeGenRegistry
     /// </summary>
     /// <param name="ClassName">The mangled C# class name.</param>
     /// <param name="DundersPresent">Set of all dunder method names present in the class body.</param>
-    /// <param name="Body">The full class body statements (for cross-referencing other dunders).</param>
     internal sealed record DunderCodeGenContext(
         string ClassName,
-        IReadOnlySet<string> DundersPresent,
-        IReadOnlyList<Statement> Body);
+        IReadOnlySet<string> DundersPresent);
 
     /// <summary>
     /// Delegate type for dunder codegen handlers.

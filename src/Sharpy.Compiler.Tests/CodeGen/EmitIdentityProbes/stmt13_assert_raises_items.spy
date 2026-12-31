@@ -1,0 +1,30 @@
+# `assert_raises` among several items is not rewritten and the checker records no symbol for its target:
+# the name falls back to the mangled one. Here a function of the program's own has that name, and gives a
+# disposable or a dunder context manager.
+from system.io import StringReader
+
+class Gate:
+    def __enter__(self) -> int:
+        print("open")
+        return 1
+
+    def __exit__(self) -> None:
+        print("closed")
+
+class Doors:
+    @static
+    def assert_raises(text: str) -> StringReader:
+        return StringReader(text)
+
+def assert_raises(level: int) -> Gate:
+    return Gate()
+
+def main():
+    with assert_raises(1) as first_gate, StringReader("a") as reader:
+        print(reader.read_to_end())
+    with StringReader("b") as reader, assert_raises(2) as `event`:
+        print(reader.read_to_end())
+    with StringReader("c") as reader, Doors.assert_raises("d") as other_reader:
+        print(reader.read_to_end())
+    with Doors.assert_raises("e") as `lock`, StringReader("f") as reader:
+        print(reader.read_to_end())

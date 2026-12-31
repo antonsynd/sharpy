@@ -1,0 +1,14 @@
+# Aliases of another module read as values through the module's name, pinned by a function type and not.
+import lib
+
+
+def main() -> None:
+    a: (str) -> int = lib.Whole
+    b = lib.Whole
+    c: (str) -> int = lib.Number
+    d = lib.Number
+    f = lib.Raw
+    print(a("1"), c("2"), f([1, 2]))
+    h = lib.Anything
+    p = lib.Pair
+    print(b, d, h, p, (lib.Whole, undefined_name))

@@ -1,0 +1,12 @@
+class Registry:
+    class Entry[T]:
+        value: T
+
+        def __init__(self, value: T):
+            self.value = value
+
+    class Plain:
+        weight: int = 2
+
+    struct Point:
+        x: int = 1

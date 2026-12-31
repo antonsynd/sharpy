@@ -268,18 +268,8 @@ internal static class ConstantDefaultClassifier
             // ParameterDefault's admitted kinds, PLUS the mutable-collection family (#1684, R-A) —
             // see the enum member's doc comment for why a field default may evaluate this shape
             // per instance where a function parameter default never may.
-            AdmissionTable.PerInstanceFieldDefault => kind is
-                EmittableConstantKind.Literal or
-                EmittableConstantKind.NegatedLiteral or
-                EmittableConstantKind.FoldedOfAdmitted or
-                EmittableConstantKind.ConstReference or
-                EmittableConstantKind.EnumMember or
-                EmittableConstantKind.NoneLiteral or
-                EmittableConstantKind.NoneCall or
-                EmittableConstantKind.TypeOf or
-                EmittableConstantKind.ConditionalOfAdmitted or
-                EmittableConstantKind.Collection or
-                EmittableConstantKind.Comprehension,
+            AdmissionTable.PerInstanceFieldDefault => IsAdmitted(kind, AdmissionTable.ParameterDefault)
+                || kind is EmittableConstantKind.Collection or EmittableConstantKind.Comprehension,
 
             _ => false,
         };

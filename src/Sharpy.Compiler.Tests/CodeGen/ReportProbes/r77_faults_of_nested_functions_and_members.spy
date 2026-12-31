@@ -1,0 +1,142 @@
+# probe: host=on
+class Base:
+    @staticmethod
+    def outer(*args: list[int]) -> None:
+        @staticmethod
+        def inner(*more: list[int]) -> None:
+            pass
+
+    @classmethod
+    def other(cls, *args: list[int]) -> None:
+        @classmethod
+        def inner(cls, *more: list[int]) -> None:
+            pass
+
+    @final
+    @virtual
+    @override
+    def both(self) -> int:
+        return 1
+
+    @final
+    @virtual
+    def __str__(self) -> str:
+        return ""
+
+    @final
+    @static
+    def alone(self) -> int:
+        return 1
+
+    @readonly
+    @private
+    @public
+    property get p(self) -> int:
+        def badName() -> int:
+            pass
+        return 1
+
+    @readonly
+    @abstract
+    @final
+    @must_use
+    @internal
+    @protected
+    property q: int = 1
+        after_set(old):
+            @missing
+            def f() -> None:
+                pass
+
+
+struct Held:
+    @readonly
+    @private
+    @public
+    @final
+    @must_use
+    property get p(self) -> int:
+        @missing
+        def f() -> None:
+            pass
+        return 1
+
+    @protected
+    interface Inside:
+        @final
+        def m(self) -> int:
+            @missing
+            def f() -> None:
+                pass
+            return 1
+
+    @protected
+    union Cases:
+        case A(v: int)
+
+        def m(self) -> int:
+            @missing
+            def f() -> None:
+                pass
+            return 1
+
+
+@test
+@test
+@test("a", "b", tag=1)
+def twice() -> None:
+    pass
+
+
+@test("a", "b", tag=1)
+def once() -> None:
+    pass
+
+
+@[Obsolete([1])]
+enum Marked:
+    A = [1]
+    B = lambda: 1
+
+
+@deprecated(1)
+@deprecated
+@suppress
+@must_use(1)
+@static
+@abstract
+@virtual
+def modifiers() -> None:
+    x: int
+    try:
+        x = 1
+    except Exception:
+        pass
+    print(x)
+
+    def inner() -> None:
+        y: int
+        print(y)
+
+
+def defaults(a: int? = None, b: int? = None()) -> None:
+    if True:
+        pass
+    else:
+        class InElse:
+            pass
+    for i in [1]:
+        pass
+    else:
+        class InLoopElse:
+            pass
+    try:
+        pass
+    except Exception:
+        pass
+    else:
+        class InTryElse:
+            pass
+    finally:
+        class InFinally:
+            pass

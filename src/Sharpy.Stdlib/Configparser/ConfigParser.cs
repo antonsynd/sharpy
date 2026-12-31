@@ -61,20 +61,12 @@ namespace Sharpy
         /// <summary>Determines whether a non-default section exists.</summary>
         public bool HasSection(string section)
         {
-            if (string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
             return _sections.ContainsKey(section);
         }
 
         /// <summary>Removes a non-default section.</summary>
         public bool RemoveSection(string section)
         {
-            if (string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
             return _sections.Remove(section);
         }
 
@@ -93,17 +85,8 @@ namespace Sharpy
                 throw new NoSectionError(section);
             }
 
-            string? rawValue = GetRaw(section, normalizedOption);
-
-            if (rawValue == null)
+            if (!TryGetRaw(section, normalizedOption, out string? rawValue))
             {
-                // A null raw value is ambiguous: the option may be genuinely absent,
-                // or present with no value (allow_no_value=True). Python returns None
-                // for the latter and raises NoOptionError only for the former.
-                if (OptionExists(section, normalizedOption))
-                {
-                    return null;
-                }
                 if (fallback != null)
                 {
                     return fallback;
@@ -111,7 +94,7 @@ namespace Sharpy
                 throw new NoOptionError(option, section);
             }
 
-            if (raw)
+            if (raw || rawValue == null)
             {
                 return rawValue;
             }
@@ -279,24 +262,10 @@ namespace Sharpy
 
             var result = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var kvp in _defaults)
+            CopyValues(_defaults, result);
+            if (_sections.TryGetValue(section, out var ownOptions))
             {
-                if (kvp.Value != null)
-                {
-                    result[kvp.Key] = kvp.Value;
-                }
-            }
-
-            if (!string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase)
-                && _sections.ContainsKey(section))
-            {
-                foreach (var kvp in _sections[section])
-                {
-                    if (kvp.Value != null)
-                    {
-                        result[kvp.Key] = kvp.Value;
-                    }
-                }
+                CopyValues(ownOptions, result);
             }
 
             return new Dict<string, string>(result);
@@ -305,57 +274,35 @@ namespace Sharpy
         /// <summary>Returns the default section values.</summary>
         public Dict<string, string> Defaults()
         {
-            var result = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kvp in _defaults)
+            return Items(DefaultSectionName);
+        }
+
+        // Copies the options that have a value; an allow_no_value option is left out.
+        private static void CopyValues(
+            System.Collections.Generic.Dictionary<string, string?> source,
+            System.Collections.Generic.Dictionary<string, string> target)
+        {
+            foreach (var kvp in source)
             {
                 if (kvp.Value != null)
                 {
-                    result[kvp.Key] = kvp.Value;
+                    target[kvp.Key] = kvp.Value;
                 }
             }
-            return new Dict<string, string>(result);
         }
 
-        // Whether the option key is present (in the section or DEFAULT), regardless of
-        // whether its stored value is null. Distinguishes allow_no_value keys from absent keys.
-        private bool OptionExists(string section, string option)
+        // Looks the option up in the section, then in DEFAULT (no key of _sections is
+        // spelled DEFAULT, in any case). A null raw value is ambiguous: the option may be
+        // genuinely absent, or present with no value (allow_no_value=True). Python returns
+        // None for the latter and raises NoOptionError only for the former, so the result
+        // says whether the option key is present and `value` may be null when it is.
+        private bool TryGetRaw(string section, string option, out string? value)
         {
-            if (string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase))
-            {
-                return _defaults.ContainsKey(option);
-            }
-            if (_sections.TryGetValue(section, out var sectionDict) && sectionDict.ContainsKey(option))
+            if (_sections.TryGetValue(section, out var ownOptions) && ownOptions.TryGetValue(option, out value))
             {
                 return true;
             }
-            return _defaults.ContainsKey(option);
-        }
-
-        private string? GetRaw(string section, string option)
-        {
-            if (string.Equals(section, DefaultSectionName, StringComparison.OrdinalIgnoreCase))
-            {
-                if (_defaults.TryGetValue(option, out string? defVal))
-                {
-                    return defVal;
-                }
-                return null;
-            }
-
-            if (_sections.TryGetValue(section, out var sectionDict))
-            {
-                if (sectionDict.TryGetValue(option, out string? val))
-                {
-                    return val;
-                }
-            }
-
-            if (_defaults.TryGetValue(option, out string? defaultVal))
-            {
-                return defaultVal;
-            }
-
-            return null;
+            return _defaults.TryGetValue(option, out value);
         }
     }
 }

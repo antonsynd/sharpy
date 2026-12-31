@@ -33,6 +33,9 @@ namespace Sharpy
             "rtsp", "rtsps", "rtspu", "sip", "sips", "mms", "sftp", "tel"
         };
 
+        // Characters that end a network location.
+        private static readonly char[] NetlocDelimiters = { '/', '?', '#' };
+
         // Characters that are never percent-encoded (unreserved per RFC 3986).
         private const string AlwaysUnreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-~";
 
@@ -132,25 +135,10 @@ namespace Sharpy
             if (UsesNetloc.Contains(scheme) && rest.Length >= 2 && rest[0] == '/' && rest[1] == '/')
             {
                 rest = rest.Substring(2);
-                int pathStart = rest.IndexOf('/');
-                int queryStart = rest.IndexOf('?');
-                int fragStart = rest.IndexOf('#');
-
-                // Find earliest delimiter
-                int delimIdx = rest.Length;
-                if (pathStart >= 0 && pathStart < delimIdx)
+                int delimIdx = rest.IndexOfAny(NetlocDelimiters);
+                if (delimIdx < 0)
                 {
-                    delimIdx = pathStart;
-                }
-
-                if (queryStart >= 0 && queryStart < delimIdx)
-                {
-                    delimIdx = queryStart;
-                }
-
-                if (fragStart >= 0 && fragStart < delimIdx)
-                {
-                    delimIdx = fragStart;
+                    delimIdx = rest.Length;
                 }
 
                 netloc = rest.Substring(0, delimIdx);
@@ -670,22 +658,10 @@ namespace Sharpy
                 // E: Move first path segment to output
                 else
                 {
-                    int segEnd;
-                    if (input[0] == '/')
+                    int segEnd = input.IndexOf('/', 1);
+                    if (segEnd < 0)
                     {
-                        segEnd = input.IndexOf('/', 1);
-                        if (segEnd < 0)
-                        {
-                            segEnd = input.Length;
-                        }
-                    }
-                    else
-                    {
-                        segEnd = input.IndexOf('/');
-                        if (segEnd < 0)
-                        {
-                            segEnd = input.Length;
-                        }
+                        segEnd = input.Length;
                     }
 
                     output.Add(input.Substring(0, segEnd));

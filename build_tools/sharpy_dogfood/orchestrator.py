@@ -29,7 +29,6 @@ from .prompts import (
     get_multifile_regeneration_prompt,
     get_regeneration_prompt,
     get_test_uniqueness_prompt,
-    extract_expected_output,
     extract_expected_output_from_response,
     extract_code_block,
     extract_multifile_code,
@@ -553,6 +552,75 @@ def _replace_expected_output_in_code(code: str, new_output: str) -> str:
     return result
 
 
+async def _reconcile_expected(
+    code: str, expected_output: str
+) -> tuple[str, Optional[str]]:
+    """Check the expected output with Python and print the outcome.
+
+    Returns (expected_output, corrected_code). When Python ran the code and its
+    output differs, Python's output is adopted and corrected_code is the code
+    with its expected output comment block rewritten; otherwise corrected_code
+    is None.
+    """
+    is_valid, python_output, _ = await _verify_expected_with_python(
+        code, expected_output
+    )
+    if not is_valid and python_output is not None:
+        # Python ran successfully but output differs from LLM's expected output.
+        # Adopt Python's output as authoritative.
+        print(
+            f"  Expected output corrected by Python (was: '{expected_output[:30]}...', "
+            f"now: '{python_output[:30]}...')",
+            file=sys.stderr,
+        )
+        return python_output, _replace_expected_output_in_code(code, python_output)
+    if is_valid and python_output is not None:
+        print(
+            f"  Expected output verified with Python: {python_output[:50]}...",
+            file=sys.stderr,
+        )
+    # Otherwise Python couldn't run the code: keep LLM's expected output.
+    return expected_output, None
+
+
+def _classify_run_failure(run_result) -> IssueType:
+    """Classify a failed compile-and-run result as an issue type."""
+    issue_type = (
+        IssueType.TIMEOUT if run_result.timed_out else IssueType.COMPILATION_FAILED
+    )
+    if run_result.exit_code != 0 and not run_result.timed_out:
+        # Check if it's a runtime error vs compilation error
+        if "error" in (run_result.error or "").lower():
+            if "CS" in (run_result.error or ""):
+                issue_type = IssueType.COMPILATION_FAILED
+            else:
+                issue_type = IssueType.EXECUTION_FAILED
+    return issue_type
+
+
+def _verification_mismatch_reason(verify_result) -> Optional[str]:
+    """Return why an AI output verification counts as a mismatch, or None."""
+    verify_upper = verify_result.output.upper()
+    if not verify_result.success:
+        return "AI verification backend failure"
+    if "MISMATCH" in verify_upper:
+        return "AI explicitly reported mismatch"
+    if "MATCH" not in verify_upper:
+        return "AI verification response was ambiguous or empty"
+    return None
+
+
+def _looks_rate_limited(gen_result):
+    """Return the rate-limit test's raw value (truthy when rate limited)."""
+    return gen_result.rate_limited or (
+        gen_result.error
+        and any(
+            x in gen_result.error.lower()
+            for x in ["rate limit", "rate-limit", "unavailable", "429"]
+        )
+    )
+
+
 # Feature focuses organized into tiers by coverage maturity.
 # Tier 1 (basics) — well-covered by existing test fixtures, sampled less often.
 # Tier 2 (intermediate) — moderate coverage, standard sampling.
@@ -1068,18 +1136,7 @@ class DogfoodOrchestrator:
                 )
                 generated_cs = cs_result.generated_cs if cs_result.success else None
 
-                issue_type = (
-                    IssueType.TIMEOUT
-                    if run_result.timed_out
-                    else IssueType.COMPILATION_FAILED
-                )
-                if run_result.exit_code != 0 and not run_result.timed_out:
-                    # Check if it's a runtime error vs compilation error
-                    if "error" in (run_result.error or "").lower():
-                        if "CS" in (run_result.error or ""):
-                            issue_type = IssueType.COMPILATION_FAILED
-                        else:
-                            issue_type = IssueType.EXECUTION_FAILED
+                issue_type = _classify_run_failure(run_result)
 
                 # Print failure information
                 print(
@@ -1133,20 +1190,8 @@ class DogfoodOrchestrator:
                 verify_result = await self._verify_output(
                     code, expected_output, actual_output
                 )
-                verify_upper = verify_result.output.upper()
-                if not verify_result.success:
-                    reason = "AI verification backend failure"
-                    is_mismatch = True
-                elif "MISMATCH" in verify_upper:
-                    reason = "AI explicitly reported mismatch"
-                    is_mismatch = True
-                elif "MATCH" not in verify_upper:
-                    reason = "AI verification response was ambiguous or empty"
-                    is_mismatch = True
-                else:
-                    is_mismatch = False
-
-                if is_mismatch:
+                reason = _verification_mismatch_reason(verify_result)
+                if reason is not None:
                     print(f"  ✗ Output mismatch detected ({reason})", file=sys.stderr)
                     issue = Issue(
                         issue_type=IssueType.OUTPUT_MISMATCH,
@@ -1195,16 +1240,18 @@ class DogfoodOrchestrator:
         print("\n✓ Iteration completed successfully!", file=sys.stderr)
         return IterationResult(IterationStatus.SUCCESS, success_dir=success_dir)
 
+    def _sample_snippets(self, k: int) -> Optional[list[str]]:
+        """Pick up to k random example snippets, or None when there are none."""
+        if not self.example_snippets:
+            return None
+        return random.sample(self.example_snippets, min(k, len(self.example_snippets)))
+
     async def _generate_code(self, feature_focus: str, complexity: str) -> AIResult:
         """Generate Sharpy code using AI."""
         prompt = get_code_generation_prompt(
             feature_focus=feature_focus,
             complexity=complexity,
-            example_snippets=(
-                random.sample(self.example_snippets, min(3, len(self.example_snippets)))
-                if self.example_snippets
-                else None
-            ),
+            example_snippets=self._sample_snippets(3),
             existing_fixtures_section=self._get_fixtures_prompt_section(),
         )
         if self._verbose:
@@ -1233,11 +1280,7 @@ class DogfoodOrchestrator:
             validation_error=validation_error,
             attempt=attempt,
             max_attempts=self.config.max_regeneration_attempts,
-            example_snippets=(
-                random.sample(self.example_snippets, min(2, len(self.example_snippets)))
-                if self.example_snippets
-                else None
-            ),
+            example_snippets=self._sample_snippets(2),
             existing_fixtures_section=self._get_fixtures_prompt_section(),
         )
         return await self.backend_manager.execute(
@@ -1299,13 +1342,7 @@ class DogfoodOrchestrator:
 
             # Check for rate limiting
             if not gen_result.success or not gen_result.output:
-                is_rate_limited = gen_result.rate_limited or (
-                    gen_result.error
-                    and any(
-                        x in gen_result.error.lower()
-                        for x in ["rate limit", "rate-limit", "unavailable", "429"]
-                    )
-                )
+                is_rate_limited = _looks_rate_limited(gen_result)
                 if self._verbose:
                     print(
                         f"[orchestrator:verbose] Generation failed: "
@@ -1509,29 +1546,12 @@ class DogfoodOrchestrator:
             # Step 1.6: Verify expected output using Python
             expected_output = extract_expected_output_from_response(gen_result.output)
             if expected_output:
-                is_valid, python_output, verify_error = (
-                    await _verify_expected_with_python(code, expected_output)
+                expected_output, corrected_code = await _reconcile_expected(
+                    code, expected_output
                 )
-                if not is_valid and python_output is not None:
-                    # Python ran successfully but output differs from LLM's expected output.
-                    # Adopt Python's output as authoritative.
-                    print(
-                        f"  Expected output corrected by Python (was: '{expected_output[:30]}...', "
-                        f"now: '{python_output[:30]}...')",
-                        file=sys.stderr,
-                    )
-                    expected_output = python_output
-                    # Update the expected output comment block in the code
-                    code = _replace_expected_output_in_code(code, python_output)
+                if corrected_code is not None:
+                    code = corrected_code
                     last_code = code
-                elif not is_valid:
-                    # Python couldn't run the code — keep LLM's expected output
-                    pass
-                elif python_output is not None:
-                    print(
-                        f"  Expected output verified with Python: {python_output[:50]}...",
-                        file=sys.stderr,
-                    )
 
             # Success!
             print("  Code validated successfully (compiler + Python)", file=sys.stderr)
@@ -1566,11 +1586,7 @@ class DogfoodOrchestrator:
         prompt = get_multifile_generation_prompt(
             feature_focus=feature_focus,
             complexity=complexity,
-            example_snippets=(
-                random.sample(self.example_snippets, min(3, len(self.example_snippets)))
-                if self.example_snippets
-                else None
-            ),
+            example_snippets=self._sample_snippets(3),
             existing_fixtures_section=self._get_fixtures_prompt_section(),
         )
         return await self.backend_manager.execute(
@@ -1593,11 +1609,7 @@ class DogfoodOrchestrator:
             validation_error=validation_error,
             attempt=attempt,
             max_attempts=self.config.max_regeneration_attempts,
-            example_snippets=(
-                random.sample(self.example_snippets, min(2, len(self.example_snippets)))
-                if self.example_snippets
-                else None
-            ),
+            example_snippets=self._sample_snippets(2),
             existing_fixtures_section=self._get_fixtures_prompt_section(),
         )
         return await self.backend_manager.execute(
@@ -1650,13 +1662,7 @@ class DogfoodOrchestrator:
 
             # Check for rate limiting
             if not gen_result.success or not gen_result.output:
-                is_rate_limited = gen_result.rate_limited or (
-                    gen_result.error
-                    and any(
-                        x in gen_result.error.lower()
-                        for x in ["rate limit", "rate-limit", "unavailable", "429"]
-                    )
-                )
+                is_rate_limited = _looks_rate_limited(gen_result)
                 if is_rate_limited:
                     return MultifileGenerationResult(
                         success=False,
@@ -1903,31 +1909,12 @@ class DogfoodOrchestrator:
 
             # Verify expected output using Python (if main.spy is self-contained enough)
             if expected_output and "main.spy" in files:
-                main_code = files["main.spy"]
-                is_valid, python_output, verify_error = (
-                    await _verify_expected_with_python(main_code, expected_output)
+                expected_output, corrected_code = await _reconcile_expected(
+                    files["main.spy"], expected_output
                 )
-                if not is_valid and python_output is not None:
-                    # Python ran successfully but output differs — adopt Python's output
-                    print(
-                        f"  Expected output corrected by Python (was: '{expected_output[:30]}...', "
-                        f"now: '{python_output[:30]}...')",
-                        file=sys.stderr,
-                    )
-                    expected_output = python_output
-                    # Update the expected output comment block in main.spy
-                    files["main.spy"] = _replace_expected_output_in_code(
-                        main_code, python_output
-                    )
+                if corrected_code is not None:
+                    files["main.spy"] = corrected_code
                     last_files = files
-                elif not is_valid:
-                    # Python couldn't run the code (likely due to imports) — keep LLM's output
-                    pass
-                elif python_output is not None:
-                    print(
-                        f"  Expected output verified with Python: {python_output[:50]}...",
-                        file=sys.stderr,
-                    )
 
             print(
                 "  All files validated successfully (compiler + Python)",
@@ -2092,17 +2079,7 @@ class DogfoodOrchestrator:
             )
 
             if not run_result.success:
-                issue_type = (
-                    IssueType.TIMEOUT
-                    if run_result.timed_out
-                    else IssueType.COMPILATION_FAILED
-                )
-                if run_result.exit_code != 0 and not run_result.timed_out:
-                    if "error" in (run_result.error or "").lower():
-                        if "CS" in (run_result.error or ""):
-                            issue_type = IssueType.COMPILATION_FAILED
-                        else:
-                            issue_type = IssueType.EXECUTION_FAILED
+                issue_type = _classify_run_failure(run_result)
 
                 print(
                     f"  ✗ {issue_type.value}: {run_result.error[:200] if run_result.error else 'Unknown error'}",
@@ -2157,20 +2134,8 @@ class DogfoodOrchestrator:
                 verify_result = await self._verify_output(
                     files.get("main.spy", ""), expected_output, actual_output
                 )
-                verify_upper = verify_result.output.upper()
-                if not verify_result.success:
-                    reason = "AI verification backend failure"
-                    is_mismatch = True
-                elif "MISMATCH" in verify_upper:
-                    reason = "AI explicitly reported mismatch"
-                    is_mismatch = True
-                elif "MATCH" not in verify_upper:
-                    reason = "AI verification response was ambiguous or empty"
-                    is_mismatch = True
-                else:
-                    is_mismatch = False
-
-                if is_mismatch:
+                reason = _verification_mismatch_reason(verify_result)
+                if reason is not None:
                     print(f"  ✗ Output mismatch detected ({reason})", file=sys.stderr)
                     issue = Issue(
                         issue_type=IssueType.OUTPUT_MISMATCH,
@@ -2223,10 +2188,6 @@ class DogfoodOrchestrator:
         Returns None if code passes, or an error message if it fails.
         This catches obvious issues before expensive AI validation.
 
-        Uses the Sharpy lexer (emit tokens) to check for forbidden keyword tokens,
-        which avoids false positives from keywords inside f-string text or string
-        literals. Falls back to regex if the lexer fails.
-
         Validates against phases 0.1.0-0.2.6 (includes all implemented features:
         f-strings, collections, exception handling, lambdas, .NET interop, Optional/Result types,
         maybe/try expressions, generators, async/await, tagged unions, pattern matching,
@@ -2243,11 +2204,6 @@ class DogfoodOrchestrator:
             if _has_multi_arg_print(stripped):
                 return f"Line {i}: multi-argument print (use multiple print() calls) - '{stripped[:50]}...'"
 
-        # Try lexer-based token checking
-        token_result = await self._check_forbidden_tokens_via_lexer(code)
-        if token_result is not None:
-            return token_result
-
         # Check for @abstract + @virtual combination (decorators on consecutive lines)
         for i, line in enumerate(lines):
             stripped = line.split("#")[0].strip()
@@ -2263,57 +2219,6 @@ class DogfoodOrchestrator:
                     ):
                         return f"Line {j + 1}: @abstract and @virtual combined (abstract methods are inherently virtual — use only @abstract)"
                     break  # Stop at first non-empty, non-decorator line
-
-        return None
-
-    async def _check_forbidden_tokens_via_lexer(self, code: str) -> Optional[str]:
-        """Use the Sharpy lexer to check for forbidden keyword tokens.
-
-        Returns an error message if forbidden tokens are found, None if clean.
-        Returns None (passes) if the lexer itself fails (falls back to allow).
-        """
-        import tempfile
-
-        # Forbidden token types that indicate unimplemented features
-        forbidden_tokens: dict[str, str] = {
-            # Currently no keyword tokens are forbidden — all phases through 0.2.6 implemented
-        }
-
-        try:
-            # Write code to a temp file for the lexer
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".spy", delete=False
-            ) as f:
-                f.write(code)
-                temp_path = Path(f.name)
-
-            try:
-                result = await self.compiler.emit_tokens(
-                    temp_path, timeout=self._timeout(15.0)
-                )
-            finally:
-                try:
-                    temp_path.unlink()
-                except Exception:
-                    pass
-
-            if not result.success:
-                # Lexer failed (e.g., syntax error) — fall back to allowing
-                return None
-
-            # Parse token output lines: "   0: With                 @ L1:C1 = 'with'"
-            token_pattern = re.compile(r"\d+:\s+(\w+)\s+@\s+L(\d+):C(\d+)")
-            for line in result.output.split("\n"):
-                m = token_pattern.search(line)
-                if m:
-                    token_type = m.group(1)
-                    token_line = m.group(2)
-                    if token_type in forbidden_tokens:
-                        return f"Line {token_line}: {forbidden_tokens[token_type]}"
-
-        except Exception:
-            # Any unexpected error — fall back to allowing
-            return None
 
         return None
 

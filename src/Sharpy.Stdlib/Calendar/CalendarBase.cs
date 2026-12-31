@@ -45,53 +45,43 @@ namespace Sharpy
 
         public List<List<int>> Monthdayscalendar(int year, int month)
         {
-            var result = new List<List<int>>();
-            var week = new SCG.List<int>();
-
-            foreach (int day in Itermonthdays(year, month))
-            {
-                week.Add(day);
-                if (week.Count == 7)
-                {
-                    result.Append(new List<int>(week));
-                    week = new SCG.List<int>();
-                }
-            }
-
-            return result;
+            return ToSharpyWeeks(MonthdayscalendarRaw(year, month));
         }
 
         internal SCG.List<SCG.List<int>> MonthdayscalendarRaw(int year, int month)
         {
-            var result = new SCG.List<SCG.List<int>>();
-            var week = new SCG.List<int>();
+            return Weeks(Itermonthdays(year, month));
+        }
 
-            foreach (int day in Itermonthdays(year, month))
+        public List<List<(int day, int weekday)>> Monthdays2calendar(int year, int month)
+        {
+            return ToSharpyWeeks(Weeks(Itermonthdays2(year, month)));
+        }
+
+        private static SCG.List<SCG.List<T>> Weeks<T>(IEnumerable<T> days)
+        {
+            var result = new SCG.List<SCG.List<T>>();
+            var week = new SCG.List<T>();
+
+            foreach (T day in days)
             {
                 week.Add(day);
                 if (week.Count == 7)
                 {
                     result.Add(week);
-                    week = new SCG.List<int>();
+                    week = new SCG.List<T>();
                 }
             }
 
             return result;
         }
 
-        public List<List<(int day, int weekday)>> Monthdays2calendar(int year, int month)
+        private static List<List<T>> ToSharpyWeeks<T>(SCG.List<SCG.List<T>> weeks)
         {
-            var result = new List<List<(int day, int weekday)>>();
-            var week = new SCG.List<(int day, int weekday)>();
-
-            foreach (var pair in Itermonthdays2(year, month))
+            var result = new List<List<T>>();
+            foreach (var week in weeks)
             {
-                week.Add(pair);
-                if (week.Count == 7)
-                {
-                    result.Append(new List<(int day, int weekday)>(week));
-                    week = new SCG.List<(int day, int weekday)>();
-                }
+                result.Append(new List<T>(week));
             }
 
             return result;

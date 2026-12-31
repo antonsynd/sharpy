@@ -9,7 +9,7 @@ namespace Sharpy.Compiler.Lowering;
 /// Base type for IR nodes that denote an action rather than a value. Statements carry no
 /// <see cref="IrNode.Type"/> (it is always <c>null</c>).
 /// </summary>
-internal abstract record IrStatement(TextSpan Span) : IrNode(null, Span);
+internal abstract record IrStatement(TextSpan Span, ImmutableArray<IrNode> Children) : IrNode(null, Span, Children);
 
 /// <summary>
 /// A not-yet-migrated statement: a totality wrapper (Design Decision 1b) that carries the original
@@ -23,11 +23,7 @@ internal abstract record IrStatement(TextSpan Span) : IrNode(null, Span);
 internal sealed record IrOpaqueStatement(
     Statement Ast,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrStatement(Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrStatement(Span, Children);
 
 /// <summary>
 /// A lowered <c>defer</c>: the scope-exit guard whose <see cref="DeferredBody"/> runs on every exit
@@ -49,24 +45,16 @@ internal sealed record IrOpaqueStatement(
 /// <param name="Span">The originating source span.</param>
 internal sealed record IrScopeGuard(
     ImmutableArray<IrStatement> DeferredBody,
-    TextSpan Span) : IrStatement(Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = DeferredBody.CastArray<IrNode>();
-}
+    TextSpan Span) : IrStatement(Span, DeferredBody.CastArray<IrNode>());
 
 /// <summary>
 /// A lowered <c>with</c>-item. Carries the context-manager <see cref="Kind"/> — the fact that today
-/// lives node-keyed in <c>SemanticInfo._contextManagerKinds</c> — and the resolved
-/// <see cref="AsVar"/> (<c>_withItemSymbols</c>), which is otherwise unavailable to a backend
-/// because the <c>with</c>-scope is exited after type checking. It is neither an expression nor a
+/// lives node-keyed in <c>SemanticInfo._contextManagerKinds</c>. It is neither an expression nor a
 /// statement; it is a structural part of a <c>with</c> statement.
 /// </summary>
 /// <param name="ContextExpr">The lowered context expression (the resource being managed).</param>
 /// <param name="Kind">Which context-manager protocol the resource implements, deciding between a
 /// C# <c>using</c> statement and explicit enter/exit calls.</param>
-/// <param name="AsVar">The variable symbol bound by the <c>as</c> clause, or <c>null</c> when there
-/// is no <c>as</c> clause.</param>
 /// <param name="ExitShape">Whether the __exit__ can suppress exceptions.</param>
 /// <param name="ExitMethod">The resolved __exit__/__aexit__ method, or null for IDisposable.</param>
 /// <param name="Span">The originating source span.</param>
@@ -75,8 +63,7 @@ internal sealed record IrWithItem(
     ContextManagerKind Kind,
     ContextManagerExitShape ExitShape,
     FunctionSymbol? ExitMethod,
-    VariableSymbol? AsVar,
-    TextSpan Span) : IrNode(null, Span)
+    TextSpan Span) : IrNode(null, Span, ImmutableArray<IrNode>.Empty)
 {
     /// <inheritdoc/>
     public override ImmutableArray<IrNode> Children => ImmutableArray.Create<IrNode>(ContextExpr);
@@ -98,11 +85,7 @@ internal sealed record IrWithItem(
 internal sealed record IrCollectionMutation(
     string ClrMethodName,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrStatement(Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrStatement(Span, Children);
 
 /// <summary>
 /// A lowered store of a payload value into a narrowed <c>T?</c> (Optional) slot that re-wraps the value
@@ -126,11 +109,7 @@ internal sealed record IrOptionalStoreWrap(
     OperatorLoweringKind Operator,
     SemanticType? NarrowTo,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrStatement(Span), IIrOperatorSite
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrStatement(Span, Children), IIrOperatorSite;
 
 /// <summary>
 /// An <see cref="Assignment"/> whose key carries a recorded operator lowering
@@ -149,11 +128,7 @@ internal sealed record IrOperatorAssignment(
     OperatorLoweringKind Operator,
     SemanticType? NarrowTo,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrStatement(Span), IIrOperatorSite
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrStatement(Span, Children), IIrOperatorSite;
 
 /// <summary>
 /// A lowered <c>try</c> whose catches the pass planned: some of its <c>except</c> handlers, or some of
@@ -173,11 +148,7 @@ internal sealed record IrOperatorAssignment(
 internal sealed record IrPlannedTry(
     ImmutableArray<IrHandlerPlan> Handlers,
     TextSpan Span,
-    ImmutableArray<IrNode> Children) : IrStatement(Span)
-{
-    /// <inheritdoc/>
-    public override ImmutableArray<IrNode> Children { get; } = Children;
-}
+    ImmutableArray<IrNode> Children) : IrStatement(Span, Children);
 
 /// <summary>
 /// What the emitter emits for one <c>except</c> handler of an <see cref="IrPlannedTry"/>.

@@ -1,4 +1,3 @@
-using System;
 namespace Sharpy
 {
     public static partial class Builtins
@@ -17,12 +16,7 @@ namespace Sharpy
         /// </example>
         public static string Oct(int x)
         {
-            if (x >= 0)
-            {
-                return "0o" + Convert.ToString(x, 8);
-            }
-
-            return "-0o" + Convert.ToString(-(long)x, 8);
+            return PyFormat.RadixText(x, 8, "0o");
         }
 
         /// <summary>
@@ -32,17 +26,7 @@ namespace Sharpy
         /// <returns>An octal string representation</returns>
         public static string Oct(long x)
         {
-            if (x >= 0)
-            {
-                return "0o" + Convert.ToString(x, 8);
-            }
-
-            if (x == long.MinValue)
-            {
-                return "-0o1000000000000000000000";
-            }
-
-            return "-0o" + Convert.ToString(-x, 8);
+            return PyFormat.RadixText(x, 8, "0o");
         }
     }
 }

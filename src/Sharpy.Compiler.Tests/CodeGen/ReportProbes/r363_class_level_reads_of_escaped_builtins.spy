@@ -1,0 +1,59 @@
+# Class-level reads whose bare spelling is a builtin's while an escaped declaration holds the name, in the module and in the class.
+
+
+def `len`(x: int) -> int:
+    return x
+
+
+`hash`: int = 3
+
+
+class C:
+    @static
+    a: int = len([1])
+
+    @static
+    b: int = `len`(1)
+
+    @static
+    c: int = `hash`
+
+    @static
+    `sum`: int = 4
+
+    @static
+    d: int = sum([1])
+
+    @static
+    e: int = `sum`
+
+    @static
+    f: object = max
+
+    @static
+    max: int = 5
+
+    @static
+    g: object = list
+
+    @static
+    `list`: int = 6
+
+    @static
+    h: object = `list`
+
+    @static
+    i: int = nothing_outside
+
+    @static
+    nothing_outside: int = 7
+
+    @static
+    j: object = `list`(undefined_a)
+
+    def m(self, p: int = len, q: int = `sum`) -> int:
+        return `sum` + sum
+
+
+def main() -> None:
+    print(C.a)

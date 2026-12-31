@@ -1,0 +1,30 @@
+x: int = 1
+def main():
+    pass
+def f(t: list[int], u: tuple[int, tuple[int, int]]) -> None:
+    a, *x = t
+    b, (x, c) = u
+    [x, *d] = t
+class C:
+    v: int = 0
+    @static
+    s: int = 0
+    const K: int = 1
+    event ev: object
+    def go(self) -> None:
+        pass
+    def m(self, t: list[int]) -> None:
+        a, *v = t
+        v, s = 1, 2
+        v += 1
+        v ??= 1
+        K = 2
+        go = 1
+        print(s := 3)
+        ev = 1
+        for v in t:
+            pass
+class E(C):
+    def n(self) -> None:
+        v = 1
+        go = 2

@@ -1,0 +1,13 @@
+# SPY0326 at a call, an iterable argument (each one of `zip`) and a member; the span is the callee, the argument or the access, not the call.
+def make() -> ((int) -> int)?:
+    return None()
+
+def main() -> None:
+    fn: ((int) -> int)? = None()
+    print(fn(1))
+    print(make()(1))
+    xs: list[int]? = None()
+    print(sorted(xs))
+    print(xs.count(1))
+    m: list[int]? = Some([1])
+    print(list(zip(m, m)))

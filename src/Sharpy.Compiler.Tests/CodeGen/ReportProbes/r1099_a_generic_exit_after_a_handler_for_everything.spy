@@ -1,0 +1,9 @@
+class Quit[T](SystemExit):
+    pass
+def main():
+    try:
+        print(1)
+    except Exception:
+        print("e")
+    except Quit[int]:
+        print("q")

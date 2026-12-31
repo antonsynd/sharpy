@@ -1,0 +1,12 @@
+class Used[T = Nope]:
+    pass
+
+class Unused[T = Neither]:
+    pass
+
+def f(x: Used, y: Used):
+    pass
+
+def main():
+    b = Used()
+    print(1)

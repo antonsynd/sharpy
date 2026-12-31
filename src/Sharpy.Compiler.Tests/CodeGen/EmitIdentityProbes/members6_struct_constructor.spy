@@ -1,0 +1,32 @@
+# The synthesized struct constructors: required, literal, None, Optional and per-instance defaults, a
+# property on the roster, and the parameterless one that only defaulted fields get.
+# A keyword-named field is not here: the base emits invalid C# for it (SPY0599).
+def side(n: int) -> int:
+    print("side", n)
+    return n
+
+struct Reading:
+    sensor: int
+    unit: str = "C"
+    comment: str | None = None
+    drift: float? = None()
+    samples: list[int] = [side(3)]
+    property scale: int = 2
+    const LIMIT: int = 100
+    @static
+    taken: int = 0
+
+struct Window:
+    first: int = 1
+    second_half: int? = None()
+    marks: list[int] = [n + 1 for n in range(2)]
+
+struct Pixel:
+    x: int
+    y: int
+
+def main():
+    r = Reading(4)
+    print(r.sensor, r.unit, r.comment, r.drift, r.samples, r.scale)
+    print(Reading(5, "F", samples=[6]).samples)
+    print(Window().marks, Window(first=8).first, Pixel(1, 2).y)

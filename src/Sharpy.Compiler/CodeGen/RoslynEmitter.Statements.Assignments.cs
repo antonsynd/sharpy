@@ -79,11 +79,11 @@ internal partial class RoslynEmitter
         // target routes (identifier, index, member) funnel through. Every other operator
         // evaluates its value unconditionally and keeps the flat hoist.
         //
-        // The sink is pushed only when one of those three routes will CONSUME it (captured
-        // statements nobody places are silently dropped statements, Rule 2). A `??=` is never an
-        // in-place collection mutation (AugmentedCollectionAssignment.Classify has no `??=` arm),
-        // so every `??=` reaches GenerateNullCoalesceAssignStatement and the condition here and the
-        // three call sites below name exactly the same programs.
+        // A `??=` is never an in-place collection mutation (AugmentedCollectionAssignment.Classify
+        // has no `??=` arm), so an identifier, a member and an index target reach
+        // GenerateNullCoalesceAssignStatement, with ONE exception: an array element. That branch of
+        // the index route returns first, through ArrayHelpers.GetItem/SetItem, so it always stores
+        // and it does not place the statements captured here.
         ExpressionSyntax value = null!;
         var coalesceValueEvals = new List<StatementSyntax>();
         if (assign.Operator == AssignmentOperator.NullCoalesceAssign)
@@ -156,12 +156,7 @@ internal partial class RoslynEmitter
                     // #1770). One seam for every declaration site: LocalDeclarationType.
                     var declType = LocalDeclarationType(DeclaredTargetSymbol(name), GetExpressionSemanticType(assign.Value));
 
-                    var declaration = VariableDeclaration(declType)
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(varName))
-                                .WithInitializer(EqualsValueClause(value))));
-
-                    return LocalDeclarationStatement(declaration);
+                    return DeclareLocal(declType, EscapedIdentifier(varName), value);
                 }
             }
             else
@@ -178,14 +173,10 @@ internal partial class RoslynEmitter
                 var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
                 if (mutationMethod != null)
                 {
-                    return ExpressionStatement(
-                        InvocationExpression(
-                            MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                ApplyNarrowedReadLowering(name, StoreTargetName(name, varName)),
-                                IdentifierName(mutationMethod)))
-                        .WithArgumentList(
-                            ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
+                    return MethodCallStatement(
+                        ApplyNarrowedReadLowering(name, StoreTargetName(name, varName)),
+                        mutationMethod,
+                        GenerateMutationArgument(assign, value));
                 }
 
                 // Augmented assignment: x += value — references the current version and rebinds it.
@@ -210,12 +201,11 @@ internal partial class RoslynEmitter
                 // becomes a double evaluation.
                 var readExpr = ApplyNarrowedReadLowering(name, StoreTargetName(name, varName));
 
-                var augmentedValue = GenerateAugmentedValue(assign.Operator, readExpr, value, assign.Target, assign.Value, assign);
+                var augmentedValue = GenerateAugmentedValue(assign, readExpr, value);
 
-                // R-T: a narrowed Optional augmented result re-wraps.
-                // ??= handles its own wrapping via OptionalCoalesceBothOptional.
-                if (assign.Operator != AssignmentOperator.NullCoalesceAssign
-                    && IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } augWrapOpt)
+                // R-T: a narrowed Optional augmented result re-wraps (`??=`, which wraps its own
+                // value, has returned above).
+                if (IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } augWrapOpt)
                     augmentedValue = WrapInOptionalSome(augmentedValue, augWrapOpt);
 
                 // `x op= e` on a Guarded value is N__set(x op e) (plan-775c50 D4).
@@ -226,84 +216,47 @@ internal partial class RoslynEmitter
         // Handle index assignment: arr[0] = value
         if (assign.Target is IndexAccess indexAccess)
         {
+            if (assign.Operator == AssignmentOperator.Assign)
+                return GenerateStore(assign.Target, value);
+
             var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
-            if (mutationMethod != null)
-            {
-                // Receiver and index are sibling operands of one subscript: order them left-to-right
-                // so a hoist producer in the index cannot run before an effectful receiver (#1885,
-                // #1853 class).
-                var mutOperands = GenerateExpressionsInOrder(
-                    new Expression[] { indexAccess.Object, indexAccess.Index });
-                var receiver = mutOperands[0];
-                var idx = mutOperands[1];
-                var element = ElementAccessExpression(receiver)
-                    .WithArgumentList(BracketedArgumentList(
-                        SingletonSeparatedList(Argument(idx))));
-                return ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            element,
-                            IdentifierName(mutationMethod)))
-                    .WithArgumentList(
-                        ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
-            }
 
             // Receiver and index are sibling operands of one subscript: order them left-to-right so a
             // hoist producer in the index cannot run before an effectful receiver (#1885, #1853 class).
-            // The augmented double-splice / single-evaluation handling below (#1227) then wraps the
-            // ordered pieces; a simple `=` splices each once and this stays byte-identical when nothing
-            // hoists.
             var targetOperands = GenerateExpressionsInOrder(
                 new Expression[] { indexAccess.Object, indexAccess.Index });
             var obj = targetOperands[0];
             var index = targetOperands[1];
 
-            // An augmented index target is spliced TWICE — once into the read (`obj[index]` or
-            // ArrayHelpers.GetItem(obj, index)) and once into the write — so `xs[idx()] += 1`
-            // called idx() twice where CPython calls it once (#1227). Hoist the non-trivial
-            // parts to temps first; both forms below then read the temps. A simple assignment
-            // splices each part exactly once and must stay byte-identical, so it is excluded.
-            if (assign.Operator != AssignmentOperator.Assign)
+            // A mutation splices the target once, as the receiver, so neither part needs an __aug temp.
+            if (mutationMethod != null)
             {
-                obj = HoistAugmentedTargetOperand(indexAccess.Object, obj, isWriteReceiver: true);
-                index = HoistAugmentedTargetOperand(indexAccess.Index, index, isWriteReceiver: false);
+                return MethodCallStatement(
+                    ElementAccessExpression(obj)
+                        .WithArgumentList(BracketedArgumentList(
+                            SingletonSeparatedList(Argument(index)))),
+                    mutationMethod,
+                    GenerateMutationArgument(assign, value));
             }
 
-            // Array index assignment: route through ArrayHelpers for negative index support
+            // Any other augmented index target is spliced TWICE — once into the read (`obj[index]` or
+            // ArrayHelpers.GetItem(obj, index)) and once into the write — so `xs[idx()] += 1`
+            // called idx() twice where CPython calls it once (#1227). Hoist the non-trivial
+            // parts to temps first; both forms below then read the temps.
+            obj = HoistAugmentedTargetOperand(indexAccess.Object, obj, isWriteReceiver: true);
+            index = HoistAugmentedTargetOperand(indexAccess.Index, index, isWriteReceiver: false);
+
+            // An array element goes through ArrayHelpers for negative index support: read via GetItem,
+            // compute, write via SetItem. This holds for `??=` too, so this test comes before the next.
             var objectType = GetExpressionSemanticType(indexAccess.Object);
             if (objectType is Semantic.GenericType { Name: BuiltinNames.Array })
             {
-                var arrayHelpersSetItem = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("SetItem")));
+                var arrayHelpers = MakeGlobalQualifiedName("Sharpy", "ArrayHelpers");
+                var getItem = StaticCall(arrayHelpers, IdentifierName("GetItem"), obj, index);
 
-                if (assign.Operator == AssignmentOperator.Assign)
-                {
-                    return ExpressionStatement(
-                        arrayHelpersSetItem.AddArgumentListArguments(
-                            Argument(obj),
-                            Argument(index),
-                            Argument(value)));
-                }
+                var augmented = GenerateAugmentedValue(assign, getItem, value);
 
-                // Compound assignment (+=, -=, etc.): read via GetItem, compute, write via SetItem
-                var getItem = InvocationExpression(
-                    MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                        MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                        IdentifierName("GetItem")))
-                    .AddArgumentListArguments(
-                        Argument(obj),
-                        Argument(index));
-
-                var augmented = GenerateAugmentedValue(assign.Operator, getItem, value, assign.Target, assign.Value, assign);
-
-                return ExpressionStatement(
-                    arrayHelpersSetItem.AddArgumentListArguments(
-                        Argument(obj),
-                        Argument(index),
-                        Argument(augmented)));
+                return ExpressionStatement(StaticCall(arrayHelpers, IdentifierName("SetItem"), obj, index, augmented));
             }
 
             var elementAccess = ElementAccessExpression(obj)
@@ -314,15 +267,11 @@ internal partial class RoslynEmitter
             if (assign.Operator == AssignmentOperator.NullCoalesceAssign)
                 return GenerateNullCoalesceAssignStatement(assign, elementAccess, value, coalesceValueEvals);
 
-            var augmentedValue = assign.Operator == AssignmentOperator.Assign
-                ? value
-                : GenerateAugmentedValue(assign.Operator, elementAccess, value, assign.Target, assign.Value, assign);
-
             return ExpressionStatement(
                 AssignmentExpression(
                     SyntaxKind.SimpleAssignmentExpression,
                     elementAccess,
-                    augmentedValue));
+                    GenerateAugmentedValue(assign, elementAccess, value)));
         }
 
         // Handle member assignment: obj.field = value
@@ -331,15 +280,8 @@ internal partial class RoslynEmitter
             var mutationMethod = IrNodeFor<IrCollectionMutation>(assign)?.ClrMethodName;
             if (mutationMethod != null)
             {
-                var receiver = GenerateMemberAccess(memberAccess);
-                return ExpressionStatement(
-                    InvocationExpression(
-                        MemberAccessExpression(
-                            SyntaxKind.SimpleMemberAccessExpression,
-                            receiver,
-                            IdentifierName(mutationMethod)))
-                    .WithArgumentList(
-                        ArgumentList(SingletonSeparatedList(GenerateMutationArgument(assign, value)))));
+                return MethodCallStatement(
+                    GenerateMemberAccess(memberAccess), mutationMethod, GenerateMutationArgument(assign, value));
             }
 
             // Event subscription/unsubscription: obj.on_change += handler / -= handler
@@ -389,7 +331,7 @@ internal partial class RoslynEmitter
             var assignmentValue = assign.Operator == AssignmentOperator.Assign
                 ? ApplyOptionalDelegateConversion(
                     assign.Value, value, GetExpressionSemanticType(assign.Target))
-                : GenerateAugmentedValue(assign.Operator, target, value, assign.Target, assign.Value, assign);
+                : GenerateAugmentedValue(assign, target, value);
 
             // A Guarded `@static` field's (or `m.x`'s) plain store is N__set(value) (plan-775c50 D4).
             return ExpressionStatement(PlainStore(memberAccess, target, assignmentValue));
@@ -398,30 +340,12 @@ internal partial class RoslynEmitter
         // Handle tuple unpacking: x, y = 1, 2
         if (assign.Target is TupleLiteral tuple)
         {
-            // Star unpacking: first, *rest = items
-            if (tuple.Elements.Any(e => e is StarExpression))
-            {
-                var starStmts = new List<StatementSyntax>();
-                var starTempVar = $"__t{_tempVarCounter++}";
-                var starTupleType = GetExpressionSemanticType(assign.Value);
-                starStmts.Add(LocalDeclarationStatement(
-                    VariableDeclaration(LocalDeclarationType(target: null, starTupleType))
-                        .WithVariables(SingletonSeparatedList(
-                            VariableDeclarator(EscapedIdentifier(starTempVar))
-                                .WithInitializer(EqualsValueClause(value))))));
-
-                GenerateUnpackingStores(tuple.Elements, starTempVar, starTupleType, starStmts);
-
-                for (int i = 0; i < starStmts.Count - 1; i++)
-                    HoistEvaluation(starStmts[i]);
-                return starStmts[^1];
-            }
-
             // Generate C# tuple deconstruction
             // C#: var (x, y) = (1, 2)
 
             // Only when C# has a deconstruction spelling for this target: all-identifier and
-            // arity >= 2. A sole-element group `(a,) = t` has none, and lowers below.
+            // arity >= 2. A sole-element group `(a,) = t` and a target with a star have none, and
+            // lower below.
             bool allIdentifiers = CanDeconstructInPlace(tuple.Elements);
 
             if (allIdentifiers)
@@ -492,54 +416,25 @@ internal partial class RoslynEmitter
                 }
                 else
                 {
-                    // Mixed — some new, some existing: use temp + individual assignments.
-                    // .ItemN access is only valid on ValueTuple types. When the RHS is
-                    // a non-tuple type (e.g., list), fall back to deconstruction into
-                    // fresh temp variables, then assign each to the correct target.
+                    // Mixed — some new, some existing: evaluate the right side into temps, then store
+                    // each element on its own. A ValueTuple goes into one temp, read as .ItemN; a right
+                    // side whose recorded type is no tuple is deconstructed into one temp per element.
                     var rhsType = GetExpressionSemanticType(assign.Value);
                     var isTupleRhs = rhsType is Semantic.TupleType;
 
                     var stmts = new List<StatementSyntax>();
+                    string mixedTempName = null!;
+                    List<string>? tempNames = null;
 
                     if (isTupleRhs)
                     {
-                        // ValueTuple RHS — use .ItemN access (common case: a, b = b, a + b)
-                        var mixedTempName = $"__t{_tempVarCounter++}";
-                        stmts.Add(LocalDeclarationStatement(
-                            VariableDeclaration(LocalDeclarationType(target: null, rhsType))
-                                .WithVariables(SingletonSeparatedList(
-                                    VariableDeclarator(EscapedIdentifier(mixedTempName))
-                                        .WithInitializer(EqualsValueClause(value))))));
-
-                        for (int i = 0; i < identifiers.Count; i++)
-                        {
-                            var id = identifiers[i];
-                            var itemAccess = MemberAccessExpression(
-                                SyntaxKind.SimpleMemberAccessExpression,
-                                IdentifierName(mixedTempName),
-                                IdentifierName($"Item{i + 1}"));
-
-                            if (existenceFlags[i])
-                            {
-                                var currentName = GetMangledVariableName(id, isNewDeclaration: false);
-                                stmts.Add(ExpressionStatement(
-                                    PlainStore(id, StoreTargetName(id, currentName), itemAccess)));
-                            }
-                            else
-                            {
-                                var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(LocalDeclarationStatement(
-                                    VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                                        .WithVariables(SingletonSeparatedList(
-                                            VariableDeclarator(EscapedIdentifier(varName))
-                                                .WithInitializer(EqualsValueClause(itemAccess))))));
-                            }
-                        }
+                        mixedTempName = $"__t{_tempVarCounter++}";
+                        stmts.Add(DeclareLocal(
+                            LocalDeclarationType(target: null, rhsType), EscapedIdentifier(mixedTempName), value));
                     }
                     else
                     {
-                        // Non-tuple RHS — deconstruct into fresh temps, then assign
-                        var tempNames = identifiers.Select(_ => $"__d{_tempVarCounter++}").ToList();
+                        tempNames = identifiers.Select(_ => $"__d{_tempVarCounter++}").ToList();
                         var tempDesignations = tempNames
                             .Select(n => (VariableDesignationSyntax)SingleVariableDesignation(EscapedIdentifier(n)))
                             .ToList();
@@ -551,53 +446,46 @@ internal partial class RoslynEmitter
                                 SyntaxKind.SimpleAssignmentExpression,
                                 DeclarationExpression(IdentifierName("var"), deconstructPattern),
                                 value)));
+                    }
 
-                        for (int i = 0; i < identifiers.Count; i++)
+                    for (int i = 0; i < identifiers.Count; i++)
+                    {
+                        var id = identifiers[i];
+                        ExpressionSyntax element = tempNames != null
+                            ? IdentifierName(tempNames[i])
+                            : MemberAccessExpression(
+                                SyntaxKind.SimpleMemberAccessExpression,
+                                IdentifierName(mixedTempName),
+                                IdentifierName($"Item{i + 1}"));
+
+                        if (existenceFlags[i])
                         {
-                            var id = identifiers[i];
-                            var tempRef = IdentifierName(tempNames[i]);
-
-                            if (existenceFlags[i])
-                            {
-                                var currentName = GetMangledVariableName(id, isNewDeclaration: false);
-                                stmts.Add(ExpressionStatement(
-                                    PlainStore(id, StoreTargetName(id, currentName), tempRef)));
-                            }
-                            else
-                            {
-                                var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                                stmts.Add(LocalDeclarationStatement(
-                                    VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                                        .WithVariables(SingletonSeparatedList(
-                                            VariableDeclarator(EscapedIdentifier(varName))
-                                                .WithInitializer(EqualsValueClause(tempRef))))));
-                            }
+                            var currentName = GetMangledVariableName(id, isNewDeclaration: false);
+                            stmts.Add(ExpressionStatement(
+                                PlainStore(id, StoreTargetName(id, currentName), element)));
+                        }
+                        else
+                        {
+                            var varName = GetMangledVariableName(id, isNewDeclaration: true);
+                            stmts.Add(DeclareLocal(
+                                LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                                EscapedIdentifier(varName), element));
                         }
                     }
 
-                    // Hoist all but the last statement
-                    for (int i = 0; i < stmts.Count - 1; i++)
-                        HoistEvaluation(stmts[i]);
-                    return stmts[^1];
+                    return HoistAllButLast(stmts);
                 }
             }
 
-            // Complex tuple unpacking: (a, b), c = expr
-            // Lower to temp variables + .ItemN access, hoisted as flat siblings
+            // Every other tuple target, such as `(a, b), c = expr` or `first, *rest = items`.
+            // Lower to a temp and the stores of GenerateUnpackingStores, hoisted as flat siblings.
             var unpackStmts = new List<StatementSyntax>();
             var tempVarName = $"__t{_tempVarCounter++}";
             var complexTupleType = GetExpressionSemanticType(assign.Value);
-            unpackStmts.Add(LocalDeclarationStatement(
-                VariableDeclaration(LocalDeclarationType(target: null, complexTupleType))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(tempVarName))
-                            .WithInitializer(EqualsValueClause(value))))));
+            unpackStmts.Add(DeclareLocal(
+                LocalDeclarationType(target: null, complexTupleType), EscapedIdentifier(tempVarName), value));
             GenerateUnpackingStores(tuple.Elements, tempVarName, complexTupleType, unpackStmts);
-
-            // Hoist all but the last statement; return the last as the result
-            for (int i = 0; i < unpackStmts.Count - 1; i++)
-                HoistEvaluation(unpackStmts[i]);
-            return unpackStmts[^1];
+            return HoistAllButLast(unpackStmts);
         }
 
         return GenerateStore(assign.Target, value);
@@ -616,11 +504,8 @@ internal partial class RoslynEmitter
             AssignmentOperator.XorAssign => SyntaxKind.ExclusiveOrExpression,
             AssignmentOperator.LeftShiftAssign => SyntaxKind.LeftShiftExpression,
             AssignmentOperator.RightShiftAssign => SyntaxKind.RightShiftExpression,
-            // Special cases handled by GenerateAugmentedValue (require casts or method calls)
-            AssignmentOperator.SlashAssign => SyntaxKind.None,  // True division needs cast to double
-            AssignmentOperator.DoubleSlashAssign => SyntaxKind.None,
-            AssignmentOperator.PowerAssign => SyntaxKind.None,
-            AssignmentOperator.NullCoalesceAssign => SyntaxKind.None,
+            // Not reached: `=` is not augmented, and GenerateAugmentedValue lowers `/=`, `//=`, `**=`,
+            // `??=` and `@=` itself.
             _ => SyntaxKind.None
         };
     }
@@ -794,14 +679,7 @@ internal partial class RoslynEmitter
             return generated;
         }
 
-        var tempName = $"__aug{_tempVarCounter++}";
-        HoistEvaluation(LocalDeclarationStatement(
-            VariableDeclaration(IdentifierName("var"))
-                .WithVariables(SingletonSeparatedList(
-                    VariableDeclarator(EscapedIdentifier(tempName))
-                        .WithInitializer(EqualsValueClause(generated))))));
-
-        return IdentifierName(tempName);
+        return HoistToTemp(EscapedIdentifier($"__aug{_tempVarCounter++}"), generated);
     }
 
     /// <summary>
@@ -809,14 +687,12 @@ internal partial class RoslynEmitter
     /// Handles special cases like //= (floor divide) and **= (power) that require
     /// method calls or casts instead of simple binary expressions.
     /// </summary>
-    /// <param name="op">The assignment operator</param>
+    /// <param name="assign">The assignment: its operator, and the key of the recorded lowerings.</param>
     /// <param name="left">Generated C# expression for the target</param>
     /// <param name="right">Generated C# expression for the value</param>
-    /// <param name="targetAst">Original AST target expression (for type inference)</param>
-    /// <param name="valueAst">Original AST value expression (for type inference)</param>
-    private ExpressionSyntax GenerateAugmentedValue(AssignmentOperator op, ExpressionSyntax left, ExpressionSyntax right, Expression? targetAst = null, Expression? valueAst = null, Assignment? assignNode = null)
+    private ExpressionSyntax GenerateAugmentedValue(Assignment assign, ExpressionSyntax left, ExpressionSyntax right)
     {
-        var result = op switch
+        var result = assign.Operator switch
         {
             // x **= y → checked integer power for integral operands, Math.Pow otherwise —
             // decided by the binary `**` routing wrapper this site shares, so it cannot miss an
@@ -826,16 +702,12 @@ internal partial class RoslynEmitter
             // n **= 4` both failed with SPY0908 / CS0266 ("cannot implicitly convert 'double' to
             // 'int'/'long'"). The target's own type selects the integer width.
             AssignmentOperator.PowerAssign =>
-                GeneratePowerValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '**=' needs its Assignment node to read the recorded power lowering (#1623)")),
+                GeneratePowerValue(left, right, assign),
 
             // x /= y → the binary `/` routing wrapper (#2517): Builtins.TrueDiv for numeric
             // operands (left cast to double when both are integers), native `/` otherwise.
             AssignmentOperator.SlashAssign =>
-                GenerateTrueDivideValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '/=' needs its Assignment node to read the recorded division lowering (#2517)")),
+                GenerateTrueDivideValue(left, right, assign),
 
             // x //= y → floor division with Python semantics (toward negative infinity):
             // Builtins.FloorDiv (int/long/float/double overloads) or the native truncating
@@ -843,9 +715,7 @@ internal partial class RoslynEmitter
             // (#1658) inside the binary `//` routing wrapper this site shares, so it cannot miss
             // an operand class the binary site handles.
             AssignmentOperator.DoubleSlashAssign =>
-                GenerateFloorDivideValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '//=' needs its Assignment node to read the recorded floor-division lowering (#1658)")),
+                GenerateFloorDivideValue(left, right, assign),
 
             // x %= y → Python floored modulo (sign of divisor) for int/long/float operands, and
             // the zero-guarded native remainder for decimal — selected by the OperatorLowering tag
@@ -854,26 +724,22 @@ internal partial class RoslynEmitter
             // types (operator %) and other CLR op_Modulus types have no record, get null back,
             // and fall through to the native `%=` (PercentAssign → ModuloExpression).
             AssignmentOperator.PercentAssign
-                when GenerateModuloValue(left, right,
-                    assignNode ?? throw new InvalidOperationException(
-                        "Augmented '%=' needs its Assignment node to read the recorded modulo lowering (#1658)"))
-                    is { } moduloValue =>
+                when GenerateModuloValue(left, right, assign) is { } moduloValue =>
                 moduloValue,
 
             // x ??= y → lowered null coalescing (Optional-aware)
             AssignmentOperator.NullCoalesceAssign =>
-                GenerateNullCoalesceValue(left, right, assignNode),
+                GenerateNullCoalesceValue(left, right, assign),
 
             // x @= y → x = x.MatMul(y) (matrix multiplication, PEP 465; no native C# operator)
             AssignmentOperator.MatMulAssign =>
                 GenerateMatMulCall(left, right),
 
             // All other operators use simple binary expressions
-            _ => GenerateAugmentedBinaryExpression(op, left, right, targetAst, assignNode)
+            _ => GenerateAugmentedBinaryExpression(assign, left, right)
         };
 
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).NarrowTo is { } narrowTo)
+        if (OperatorLoweringOf(assign).NarrowTo is { } narrowTo)
         {
             result = CastExpression(
                 _typeMapper.MapSemanticType(narrowTo),
@@ -883,29 +749,25 @@ internal partial class RoslynEmitter
         return result;
     }
 
-    private ExpressionSyntax GenerateAugmentedBinaryExpression(AssignmentOperator op, ExpressionSyntax left, ExpressionSyntax right, Expression? sourceAst = null, Assignment? assignNode = null)
+    private ExpressionSyntax GenerateAugmentedBinaryExpression(Assignment assign, ExpressionSyntax left, ExpressionSyntax right)
     {
-        var kind = GetAugmentedAssignmentOperator(op);
+        var kind = GetAugmentedAssignmentOperator(assign.Operator);
         if (kind == SyntaxKind.None)
         {
             return EmitNotImplementedExpression(
-                $"Unsupported operator in code generation: augmented assignment operator '{op}'",
+                $"Unsupported operator in code generation: augmented assignment operator '{assign.Operator}'",
                 DiagnosticCodes.CodeGen.UnsupportedOperator,
-                sourceAst?.LineStart, sourceAst?.ColumnStart);
+                assign.Target.LineStart, assign.Target.ColumnStart);
         }
 
-        if (assignNode != null)
-        {
-            var augLowering = OperatorLoweringOf(assignNode).Kind;
-            if (augLowering == OperatorLoweringKind.StringRepeatStrLeft)
-                return GenerateStringRepeat(left, right);
-            if (augLowering == OperatorLoweringKind.StringRepeatStrRight)
-                return GenerateStringRepeat(right, left);
-        }
+        var lowering = OperatorLoweringOf(assign).Kind;
+        if (lowering == OperatorLoweringKind.StringRepeatStrLeft)
+            return GenerateStringRepeat(left, right);
+        // The string is the right operand here, and GenerateStringRepeat takes it first.
+        if (lowering == OperatorLoweringKind.StringRepeatStrRight)
+            return GenerateStringRepeat(right, left);
 
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).Kind
-                == OperatorLoweringKind.ShiftCountCastToInt)
+        if (lowering == OperatorLoweringKind.ShiftCountCastToInt)
         {
             right = CastExpression(
                 PredefinedType(Token(SyntaxKind.IntKeyword)),
@@ -931,14 +793,13 @@ internal partial class RoslynEmitter
     /// declaration and records no read narrowing on it, so a narrowed <c>x</c> is not spliced as
     /// <c>x.Unwrap()</c> (which has no <c>IsSome</c> — CS1061 before this fix).</para>
     /// </summary>
-    private ExpressionSyntax GenerateNullCoalesceValue(ExpressionSyntax left, ExpressionSyntax right, Assignment? assignNode)
+    private ExpressionSyntax GenerateNullCoalesceValue(ExpressionSyntax left, ExpressionSyntax right, Assignment assign)
     {
-        if (assignNode != null
-            && OperatorLoweringOf(assignNode).Kind
-                == OperatorLoweringKind.OptionalCoalesceBothOptional)
+        if (OperatorLoweringOf(assign).Kind
+            == OperatorLoweringKind.OptionalCoalesceBothOptional)
         {
             // A payload RHS into an Optional slot wraps: x ??= 42 → x.IsSome ? x : Optional<int>.Some(42).
-            if (IrNodeFor<IrOptionalStoreWrap>(assignNode)?.WrapAs is { } coalWrapOpt)
+            if (IrNodeFor<IrOptionalStoreWrap>(assign)?.WrapAs is { } coalWrapOpt)
                 right = WrapInOptionalSome(right, coalWrapOpt);
 
             return Conditional(
@@ -965,7 +826,8 @@ internal partial class RoslynEmitter
     /// assignment already skips the setter when not null.</para>
     ///
     /// <para>Called from each target path (identifier, index, member) AFTER hoisting and BEFORE
-    /// the general <c>GenerateAugmentedValue</c> path, so it is one decision for all targets.
+    /// the general <c>GenerateAugmentedValue</c> path, so it is one decision for those targets. An array
+    /// element is the exception: its index path stores through <c>ArrayHelpers.SetItem</c> instead.
     /// Rule 2: the lowering kind is a recorded fact; the emitter decides nothing.</para>
     ///
     /// <para><b>The right-hand side is conditional (#1835).</b> <paramref name="valueEvals"/> holds
@@ -996,7 +858,7 @@ internal partial class RoslynEmitter
                         SyntaxKind.SimpleMemberAccessExpression,
                         target,
                         IdentifierName("IsSome"))),
-                GuardedCoalesceAssignBody(valueEvals, PlainStore(assign.Target, target, value)));
+                AfterEvals(valueEvals, ExpressionStatement(PlainStore(assign.Target, target, value))));
         }
 
         // A Guarded value's store is N__set (plan-775c50 D4), which C#'s `??=` cannot target: it
@@ -1009,9 +871,8 @@ internal partial class RoslynEmitter
             // member routes hoisted their receiver and index to temps before this call).
             // The null PATTERN, never `== null` (#2224): absence must not run a user operator ==.
             return IfStatement(
-                IsPattern(target,
-                    ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
-                GuardedCoalesceAssignBody(valueEvals, PlainStore(assign.Target, target, value)));
+                IsPattern(target, NullPattern()),
+                AfterEvals(valueEvals, ExpressionStatement(PlainStore(assign.Target, target, value))));
         }
 
         // Nullable: native C# ??=, which skips the setter when not null.
@@ -1022,35 +883,11 @@ internal partial class RoslynEmitter
                 value));
     }
 
-    /// <summary>
-    /// The guarded body of a <c>??=</c>: the right-hand side's hoisted statements followed by the
-    /// store. A single store stays a bare statement so the emission of a non-hoisting <c>??=</c> is
-    /// byte-identical to what it was before the sink (#1835).
-    /// </summary>
-    private static StatementSyntax GuardedCoalesceAssignBody(
-        List<StatementSyntax> valueEvals, ExpressionSyntax storeExpression)
-    {
-        var store = ExpressionStatement(storeExpression);
-
-        if (valueEvals.Count == 0)
-            return store;
-
-        var body = new List<StatementSyntax>(valueEvals.Count + 1);
-        body.AddRange(valueEvals);
-        body.Add(store);
-        return Block(body);
-    }
-
     private StatementSyntax GenerateVariableDeclaration(VariableDeclaration varDecl)
     {
         // No carrier check here, deliberately. The alias elision this path carried inline until
         // #1248 is gone with the alias itself; a carrier reaching a DECLARED type is caught by
         // TypeSyntaxMapper, which throws on it.
-
-        // Track const variables by their original Sharpy name for consistent reference resolution
-        if (varDecl.IsConst)
-        {
-        }
 
         // Check if this is a lambda with default parameters — emit as a local function
         // instead of a delegate. C# delegates / Func<> don't support optional parameters,
@@ -1115,8 +952,6 @@ internal partial class RoslynEmitter
             typeSyntax = _typeMapper.MapType(varDecl.Type);
         }
 
-        // Track this variable as declared
-
         // Method group → Optional<delegate> needs an explicit delegate cast:
         // f: ((str) -> None)? = printer → Optional<Action<string>> f = (Action<string>)printer
         if (initialValue != null && varDecl.InitialValue != null
@@ -1163,12 +998,8 @@ internal partial class RoslynEmitter
         // the flagged local has no genuine violation). Stores set it, runtime-checked reads test it.
         if (localCodeGenInfo is { HasRuntimeAssignedFlag: true } flagInfo)
         {
-            HoistDeclaration(LocalDeclarationStatement(
-                VariableDeclaration(PredefinedType(Token(SyntaxKind.BoolKeyword)))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(Identifier(RuntimeAssignedFlagName(flagInfo)))
-                            .WithInitializer(EqualsValueClause(
-                                LiteralExpression(SyntaxKind.FalseLiteralExpression)))))));
+            HoistDeclaration(DeclareLocal(PredefinedType(Token(SyntaxKind.BoolKeyword)),
+                Identifier(RuntimeAssignedFlagName(flagInfo)), LiteralExpression(SyntaxKind.FalseLiteralExpression)));
         }
 
         return LocalDeclarationStatement(declaration)
@@ -1267,21 +1098,21 @@ internal partial class RoslynEmitter
 
     /// <summary><c>[global::Sharpy.SharpyFieldName("name")]</c> (#1607).</summary>
     private static AttributeListSyntax SharpyFieldNameAttributeList(string sourceName)
-        => AttributeList(SingletonSeparatedList(
-            Attribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"))
-                .WithArgumentList(AttributeArgumentList(SingletonSeparatedList(
-                    AttributeArgument(LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        Literal(sourceName))))))));
+        => StringAttribute(MakeGlobalQualifiedName("Sharpy", "SharpyFieldName"), sourceName);
+
+    /// <summary>
+    /// A module-level field's C# name: the constant form for a <c>const</c> or a constant-case name,
+    /// the field form otherwise.
+    /// </summary>
+    private static string ModuleFieldName(VariableDeclaration varDecl)
+        => varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name)
+            ? NameCasing.ResolveConstant(varDecl.Name, varDecl.IsNameBacktickEscaped)
+            : NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
 
     /// <summary>A module-level field's C# name and declared type (shared by the field and Guarded arms).</summary>
     private (string Name, TypeSyntax Type) ModuleFieldNameAndType(VariableDeclaration varDecl)
     {
-        string varName;
-        if (varDecl.IsConst || NameFormDetector.IsConstantCaseName(varDecl.Name))
-            varName = NameCasing.ResolveConstant(varDecl.Name, varDecl.IsNameBacktickEscaped);
-        else
-            varName = NameCasing.ResolveField(varDecl.Name, varDecl.IsNameBacktickEscaped);
+        var varName = ModuleFieldName(varDecl);
 
         TypeSyntax typeSyntax;
         if (varDecl.Type != null && varDecl.Type.Name == "auto")
@@ -1425,11 +1256,9 @@ internal partial class RoslynEmitter
                     }
 
                     var varName = GetMangledVariableName(id, isNewDeclaration: true);
-                    return LocalDeclarationStatement(
-                        VariableDeclaration(LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(varName))
-                                    .WithInitializer(EqualsValueClause(value)))));
+                    return DeclareLocal(
+                        LocalDeclarationType(DeclaredTargetSymbol(id), valueType: null),
+                        EscapedIdentifier(varName), value);
                 }
 
             case IndexAccess indexAccess:
@@ -1446,15 +1275,8 @@ internal partial class RoslynEmitter
                     var objectType = GetExpressionSemanticType(indexAccess.Object);
                     if (objectType is Semantic.GenericType { Name: BuiltinNames.Array })
                     {
-                        return ExpressionStatement(
-                            InvocationExpression(
-                                MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-                                    MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"),
-                                    IdentifierName("SetItem")))
-                                .AddArgumentListArguments(
-                                    Argument(obj),
-                                    Argument(index),
-                                    Argument(value)));
+                        return ExpressionStatement(StaticCall(
+                            MakeGlobalQualifiedName("Sharpy", "ArrayHelpers"), IdentifierName("SetItem"), obj, index, value));
                     }
 
                     return ExpressionStatement(
@@ -1477,17 +1299,12 @@ internal partial class RoslynEmitter
                     var stmts = new List<StatementSyntax>();
                     var tempVarName = $"__t{_tempVarCounter++}";
                     var tupleTargetType = GetExpressionSemanticType(target);
-                    stmts.Add(LocalDeclarationStatement(
-                        VariableDeclaration(LocalDeclarationType(target: null, tupleTargetType))
-                            .WithVariables(SingletonSeparatedList(
-                                VariableDeclarator(EscapedIdentifier(tempVarName))
-                                    .WithInitializer(EqualsValueClause(value))))));
+                    stmts.Add(DeclareLocal(
+                        LocalDeclarationType(target: null, tupleTargetType), EscapedIdentifier(tempVarName), value));
 
                     GenerateUnpackingStores(tuple.Elements, tempVarName, tupleTargetType, stmts);
 
-                    for (int i = 0; i < stmts.Count - 1; i++)
-                        HoistEvaluation(stmts[i]);
-                    return stmts[^1];
+                    return HoistAllButLast(stmts);
                 }
 
             default:

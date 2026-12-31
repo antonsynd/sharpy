@@ -1,0 +1,17 @@
+# A call spelled isinstance whose name is another builtin (an import), a parameter, or nothing (a refused global): its second
+# argument is then no type operand, so what would be refused there is not.
+from builtins import print as isinstance
+import other
+
+def imported(x: object):
+    isinstance(x, 4)
+    isinstance(x, (int, 3))
+
+def parameter(x: object, isinstance: int):
+    isinstance(x, 4)
+
+def main():
+    imported(3)
+    parameter(3, 4)
+    other.declared(3)
+    print(other.plain(3))

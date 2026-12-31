@@ -46,4 +46,16 @@ internal abstract class ValidatingAstWalker : AstVisitor, ISemanticValidator
     {
         Context.Diagnostics.AddHint(message, span, line, column, Context.CurrentFilePath, code: code, phase: CompilerPhase.Validation, data: data);
     }
+
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    protected void AddError(string message, Node at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <inheritdoc cref="AddError(string, Node, string)"/>
+    protected void AddWarning(string message, Node at, string code)
+        => AddWarning(message, at.LineStart, at.ColumnStart, code, at.Span);
+
+    /// <inheritdoc cref="AddError(string, Node, string)"/>
+    protected void AddHint(string message, Node at, string code)
+        => AddHint(message, at.LineStart, at.ColumnStart, code, at.Span);
 }

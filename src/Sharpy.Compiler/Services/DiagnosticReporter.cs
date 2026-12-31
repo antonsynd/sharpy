@@ -19,12 +19,6 @@ internal class DiagnosticReporter : IDiagnosticReporter
         _logger = logger ?? NullLogger.Instance;
     }
 
-    public DiagnosticReporter(DiagnosticBag diagnostics, ICompilerLogger? logger = null)
-    {
-        _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
-        _logger = logger ?? NullLogger.Instance;
-    }
-
     public void ReportError(string message, int? line = null, int? column = null, string? code = null)
     {
         _diagnostics.AddError(message, line, column, CurrentFilePath, code: code);

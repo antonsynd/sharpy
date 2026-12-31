@@ -1,0 +1,67 @@
+# Stores that cross to an import, a property, a parameter and a variable, under declarations that hold, that are refused, and that an outer function made.
+from builtins import len
+from lib import shared, FIXED, helper
+
+word: str | None = None
+total: int = 0
+
+
+property level: int = 1
+
+
+def change(x: ref int) -> None:
+    x = 1
+
+
+def outer(p: int) -> None:
+    local: int = 1
+    word: str | None = "a"
+
+    def inner() -> None:
+        shared = 2
+        change(ref shared)
+        FIXED = 3
+        helper = 4
+        level = 5
+        p = 6
+        local = 7
+        total = 8
+        word = undefined_a
+        len = 9
+
+    inner()
+
+
+def declares() -> None:
+    global total, len, FIXED, nowhere, shared
+    total = 1
+    shared = 2
+    len = 3
+    FIXED ??= 4
+    nowhere ??= 5
+    print(FIXED := 6, nowhere := undefined_b)
+
+    def inner() -> None:
+        total = 7
+        shared = 8
+        len = 9
+        change(ref total)
+
+    inner()
+
+
+def passes() -> None:
+    def middle() -> None:
+        global len, level
+
+        def inner() -> None:
+            len = 1
+            level = 2
+
+        inner()
+
+    middle()
+
+
+def main() -> None:
+    outer(1)

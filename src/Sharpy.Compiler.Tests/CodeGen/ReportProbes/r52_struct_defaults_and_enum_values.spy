@@ -1,0 +1,38 @@
+@dataclass
+class D1:
+    a: int = None
+    b: int = None()
+    c: list[int] = [1]
+    e: dict[str, int] | None = {"a": 1}
+    const K: int = max(1, 4)
+
+    def __init__(self) -> None:
+        pass
+
+@dataclass
+class D2:
+    a: int = None
+    b: int = None()
+    c: list[int] = [1]
+    e: dict[str, int] | None = {"a": 1}
+    g: int !str = Ok(1)
+    const K: int = max(1, 4)
+
+struct S1:
+    a: int = None
+    b: int = None()
+    c: list[int] = [1]
+    e: dict[str, int] | None = {"a": 1}
+    g: int !str = Ok(1)
+    const K: int = max(1, 4)
+
+struct S2:
+    a: int = 7 // 2
+    def __init__(self) -> None:
+        self.a = 1
+
+class P:
+    a: int = 7 // 2
+
+def main() -> None:
+    print(1)

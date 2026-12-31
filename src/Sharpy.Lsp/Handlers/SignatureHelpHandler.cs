@@ -4,6 +4,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
+using Sharpy.Lsp.Refactoring;
 
 namespace Sharpy.Lsp.Handlers;
 
@@ -44,18 +45,10 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
         var parameters = new System.Collections.Generic.List<ParameterInformation>();
         foreach (var param in funcSymbol.Parameters)
         {
-            var label = param.Name;
-            if (param.Type != null)
-                label += $": {SymbolFormatter.FormatTypeInfo(param.Type)}";
-
             var paramInfo = new ParameterInformation
             {
-                Label = new ParameterInformationLabel(label),
-                Documentation = string.IsNullOrEmpty(param.Documentation) ? null : new MarkupContent
-                {
-                    Kind = MarkupKind.Markdown,
-                    Value = param.Documentation
-                },
+                Label = new ParameterInformationLabel(ParameterLabel(param)),
+                Documentation = SymbolFormatter.DocumentationMarkup(param.Documentation),
             };
             parameters.Add(paramInfo);
         }
@@ -65,11 +58,7 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
         {
             Label = signatureLabel,
             Parameters = new Container<ParameterInformation>(parameters),
-            Documentation = string.IsNullOrEmpty(funcSymbol.Documentation) ? null : new MarkupContent
-            {
-                Kind = MarkupKind.Markdown,
-                Value = funcSymbol.Documentation
-            },
+            Documentation = SymbolFormatter.DocumentationMarkup(funcSymbol.Documentation),
         };
 
         // Estimate active parameter from argument count before cursor
@@ -83,15 +72,19 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
         };
     }
 
+    /// <summary>
+    /// One parameter as the signature label shows it. Clients find a parameter's label by its text
+    /// inside the signature label, so both are built here.
+    /// </summary>
+    private static string ParameterLabel(ParameterSymbol param) =>
+        param.Type != null ? $"{param.Name}: {SymbolFormatter.FormatTypeInfo(param.Type)}" : param.Name;
+
     private static string BuildSignatureLabel(FunctionSymbol func)
     {
         var parts = new System.Collections.Generic.List<string>();
         foreach (var param in func.Parameters)
         {
-            var part = param.Name;
-            if (param.Type != null)
-                part += $": {SymbolFormatter.FormatTypeInfo(param.Type)}";
-            parts.Add(part);
+            parts.Add(ParameterLabel(param));
         }
 
         var returnPart = func.ReturnType != null
@@ -110,7 +103,7 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
 
         void Visit(Node node)
         {
-            if (node is FunctionCall call && Contains(call, line, col))
+            if (node is FunctionCall call && SelectionAnalyzer.ContainsPosition(call, line, col))
             {
                 best = call;
             }
@@ -127,17 +120,6 @@ internal sealed class SharpySignatureHelpHandler : SignatureHelpHandlerBase
         }
 
         return best;
-    }
-
-    private static bool Contains(Node node, int line, int col)
-    {
-        if (line < node.LineStart || line > node.LineEnd)
-            return false;
-        if (line == node.LineStart && col < node.ColumnStart)
-            return false;
-        if (line == node.LineEnd && col > node.ColumnEnd)
-            return false;
-        return true;
     }
 
     /// <summary>

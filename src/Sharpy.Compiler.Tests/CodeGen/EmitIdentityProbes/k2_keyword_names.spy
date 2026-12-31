@@ -1,0 +1,52 @@
+# Declares every kind of local whose name can be a backticked C# keyword; the token must stay `@name`.
+class Ctx:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        print("exit")
+
+def pair() -> tuple[int, int]:
+    return (1, 2)
+
+def nested() -> tuple[tuple[int, int], int]:
+    return ((1, 2), 3)
+
+def nums() -> list[int]:
+    return [1, 2, 3]
+
+def late(x: int, `class`: int => x + 1) -> int:
+    return x + `class`
+
+def targets() -> None:
+    (`class`, q), `event` = nested()
+    print(`class`, q, `event`)
+    `lock`, *`params` = nums()
+    print(`lock`, `params`)
+    e = 0
+    e, `base` = divmod(7, 2)
+    print(e, `base`)
+    if (`checked` := len(nums())) > 2:
+        print(`checked`)
+    print([`out` * 2 for `out` in nums() if `out` > 1])
+
+def main():
+    `class` = 1
+    print(`class`, late(1))
+    e = 0
+    e, `lock` = pair()
+    print(e, `lock`)
+    e, `params` = ((1, 2))
+    print(e, `params`)
+    for `base` in nums():
+        print(`base`)
+    with Ctx() as `namespace`:
+        print(`namespace`)
+    try:
+        errors: list[Exception] = [ValueError("v"), TypeError("t")]
+        raise ExceptionGroup("errors", errors)
+    except* ValueError as `checked`:
+        print("ve")
+    except* TypeError:
+        print("te")
+    targets()

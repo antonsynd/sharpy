@@ -30,6 +30,12 @@ internal static class PositionConverter
     }
 
     /// <summary>
+    /// Converts compiler 1-based start and end line/columns to an LSP 0-based Range.
+    /// </summary>
+    public static LspRange ToLspRange(int startLine, int startColumn, int endLine, int endColumn)
+        => new(ToLsp(startLine, startColumn), ToLsp(endLine, endColumn));
+
+    /// <summary>
     /// Converts a compiler TextSpan to an LSP Range using SourceText for line/column lookup.
     /// </summary>
     public static LspRange ToLspRange(TextSpan span, SourceText sourceText)
@@ -38,10 +44,7 @@ internal static class PositionConverter
         var endPosition = System.Math.Min(span.Start + span.Length, sourceText.Length);
         var (endLine, endCol) = sourceText.GetLineAndColumn(endPosition);
 
-        return new LspRange(
-            ToLsp(startLine, startCol),
-            ToLsp(endLine, endCol)
-        );
+        return ToLspRange(startLine, startCol, endLine, endCol);
     }
 
     /// <summary>
@@ -73,7 +76,7 @@ internal static class PositionConverter
 
     /// <summary>
     /// True when <paramref name="span"/> starts at a position <paramref name="sourceText"/> can
-    /// resolve (end-of-text included). The end needs no check: <see cref="ToLspRange"/> clamps it.
+    /// resolve (end-of-text included). The end needs no check: <see cref="ToLspRange(TextSpan, SourceText)"/> clamps it.
     /// </summary>
     private static bool StartsInside(TextSpan span, SourceText sourceText)
         => span.Start >= 0 && span.Start <= sourceText.Length && span.Length >= 0;

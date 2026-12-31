@@ -74,8 +74,8 @@ public class MinMaxKeyEvaluationCountTests
     [Fact]
     public void Min_WithKeyAndDefault_CallsTheKeyOncePerElement()
     {
-        // The `default` overloads carry their own copy of the loop, so they carry their own copy of
-        // the defect; covering only the two-argument form would have left half of it in place.
+        // The `default` overloads share the two-argument form's loop (TryMinByKey / TryMaxByKey);
+        // this pins the count through this entry point too.
         var key = new CountingKey();
 
         Builtins.Min(new[] { 5, 4, 3, 2, 1 }, key.Of, -1);

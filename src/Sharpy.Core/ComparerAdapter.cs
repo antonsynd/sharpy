@@ -8,6 +8,11 @@ namespace Sharpy
 
         private static IComparer<T> CreateComparer()
         {
+            if (Operator.OrdersItselfUnboxed<T>())
+            {
+                return Comparer<T>.Default;
+            }
+
             if (typeof(IComparable<T>).IsAssignableFrom(typeof(T)))
             {
                 return new TypedIComparableComparer();

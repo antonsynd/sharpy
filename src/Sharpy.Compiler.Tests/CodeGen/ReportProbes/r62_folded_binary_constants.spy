@@ -1,0 +1,17 @@
+const LATE: float = 2.0
+const P: float = float(1) + Q
+const Q: float = R1
+const R1: float = Q
+const S: float = float(1) + U
+const U: float = 1.5
+const V: float = U if len("a") == 1 else LATE2
+const LATE2: float = float(2)
+const W: float = LATE2 + X
+const X: float = 3.5
+const Y: float = X + 1.0
+
+def f(a: float = P, b: float = Q, c: float = S, d: float = U, e: float = V, g: float = LATE2, h: float = W, i: float = X, j: float = Y) -> float:
+    return a
+
+def main() -> None:
+    print(1)

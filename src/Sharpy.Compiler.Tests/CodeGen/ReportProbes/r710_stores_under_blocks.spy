@@ -1,0 +1,28 @@
+# Bare stores under blocks of a function, a type body and the module.
+x: int = 1
+y: int = 1
+z: int = (x := 5)
+
+def a(c: bool) -> None:
+    if c:
+        x = 2
+    for i in [1]:
+        while c:
+            y = 3
+
+def b(c: bool) -> None:
+    global x
+    if c:
+        for i in [1]:
+            x = 2
+
+class T:
+    @static
+    s: int = [(x := i) for i in [1]][0]
+
+    def m(self) -> None:
+        for i in [1]:
+            x = 4
+
+def main():
+    print(1)

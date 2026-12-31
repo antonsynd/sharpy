@@ -16,7 +16,7 @@ namespace Sharpy.Compiler.Semantic;
 /// runs a, a.b. A namespace package (a directory with no <c>__init__</c>) runs nothing.</para>
 /// <para><b>Recorded.</b> Each such module, in that order, each once, that is a Sharpy source of this
 /// compilation, or a Sharpy module imported by reference whose discovered class carries a load entry
-/// (<see cref="ModuleRegistry.GetModuleLoadEntry"/>, read from <c>Sharpy.SharpyLoadEntryAttribute</c>
+/// (<see cref="Registry.ModuleRegistry.GetModuleLoadEntry"/>, read from <c>Sharpy.SharpyLoadEntryAttribute</c>
 /// alone: every regenerated Sharpy.Stdlib module, a referenced Sharpy library; plan-775c50 D10).
 /// <b>Not recorded:</b> a .NET module with no load entry (a plain .NET namespace, a hand-written C#
 /// module: it has no Sharpy body to run); a synthetic or unresolved module; a namespace-only package (no
@@ -40,7 +40,7 @@ internal partial class ImportResolver
         for (var depth = 1; depth < parts.Length; depth++)
         {
             var ancestor = string.Join(".", parts, 0, depth);
-            if (ResolveRequirement(ancestor, isImported: false) is { } requirement)
+            if (ResolveRequirement(ancestor) is { } requirement)
                 AppendRequirement(requirement, into);
         }
         if (module != null)
@@ -69,7 +69,7 @@ internal partial class ImportResolver
             {
                 if (moduleInfo != null && moduleInfo.ExportedSymbols.ContainsKey(imported.Name))
                     continue;
-                if (ResolveRequirement(canonicalModule + "." + imported.Name, isImported: false) is { } submodule)
+                if (ResolveRequirement(canonicalModule + "." + imported.Name) is { } submodule)
                     AppendRequirement(submodule, chain);
             }
         }
@@ -81,15 +81,15 @@ internal partial class ImportResolver
     /// discovery found its load entry; else nothing for a name that resolves to a .NET module first
     /// (the precedence <see cref="TryResolveNetModule"/> applies); else its Sharpy source, or nothing.
     /// </summary>
-    private ImportRequirement? ResolveRequirement(string moduleName, bool isImported)
+    private ImportRequirement? ResolveRequirement(string moduleName)
     {
-        if (ByReference(moduleName, isImported) is { } byReference)
+        if (ByReference(moduleName, isImported: false) is { } byReference)
             return byReference;
         if (_moduleRegistry != null
             && ((_moduleRegistry.IsNetNamespace(moduleName) && !_moduleRegistry.IsAttributeDeclaredModule(moduleName))
                 || _moduleRegistry.IsModuleLoaded(moduleName)))
             return null;
-        return ResolveModuleWithResult(moduleName)?.FullPath is { } path ? ImportRequirement.Source(path, isImported) : null;
+        return ResolveModuleWithResult(moduleName)?.FullPath is { } path ? ImportRequirement.Source(path, isImported: false) : null;
     }
 
     /// <summary>The by-reference requirement of <paramref name="moduleName"/>: its discovered load entry

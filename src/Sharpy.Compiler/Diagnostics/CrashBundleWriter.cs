@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Text;
@@ -76,7 +75,7 @@ public static class CrashBundleWriter
     /// <summary>
     /// Whether <paramref name="relativePath"/> lies under a build-output or scratch directory.
     /// The path must already be relative to the project/corpus root. Shared by the compiler
-    /// (<see cref="Project.ProjectConfig.ResolveGlobPattern"/>), the formatter, and the test
+    /// (<see cref="Project.SourceGlob.ResolveGlob"/>), the formatter, and the test
     /// infrastructure (<c>FixtureDiscoveryHelper</c>) so every source glob applies one predicate
     /// (#1660). <c>InternalsVisibleTo("Sharpy.TestInfrastructure")</c> makes this accessible.
     /// </summary>
@@ -215,10 +214,9 @@ public static class CrashBundleWriter
 
         Line("## Environment");
         Line("- Timestamp (UTC): " + DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-        Line("- Compiler version: " + GetCompilerVersion());
-        var commit = GetCompilerCommit();
-        if (commit != null)
-            Line("- Compiler commit: " + commit);
+        Line("- Compiler version: " + VersionInfo.InformationalVersion);
+        if (VersionInfo.InformationalVersion.Contains('+', StringComparison.Ordinal) && VersionInfo.CommitHash.Length > 0)
+            Line("- Compiler commit: " + VersionInfo.CommitHash);
         Line("- .NET runtime: " + Environment.Version.ToString());
         Line("- OS: " + Environment.OSVersion.ToString());
         Line();
@@ -363,41 +361,6 @@ public static class CrashBundleWriter
         try
         {
             return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string GetCompilerVersion()
-    {
-        try
-        {
-            var asm = typeof(CrashBundleWriter).Assembly;
-            var informational = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            return informational ?? asm.GetName().Version?.ToString() ?? "unknown";
-        }
-        catch
-        {
-            return "unknown";
-        }
-    }
-
-    private static string? GetCompilerCommit()
-    {
-        try
-        {
-            var informational = typeof(CrashBundleWriter).Assembly
-                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            // SourceLink stamps informational version as "1.2.3+<40-char-sha>".
-            if (informational != null)
-            {
-                var plus = informational.IndexOf('+', StringComparison.Ordinal);
-                if (plus >= 0 && plus < informational.Length - 1)
-                    return informational.Substring(plus + 1);
-            }
-            return null;
         }
         catch
         {

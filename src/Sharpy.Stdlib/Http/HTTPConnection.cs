@@ -76,13 +76,9 @@ namespace Sharpy
                 case "OPTIONS":
                     httpMethod = HttpMethod.Options;
                     break;
-#if NET10_0_OR_GREATER
                 case "PATCH":
                     httpMethod = HttpMethod.Patch;
                     break;
-#else
-                case "PATCH": httpMethod = new HttpMethod("PATCH"); break;
-#endif
                 default:
                     httpMethod = new HttpMethod(method);
                     break;

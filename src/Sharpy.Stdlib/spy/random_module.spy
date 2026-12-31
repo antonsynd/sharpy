@@ -32,14 +32,16 @@ def uniform(a: float, b: float) -> float:
     with _lock:
         return a + (_random.next_double() * (b - a))
 
+def _next_index(n: int) -> int:
+    """Return a random index in range(n)."""
+    with _lock:
+        return _random.next(n)
+
 def choice[T](seq: list[T]) -> T:
     """Return a random element from the non-empty sequence seq."""
     if seq is None or len(seq) == 0:
         raise IndexError("Cannot choose from an empty sequence")
-    index: int = 0
-    with _lock:
-        index = _random.next(len(seq))
-    return seq[index]
+    return seq[_next_index(len(seq))]
 
 def shuffle[T](x: list[T]) -> None:
     """Shuffle the sequence x in place."""
@@ -48,9 +50,7 @@ def shuffle[T](x: list[T]) -> None:
     n: int = len(x)
     i: int = n - 1
     while i > 0:
-        j: int = 0
-        with _lock:
-            j = _random.next(i + 1)
+        j: int = _next_index(i + 1)
         temp: T = x[i]
         x[i] = x[j]
         x[j] = temp
@@ -112,19 +112,14 @@ def choices[T](population: list[T], k: int = 1) -> list[T]:
     result: list[T] = []
     i: int = 0
     while i < k:
-        index: int = 0
-        with _lock:
-            index = _random.next(n)
-        result.append(population[index])
+        result.append(population[_next_index(n)])
         i = i + 1
     return result
 
 def sample[T](population: list[T], k: int) -> list[T]:
     """Return k unique elements from population without replacement."""
     n: int = len(population)
-    if k < 0:
-        raise ValueError("Sample larger than population or is negative")
-    if k > n:
+    if k < 0 or k > n:
         raise ValueError("Sample larger than population or is negative")
     pool: list[T] = list(population)
     i: int = 0
@@ -136,9 +131,4 @@ def sample[T](population: list[T], k: int) -> list[T]:
         pool[i] = pool[j]
         pool[j] = temp
         i = i + 1
-    result: list[T] = []
-    i = 0
-    while i < k:
-        result.append(pool[i])
-        i = i + 1
-    return result
+    return pool[:k]

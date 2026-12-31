@@ -1,0 +1,37 @@
+# Except clauses whose type is open, unknown or no exception, alone and as elements of a tuple.
+class Box[T]:
+    pass
+
+class E1(Exception):
+    pass
+
+class BadG[T](Exception):
+    pass
+
+def main() -> None:
+    try:
+        print(1)
+    except (Box, ValueError) as a:
+        print(a)
+    except (Nope, E1) as b:
+        print(b.nope)
+    except (Nope, Nada):
+        pass
+    except (int, str) as c:
+        print(c)
+    except (E1, ValueError) as d:
+        print(d.nope)
+    except (Box[int], E1):
+        pass
+    except BadG as f:
+        print(f)
+    except Box:
+        pass
+    except Nope as g:
+        print(g)
+    except int as h:
+        print(h)
+    except int? as k:
+        print(k)
+    except (BadG, Nope) as m:
+        print(m)

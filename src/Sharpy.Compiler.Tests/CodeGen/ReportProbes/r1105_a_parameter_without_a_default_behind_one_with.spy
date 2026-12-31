@@ -1,0 +1,13 @@
+def bad[A, B = int, C](x: A) -> A:
+    return x
+
+
+class Worse[A, B = int, C]:
+    x: A
+
+
+def main() -> None:
+    print(bad[str]("a"))
+    print(bad[str, int]("a"))
+    y: Worse[str]
+    z = Worse[str]()

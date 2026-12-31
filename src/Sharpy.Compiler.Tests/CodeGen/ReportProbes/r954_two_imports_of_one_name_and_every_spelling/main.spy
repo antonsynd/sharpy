@@ -1,0 +1,33 @@
+import pack.one
+import pack.two
+import other as pack
+from other import pack
+import other
+from pack import other
+from pack import one
+from pack.one import x
+from pack.two import x
+from pack.two import x as one
+import asyncio
+import asyncio as aio
+from asyncio import sleep
+from asyncio import gather, sleep
+import math
+from math import pi, sin as pack
+import math as x
+
+
+def asyncio() -> int:
+    return 1
+
+
+math: int = 1
+
+
+async def h() -> None:
+    await sleep(0.1)
+    await aio.sleep(0.1)
+
+
+def main():
+    print(pack.one.x, pack.two.x, other.g(), one, x, pi, math)

@@ -62,9 +62,8 @@ internal sealed class SharpyLinkedEditingRangeHandler : LinkedEditingRangeHandle
         {
             if (part.Expression is Identifier id && id.Name == cursorId.Name)
             {
-                matchingRanges.Add(new LspRange(
-                    PositionConverter.ToLsp(id.LineStart, id.ColumnStart),
-                    PositionConverter.ToLsp(id.LineEnd, id.ColumnEnd)));
+                matchingRanges.Add(PositionConverter.ToLspRange(
+                    id.LineStart, id.ColumnStart, id.LineEnd, id.ColumnEnd));
             }
         }
 

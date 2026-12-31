@@ -1,0 +1,8 @@
+from lib import G, Handler
+# a comment that gives the other file room for its delegate
+def f():
+    class G:
+        event e: Handler
+def main():
+    g = G()
+    print(1)

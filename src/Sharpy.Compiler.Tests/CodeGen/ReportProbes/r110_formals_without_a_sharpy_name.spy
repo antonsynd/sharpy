@@ -1,0 +1,32 @@
+# A call of a CLR member whose overloads all refuse the same argument, one of them for a formal Sharpy has no
+# word for (IFormatProvider, Predicate): the refusal names every formal, once, by position and by keyword.
+from system import Convert, DateTime
+from system.collections.generic import List
+from system.text import StringBuilder
+
+
+class Plain:
+    pass
+
+
+def main() -> None:
+    d = DateTime(2020, 1, 2)
+    print(d.to_string(5))
+    print(d.to_string(format=5))
+    print(d.to_string(provider=5))
+    print(d.to_string(5, "x"))
+    print(d.to_string(d.to_string(5), 1.5))
+    print(Convert.to_int32("1", 5))
+    print(Convert.to_int32(value="1", provider=5))
+    print(Convert.to_int32(value="1", provider=None()))
+    sb = StringBuilder()
+    sb.insert(index=None(), value="a")
+    sb.insert(index="x", value="a")
+    sb.insert(None(), "a")
+    xs = List[int]()
+    print(xs.exists("a"))
+    print(xs.exists(3), xs.find("b"))
+    xs.sort("a")
+    print(d.to_string(Plain()))
+    print(d.to_string("d", Plain()))
+    print(d.add_days(Plain()))

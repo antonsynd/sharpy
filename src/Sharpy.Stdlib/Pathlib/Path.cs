@@ -513,23 +513,12 @@ namespace Sharpy
             PathErrors.CheckNeedsAny(_path);
             try
             {
-                if (Directory.Exists(_path))
-                {
-                    var dirInfo = new DirectoryInfo(_path);
-                    return new StatResult(
-                        stSize: 0,
-                        stMtime: new DateTimeOffset(dirInfo.LastWriteTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(dirInfo.LastWriteTimeUtc).Millisecond / 1000.0,
-                        stCtime: new DateTimeOffset(dirInfo.CreationTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(dirInfo.CreationTimeUtc).Millisecond / 1000.0,
-                        stAtime: new DateTimeOffset(dirInfo.LastAccessTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(dirInfo.LastAccessTimeUtc).Millisecond / 1000.0,
-                        stMode: (int)dirInfo.Attributes
-                    );
-                }
-                var info = new FileInfo(_path);
+                FileSystemInfo info = Directory.Exists(_path) ? new DirectoryInfo(_path) : new FileInfo(_path);
                 return new StatResult(
-                    stSize: info.Length,
-                    stMtime: new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(info.LastWriteTimeUtc).Millisecond / 1000.0,
-                    stCtime: new DateTimeOffset(info.CreationTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(info.CreationTimeUtc).Millisecond / 1000.0,
-                    stAtime: new DateTimeOffset(info.LastAccessTimeUtc).ToUnixTimeSeconds() + (double)new DateTimeOffset(info.LastAccessTimeUtc).Millisecond / 1000.0,
+                    stSize: info is FileInfo file ? file.Length : 0,
+                    stMtime: Timestamp(info.LastWriteTimeUtc),
+                    stCtime: Timestamp(info.CreationTimeUtc),
+                    stAtime: Timestamp(info.LastAccessTimeUtc),
                     stMode: (int)info.Attributes
                 );
             }
@@ -602,6 +591,13 @@ namespace Sharpy
         }
 
         // ===== Helpers =====
+
+        /// <summary>Seconds since the Unix epoch, to the millisecond.</summary>
+        private static double Timestamp(System.DateTime utc)
+        {
+            var time = new DateTimeOffset(utc);
+            return time.ToUnixTimeSeconds() + time.Millisecond / 1000.0;
+        }
 
         /// <summary>Simple glob-style pattern matching (supports * and ?).</summary>
         private static bool GlobMatch(string text, string pattern)

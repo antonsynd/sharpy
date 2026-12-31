@@ -14,9 +14,9 @@ internal static class IntegerConstantEvaluator
     /// <summary>
     /// Extracts a constant integer value (as <see cref="BigInteger"/>) from an expression, handling
     /// underscores, <c>0x</c>/<c>0o</c>/<c>0b</c> prefixes, unary <c>+</c>/<c>-</c>, parentheses, and
-    /// <c>+</c>/<c>-</c>/<c>*</c> over constant-integer subtrees. Returns <c>false</c> for anything
-    /// else — a name, a call, a division (a zero divisor is a runtime trap, not a constant), or a
-    /// float.
+    /// <c>+</c>/<c>-</c>/<c>*</c>/<c>&lt;&lt;</c>/<c>&gt;&gt;</c> over constant-integer subtrees. Returns
+    /// <c>false</c> for anything else — a name, a call, a division (a zero divisor is a runtime trap,
+    /// not a constant), a shift by a negative count, or a float.
     /// <para>
     /// Arithmetic is exact <see cref="BigInteger"/>: this evaluator decides only <em>what the value
     /// is</em>, never whether it fits a type. Range decisions belong to the callers, which is what
@@ -45,7 +45,7 @@ internal static class IntegerConstantEvaluator
         switch (expr)
         {
             case IntegerLiteral intLit:
-                return TryParseIntegerLiteral(intLit.Value, out value);
+                return Shared.IntegerLiteralClassifier.TryParseMagnitude(intLit.Value, out value);
 
             case Identifier id when resolver != null:
                 {
@@ -104,84 +104,19 @@ internal static class IntegerConstantEvaluator
     }
 
     /// <summary>
-    /// The #1460 declaration-time fold gate, shared by the two sites that populate
-    /// <see cref="VariableSymbol.ConstantValue"/> — the TypeChecker's const-declaration arms and
-    /// ModuleLoader's export extraction — so the foldability rule cannot silently diverge between
-    /// the own-module and imported-module views of the same fact: the declared type must be a
-    /// signed or unsigned integer primitive AND the initializer must fold. Returns null otherwise.
-    /// Deliberately resolver-less: TypeChecker.TryFoldConstantValue threads its own resolver for
-    /// chained const references (#1601). This static entry point is kept for ModuleLoader (which
-    /// lacks a symbol table) and any context that needs a resolver-free fold.
+    /// The #1460 declaration-time fold gate of ModuleLoader's export extraction: the declared type
+    /// must be a signed or unsigned integer primitive AND the initializer must fold. Returns null
+    /// otherwise. Deliberately resolver-less, because ModuleLoader lacks a symbol table. It is NOT
+    /// shared with the own-module view of the same fact (<see cref="VariableSymbol.ConstantValue"/>):
+    /// TypeChecker.TryFoldConstantValue and <see cref="ConstEligibility"/> make the same type test and
+    /// fold with resolvers of their own, for chained const references (#1601), so a change of the rule
+    /// has to be made in all three.
     /// </summary>
     public static BigInteger? TryFoldConstDeclaration(SemanticType declaredType, Expression? initializer)
     {
-        if (initializer == null)
-            return null;
-
-        var info = Registry.PrimitiveCatalog.GetPrimitiveInfo(declaredType);
-        if (info?.Kind is not (Registry.PrimitiveCatalog.NumericKind.SignedInteger
-                or Registry.PrimitiveCatalog.NumericKind.UnsignedInteger))
+        if (initializer == null || !Registry.PrimitiveCatalog.IsInteger(declaredType))
             return null;
 
         return TryGetConstantInteger(initializer, out var folded) ? folded : null;
-    }
-
-    private static bool TryParseIntegerLiteral(string raw, out BigInteger value)
-    {
-        value = BigInteger.Zero;
-        var text = raw.Replace("_", "", System.StringComparison.Ordinal);
-        if (text.Length == 0)
-            return false;
-
-        try
-        {
-            if (text.StartsWith("0x", System.StringComparison.OrdinalIgnoreCase))
-            {
-                // Force a non-negative interpretation by prefixing "0" (BigInteger treats a
-                // leading hex digit >= 8 as a negative two's-complement value otherwise).
-                return BigInteger.TryParse(
-                    "0" + text[2..],
-                    System.Globalization.NumberStyles.HexNumber,
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    out value);
-            }
-            if (text.StartsWith("0o", System.StringComparison.OrdinalIgnoreCase))
-            {
-                value = ParseBase(text[2..], 8);
-                return true;
-            }
-            if (text.StartsWith("0b", System.StringComparison.OrdinalIgnoreCase))
-            {
-                value = ParseBase(text[2..], 2);
-                return true;
-            }
-
-            return BigInteger.TryParse(
-                text,
-                System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out value);
-        }
-        catch (System.FormatException)
-        {
-            return false;
-        }
-    }
-
-    // Only called for radix 2 and 8 (hex goes through BigInteger.TryParse above), so
-    // numeric digits suffice. Malformed digits throw FormatException, which the caller's
-    // try/catch converts to false — the lexer has already validated the literal, so this
-    // is pure defense.
-    private static BigInteger ParseBase(string digits, int radix)
-    {
-        var result = BigInteger.Zero;
-        foreach (var c in digits)
-        {
-            var digit = c >= '0' && c <= '9' ? c - '0' : -1;
-            if (digit < 0 || digit >= radix)
-                throw new System.FormatException($"Invalid digit '{c}' for base {radix}");
-            result = result * radix + digit;
-        }
-        return result;
     }
 }

@@ -167,20 +167,10 @@ internal class TypeInferenceService
         if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
             return false;
 
-        return EnumSymbolOf(UnwrapNullable(left)) is { } leftEnum
-            && EnumSymbolOf(UnwrapNullable(right)) is { } rightEnum
+        return EnumSymbolOf(TypeUtils.UnwrapAllNullable(left), _symbolTable) is { } leftEnum
+            && EnumSymbolOf(TypeUtils.UnwrapAllNullable(right), _symbolTable) is { } rightEnum
             && !(leftEnum.IsStringEnum && rightEnum.IsStringEnum)
             && !TypeHierarchyService.IsSameEnumDeclaration(leftEnum, rightEnum);
-    }
-
-    /// <summary>The enum <paramref name="type"/> names, by the same two routes as <see cref="IsEnumType"/>, or null.</summary>
-    private TypeSymbol? EnumSymbolOf(SemanticType type)
-    {
-        if (TypeChecker.OperandView(type) is not UserDefinedType udt)
-            return null;
-
-        var symbol = udt.Symbol ?? (udt.Name != null ? _symbolTable.Lookup(udt.Name) as TypeSymbol : null);
-        return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
     }
 
     private SemanticType? InferBinaryOpTypeUncached(BinaryOperator op, SemanticType left, SemanticType right)
@@ -226,55 +216,28 @@ internal class TypeInferenceService
         // strict tagged union) is deliberately excluded — it must be narrowed/unwrapped first.
         if (IsComparisonOperator(op) && (left is NullableType || right is NullableType))
         {
-            var nullableResult = InferBinaryOpType(op, UnwrapNullable(left), UnwrapNullable(right));
+            var nullableResult = InferBinaryOpType(op, TypeUtils.UnwrapAllNullable(left), TypeUtils.UnwrapAllNullable(right));
             if (nullableResult != null)
                 return nullableResult;
         }
 
-        // Try builtin types first
-        var builtinResult = TryInferBuiltinBinaryOp(op, left, right);
-        if (builtinResult != null)
-            return builtinResult;
-
-        // Try type parameter constraints (e.g., T: IComparable allows comparison)
-        var typeParamResult = TryInferTypeParameterBinaryOp(op, left, right);
-        if (typeParamResult != null)
-            return typeParamResult;
-
-        // Enum types support comparison operators natively (backed by integers in C#)
-        if (IsEnumType(left) && IsEnumType(right))
-        {
-            if (op is BinaryOperator.Equal or BinaryOperator.NotEqual
-                or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-                or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
-                return SemanticType.Bool;
-        }
-
-        // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
-        // element pairs each support equality. Lowers to a structural Equals() call.
-        var tupleResult = TryInferTupleBinaryOp(op, left, right);
-        if (tupleResult != null)
-            return tupleResult;
-
-        // Try user-defined types
-        var userResult = TryInferUserDefinedBinaryOp(op, left, right);
-        if (userResult != null)
-            return userResult;
-
-        // Try CLR operators
-        var clrResult = TryInferClrBinaryOp(op, left, right);
-        if (clrResult != null)
-            return clrResult;
-
-        // Operators with no native C# operator (currently only `@`, PEP 465 matrix
-        // multiplication) dispatch to a named CLR instance method resolved from the dunder
-        // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
-        // types are already handled above by TryInferUserDefinedBinaryOp.
-        var namedMethodResult = TryInferNamedInstanceMethodBinaryOp(op, left, right);
-        if (namedMethodResult != null)
-            return namedMethodResult;
-
-        return null;
+        return TryInferBuiltinBinaryOp(op, left, right)
+            // Type parameter constraints (e.g., T: IComparable allows comparison)
+            ?? TryInferTypeParameterBinaryOp(op, left, right)
+            // Enum types support comparison operators natively (backed by integers in C#)
+            ?? (IsEnumType(left, _symbolTable) && IsEnumType(right, _symbolTable) && IsComparisonOperator(op)
+                ? SemanticType.Bool : null)
+            // Tuple equality: (a, b) == (c, d) when both are tuples of equal arity whose
+            // element pairs each support equality (SPY0222 for any other pair of tuples). Lowers to a
+            // structural Equals() call.
+            ?? (IsTupleEquality(op, left, right) ? SemanticType.Bool : null)
+            ?? TryInferUserDefinedBinaryOp(op, left, right)
+            ?? TryInferClrBinaryOp(op, left, right)
+            // Operators with no native C# operator (currently only `@`, PEP 465 matrix
+            // multiplication) dispatch to a named CLR instance method resolved from the dunder
+            // (__matmul__ -> MatMul). Serves stdlib CLR types such as numpy's NdArray; user
+            // types are already handled above by TryInferUserDefinedBinaryOp.
+            ?? TryInferNamedInstanceMethodBinaryOp(op, left, right);
     }
 
     /// <summary>
@@ -323,40 +286,25 @@ internal class TypeInferenceService
         return null;
     }
 
-    private SemanticType? InferNullCoalesceType(SemanticType left, SemanticType right)
+    private static SemanticType? InferNullCoalesceType(SemanticType left, SemanticType right)
     {
-        if (left is NullableType nullableLeft)
-        {
-            var leftNonNullable = nullableLeft.UnderlyingType;
-            if (right.IsAssignableTo(leftNonNullable))
-            {
-                // If right is nullable, result is nullable, otherwise non-nullable
-                return right is NullableType ? left : leftNonNullable;
-            }
-            // Right may also be nullable/optional with compatible underlying type
-            if (right is NullableType nullableRight && nullableRight.UnderlyingType.IsAssignableTo(leftNonNullable))
-                return left;
-            if (right is OptionalType optionalRight && optionalRight.UnderlyingType.IsAssignableTo(leftNonNullable))
-                return left;
-            return null; // Invalid - right not assignable
-        }
+        if (PayloadOf(left) is not { } payload)
+            return null; // Invalid - left must be nullable/optional
 
-        if (left is OptionalType optionalLeft)
-        {
-            var leftNonOptional = optionalLeft.UnderlyingType;
-            if (right.IsAssignableTo(leftNonOptional))
-            {
-                return right is NullableType or OptionalType ? left : leftNonOptional;
-            }
-            // Right may also be nullable/optional with compatible underlying type
-            if (right is NullableType nullableRight2 && nullableRight2.UnderlyingType.IsAssignableTo(leftNonOptional))
-                return left;
-            if (right is OptionalType optionalRight2 && optionalRight2.UnderlyingType.IsAssignableTo(leftNonOptional))
-                return left;
-            return null; // Invalid - right not assignable
-        }
+        // An assignable right decides: the result stays nullable/optional only when right can be empty
+        // too. The pairs are not symmetric: a nullable left is not kept for an optional right.
+        if (right.IsAssignableTo(payload))
+            return right is NullableType || (left is OptionalType && right is OptionalType) ? left : payload;
 
-        return null; // Invalid - left must be nullable/optional
+        // Right may also be nullable/optional with compatible underlying type
+        return PayloadOf(right)?.IsAssignableTo(payload) == true ? left : null;
+
+        static SemanticType? PayloadOf(SemanticType type) => type switch
+        {
+            NullableType nullable => nullable.UnderlyingType,
+            OptionalType optional => optional.UnderlyingType,
+            _ => null
+        };
     }
 
     private SemanticType? TryInferBuiltinBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
@@ -365,27 +313,16 @@ internal class TypeInferenceService
         left = TypeChecker.OperandView(left);
         right = TypeChecker.OperandView(right);
 
-        // Shift operators: result type = promoted left operand alone; the count (right)
-        // must be an integer but does not widen the result (#1315).
-        if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right)
-            && op is BinaryOperator.LeftShift or BinaryOperator.RightShift)
-        {
-            return InferNumericResultType(left, left);
-        }
-
-        // Bitwise operators (non-shift): promote both operands
         if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right))
         {
-            var bitwiseResult = op switch
-            {
-                BinaryOperator.BitwiseAnd or
-                BinaryOperator.BitwiseOr or
-                BinaryOperator.BitwiseXor => InferNumericResultType(left, right),
-                _ => (SemanticType?)null
-            };
+            // Shift operators: result type = promoted left operand alone; the count (right)
+            // must be an integer but does not widen the result (#1315).
+            if (op is BinaryOperator.LeftShift or BinaryOperator.RightShift)
+                return InferNumericResultType(left, left);
 
-            if (bitwiseResult != null)
-                return bitwiseResult;
+            // Bitwise operators (non-shift): promote both operands
+            if (op is BinaryOperator.BitwiseAnd or BinaryOperator.BitwiseOr or BinaryOperator.BitwiseXor)
+                return InferNumericResultType(left, right);
         }
 
         // Numeric types (includes integers for arithmetic operations)
@@ -420,12 +357,7 @@ internal class TypeInferenceService
                 // float32 (#2189), any other float => float64
                 BinaryOperator.Power => InferPowerResultType(left, right),
 
-                BinaryOperator.Equal or
-                BinaryOperator.NotEqual or
-                BinaryOperator.LessThan or
-                BinaryOperator.LessThanOrEqual or
-                BinaryOperator.GreaterThan or
-                BinaryOperator.GreaterThanOrEqual => InferNumericResultType(left, right) != null ? SemanticType.Bool : null,
+                _ when IsComparisonOperator(op) => InferNumericResultType(left, right) != null ? SemanticType.Bool : null,
 
                 _ => null
             };
@@ -437,9 +369,7 @@ internal class TypeInferenceService
             return op switch
             {
                 BinaryOperator.Add => SemanticType.Str,
-                BinaryOperator.Equal or BinaryOperator.NotEqual or
-                BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual or
-                BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual => SemanticType.Bool,
+                _ when IsComparisonOperator(op) => SemanticType.Bool,
                 _ => null
             };
         }
@@ -460,9 +390,7 @@ internal class TypeInferenceService
                 var result = op switch
                 {
                     BinaryOperator.Add => leftBytes,
-                    BinaryOperator.Equal or BinaryOperator.NotEqual
-                        or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-                        or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual => SemanticType.Bool,
+                    _ when IsComparisonOperator(op) => SemanticType.Bool,
                     _ => (SemanticType?)null
                 };
                 if (result != null)
@@ -500,18 +428,6 @@ internal class TypeInferenceService
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Infers the result of an equality operation on two tuple types. Returns
-    /// <see cref="SemanticType.Bool"/> when <paramref name="op"/> is <c>==</c>/<c>!=</c>,
-    /// both operands are tuples of equal arity, and every element pair itself supports
-    /// equality (checked recursively). Returns null otherwise so SPY0222 still fires for
-    /// mismatched-arity or incomparable tuples.
-    /// </summary>
-    private SemanticType? TryInferTupleBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
-    {
-        return IsTupleEquality(op, left, right) ? SemanticType.Bool : null;
     }
 
     /// <summary>
@@ -561,7 +477,7 @@ internal class TypeInferenceService
         return leftList;
     }
 
-    private SemanticType? TryInferTypeParameterBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
+    internal static SemanticType? TryInferTypeParameterBinaryOp(BinaryOperator op, SemanticType left, SemanticType right)
     {
         // Check if either operand is a type parameter
         var typeParam = left as TypeParameterType ?? right as TypeParameterType;
@@ -573,14 +489,7 @@ internal class TypeInferenceService
             return SemanticType.Bool;
 
         // Comparison operators require IComparable constraint
-        if (op is BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
-            or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual)
-        {
-            if (HasComparableConstraint(typeParam.Constraints))
-                return SemanticType.Bool;
-        }
-
-        return null;
+        return IsComparisonOperator(op) && HasComparableConstraint(typeParam.Constraints) ? SemanticType.Bool : null;
     }
 
     private static bool HasComparableConstraint(ImmutableArray<ConstraintClause> constraints)
@@ -600,21 +509,9 @@ internal class TypeInferenceService
     }
 
     /// <summary>
-    /// The type symbol an operator dunder is looked up ON, for an operand type. Null when the
-    /// operand is not a user-declared type (a builtin, an Optional, a tuple — those resolve on
-    /// their own paths).
-    /// </summary>
-    internal static TypeSymbol? OperatorReceiverSymbol(SemanticType type) => type switch
-    {
-        UserDefinedType udt => udt.Symbol,
-        GenericType gt => gt.GenericDefinition,
-        _ => null
-    };
-
-    /// <summary>
     /// Every overload of <paramref name="dunderName"/> visible on <paramref name="typeSymbol"/> —
     /// its own and its base chain's, most-derived first. The ONE operator-dunder lookup: selection,
-    /// the operand slot (<see cref="ResolveOperatorOperandSlot"/>), the equality complement and the
+    /// the operand slot (<c>TypeChecker.CheckOperatorOperand</c>), the equality complement and the
     /// reflected arm all range over the same set, so an inherited dunder cannot be visible to one
     /// and invisible to another.
     /// <para>
@@ -659,7 +556,7 @@ internal class TypeInferenceService
         if (dunderName == null)
             return null;
 
-        TypeSymbol? typeSymbol = OperatorReceiverSymbol(left);
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(left);
 
         if (typeSymbol != null)
         {
@@ -702,7 +599,7 @@ internal class TypeInferenceService
         return null;
     }
 
-    private static bool IsComparisonOperator(BinaryOperator op) =>
+    internal static bool IsComparisonOperator(BinaryOperator op) =>
         op is BinaryOperator.Equal or BinaryOperator.NotEqual
             or BinaryOperator.LessThan or BinaryOperator.LessThanOrEqual
             or BinaryOperator.GreaterThan or BinaryOperator.GreaterThanOrEqual;
@@ -774,7 +671,7 @@ internal class TypeInferenceService
     private FunctionSymbol? SelectReflectedComparison(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var reflected = ReflectedComparisonDunder(op);
-        if (reflected == null || OperatorReceiverSymbol(right) is not { } rightSymbol)
+        if (reflected == null || TypeUtils.DeclarationOf(right) is not { } rightSymbol)
             return null;
 
         if (LeftDunderApplies(op, left, right))
@@ -790,7 +687,7 @@ internal class TypeInferenceService
     private bool LeftDunderApplies(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var dunder = BinaryOperatorToDunder(op);
-        if (dunder == null || OperatorReceiverSymbol(left) is not { } leftSymbol)
+        if (dunder == null || TypeUtils.DeclarationOf(left) is not { } leftSymbol)
             return false;
 
         var methods = CollectOperatorOverloads(leftSymbol, dunder);
@@ -887,20 +784,19 @@ internal class TypeInferenceService
     /// matches every element type, which is how <c>list[int] + list[str]</c> reached codegen.
     /// </summary>
     internal static SemanticType CloseOverReceiver(SemanticType parameterType, SemanticType? receiver)
-    {
-        if (receiver is not GenericType { GenericDefinition: { } definition } instantiation)
-            return parameterType;
+        => ReceiverSubstitution(receiver) is { } substitutions
+            ? TypeSubstitution.Apply(parameterType, substitutions)
+            : parameterType;
 
-        var typeParameters = definition.TypeParameters;
-        if (typeParameters.Count == 0 || typeParameters.Count != instantiation.TypeArguments.Count)
-            return parameterType;
-
-        var substitutions = new Dictionary<string, SemanticType>(typeParameters.Count, StringComparer.Ordinal);
-        for (int i = 0; i < typeParameters.Count; i++)
-            substitutions[typeParameters[i].Name] = instantiation.TypeArguments[i];
-
-        return TypeSubstitution.Apply(parameterType, substitutions);
-    }
+    /// <summary>
+    /// The map from the declaration's type parameters to <paramref name="receiver"/>'s type arguments, or null when
+    /// the receiver is not a closed generic instantiation.
+    /// </summary>
+    internal static Dictionary<string, SemanticType>? ReceiverSubstitution(SemanticType? receiver)
+        => receiver is GenericType { GenericDefinition.TypeParameters: { Count: > 0 } typeParameters } instantiation
+            && typeParameters.Count == instantiation.TypeArguments.Count
+            ? TypeSubstitution.MapOf(typeParameters, instantiation.TypeArguments)
+            : null;
 
     /// <summary>
     /// Whether an argument of <paramref name="argumentType"/> can reach an operand position declared
@@ -1110,6 +1006,18 @@ internal class TypeInferenceService
     }
 
     /// <summary>
+    /// The operand an <c>==</c>/<c>!=</c> compares with the None literal (<see cref="VoidType"/>), or
+    /// null when the operator is another one or not exactly one operand is that literal.
+    /// </summary>
+    private static SemanticType? OperandAgainstNone(BinaryOperator op, SemanticType left, SemanticType right)
+    {
+        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual) || (left is VoidType) == (right is VoidType))
+            return null;
+
+        return left is VoidType ? right : left;
+    }
+
+    /// <summary>
     /// Returns true when an equality operation (<c>==</c>/<c>!=</c>) compares the None literal
     /// (<see cref="VoidType"/>) against a reference-semantics type (a non-value-type
     /// <see cref="UserDefinedType"/>, <c>str</c>, or a collection <see cref="GenericType"/>).
@@ -1127,23 +1035,14 @@ internal class TypeInferenceService
     /// </summary>
     private static bool IsNoneReferenceEquality(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
+        if (OperandAgainstNone(op, left, right) is not { } other)
             return false;
-
-        var leftIsNone = left is VoidType;
-        var rightIsNone = right is VoidType;
-
-        // Exactly one operand must be the None literal.
-        if (leftIsNone == rightIsNone)
-            return false;
-
-        var other = leftIsNone ? right : left;
 
         // A user __eq__/__ne__ (own or inherited) whose parameter ADMITS a bare None — `T | None`,
         // `object` — is python3's dispatch, and the #1079 null check yields to it (#1719, plan-499995
         // Design Decision 6). `T?` (Optional) does not admit a bare None and neither does a
         // class-typed parameter, so those keep the null check.
-        if (OperatorReceiverSymbol(TypeChecker.OperandView(other)) is { } receiver
+        if (TypeUtils.DeclarationOf(TypeChecker.OperandView(other)) is { } receiver
             && HasEqualityDunderAdmittingNone(receiver))
             return false;
 
@@ -1166,15 +1065,9 @@ internal class TypeInferenceService
     /// </summary>
     internal bool IsClrReferenceNoneEquality(BinaryOperator op, SemanticType left, SemanticType right)
     {
-        if (op is not (BinaryOperator.Equal or BinaryOperator.NotEqual))
+        if (OperandAgainstNone(op, left, right) is not { } other)
             return false;
 
-        var leftIsNone = left is VoidType;
-        var rightIsNone = right is VoidType;
-        if (leftIsNone == rightIsNone)
-            return false;
-
-        var other = leftIsNone ? right : left;
         if (other is NullableType nullable)
             other = nullable.UnderlyingType;
         return HasClrReferenceIdentity(TypeChecker.OperandView(other));
@@ -1231,7 +1124,8 @@ internal class TypeInferenceService
         };
     }
 
-    private static bool IsReferenceUserType(UserDefinedType udt)
+    /// <summary>Whether a user-defined type is a reference type; false when neither its CLR type nor its symbol is known.</summary>
+    internal static bool IsReferenceUserType(UserDefinedType udt)
     {
         // Prefer CLR type info when available (CLR-discovered types): structs/enums are value types.
         if (udt.ClrType is Type clr)
@@ -1331,22 +1225,9 @@ internal class TypeInferenceService
         if (op == UnaryOperator.Not)
             return SemanticType.Bool;
 
-        // Try builtin types
-        var builtinResult = TryInferBuiltinUnaryOp(op, operand);
-        if (builtinResult != null)
-            return builtinResult;
-
-        // Try user-defined types
-        var userResult = TryInferUserDefinedUnaryOp(op, operand);
-        if (userResult != null)
-            return userResult;
-
-        // Try CLR operators
-        var clrResult = TryInferClrUnaryOp(op, operand);
-        if (clrResult != null)
-            return clrResult;
-
-        return null;
+        return TryInferBuiltinUnaryOp(op, operand)
+            ?? TryInferUserDefinedUnaryOp(op, operand)
+            ?? TryInferClrUnaryOp(op, operand);
     }
 
     private SemanticType? TryInferBuiltinUnaryOp(UnaryOperator op, SemanticType operand)
@@ -1386,12 +1267,7 @@ internal class TypeInferenceService
         if (dunderName == null)
             return null;
 
-        TypeSymbol? typeSymbol = operand switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(operand);
 
         if (typeSymbol != null &&
             typeSymbol.OperatorMethods.TryGetValue(dunderName, out var methods))
@@ -1477,7 +1353,10 @@ internal class TypeInferenceService
         return null;
     }
 
-    private static BinaryOperator? AssignmentOperatorToBinaryOperator(AssignmentOperator op)
+    /// <summary>
+    /// The binary operator an augmented assignment desugars to, or null for the forms that have no binary twin.
+    /// </summary>
+    internal static BinaryOperator? AssignmentOperatorToBinaryOperator(AssignmentOperator op)
     {
         return op switch
         {
@@ -1511,7 +1390,7 @@ internal class TypeInferenceService
     {
         // T | None (C# nullable interop) is iterable as its underlying type (null fails at
         // runtime — Python-parity). OptionalType (T?) is strict and is NOT unwrapped here.
-        iterableType = UnwrapNullable(iterableType);
+        iterableType = TypeUtils.UnwrapAllNullable(iterableType);
 
         // Dict view types: items() yields (K, V) tuples, keys() yields K, values() yields V
         if (iterableType is GenericType { Name: BuiltinNames.DictItemsView } itemsView && itemsView.TypeArguments.Count == 2)
@@ -1532,20 +1411,11 @@ internal class TypeInferenceService
         // TryResolveCallableObject already have for __reversed__/__call__ (#1859, DerivedOfGeneric).
         if (iterableType is GenericType && TypeChecker.TryGetGenericHostCore(iterableType, _symbolTable) is { } host)
         {
+            // A __next__-based enumerator's self-referential __iter__ (-> Counter: return self) has no
+            // element here and is left to the __getitem__/CLR arms below.
             var iterMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Iter);
-            if (iterMethod != null
-                && (iterMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(iterMethod.ReturnType)))
-            {
-                // The decider (#1832): a generator's return IS the element; a non-generator's names
-                // the PRODUCER and is unpeeled to it — not narrowed to Sharpy's own Iterator[T]
-                // spelling only (IEnumerator[T]/IEnumerable[T] are legal non-generator returns too).
-                // Gated on IsRecognizedProducerType so a __next__-based enumerator's self-referential
-                // __iter__ (-> Counter: return self) is left to the __getitem__/CLR arms below rather
-                // than wrongly answered as its own receiver type.
-                var unpeeled = IterableElementDecider.UnpeelProducerType(iterMethod.ReturnType, iterMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return host.Substitute(unpeeled);
-            }
+            if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
+                return host.Substitute(iterElement);
 
             var hostGetitemMethod = ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.GetItem);
             if (hostGetitemMethod?.ReturnType is { } hostItemType && hostItemType != SemanticType.Unknown)
@@ -1614,19 +1484,12 @@ internal class TypeInferenceService
             var symbol = udt.Symbol ?? _symbolTable.Lookup(udt.Name) as TypeSymbol;
             if (symbol != null)
             {
+                // No element: a __next__-based enumerator's self-referential __iter__ (-> Counter: return
+                // self) falls through to __getitem__/the CLR fallback below (SynthesizedInterfaceVisibilityTests'
+                // IterAndNext case).
                 var iterMethod = symbol.Methods.FirstOrDefault(m => m.Name == DunderNames.Iter);
-                if (iterMethod != null
-                    && (iterMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(iterMethod.ReturnType)))
-                {
-                    // The decider (#1832): unpeel a non-generator's PRODUCER return to its element;
-                    // a generator's return is the element already. Gated on IsRecognizedProducerType
-                    // so a __next__-based enumerator's self-referential __iter__ (-> Counter: return
-                    // self) falls through to __getitem__/the CLR fallback below, not answered as its
-                    // own receiver type (SynthesizedInterfaceVisibilityTests' IterAndNext case).
-                    var unpeeled = IterableElementDecider.UnpeelProducerType(iterMethod.ReturnType, iterMethod.IsGenerator);
-                    if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                        return unpeeled;
-                }
+                if (IterableElementDecider.ElementOf(iterMethod) is { } iterElement)
+                    return iterElement;
 
                 var getitemMethod = symbol.Methods.FirstOrDefault(m => m.Name == DunderNames.GetItem);
                 if (getitemMethod?.ReturnType is { } itemType && itemType != SemanticType.Unknown)
@@ -1649,7 +1512,7 @@ internal class TypeInferenceService
         // CLR Iterator<T> types
         if (iterableType is BuiltinType builtin && builtin.ClrType != null)
         {
-            var elementType = GetIteratorElementType(builtin.ClrType);
+            var elementType = Discovery.ClrTypeHelper.GetIteratorElementType(builtin.ClrType);
             if (elementType != null)
                 return _clrTypeMapper.Value.MapClrTypeToSemanticType(elementType);
         }
@@ -1673,7 +1536,7 @@ internal class TypeInferenceService
     /// </remarks>
     public SemanticType? GetProjectedDictKeysType(SemanticType type)
     {
-        if (UnwrapNullable(type) is not GenericType { Name: BuiltinNames.Dict } dict
+        if (TypeUtils.UnwrapAllNullable(type) is not GenericType { Name: BuiltinNames.Dict } dict
             || dict.TypeArguments.Count != 2)
         {
             return null;
@@ -1711,42 +1574,22 @@ internal class TypeInferenceService
         // declared one (#1808): `class Sack(Bag)` where Bag declares it answered "no" here while
         // len/bool/in/iteration/getitem on the same receiver all answered "yes" — one receiver,
         // one protocol question, six different answers.
-        if (type is UserDefinedType udt && udt.Symbol != null)
+        // A user generic host's own __reversed__ (#1859) is substituted through the receiver's own type
+        // arguments; InferIterableElementType (tried first, above) knows nothing about __reversed__.
+        if (TypeChecker.TryGetGenericHostCore(type, _symbolTable) is { } host
+            && IterableElementDecider.ElementOf(
+                ProtocolMembership.FindDunderInChain(host.Definition, DunderNames.Reversed)) is { } reversedElement)
         {
-            var reversedMethod = ProtocolMembership.FindDunderInChain(
-                udt.Symbol, DunderNames.Reversed);
-            if (reversedMethod != null
-                && (reversedMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(reversedMethod.ReturnType)))
-            {
-                // The decider (#1832): a generator's return IS the element; a non-generator's names
-                // the PRODUCER (Iterator[T]/IEnumerator[T]/IEnumerable[T]) and is unpeeled to it —
-                // never left as the wrapper itself (c02: was Iterator[int32], not int).
-                var unpeeled = IterableElementDecider.UnpeelProducerType(
-                    reversedMethod.ReturnType, reversedMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return unpeeled;
-            }
-        }
-
-        // A user generic host's own __reversed__ (#1859), substituted through the receiver's own
-        // type arguments. A GenericType receiver never reaches the UserDefinedType arm above, and
-        // InferIterableElementType (tried first, above) knows nothing about __reversed__.
-        if (type is GenericType && TypeChecker.TryGetGenericHostCore(type, _symbolTable) is { } host)
-        {
-            var reversedMethod = ProtocolMembership.FindDunderInChain(
-                host.Definition, DunderNames.Reversed);
-            if (reversedMethod != null
-                && (reversedMethod.IsGenerator || IterableElementDecider.IsRecognizedProducerType(reversedMethod.ReturnType)))
-            {
-                var unpeeled = IterableElementDecider.UnpeelProducerType(
-                    reversedMethod.ReturnType, reversedMethod.IsGenerator);
-                if (unpeeled != SemanticType.Unknown && unpeeled != SemanticType.Void)
-                    return host.Substitute(unpeeled);
-            }
+            return host.Substitute(reversedElement);
         }
 
         return null;
     }
+
+    /// <summary>The overloads of a dunder <paramref name="type"/> itself registers, its operator table first, or null.</summary>
+    internal static IReadOnlyList<FunctionSymbol>? OwnOverloads(TypeSymbol type, string dunderName)
+        => type.OperatorMethods.TryGetValue(dunderName, out var overloads)
+            || type.ProtocolMethods.TryGetValue(dunderName, out overloads) ? overloads : null;
 
     /// <summary>
     /// The list-valued twin of <see cref="ProtocolMembership.FindDunderInChain"/>: the FIRST
@@ -1759,10 +1602,8 @@ internal class TypeInferenceService
     {
         for (var current = symbol; current != null; current = current.BaseType)
         {
-            if (current.OperatorMethods.TryGetValue(dunderName, out var operatorOverloads))
-                return operatorOverloads;
-            if (current.ProtocolMethods.TryGetValue(dunderName, out var protocolOverloads))
-                return protocolOverloads;
+            if (OwnOverloads(current, dunderName) is { } overloads)
+                return overloads;
         }
 
         return null;
@@ -1778,7 +1619,7 @@ internal class TypeInferenceService
         // nullable yields the element type of T (a null receiver fails at runtime — Python-parity).
         // OptionalType (T?) is intentionally NOT unwrapped: it is strict and the ProtocolValidator
         // reports an actionable narrow/unwrap error instead.
-        container = UnwrapNullable(container);
+        container = TypeUtils.UnwrapAllNullable(container);
 
         // A user generic host's own __getitem__ (#1859), substituted through the receiver's own type
         // arguments — BEFORE the builtin-container TypeArguments[0] guess below, which otherwise
@@ -1835,16 +1676,9 @@ internal class TypeInferenceService
         }
 
         // User-defined types with __getitem__
-        TypeSymbol? typeSymbol = container switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
 
-        if (typeSymbol != null &&
-            (typeSymbol.OperatorMethods.TryGetValue(DunderNames.GetItem, out var getItemMethods) ||
-             typeSymbol.ProtocolMethods.TryGetValue(DunderNames.GetItem, out getItemMethods)))
+        if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.GetItem) is { } getItemMethods)
         {
             var bestOverload = FindBestOverload(getItemMethods, index, container);
             if (bestOverload != null)
@@ -1869,21 +1703,10 @@ internal class TypeInferenceService
     public IReadOnlyList<FunctionSymbol>? TypedIndexerOverloads(
         SemanticType container, string dunderName, int minParameterCount)
     {
-        container = UnwrapNullable(container);
-        TypeSymbol? typeSymbol = container switch
-        {
-            UserDefinedType udt => udt.Symbol,
-            GenericType gt => gt.GenericDefinition,
-            _ => null
-        };
-        if (typeSymbol == null)
+        container = TypeUtils.UnwrapAllNullable(container);
+        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
+        if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
-
-        if (!typeSymbol.OperatorMethods.TryGetValue(dunderName, out var overloads)
-            && !typeSymbol.ProtocolMethods.TryGetValue(dunderName, out overloads))
-        {
-            return null;
-        }
 
         var typed = overloads.Where(o => o.Parameters.Count >= minParameterCount).ToList();
         return typed.Count == 0 ? null : typed;
@@ -1903,7 +1726,7 @@ internal class TypeInferenceService
     public FunctionSymbol? SelectSetItemOverloadByKey(
         IReadOnlyList<FunctionSymbol> overloads, SemanticType key, SemanticType container)
     {
-        container = UnwrapNullable(container);
+        container = TypeUtils.UnwrapAllNullable(container);
         FunctionSymbol? accepting = null;
         foreach (var candidate in overloads)
         {
@@ -1924,7 +1747,7 @@ internal class TypeInferenceService
     /// <c>Grid[int]</c> stores <c>int</c>).
     /// </summary>
     public SemanticType IndexerValueParameterType(FunctionSymbol setItemOverload, SemanticType container)
-        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, UnwrapNullable(container));
+        => CloseOverReceiver(setItemOverload.Parameters[^1].Type, TypeUtils.UnwrapAllNullable(container));
 
     /// <summary>
     /// Renders the non-self parameter lists of indexing-dunder overloads for a diagnostic, e.g.
@@ -1989,15 +1812,6 @@ internal class TypeInferenceService
         return SemanticType.Int;
     }
 
-    /// <summary>
-    /// Infers the result type of hash() call.
-    /// Always returns Int — every object supports GetHashCode().
-    /// </summary>
-    public SemanticType? InferHashType(SemanticType target)
-    {
-        return SemanticType.Int;
-    }
-
     #endregion
 
     #region Helper Methods
@@ -2017,9 +1831,8 @@ internal class TypeInferenceService
     /// </remarks>
     private static SemanticType InferPowerResultType(SemanticType left, SemanticType right)
     {
-        if (TypeUtils.IsInteger(left) && TypeUtils.IsInteger(right))
-            return IntegerPowerRules.Classify(left, right)?.ResultType ?? ApplyIntegerFloor(left);
-        return IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double;
+        return IntegerPowerRules.Classify(left, right)?.ResultType
+            ?? (IsFloat32Arithmetic(left, right) ? SemanticType.Float32 : SemanticType.Double);
     }
 
     /// <summary>
@@ -2093,33 +1906,6 @@ internal class TypeInferenceService
         => Discovery.ClrTypeHelper.TryConstructClosedGeneric(Visibility, generic, GetClrType);
 
     /// <summary>
-    /// Recursively unwraps <see cref="NullableType"/> (C# nullable interop) wrappers for
-    /// container/protocol-position inference (indexing, iteration). <see cref="OptionalType"/>
-    /// is deliberately NOT unwrapped — T? is strict and must be narrowed/unwrapped explicitly.
-    /// Not applied to general assignability.
-    /// </summary>
-    private static SemanticType UnwrapNullable(SemanticType type) => type switch
-    {
-        NullableType nt => UnwrapNullable(nt.UnderlyingType),
-        _ => type
-    };
-
-    private Type? GetIteratorElementType(Type clrType)
-    {
-        var currentType = clrType;
-        while (currentType != null)
-        {
-            if (currentType.IsGenericType &&
-                currentType.GetGenericTypeDefinition().FullName == "Sharpy.Iterator`1")
-            {
-                return currentType.GetGenericArguments()[0];
-            }
-            currentType = currentType.BaseType;
-        }
-        return null;
-    }
-
-    /// <summary>
     /// Extracts the element type T from a CLR type implementing IEnumerable&lt;T&gt;.
     /// Returns null if the type does not implement IEnumerable&lt;T&gt;.
     /// </summary>
@@ -2163,7 +1949,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? UnaryOperatorToDunder(UnaryOperator op)
+    internal static string? UnaryOperatorToDunder(UnaryOperator op)
     {
         return op switch
         {
@@ -2174,7 +1960,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? BinaryOperatorToClrMethod(BinaryOperator op)
+    internal static string? BinaryOperatorToClrMethod(BinaryOperator op)
     {
         return op switch
         {
@@ -2198,7 +1984,7 @@ internal class TypeInferenceService
         };
     }
 
-    private static string? UnaryOperatorToClrMethod(UnaryOperator op)
+    internal static string? UnaryOperatorToClrMethod(UnaryOperator op)
     {
         return op switch
         {
@@ -2213,30 +1999,20 @@ internal class TypeInferenceService
     #endregion
 
     /// <summary>
-    /// Checks whether a SemanticType represents an enum type.
-    /// Handles both fully-resolved types (Symbol.TypeKind == Enum) and partially-resolved
-    /// types from cross-module imports where Symbol may be null. In the latter case,
-    /// falls back to looking up the type name in the SymbolTable.
+    /// The enum <paramref name="type"/> names, or null. Handles both fully-resolved types and
+    /// partially-resolved ones: ModuleLoader creates a <see cref="UserDefinedType"/> without a Symbol
+    /// for the field types of imported classes, and its name is looked up in the SymbolTable.
     /// </summary>
-    private bool IsEnumType(SemanticType type)
+    internal static TypeSymbol? EnumSymbolOf(SemanticType type, IGlobalSymbolTable symbolTable)
     {
-        if (type is not UserDefinedType udt)
-            return false;
+        if (TypeChecker.OperandView(type) is not UserDefinedType udt)
+            return null;
 
-        // Fast path: Symbol is already resolved with TypeKind
-        if (udt.Symbol is { TypeKind: TypeKind.Enum })
-            return true;
-
-        // Cross-module fallback: ModuleLoader creates UserDefinedType without Symbol
-        // for field types in imported classes. Look up the type name in the SymbolTable
-        // to resolve the actual TypeKind.
-        if (udt.Symbol == null && udt.Name != null)
-        {
-            var symbol = _symbolTable.Lookup(udt.Name);
-            if (symbol is TypeSymbol { TypeKind: TypeKind.Enum })
-                return true;
-        }
-
-        return false;
+        var symbol = udt.Symbol ?? (udt.Name != null ? symbolTable.Lookup(udt.Name) as TypeSymbol : null);
+        return symbol is { TypeKind: TypeKind.Enum } ? symbol : null;
     }
+
+    /// <summary>Whether <paramref name="type"/> names an enum (<see cref="EnumSymbolOf"/>).</summary>
+    internal static bool IsEnumType(SemanticType type, IGlobalSymbolTable symbolTable)
+        => EnumSymbolOf(type, symbolTable) != null;
 }

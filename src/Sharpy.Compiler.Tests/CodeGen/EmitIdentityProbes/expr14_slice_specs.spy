@@ -1,0 +1,10 @@
+# numpy slices, one axis and several: no bound, only a start, only a stop, both, and a step.
+import numpy as np
+
+def main():
+    row = np.arange(10)
+    low = 2
+    high = 6
+    print(row[:], row[low:], row[:high], row[low:high], row[low:high:2], row[::3])
+    grid = np.arange(12).reshape(3, 4)
+    print(grid[1, :], grid[1:, :2], grid[0:2, ::2], grid[:2, 1:3])

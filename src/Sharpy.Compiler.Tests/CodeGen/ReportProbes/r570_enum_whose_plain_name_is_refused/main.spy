@@ -1,0 +1,19 @@
+# `for` over the plain name of an enum that is declared with an escape, and of one a glob import makes ambiguous.
+from lib import *
+
+enum `Shade`:
+    A = 1
+
+def main() -> None:
+    for c in Shade:
+        print(c.nope)
+    for a, b in Shade:
+        print(a, b)
+    print([c for c in Shade])
+    for c in `Shade`:
+        print(c.nope)
+    for r in range:
+        print(r.nope)
+    print([r.nope for r in range])
+    for i in range(3):
+        print(i)

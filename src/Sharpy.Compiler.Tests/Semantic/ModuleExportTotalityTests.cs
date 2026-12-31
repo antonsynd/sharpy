@@ -115,11 +115,11 @@ public class ModuleExportTotalityTests
         var roster = GetConcreteSymbolSubtypeNames();
         Assert.NotEmpty(roster);
 
-        // CheckMemberAccessCore has exactly two switches: the module-export one (this switch's
-        // arms are all Symbol subtypes) and a `memberAccess.Member switch { "result" or ... }`
-        // string-constant switch a few hundred lines away — its arms are string literals, which
-        // SwitchArmScan's pattern collector does not record as type names, so the scan below sees
-        // only the export switch's arms without needing a second scoping mechanism.
+        // CheckMemberAccessCore has three switches: the module-export one (this switch's arms are
+        // all Symbol subtypes) and two whose arms are literals, over an enum's `.name` / `.value`
+        // and over a task's members (`memberAccess.Member switch { "result" or ... }`).
+        // SwitchArmScan's pattern collector does not record literals as type names, so the scan
+        // below sees only the export switch's arms without needing a second scoping mechanism.
         var arms = SwitchArmScan.CaseTypeNames(ExportTypeSwitchFile, "CheckMemberAccessCore");
 
         _output.WriteLine($"Export-type switch arms: {string.Join(", ", arms.OrderBy(n => n, StringComparer.Ordinal))}");

@@ -1,0 +1,29 @@
+# SPY0234 and SPY0235 at keywords of super().__init__ over two constructors: `self` takes no position, a keyword they disagree on does not end
+# the walk, and one that a constructor binds is no failure.
+class M:
+    a: int
+
+    def __init__(self, a: int):
+        self.a = a
+
+    def __init__(self, a: int, b: int):
+        self.a = a
+
+
+class N(M):
+    def __init__(self):
+        super().__init__(1, a=2, zz=3)
+
+
+class O(M):
+    def __init__(self):
+        super().__init__(b=2, a=3, zz=1)
+
+
+class Q(M):
+    def __init__(self):
+        super().__init__(1, b=2)
+
+
+def main():
+    print(N().a, O().a, Q().a)

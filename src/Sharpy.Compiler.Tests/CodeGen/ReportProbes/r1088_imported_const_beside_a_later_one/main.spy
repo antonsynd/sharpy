@@ -1,0 +1,11 @@
+# The checker cannot fold SUM before LATER; the eligibility pass can, and the imported BASE comes from the symbol table there.
+from lib import BASE
+
+
+class Box:
+    const SUM: int = LATER + BASE
+    const LATER: int = 2
+
+
+def main():
+    print(Box.SUM)

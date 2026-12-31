@@ -1,0 +1,18 @@
+# Comprehensions whose source, condition and element each hoist a nested comprehension's builder:
+# list, set, dict, `**` and generator forms.
+def main():
+    xs = [1, 2, 3]
+    rows = [[1, 2], [3]]
+    dicts = [{"a": 1}, {"b": 2, "c": 3}]
+    print([sum([k * n for k in range(n)]) for n in xs])
+    print([n for n in [m + 1 for m in xs]])
+    print([n for row in rows for n in [m + 1 for m in row]])
+    print([n for n in xs if len([k for k in range(n)]) > 1])
+    print({len([k for k in row]) for row in rows})
+    print({n: sum([k for k in range(n)]) for n in xs if len([k for k in range(n)]) > 1})
+    print({**{str(k): n for k in range(n)} for n in xs})
+    print({**d for d in dicts if len([k for k in d]) > 1})
+    print({**d for d in [e for e in dicts]})
+    print(list(n for n in xs if len([k for k in range(n)]) > 1))
+    print(list(sum([k for k in range(n)]) for n in xs))
+    print(list(n for row in rows for n in [m + 1 for m in row]))

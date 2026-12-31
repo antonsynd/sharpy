@@ -1,0 +1,91 @@
+# A property split into two auto halves, over every pair of access levels (getter first in one class, setter
+# first in the other), by decorator and by underscore name. The property takes the widest level. Where the
+# halves are protected and internal the C# does not compile (CS0273).
+class GetterFirst:
+    property get pub_pub: int
+    property set pub_pub: int = 0
+    property get pub_prot: int
+    @protected
+    property set pub_prot: int = 1
+    property get pub_inter: int
+    @internal
+    property set pub_inter: int = 2
+    property get pub_priv: int
+    @private
+    property set pub_priv: int = 3
+    @protected
+    property get prot_pub: int
+    property set prot_pub: int = 4
+    @protected
+    property get prot_prot: int
+    @protected
+    property set prot_prot: int = 5
+    @protected
+    property get prot_inter: int
+    @internal
+    property set prot_inter: int = 6
+    @protected
+    property get prot_priv: int
+    @private
+    property set prot_priv: int = 7
+    @internal
+    property get inter_pub: int
+    property set inter_pub: int = 8
+    @internal
+    property get inter_prot: int
+    @protected
+    property set inter_prot: int = 9
+    @internal
+    property get inter_inter: int
+    @internal
+    property set inter_inter: int = 10
+    @internal
+    property get inter_priv: int
+    @private
+    property set inter_priv: int = 11
+    @private
+    property get priv_pub: int
+    property set priv_pub: int = 12
+    @private
+    property get priv_prot: int
+    @protected
+    property set priv_prot: int = 13
+    @private
+    property get priv_inter: int
+    @internal
+    property set priv_inter: int = 14
+    @private
+    property get priv_priv: int
+    @private
+    property set priv_priv: int = 15
+
+class SetterFirst:
+    @private
+    property set priv_pub: int
+    property get priv_pub: int
+    property set pub_priv: int
+    @private
+    property get pub_priv: int
+    @internal
+    property set inter_prot: int
+    @protected
+    property get inter_prot: int
+    @protected
+    property set prot_inter: int
+    @internal
+    property get prot_inter: int
+
+class ByName:
+    property get _shared: str = "s"
+    property set _shared: str
+    property get __hidden: str
+    property set __hidden: str = "h"
+
+    @public
+    property get _opened: int = 1
+    property set _opened: int
+
+def main():
+    p = GetterFirst()
+    p.pub_pub = 7
+    print(p.pub_pub, p.pub_priv, p.pub_prot)

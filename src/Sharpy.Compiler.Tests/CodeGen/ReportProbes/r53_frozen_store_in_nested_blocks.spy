@@ -1,0 +1,56 @@
+@dataclass(frozen=True)
+class A:
+    x: int = 1
+    def __init__(self):
+        self.x = 1
+        if True:
+            self.x = 2
+    def m(self, k: int) -> None:
+        match k:
+            case 1:
+                self.x = 3
+            case _:
+                pass
+        for i in range(2):
+            pass
+        else:
+            self.x = 4
+        while k > 1:
+            pass
+        else:
+            self.x = 5
+        def f() -> None:
+            def g() -> None:
+                self.x = 6
+    @dataclass(frozen=True)
+    class N:
+        y: int = 1
+        def m(self) -> None:
+            self.y = 2
+        event add e(self, h: () -> None):
+            self.y = 3
+
+class B:
+    @final
+    x: int = 1
+    def m(self, k: int) -> None:
+        match k:
+            case 1:
+                self.x = 3
+            case _:
+                pass
+        for i in range(2):
+            pass
+        else:
+            self.x = 4
+
+def free() -> None:
+    @final
+    q: int = 1
+    if q > 0:
+        @final
+        r: int = 1
+        print(r)
+
+def main():
+    print(1)

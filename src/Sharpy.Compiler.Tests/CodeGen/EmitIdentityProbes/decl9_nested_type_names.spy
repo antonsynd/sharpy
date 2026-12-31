@@ -1,0 +1,47 @@
+# A nested type of every kind that shares its name with a top-level type of the same kind.
+class Node:
+    a: int = 1
+
+struct Point:
+    x: int = 1
+
+interface Shape:
+    const SIDES: int = 0
+    def outer_area(self) -> int: ...
+
+enum Color:
+    RED = 1
+
+enum Mode:
+    READ = "r"
+
+union Answer:
+    case Yes(count: int)
+    case No
+
+class Atlas:
+    class Node:
+        b: str = "inner"
+
+    struct Point:
+        y: str = "inner"
+
+    interface Shape:
+        const SIDES: int = 4
+        def inner_area(self) -> int: ...
+
+    enum Color:
+        GREEN = 7
+
+    enum Mode:
+        WRITE = "w"
+
+    union Answer:
+        case Perhaps(reason: str)
+        case Never
+
+def main():
+    print(Node().a, Atlas.Node().b)
+    print(Point().x, Atlas.Point().y)
+    print(Shape.SIDES, Atlas.Shape.SIDES)
+    print(Color.RED, Atlas.Color.GREEN, Mode.READ, Atlas.Mode.WRITE)

@@ -1,0 +1,18 @@
+# An inline `out` name that is a constant of the function: `out let` redefines it, `out name: T` stores to it.
+def fill(value: out int) -> None:
+    value = 1
+
+
+def two(first: out int, second: out int) -> None:
+    first = 1
+    second = 2
+
+
+def main() -> None:
+    const LIMIT: int = 3
+    const OTHER: int = 4
+    fill(out let LIMIT)
+    fill(out LIMIT: int)
+    fill(out LIMIT: auto)
+    two(out let LIMIT, out OTHER: int)
+    print(LIMIT, OTHER)

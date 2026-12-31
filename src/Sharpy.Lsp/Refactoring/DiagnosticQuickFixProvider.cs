@@ -63,7 +63,6 @@ internal sealed class DiagnosticQuickFixProvider : ICodeActionProvider
 
     private static CodeAction CreateRemoveImportAction(CodeActionProviderContext context, Diagnostic diag)
     {
-        var uri = context.DocumentUri;
         var documentText = context.SourceText;
         var range = diag.Range;
 
@@ -90,13 +89,7 @@ internal sealed class DiagnosticQuickFixProvider : ICodeActionProvider
             deleteEdit = new TextEdit { Range = range, NewText = "" };
         }
 
-        var edit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [uri] = [deleteEdit]
-            }
-        };
+        var edit = SingleDocumentEdit.Create(context, [deleteEdit]);
 
         return new CodeAction
         {
@@ -212,20 +205,12 @@ internal sealed class DiagnosticQuickFixProvider : ICodeActionProvider
 
     private static CodeAction CreatePrefixUnderscoreAction(CodeActionProviderContext context, Diagnostic diag)
     {
-        var uri = context.DocumentUri;
-
         // The underscore goes before the name — inside the backticks of an escaped one (`_class`).
         var start = NameToken(context, diag) is { } token
             ? SourceLines.Of(context.SourceText!).PositionOf(token.Position + (token.IsBacktickEscaped ? 1 : 0))
             : diag.Range.Start;
 
-        var edit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [uri] = [new TextEdit { Range = new LspRange(start, start), NewText = "_" }]
-            }
-        };
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = new LspRange(start, start), NewText = "_" }]);
 
         return new CodeAction
         {
@@ -245,19 +230,12 @@ internal sealed class DiagnosticQuickFixProvider : ICodeActionProvider
     /// </summary>
     private static CodeAction? CreateRenameToSuggestionAction(CodeActionProviderContext context, Diagnostic diag)
     {
-        var uri = context.DocumentUri;
         var suggestedName = ExtractSuggestedNameFromData(diag.Data);
 
         if (string.IsNullOrEmpty(suggestedName))
             return null;
 
-        var edit = new WorkspaceEdit
-        {
-            Changes = new Dictionary<OmniSharp.Extensions.LanguageServer.Protocol.DocumentUri, IEnumerable<TextEdit>>
-            {
-                [uri] = [new TextEdit { Range = NameRange(context, diag), NewText = suggestedName }]
-            }
-        };
+        var edit = SingleDocumentEdit.Create(context, [new TextEdit { Range = NameRange(context, diag), NewText = suggestedName }]);
 
         return new CodeAction
         {

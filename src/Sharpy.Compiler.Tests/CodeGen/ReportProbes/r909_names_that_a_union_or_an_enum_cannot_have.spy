@@ -1,0 +1,76 @@
+union Shape:
+    case shape(n: int)
+    case A(a: int, shape: int)
+    case B(n: int, n: str)
+    case A(x: int)
+    case nested
+
+    def area(self) -> int:
+        return 1
+
+    def nested(self) -> int:
+        return 1
+
+
+union A:
+    case A(a: int)
+    case B(b: int)
+
+
+enum Color:
+    color = 1
+    RED = 2
+    red = 3
+    Red = 4
+
+
+enum Text:
+    text = "a"
+    FIRST = "b"
+    first = "c"
+    `First` = "d"
+
+
+class size:
+    size: int = 1
+    property Size: int = 1
+
+    def size(self) -> int:
+        return 1
+
+    enum Size:
+        A = 1
+
+
+class Pair:
+    first_name: int = 1
+    firstName: int = 2
+    property FirstName: int = 3
+    event first_name: EventHandler
+
+    class first_name:
+        x: int = 1
+
+    union FirstName:
+        case A
+
+    delegate first_name(n: int) -> int
+
+    struct FirstName:
+        a: int
+
+    enum first_Name:
+        A = 1
+
+    interface firstName:
+        def f(self) -> int: ...
+
+    def first_name(self) -> int:
+        return 1
+
+    def firstName(self) -> int:
+        return 1
+
+
+def main():
+    print(1)

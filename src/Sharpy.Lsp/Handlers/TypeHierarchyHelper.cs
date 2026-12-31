@@ -1,5 +1,4 @@
 using Newtonsoft.Json.Linq;
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler.Semantic;
 using LspSymbolKind = OmniSharp.Extensions.LanguageServer.Protocol.Models.SymbolKind;
@@ -22,24 +21,14 @@ internal static class TypeHierarchyHelper
         if (type.DeclarationSpan == null)
             return null;
 
-        var startLine = System.Math.Max(0, (type.EffectiveNameLine ?? 1) - 1);
-        var startCol = System.Math.Max(0, (type.EffectiveNameColumn ?? 1) - 1);
-        var endCol = startCol + SymbolExtents.NameExtentLength(type);
-
         var filePath = type.DeclaringFilePath ?? type.DefiningFilePath ?? fallbackUri;
-        var uri = filePath.StartsWith("file://", StringComparison.Ordinal)
-            ? DocumentUri.From(filePath)
-            : DocumentUri.FromFileSystemPath(filePath);
-
-        var selectionRange = new OmniSharp.Extensions.LanguageServer.Protocol.Models.Range(
-            new Position(startLine, startCol),
-            new Position(startLine, endCol));
+        var selectionRange = SymbolLocationHelper.NameRange(type);
 
         return new TypeHierarchyItem
         {
             Name = type.Name,
             Kind = MapTypeKind(type.TypeKind),
-            Uri = uri,
+            Uri = SymbolLocationHelper.ToDocumentUri(filePath),
             Range = selectionRange,
             SelectionRange = selectionRange,
             Detail = type.DefiningModule,
@@ -62,10 +51,10 @@ internal static class TypeHierarchyHelper
 
         // Try to extract name from Data
         var name = (item.Data as JObject)?["name"]?.ToString() ?? item.Name;
-        return (symbolTable.Lookup(name) ?? symbolTable.LookupInModuleScopes(name)) as TypeSymbol;
+        return symbolTable.LookupAnyScope(name) as TypeSymbol;
     }
 
-    private static LspSymbolKind MapTypeKind(TypeKind kind) => kind switch
+    public static LspSymbolKind MapTypeKind(TypeKind kind) => kind switch
     {
         TypeKind.Class => LspSymbolKind.Class,
         TypeKind.Struct => LspSymbolKind.Struct,

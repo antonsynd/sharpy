@@ -1,0 +1,28 @@
+# Calls of range that do not prove a non-negative variable: spread, keywords, wrong counts, another range.
+def outer(range: (int) -> list[int]) -> None:
+    xs: list[int] = [1]
+    for i in range(3):
+        print(xs[i])
+
+def main() -> None:
+    xs: list[int] = [1, 2, 3]
+    ab: list[int] = [1, 2]
+    for i in range(*ab):
+        print(xs[i])
+    for i in range():
+        print(xs[i])
+    for i in range(1, 2, 3, 4):
+        print(xs[i])
+    for i in range(stop=3):
+        print(xs[i])
+    for i in range(-1, 2):
+        print(xs[i])
+    for i in range(0, 3, -1):
+        print(xs[i])
+    for i in range(ab[0], 3):
+        print(xs[i])
+    for i in range("a"):
+        print(xs[i])
+    for i in range(0, 3, 1):
+        print(xs[i])
+    outer(lambda n: [n])

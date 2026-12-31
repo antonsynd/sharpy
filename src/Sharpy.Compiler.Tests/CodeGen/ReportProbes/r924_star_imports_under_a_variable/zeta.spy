@@ -1,0 +1,10 @@
+total: str = "s"
+limit: str = "t"
+
+
+def f() -> str:
+    return "s"
+
+
+class P:
+    y: int = 1

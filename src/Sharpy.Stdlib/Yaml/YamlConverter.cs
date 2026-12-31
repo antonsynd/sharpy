@@ -216,7 +216,7 @@ namespace Sharpy
             return result;
         }
 
-        private static string ScalarToString(object? key)
+        internal static string ScalarToString(object? key)
         {
             if (key is null)
             {

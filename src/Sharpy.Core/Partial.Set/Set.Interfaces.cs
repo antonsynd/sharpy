@@ -50,10 +50,7 @@ namespace Sharpy
         /// </summary>
         public void ExceptWith(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             _set.ExceptWith(other);
         }
@@ -63,10 +60,7 @@ namespace Sharpy
         /// </summary>
         public void IntersectWith(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             _set.IntersectWith(other);
         }
@@ -76,10 +70,7 @@ namespace Sharpy
         /// </summary>
         public bool IsProperSubsetOf(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsProperSubsetOf(other);
         }
@@ -89,10 +80,7 @@ namespace Sharpy
         /// </summary>
         public bool IsProperSupersetOf(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsProperSupersetOf(other);
         }
@@ -102,10 +90,7 @@ namespace Sharpy
         /// </summary>
         public bool IsSubsetOf(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsSubsetOf(other);
         }
@@ -115,10 +100,7 @@ namespace Sharpy
         /// </summary>
         public bool IsSupersetOf(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.IsSupersetOf(other);
         }
@@ -128,10 +110,7 @@ namespace Sharpy
         /// </summary>
         public bool Overlaps(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.Overlaps(other);
         }
@@ -141,10 +120,7 @@ namespace Sharpy
         /// </summary>
         public bool SetEquals(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             return _set.SetEquals(other);
         }
@@ -154,10 +130,7 @@ namespace Sharpy
         /// </summary>
         public void SymmetricExceptWith(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             _set.SymmetricExceptWith(other);
         }
@@ -167,10 +140,7 @@ namespace Sharpy
         /// </summary>
         public void UnionWith(IEnumerable<T> other)
         {
-            if (other is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
+            TypeError.RequireIterable(other);
 
             _set.UnionWith(other);
         }

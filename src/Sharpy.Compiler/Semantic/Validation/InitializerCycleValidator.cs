@@ -620,7 +620,7 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
         {
             if (slot.Evaluation == SlotEvaluation.Stored)
             {
-                WalkStoreTarget(reader, slot.Child, certain, lexical);
+                WalkStoreTarget(reader, (Expression)slot.Child, certain, lexical);
                 continue;
             }
 
@@ -639,33 +639,20 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     /// <summary>A store site's target: the value it names is stored, not read. What a target's receiver or
     /// index reads is read, and is never certain.</summary>
-    private void WalkStoreTarget(ValueNode reader, Node target, HashSet<ValueNode> certain, HashSet<ValueNode> lexical)
+    private void WalkStoreTarget(ValueNode reader, Expression target, HashSet<ValueNode> certain, HashSet<ValueNode> lexical)
     {
-        switch (target)
+        if (StoreTargetParts(target) is { } parts)
         {
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    WalkStoreTarget(reader, element, certain, lexical);
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    WalkStoreTarget(reader, element, certain, lexical);
-                break;
-            case StarExpression star:
-                WalkStoreTarget(reader, star.Operand, certain, lexical);
-                break;
-            case Parenthesized parenthesized:
-                WalkStoreTarget(reader, parenthesized.Expression, certain, lexical);
-                break;
-            case Identifier:
-                break;
-            case Expression expression:
-                foreach (var slot in SlotsOf(expression))
-                {
-                    if (slot.Child is Expression child)
-                        WalkInitializer(reader, child, isCertain: false, certain, lexical);
-                }
-                break;
+            foreach (var part in parts)
+                WalkStoreTarget(reader, part, certain, lexical);
+        }
+        else
+        {
+            foreach (var slot in SlotsOf(target))
+            {
+                if (slot.Child is Expression child)
+                    WalkInitializer(reader, child, isCertain: false, certain, lexical);
+            }
         }
     }
 
@@ -753,12 +740,8 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
         var info = _context.SemanticInfo;
         if (receiver is Identifier id && info.GetIdentifierSymbol(id) is TypeSymbol bound)
             return bound;
-        if ((info.GetDenotedType(receiver) ?? (info.IsTypeReference(receiver) ? info.GetExpressionType(receiver) : null)) switch
-        {
-            UserDefinedType { Symbol: { } symbol } => symbol,
-            GenericType { GenericDefinition: { } definition } => definition,
-            _ => null,
-        } is { } denoted)
+        var named = info.GetDenotedType(receiver) ?? (info.IsTypeReference(receiver) ? info.GetExpressionType(receiver) : null);
+        if (TypeUtils.DeclarationOf(named) is { } denoted)
         {
             return denoted;
         }
@@ -783,27 +766,14 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             {
                 case null:
                     continue;
-                case Assignment { Operator: AssignmentOperator.Assign } assignment:
-                    StoreLeaves(assignment.Target, stored);
-                    break;
-                case ForStatement loop:
-                    StoreLeaves(loop.Target, stored);
-                    break;
-                case ForClause clause:
-                    StoreLeaves(clause.Target, stored);
-                    break;
-                case WithStatement with:
-                    foreach (var item in with.Items)
-                    {
-                        if (item.Target != null)
-                            StoreLeaves(item.Target, stored);
-                    }
-                    break;
                 case WalrusExpression walrus when _context.SemanticInfo.GetWalrusSymbol(walrus) is { } bound && ModuleValueOf(bound) is { } walrusNode:
                     stored.Add(walrusNode);
                     break;
-                case ModifiedArgument { Modifier: ParameterModifier.Out } operand:
-                    StoreLeaves(operand.Argument, stored);
+                case Assignment { Operator: not AssignmentOperator.Assign }:
+                    break;
+                default:
+                    foreach (var target in StoreTargetsOf(node))
+                        StoreLeaves(target, stored);
                     break;
             }
 
@@ -813,28 +783,41 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
 
     private void StoreLeaves(Expression target, HashSet<ValueNode> stored)
     {
-        switch (target)
+        if (StoreTargetParts(target) is { } parts)
         {
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    StoreLeaves(element, stored);
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    StoreLeaves(element, stored);
-                break;
-            case StarExpression star:
-                StoreLeaves(star.Operand, stored);
-                break;
-            case Parenthesized parenthesized:
-                StoreLeaves(parenthesized.Expression, stored);
-                break;
-            case Identifier id when _context.SemanticInfo.GetIdentifierSymbol(id) is { } bound && ModuleValueOf(bound) is { } node:
-                stored.Add(node);
-                break;
-            case MemberAccess { IsNullConditional: false } access when MemberRead(access) is { } member:
-                stored.Add(member);
-                break;
+            foreach (var part in parts)
+                StoreLeaves(part, stored);
+        }
+        else if (target is Identifier id && _context.SemanticInfo.GetIdentifierSymbol(id) is { } bound && ModuleValueOf(bound) is { } node)
+        {
+            stored.Add(node);
+        }
+        else if (target is MemberAccess { IsNullConditional: false } access && MemberRead(access) is { } member)
+        {
+            stored.Add(member);
         }
     }
+
+    /// <summary>The targets a node stores to itself, not those of the nodes inside it. A walrus has only a name
+    /// for its target; an augmented assignment reads its target too.</summary>
+    internal static IEnumerable<Expression> StoreTargetsOf(Node node) => node switch
+    {
+        Assignment assignment => [assignment.Target],
+        ForStatement loop => [loop.Target],
+        ForClause clause => [clause.Target],
+        WithStatement with => with.Items.Select(item => item.Target).OfType<Expression>(),
+        ModifiedArgument { Modifier: ParameterModifier.Out } operand => [operand.Argument],
+        _ => [],
+    };
+
+    /// <summary>The parts of a store target, in source order; null for a leaf. The parser canonicalizes every
+    /// target but an <c>out</c> operand, so a list display and parentheses reach here.</summary>
+    internal static ImmutableArray<Expression>? StoreTargetParts(Expression target) => target switch
+    {
+        TupleLiteral tuple => tuple.Elements,
+        ListLiteral list => list.Elements,
+        StarExpression star => [star.Operand],
+        Parenthesized parenthesized => [parenthesized.Expression],
+        _ => null,
+    };
 }

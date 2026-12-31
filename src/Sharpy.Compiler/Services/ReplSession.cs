@@ -11,6 +11,7 @@ using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Project;
 using Sharpy.Compiler.Semantic.Registry;
+using Sharpy.Compiler.Semantic.Validation;
 
 namespace Sharpy.Compiler.Services;
 
@@ -539,28 +540,9 @@ public class ReplSession
     /// </summary>
     private static IEnumerable<string> TargetNames(Expression target)
     {
-        switch (target)
-        {
-            case Identifier id:
-                yield return id.Name;
-                break;
-            case TupleLiteral tuple:
-                foreach (var name in tuple.Elements.SelectMany(TargetNames))
-                    yield return name;
-                break;
-            case ListLiteral list:
-                foreach (var name in list.Elements.SelectMany(TargetNames))
-                    yield return name;
-                break;
-            case Parenthesized parenthesized:
-                foreach (var name in TargetNames(parenthesized.Expression))
-                    yield return name;
-                break;
-            case StarExpression star:
-                foreach (var name in TargetNames(star.Operand))
-                    yield return name;
-                break;
-        }
+        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+            return parts.SelectMany(TargetNames);
+        return target is Identifier id ? [id.Name] : [];
     }
 
     private static void AppendIndented(StringBuilder sb, string snippet, string indent)
@@ -598,18 +580,7 @@ public class ReplSession
 
             // Pull the entry file's generated C# out of the project model. Absent on any
             // analysis/codegen failure, in which case the diagnostics carry the reason.
-            string? generatedCSharp = null;
-            if (result.ProjectModel != null)
-            {
-                foreach (var unit in result.ProjectModel.Units.Values)
-                {
-                    if (SyntheticProject.PathsEqual(unit.FilePath, ReplFileName))
-                    {
-                        generatedCSharp = unit.GeneratedCSharp;
-                        break;
-                    }
-                }
-            }
+            var generatedCSharp = result.ProjectModel?.GetUnit(ReplFileName)?.GeneratedCSharp;
 
             if (!result.Success || generatedCSharp == null)
                 return CompilationOutcome.Failure(diagnostics);
@@ -661,7 +632,7 @@ public class ReplSession
     {
         var moduleRegistry = new ModuleRegistry(_logger);
         moduleRegistry.LoadReference(SharpyCoreAssembly.Location);
-        var stdlibPath = Path.Combine(Path.GetDirectoryName(SharpyCoreAssembly.Location)!, "Sharpy.Stdlib.dll");
+        var stdlibPath = SharpyCoreAssembly.StdlibPath;
         if (File.Exists(stdlibPath))
             moduleRegistry.LoadReference(stdlibPath);
         else
@@ -773,17 +744,17 @@ public class ReplSession
     {
         var references = new List<MetadataReference>
         {
-            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(System.Linq.Enumerable).Assembly.Location),
-            MetadataReference.CreateFromFile(Assembly.Load("System.Runtime").Location),
-            MetadataReference.CreateFromFile(Assembly.Load("System.Collections").Location),
-            MetadataReference.CreateFromFile(SharpyCoreAssembly.Location),
+            AssemblyCompiler.GetOrCreateReference(typeof(object).Assembly.Location),
+            AssemblyCompiler.GetOrCreateReference(typeof(Console).Assembly.Location),
+            AssemblyCompiler.GetOrCreateReference(typeof(System.Linq.Enumerable).Assembly.Location),
+            AssemblyCompiler.GetOrCreateReference(Assembly.Load("System.Runtime").Location),
+            AssemblyCompiler.GetOrCreateReference(Assembly.Load("System.Collections").Location),
+            AssemblyCompiler.GetOrCreateReference(SharpyCoreAssembly.Location),
         };
 
-        var stdlibPath = Path.Combine(Path.GetDirectoryName(SharpyCoreAssembly.Location)!, "Sharpy.Stdlib.dll");
+        var stdlibPath = SharpyCoreAssembly.StdlibPath;
         if (File.Exists(stdlibPath))
-            references.Add(MetadataReference.CreateFromFile(stdlibPath));
+            references.Add(AssemblyCompiler.GetOrCreateReference(stdlibPath));
 
         // netstandard.dll is required because Sharpy.Core targets netstandard2.1.
         // Note: missing Stdlib warning for metadata references is handled by the
@@ -791,7 +762,7 @@ public class ReplSession
         try
         {
             var netstandardAssembly = Assembly.Load("netstandard");
-            references.Add(MetadataReference.CreateFromFile(netstandardAssembly.Location));
+            references.Add(AssemblyCompiler.GetOrCreateReference(netstandardAssembly.Location));
         }
         catch
         {
@@ -800,7 +771,7 @@ public class ReplSession
             {
                 var netstandardPath = Path.Combine(runtimeDir, "netstandard.dll");
                 if (File.Exists(netstandardPath))
-                    references.Add(MetadataReference.CreateFromFile(netstandardPath));
+                    references.Add(AssemblyCompiler.GetOrCreateReference(netstandardPath));
             }
         }
 
@@ -853,6 +824,7 @@ public class ReplSession
     {
         public static Assembly Assembly => typeof(SharpyRT::Sharpy.Builtins).Assembly;
         public static string Location => Assembly.Location;
+        public static string StdlibPath => Path.Combine(Path.GetDirectoryName(Location)!, "Sharpy.Stdlib.dll");
     }
 
     /// <summary>

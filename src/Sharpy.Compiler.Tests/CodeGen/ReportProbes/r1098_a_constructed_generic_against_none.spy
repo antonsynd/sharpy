@@ -1,0 +1,11 @@
+class E[T]:
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+    def __eq__(self, o: object) -> bool:
+        return True
+    def __hash__(self) -> int:
+        return 1
+def main():
+    e = E[int](1)
+    print(e == None, e != None, None == e)

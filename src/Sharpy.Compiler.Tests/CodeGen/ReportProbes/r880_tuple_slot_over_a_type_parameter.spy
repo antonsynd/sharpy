@@ -1,0 +1,9 @@
+def f[T](x: T) -> tuple[T, int]:
+    t: tuple[T, int] = (x, 1)
+    return t
+
+def main() -> None:
+    a: tuple[str, int] = f("a")
+    b: tuple[int8, str] = (1, "x")
+    c = (first=1, second="z")
+    print(a[0], b[1], c.second)

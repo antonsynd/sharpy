@@ -1,0 +1,65 @@
+# SPY0396 of a default against a type constraint: an earlier parameter with none, another one, an unknown one.
+interface INamed:
+    def name(self) -> str: ...
+
+
+interface IOwned(INamed):
+    def owner(self) -> str: ...
+
+
+class Dog(INamed):
+    @override
+    def name(self) -> str:
+        return "d"
+
+
+class A[K, V: INamed = K]:
+    pass
+
+
+class B[K: IOwned, V: INamed = K]:
+    pass
+
+
+class C[K: INamed, V: IOwned = K]:
+    pass
+
+
+class D[K: Nowhere, V: INamed = K]:
+    pass
+
+
+class E[K: INamed, V: Nowhere = K]:
+    pass
+
+
+class F[V: INamed = int]:
+    pass
+
+
+class G[V: IOwned & class = Dog]:
+    pass
+
+
+class H[V: IOwned & struct = Dog]:
+    pass
+
+
+class I[K: Nowhere & INamed, V: INamed & class = K]:
+    pass
+
+
+def f[K, V: INamed = K](k: K, v: V) -> None:
+    pass
+
+
+struct S[K, V: struct = K]:
+    pass
+
+
+interface T[K, V: class = K]:
+    def go(self) -> int: ...
+
+
+def main() -> None:
+    print(1)

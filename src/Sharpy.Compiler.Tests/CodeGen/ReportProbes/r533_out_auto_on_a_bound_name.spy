@@ -1,0 +1,22 @@
+# `out name: auto` and `out name: T` on a variable that exists: the variable's type stays, and a type that does not fit it is refused.
+def fill(value: out int) -> None:
+    value = 1
+
+
+def text(value: out str) -> None:
+    value = "a"
+
+
+def main() -> None:
+    n: int = 0
+    fill(out n: auto)
+    s: str = ""
+    text(out s: auto)
+    fill(out s: auto)
+    fill(out s: int)
+    text(out n: str)
+    broken = undefined_name
+    fill(out broken: int)
+    failed = undefined_too
+    fill(out failed: auto)
+    print(n, s, broken, failed)

@@ -60,18 +60,7 @@ namespace Sharpy
         /// </summary>
         public bool Equals(Set<K>? other)
         {
-            if (other is null)
-                return false;
-
-            if (Count != other.Count)
-                return false;
-
-            foreach (var key in this)
-            {
-                if (!other.Contains(key))
-                    return false;
-            }
-            return true;
+            return other is not null && Count == other.Count && IsSubset(other);
         }
 
         /// <summary>Returns an enumerator that iterates through the keys.</summary>
@@ -169,19 +158,7 @@ namespace Sharpy
         /// </summary>
         public bool IsProperSubset(Set<K> other)
         {
-            if (Count >= other.Count)
-            {
-                return false;
-            }
-
-            foreach (var key in this)
-            {
-                if (!other.Contains(key))
-                {
-                    return false;
-                }
-            }
-            return true;
+            return Count < other.Count && IsSubset(other);
         }
 
         /// <summary>
@@ -189,11 +166,7 @@ namespace Sharpy
         /// </summary>
         public Set<K> Union(Set<K> other)
         {
-            var result = new Set<K>();
-            foreach (var key in this)
-            {
-                result.Add(key);
-            }
+            var result = new Set<K>(this);
             foreach (var item in other)
             {
                 result.Add(item);
@@ -206,11 +179,7 @@ namespace Sharpy
         /// </summary>
         public Set<K> Union(DictKeyView<K, V> other)
         {
-            var result = new Set<K>();
-            foreach (var key in this)
-            {
-                result.Add(key);
-            }
+            var result = new Set<K>(this);
             foreach (var key in other)
             {
                 result.Add(key);
@@ -255,14 +224,7 @@ namespace Sharpy
         /// </summary>
         public Set<K> SymmetricDifference(DictKeyView<K, V> other)
         {
-            var result = new Set<K>();
-            foreach (var key in this)
-            {
-                if (!other.Contains(key))
-                {
-                    result.Add(key);
-                }
-            }
+            var result = Difference(other);
             foreach (var key in other)
             {
                 if (!Contains(key))
@@ -355,16 +317,7 @@ namespace Sharpy
         /// </summary>
         public Set<K> SymmetricDifference(Set<K> other)
         {
-            var result = new Set<K>();
-
-            // Add elements from this that are not in other
-            foreach (var key in this)
-            {
-                if (!other.Contains(key))
-                {
-                    result.Add(key);
-                }
-            }
+            var result = Difference(other);
 
             // Add elements from other that are not in this
             foreach (var item in other)

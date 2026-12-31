@@ -1,0 +1,11 @@
+# Accepted: `lib.Handle`, an alias of int, converts, and is a function value as `int` is.
+import lib
+
+def ap(f: (str) -> int) -> int:
+    return f("4")
+
+def main():
+    print(ap(lib.Handle))
+    print(lib.Handle("5"))
+    f: (str) -> int = lib.Handle
+    print(f("6"))

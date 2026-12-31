@@ -82,9 +82,7 @@ internal partial class RoslynEmitter
         var modifiers = TokenList(Token(MemberAccessKeyword(varDecl)));
 
         // Read the compile-time constant fact from CodeGenInfo (#1791).
-        var fieldSymbol = _currentTypeSymbol?.Fields.FirstOrDefault(f => f.Name == varDecl.Name);
-        var fieldCodeGenInfo = fieldSymbol != null ? GetCodeGenInfo(fieldSymbol) : null;
-        if (varDecl.IsConst && fieldCodeGenInfo?.IsCompileTimeConstant == true)
+        if (varDecl.IsConst && DeclaredFieldInfo(varDecl)?.IsCompileTimeConstant == true)
         {
             modifiers = modifiers.Add(Token(SyntaxKind.ConstKeyword));
         }
@@ -105,11 +103,9 @@ internal partial class RoslynEmitter
             modifiers = modifiers.Add(Token(SyntaxKind.ReadOnlyKeyword));
         }
 
-        var fieldDecl = FieldDeclaration(declaration).WithModifiers(modifiers);
-        var attributes = GenerateAttributeListsFromDecorators(varDecl.Decorators);
-        if (attributes.Count > 0)
-            fieldDecl = fieldDecl.WithAttributeLists(attributes);
-        return fieldDecl;
+        return FieldDeclaration(declaration)
+            .WithModifiers(modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(varDecl.Decorators));
     }
 
     /// <summary>
@@ -139,9 +135,7 @@ internal partial class RoslynEmitter
 
         // Get the indexer parameter (first non-self parameter of __getitem__ or __setitem__)
         var indexParam = primaryFunc.Parameters
-            .FirstOrDefault(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(p => !IsReceiverName(p.Name));
 
         var indexParamSyntax = indexParam != null
             ? GenerateParameter(indexParam)
@@ -158,14 +152,10 @@ internal partial class RoslynEmitter
         {
             // Use the type of the value parameter (last non-self parameter) from __setitem__
             var valueParam = setItemFunc.Parameters
-                .Where(p =>
-                    !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
+                .Where(p => !IsReceiverName(p.Name))
                 .Skip(1) // Skip the key parameter
                 .FirstOrDefault();
-            returnType = valueParam?.Type != null
-                ? _typeMapper.MapType(valueParam.Type)
-                : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+            returnType = _typeMapper.MapType(valueParam?.Type);
         }
         else
         {
@@ -178,13 +168,6 @@ internal partial class RoslynEmitter
         if (getItemFunc != null)
         {
             ResetMethodScope();
-
-            // Track the index parameter as a declared variable
-            if (indexParam != null)
-            {
-                var paramName = ParameterCSharpName(indexParam);
-                var baseName = ParameterCSharpName(indexParam);
-            }
 
             if (isAbstract)
             {
@@ -209,18 +192,8 @@ internal partial class RoslynEmitter
             // the mapping the body referenced the Sharpy spelling, which no C# declaration
             // introduces: `def __setitem__(self, i: int, v: int)` emitted `v` and came back as
             // CS0103 behind SPY0908, while the same method spelled `value` compiled by accident
-            // (#1529). The INDEX parameter is a real declared parameter and is registered normally.
+            // (#1529).
             var valueParamName = IndexerValueParamName(setItemFunc.Parameters);
-
-            foreach (var param in setItemFunc.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(param.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
 
             if (isAbstract)
             {
@@ -241,12 +214,7 @@ internal partial class RoslynEmitter
             .WithParameterList(BracketedParameterList(SingletonSeparatedList(indexParamSyntax)))
             .WithAccessorList(AccessorList(List(accessors)));
 
-        if (!string.IsNullOrEmpty(primaryFunc.DocString))
-        {
-            indexer = indexer.WithLeadingTrivia(GenerateXmlDocComment(primaryFunc.DocString));
-        }
-
-        return indexer;
+        return WithDocComment(indexer, primaryFunc.DocString);
     }
 
     private PropertyDeclarationSyntax GenerateInterfaceProperty(VariableDeclaration varDecl)
@@ -346,42 +314,25 @@ internal partial class RoslynEmitter
     {
         var first = propGroup[0];
         var propertyName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
-        TypeSyntax propertyType = propGroup.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         // The property-level access is the widest half's; static/virtual/… come from the getter half
         // (or the first), as in the combined function-style arm.
         var modifierSource = propGroup.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get) ?? first;
-        var propertyAccess = GetWidestAccessModifier(TokenList(propGroup.Select(p => Token(MemberAccessKeyword(p)))));
-        var modifiers = GenerateMethodModifiers(propertyAccess ?? SyntaxKind.PublicKeyword, modifierSource.Decorators);
+        var propertyAccess = GetWidestAccessModifier(propGroup.Select(p => MemberAccessKeyword(p)).ToList());
+        var modifiers = GenerateMethodModifiers(propertyAccess, modifierSource.Decorators);
 
         var accessors = propGroup
             .SelectMany(half => AutoHalfAccessorKinds(half.Accessor).Select(kind => WithAccessorAccess(
                 AccessorDeclaration(kind).WithSemicolonToken(Token(SyntaxKind.SemicolonToken)),
-                half, propertyAccess)))
+                MemberAccessKeyword(half), propertyAccess)))
             .ToList();
 
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        if (first.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(first.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        var propAttributes = GenerateAttributeListsFromDecorators(modifierSource.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, first.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(modifierSource.Decorators));
 
         if (propGroup.FirstOrDefault(p => p.DefaultValue != null) is { DefaultValue: { } defaultValue })
         {
@@ -414,30 +365,11 @@ internal partial class RoslynEmitter
         var backingFieldName = PropertyBackingFieldName(autoProp);
 
         // Determine property type from auto-property's type annotation
-        TypeSyntax propertyType;
-        if (autoProp.Type != null)
-        {
-            propertyType = _typeMapper.MapType(autoProp.Type);
-        }
-        else
-        {
-            propertyType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propertyType = _typeMapper.MapType(autoProp.Type);
 
-        // Generate the backing field: private T _name;
-        var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-        if (autoProp.DefaultValue != null)
-        {
-            var initExpr = GenerateExpression(autoProp.DefaultValue);
-            fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(initExpr));
-        }
-
-        var fieldDeclaration = FieldDeclaration(
-            VariableDeclaration(propertyType)
-                .WithVariables(SingletonSeparatedList(fieldVariable)))
-            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
-
-        yield return fieldDeclaration;
+        // Generate the backing field: private T _name [= default];
+        yield return BackingField(propertyType, backingFieldName, isStatic: false,
+            autoProp.DefaultValue != null ? GenerateExpression(autoProp.DefaultValue) : null);
 
         // Determine which custom accessors are provided
         var customGetter = customDefs.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get);
@@ -445,8 +377,8 @@ internal partial class RoslynEmitter
 
         // Apply modifiers from decorators on the auto-property (needed before the accessors so an
         // accessor-level modifier can be compared against the property's own).
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(autoProp), autoProp.Decorators);
-        var propertyAccess = GetAccessModifier(modifiers);
+        var propertyAccess = MemberAccessKeyword(autoProp);
+        var modifiers = GenerateMethodModifiers(propertyAccess, autoProp.Decorators);
 
         // The auto half's declared accessor decides which halves exist; a custom accessor always
         // contributes its own. `property get x: T` beside a custom GETTER is get-only and used to
@@ -467,18 +399,10 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            foreach (var param in customGetter.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
             var bodyStatements = GenerateSuite(customGetter.Body);
             accessors.Add(WithAccessorAccess(
                 AccessorDeclaration(SyntaxKind.GetAccessorDeclaration).WithBody(Block(bodyStatements)),
-                customGetter, propertyAccess));
+                MemberAccessKeyword(customGetter), propertyAccess));
         }
         else if (emitGetter)
         {
@@ -492,8 +416,6 @@ internal partial class RoslynEmitter
         {
             ResetMethodScope();
 
-            // C# setter uses implicit 'value' parameter, so track it
-
             // The setter's declared parameter is MAPPED onto that implicit `value`, never declared
             // (#1405). Registering it as a local was the defect: it made the slot lookup answer the
             // Sharpy spelling with a name no C# declaration introduces.
@@ -503,7 +425,7 @@ internal partial class RoslynEmitter
             var bodyStatements = GenerateSuite(customSetter.Body);
             accessors.Add(WithAccessorAccess(
                 AccessorDeclaration(SyntaxKind.SetAccessorDeclaration).WithBody(Block(bodyStatements)),
-                customSetter, propertyAccess));
+                MemberAccessKeyword(customSetter), propertyAccess));
         }
         else if (emitSetter)
         {
@@ -521,11 +443,7 @@ internal partial class RoslynEmitter
             .WithAccessorList(AccessorList(List(accessors)));
 
         // Add C# attributes from unknown decorators
-        var propAttributes = GenerateAttributeListsFromDecorators(autoProp.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = property.WithAttributeLists(GenerateAttributeListsFromDecorators(autoProp.Decorators));
 
         yield return property;
     }
@@ -544,70 +462,24 @@ internal partial class RoslynEmitter
         // first, then a setter's value parameter — the same syntax fact the checker typed it from;
         // a setter's `-> None` is never it (#2370, R-JD).
         var getterProp = propGroup.FirstOrDefault(p => p.Accessor == PropertyAccessor.Get);
-        var declaredAnnotation = propGroup.DeclaredTypeAnnotation();
-        TypeSyntax propertyType = declaredAnnotation != null
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         // Determine property-level modifiers from the getter (or first property)
         var modifierSource = getterProp ?? first;
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(modifierSource), modifierSource.Decorators);
+        var propertyAccess = MemberAccessKeyword(modifierSource);
+        var modifiers = GenerateMethodModifiers(propertyAccess, modifierSource.Decorators);
 
         // Handle static: if any accessor has self, property is not static
-        bool hasSelfParameter = propGroup.Any(p => p.Parameters.Any(param =>
-            string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
-
-        // Determine the property-level access modifier (widest access)
-        var propertyAccess = GetWidestAccessModifier(modifiers);
+        bool hasSelfParameter = propGroup.Any(p => p.Parameters.Any(param => IsSelfName(param.Name)));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         var accessors = new List<AccessorDeclarationSyntax>();
 
         foreach (var prop in propGroup)
         {
-            // Clear method scope tracking for each accessor
             ResetMethodScope();
 
-            SyntaxKind accessorKind;
-            bool writesValue;
-            switch (prop.Accessor)
-            {
-                case PropertyAccessor.Set:
-                    accessorKind = SyntaxKind.SetAccessorDeclaration;
-                    writesValue = true;
-                    break;
-                case PropertyAccessor.Init:
-                    accessorKind = SyntaxKind.InitAccessorDeclaration;
-                    writesValue = true;
-                    break;
-                default:
-                    accessorKind = SyntaxKind.GetAccessorDeclaration;
-                    writesValue = false;
-                    break;
-            }
-
-            if (writesValue)
-            {
-            }
-            else
-            {
-                // A getter has no incoming value and so no C# name to map its parameters onto. They
-                // are registered here only to keep today's behavior; a non-`self` parameter on a
-                // getter is a shape C# cannot express and is refused in #1406, not mapped here.
-                foreach (var param in prop.Parameters)
-                {
-                    if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                }
-            }
-
+            var accessorKind = AccessorKindOf(prop.Accessor);
             var accessor = AccessorDeclaration(accessorKind);
 
             var propSymbol = _currentTypeSymbol?.FindProperty(first.Name, first.ExplicitInterface);
@@ -622,96 +494,60 @@ internal partial class RoslynEmitter
             {
                 // The setter's declared parameter maps onto C#'s implicit `value` (#1405).
                 using var valueRewrite = AccessorParamRewrite(
-                    writesValue ? AccessorValueParamName(prop.Parameters) : null, "value");
+                    IsWritingAccessor(accessorKind) ? AccessorValueParamName(prop.Parameters) : null, "value");
                 var bodyStatements = GenerateSuite(prop.Body);
                 accessor = accessor.WithBody(Block(bodyStatements));
             }
 
-            // Apply accessor-level access modifier if it differs from property-level
-            var accessorModifiers = GenerateMethodModifiers(MemberAccessKeyword(prop), prop.Decorators);
-            var accessorAccess = GetAccessModifier(accessorModifiers);
-
-            if (accessorAccess != null && accessorAccess != propertyAccess)
-            {
-                accessor = accessor.WithModifiers(TokenList(Token(accessorAccess.Value)));
-            }
-
-            accessors.Add(accessor);
+            accessors.Add(WithAccessorAccess(accessor, MemberAccessKeyword(prop), propertyAccess));
         }
 
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (first.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(first.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
         // Add C# attributes from unknown decorators on the getter/first property
-        var propAttributes = GenerateAttributeListsFromDecorators(modifierSource.Decorators);
-        if (propAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(propAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, first.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(modifierSource.Decorators));
 
         return property;
     }
 
     /// <summary>
-    /// Gets the widest access modifier from a token list.
-    /// public > protected > private
+    /// The property as an explicit interface implementation (<c>IFace.Name</c>, on which C# forbids any
+    /// access modifier) when it names an interface, with <paramref name="modifiers"/> otherwise.
     /// </summary>
-    private static SyntaxKind? GetWidestAccessModifier(SyntaxTokenList modifiers)
+    private static PropertyDeclarationSyntax WithExplicitInterfaceOrModifiers(
+        PropertyDeclarationSyntax property, string? explicitInterface, SyntaxTokenList modifiers)
+        => explicitInterface != null
+            ? property.WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(
+                IdentifierName(NameCasing.ResolveType(explicitInterface, false))))
+            : property.WithModifiers(modifiers);
+
+    /// <summary>
+    /// The widest of the access keywords: public > protected > internal > private.
+    /// </summary>
+    private static SyntaxKind GetWidestAccessModifier(IReadOnlyCollection<SyntaxKind> keywords)
     {
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PublicKeyword)))
+        if (keywords.Contains(SyntaxKind.PublicKeyword))
             return SyntaxKind.PublicKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.ProtectedKeyword)))
+        if (keywords.Contains(SyntaxKind.ProtectedKeyword))
             return SyntaxKind.ProtectedKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.InternalKeyword)))
+        if (keywords.Contains(SyntaxKind.InternalKeyword))
             return SyntaxKind.InternalKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PrivateKeyword)))
+        if (keywords.Contains(SyntaxKind.PrivateKeyword))
             return SyntaxKind.PrivateKeyword;
         return SyntaxKind.PublicKeyword; // Default
     }
 
     /// <summary>
-    /// Gets the access modifier from a token list, or null if none.
+    /// The accessor with its own access keyword when that differs from the property's (or the
+    /// event's), and unchanged when it does not (#1307).
     /// </summary>
-    /// <summary>
-    /// Carries a custom accessor's own access modifier onto the accessor when it is narrower than
-    /// the property's — the mixed auto/function-style path used to read decorators from the auto
-    /// half only, silently dropping a `@private` on the setter (#1307). Mirrors the combined
-    /// function-style path.
-    /// </summary>
-    private AccessorDeclarationSyntax WithAccessorAccess(
-        AccessorDeclarationSyntax accessor, PropertyDef accessorDef, SyntaxKind? propertyAccess)
-    {
-        var accessorAccess = GetAccessModifier(GenerateMethodModifiers(MemberAccessKeyword(accessorDef), accessorDef.Decorators));
-        return accessorAccess != null && accessorAccess != propertyAccess
-            ? accessor.WithModifiers(TokenList(Token(accessorAccess.Value)))
+    private static AccessorDeclarationSyntax WithAccessorAccess(
+        AccessorDeclarationSyntax accessor, SyntaxKind accessorAccess, SyntaxKind propertyAccess)
+        => accessorAccess != propertyAccess
+            ? accessor.WithModifiers(TokenList(Token(accessorAccess)))
             : accessor;
-    }
-
-    private static SyntaxKind? GetAccessModifier(SyntaxTokenList modifiers)
-    {
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PublicKeyword)))
-            return SyntaxKind.PublicKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.ProtectedKeyword)))
-            return SyntaxKind.ProtectedKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.InternalKeyword)))
-            return SyntaxKind.InternalKeyword;
-        if (modifiers.Any(m => m.IsKind(SyntaxKind.PrivateKeyword)))
-            return SyntaxKind.PrivateKeyword;
-        return SyntaxKind.PublicKeyword; // Default
-    }
 
     /// <summary>
     /// Generates a C# auto-property from a PropertyDef AST node.
@@ -730,15 +566,7 @@ internal partial class RoslynEmitter
     {
         var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
 
-        TypeSyntax propertyType;
-        if (propDef.Type != null)
-        {
-            propertyType = _typeMapper.MapType(propDef.Type);
-        }
-        else
-        {
-            propertyType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
-        }
+        var propertyType = _typeMapper.MapType(propDef.Type);
 
         // Apply modifiers from decorators
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(propDef), propDef.Decorators);
@@ -795,25 +623,8 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(List(accessors)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (propDef.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(propDef.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        // Add C# attributes from unknown decorators
-        var autoPropAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (autoPropAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(autoPropAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, propDef.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         // The default initializes the property, or the lone set half's backing field
         var defaultValue = propDef.DefaultValue != null ? GenerateExpression(propDef.DefaultValue) : null;
@@ -821,18 +632,8 @@ internal partial class RoslynEmitter
         if (backingFieldName != null)
         {
             // private [static] T _Name [= default];
-            var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-            if (defaultValue != null)
-            {
-                fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(defaultValue));
-            }
-
-            var fieldModifiers = modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword))
-                ? TokenList(Token(SyntaxKind.PrivateKeyword), Token(SyntaxKind.StaticKeyword))
-                : TokenList(Token(SyntaxKind.PrivateKeyword));
-            yield return FieldDeclaration(
-                    VariableDeclaration(propertyType).WithVariables(SingletonSeparatedList(fieldVariable)))
-                .WithModifiers(fieldModifiers);
+            yield return BackingField(propertyType, backingFieldName,
+                isStatic: modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)), defaultValue);
             yield return property;
             yield break;
         }
@@ -873,21 +674,11 @@ internal partial class RoslynEmitter
         var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
         var backingFieldName = PropertyBackingFieldName(propDef);
 
-        TypeSyntax propertyType = propDef.Type != null
-            ? _typeMapper.MapType(propDef.Type)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propDef.Type);
 
         // Backing field: private T _name [= default];
-        var fieldVariable = VariableDeclarator(EscapedIdentifier(backingFieldName));
-        if (propDef.DefaultValue != null)
-        {
-            var initExpr = GenerateExpression(propDef.DefaultValue);
-            fieldVariable = fieldVariable.WithInitializer(EqualsValueClause(initExpr));
-        }
-
-        yield return FieldDeclaration(
-                VariableDeclaration(propertyType).WithVariables(SingletonSeparatedList(fieldVariable)))
-            .WithModifiers(TokenList(Token(SyntaxKind.PrivateKeyword)));
+        yield return BackingField(propertyType, backingFieldName, isStatic: false,
+            propDef.DefaultValue != null ? GenerateExpression(propDef.DefaultValue) : null);
 
         var beforeSet = propDef.Observers.FirstOrDefault(o => o.Kind == ObserverKind.BeforeSet);
         var afterSet = propDef.Observers.FirstOrDefault(o => o.Kind == ObserverKind.AfterSet);
@@ -903,11 +694,7 @@ internal partial class RoslynEmitter
         if (afterSet != null)
         {
             // var __old = _name;  (captured before the store, read inside after_set)
-            setterStatements.Add(LocalDeclarationStatement(
-                VariableDeclaration(IdentifierName("var"))
-                    .WithVariables(SingletonSeparatedList(
-                        VariableDeclarator(EscapedIdentifier(oldValueLocal))
-                            .WithInitializer(EqualsValueClause(IdentifierName(backingFieldName)))))));
+            setterStatements.Add(DeclareVar(EscapedIdentifier(oldValueLocal), IdentifierName(backingFieldName)));
         }
 
         if (beforeSet != null)
@@ -935,9 +722,7 @@ internal partial class RoslynEmitter
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(List(new[] { getter, setter })));
 
-        var propAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (propAttributes.Count > 0)
-            property = property.WithAttributeLists(propAttributes);
+        property = property.WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         yield return property;
     }
@@ -960,9 +745,8 @@ internal partial class RoslynEmitter
     /// declares none. C# hands that value to the accessor as the implicit <c>value</c>, so the
     /// Sharpy name is MAPPED onto it rather than declared; see <c>AccessorParamRewrite</c>.
     /// </summary>
-    private static string? AccessorValueParamName(IEnumerable<Parameter> parameters)
-        => parameters.FirstOrDefault(p =>
-            !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))?.Name;
+    private static string? AccessorValueParamName(ImmutableArray<Parameter> parameters)
+        => FirstNonSelfParameter(parameters)?.Name;
 
     /// <summary>
     /// An indexer set accessor's named incoming value: <c>__setitem__</c>'s LAST non-<c>self</c>
@@ -975,9 +759,7 @@ internal partial class RoslynEmitter
     /// the operands swapped (#1529).</para>
     /// </summary>
     private static string? IndexerValueParamName(IReadOnlyList<Parameter> parameters)
-        => parameters.LastOrDefault(p =>
-            !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))?.Name;
+        => parameters.LastOrDefault(p => !IsReceiverName(p.Name))?.Name;
 
     /// <summary>
     /// The C# type of a single-accessor function-style property, read from the annotation the user
@@ -994,9 +776,7 @@ internal partial class RoslynEmitter
     /// type parameters (it is what the combined-accessor generator has always used).</para>
     /// </summary>
     private TypeSyntax FunctionStylePropertyType(PropertyDef propDef)
-        => propDef.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        => _typeMapper.MapType(propDef.DeclaredTypeAnnotation());
 
     /// <summary>
     /// Generates a C# property with a function-style body (custom getter/setter).
@@ -1007,20 +787,7 @@ internal partial class RoslynEmitter
 
         var propertyType = FunctionStylePropertyType(propDef);
 
-        // Clear method scope tracking
         ResetMethodScope();
-
-        bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;
-
-        // A getter's parameters have no C# name to map onto; see GenerateCombinedFunctionStyleProperty.
-        if (!writesValue)
-        {
-            foreach (var param in propDef.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-            }
-        }
 
         var funcStylePropSymbol = _currentTypeSymbol?.FindProperty(propDef.Name, propDef.ExplicitInterface);
         bool isAbstract = funcStylePropSymbol?.IsAbstract
@@ -1030,16 +797,8 @@ internal partial class RoslynEmitter
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(propDef), propDef.Decorators);
 
         // Remove static if it has 'self' parameter (Pythonic convention)
-        bool hasSelfParameter = propDef.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
-        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
-        }
-        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
-        }
+        bool hasSelfParameter = propDef.Parameters.Any(p => IsSelfName(p.Name));
+        modifiers = NormalizeStaticForSelf(modifiers, hasSelfParameter);
 
         if (isAbstract && !modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword)))
         {
@@ -1047,22 +806,8 @@ internal partial class RoslynEmitter
         }
 
         // Build the accessor
-        AccessorDeclarationSyntax accessor;
-        SyntaxKind accessorKind;
-        switch (propDef.Accessor)
-        {
-            case PropertyAccessor.Set:
-                accessorKind = SyntaxKind.SetAccessorDeclaration;
-                break;
-            case PropertyAccessor.Init:
-                accessorKind = SyntaxKind.InitAccessorDeclaration;
-                break;
-            default:
-                accessorKind = SyntaxKind.GetAccessorDeclaration;
-                break;
-        }
-
-        accessor = AccessorDeclaration(accessorKind);
+        var accessorKind = AccessorKindOf(propDef.Accessor);
+        var accessor = AccessorDeclaration(accessorKind);
 
         if (isAbstract)
         {
@@ -1070,14 +815,9 @@ internal partial class RoslynEmitter
         }
         else
         {
-            // For setter, track the 'value' parameter
-            if (writesValue)
-            {
-            }
-
             // The setter's declared parameter maps onto that implicit `value` (#1405).
             using var valueRewrite = AccessorParamRewrite(
-                writesValue ? AccessorValueParamName(propDef.Parameters) : null, "value");
+                IsWritingAccessor(accessorKind) ? AccessorValueParamName(propDef.Parameters) : null, "value");
 
             var bodyStatements = GenerateSuite(propDef.Body);
             accessor = accessor.WithBody(Block(bodyStatements));
@@ -1086,25 +826,8 @@ internal partial class RoslynEmitter
         var property = PropertyDeclaration(propertyType, propertyName)
             .WithAccessorList(AccessorList(SingletonList(accessor)));
 
-        // Explicit interface properties: add specifier and omit access modifiers
-        // (C# rule: explicit interface members cannot have access modifiers)
-        if (propDef.ExplicitInterface != null)
-        {
-            var interfaceName = NameCasing.ResolveType(propDef.ExplicitInterface, false);
-            property = property
-                .WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifier(IdentifierName(interfaceName)));
-        }
-        else
-        {
-            property = property.WithModifiers(modifiers);
-        }
-
-        // Add C# attributes from unknown decorators
-        var funcPropAttributes = GenerateAttributeListsFromDecorators(propDef.Decorators);
-        if (funcPropAttributes.Count > 0)
-        {
-            property = property.WithAttributeLists(funcPropAttributes);
-        }
+        property = WithExplicitInterfaceOrModifiers(property, propDef.ExplicitInterface, modifiers)
+            .WithAttributeLists(GenerateAttributeListsFromDecorators(propDef.Decorators));
 
         return property;
     }
@@ -1112,7 +835,7 @@ internal partial class RoslynEmitter
     /// <summary>
     /// The accessors an AUTO property half declares, by its accessor keyword: <c>property x: T</c> is
     /// get + set, <c>property get x: T</c> get, <c>property set x: T</c> set, <c>property init x: T</c>
-    /// get + init. The one rule the class arm's auto-beside-custom merge and both interface arms read.
+    /// get + init. The class arm's split-auto and auto-beside-custom forms and the interface arm read it.
     /// </summary>
     private static SyntaxKind[] AutoHalfAccessorKinds(PropertyAccessor accessor) => accessor switch
     {
@@ -1127,27 +850,21 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// Generates ONE C# interface property from a property's halves — the <see cref="PropertyDef"/>s
-    /// of one name in an interface body (<see cref="GroupPropertiesByName"/>). A lone half keeps its
-    /// own shape (<see cref="GenerateInterfacePropertyFromDef"/>). Several halves combine as the class
-    /// arm combines them: each function-style accessor contributes its own accessor (abstract when its
-    /// body is a stub, a default implementation otherwise), and an auto half contributes the abstract
-    /// accessors no function-style half supplies (<c>properties_function_style.md</c>: the auto half
-    /// supplies the complementary half). The type is the group's declaring annotation — the one rule
-    /// the checker typed the property from.
+    /// of one name in an interface body (<see cref="GroupPropertiesByName"/>), a lone half included.
+    /// They combine as the class arm combines them: each function-style accessor contributes its own
+    /// accessor (abstract when its body is a stub, a default implementation otherwise), and an auto half
+    /// contributes the abstract accessors no function-style half supplies
+    /// (<c>properties_function_style.md</c>: the auto half supplies the complementary half). The type is
+    /// the group's declaring annotation — the one rule the checker typed the property from.
     /// </summary>
     private PropertyDeclarationSyntax GenerateInterfaceGroupedProperty(List<PropertyDef> propGroup)
     {
-        if (propGroup.Count == 1)
-            return GenerateInterfacePropertyFromDef(propGroup[0]);
-
         var first = propGroup[0];
         var propertyName = NameCasing.ResolveMethod(first.Name, first.IsNameBacktickEscaped);
-        TypeSyntax propertyType = propGroup.DeclaredTypeAnnotation() is { } declaredAnnotation
-            ? _typeMapper.MapType(declaredAnnotation)
-            : PredefinedType(Token(SyntaxKind.ObjectKeyword));
+        var propertyType = _typeMapper.MapType(propGroup.DeclaredTypeAnnotation());
 
         var customKinds = propGroup.Where(p => p.IsFunctionStyle)
-            .Select(p => InterfaceAccessorKind(p.Accessor))
+            .Select(p => AccessorKindOf(p.Accessor))
             .ToList();
 
         var accessors = new List<AccessorDeclarationSyntax>();
@@ -1176,7 +893,10 @@ internal partial class RoslynEmitter
             .WithAccessorList(AccessorList(List(accessors)));
     }
 
-    private static SyntaxKind InterfaceAccessorKind(PropertyAccessor accessor) => accessor switch
+    /// <summary>
+    /// The C# accessor a function-style <see cref="PropertyDef"/> supplies: set, init, or get for the rest.
+    /// </summary>
+    private static SyntaxKind AccessorKindOf(PropertyAccessor accessor) => accessor switch
     {
         PropertyAccessor.Set => SyntaxKind.SetAccessorDeclaration,
         PropertyAccessor.Init => SyntaxKind.InitAccessorDeclaration,
@@ -1189,7 +909,7 @@ internal partial class RoslynEmitter
     /// </summary>
     private AccessorDeclarationSyntax GenerateInterfaceFunctionStyleAccessor(PropertyDef propDef)
     {
-        var accessorKind = InterfaceAccessorKind(propDef.Accessor);
+        var accessorKind = AccessorKindOf(propDef.Accessor);
 
         if (AstHelper.IsAbstractStubBody(propDef.Body))
         {
@@ -1203,38 +923,10 @@ internal partial class RoslynEmitter
         // A setter's declared parameter maps onto C#'s implicit `value` (#1405) — this arm registered
         // no `value` at all before #1405, the one accessor shape where neither the Sharpy name nor the
         // C# one was ever introduced.
-        bool writesValue = propDef.Accessor is PropertyAccessor.Set or PropertyAccessor.Init;
         using var valueRewrite = AccessorParamRewrite(
-            writesValue ? AccessorValueParamName(propDef.Parameters) : null, "value");
+            IsWritingAccessor(accessorKind) ? AccessorValueParamName(propDef.Parameters) : null, "value");
 
         var bodyStatements = GenerateSuite(propDef.Body);
         return AccessorDeclaration(accessorKind).WithBody(Block(bodyStatements));
     }
-
-    /// <summary>
-    /// Generates a C# interface property from ONE PropertyDef AST node (a property with no other
-    /// half in the body). Auto-property accessors are abstract (semicolon-only); a function-style
-    /// accessor is abstract when its body is a stub, a default implementation otherwise.
-    /// </summary>
-    private PropertyDeclarationSyntax GenerateInterfacePropertyFromDef(PropertyDef propDef)
-    {
-        var propertyName = NameCasing.ResolveMethod(propDef.Name, propDef.IsNameBacktickEscaped);
-
-        // Same derivation as the class-level single-accessor generator, including the setter arm a
-        // lone `property set` needs (#1405); Type is preferred first here because an interface
-        // auto-property carries its annotation there.
-        var propertyType = propDef.Type != null
-            ? _typeMapper.MapType(propDef.Type)
-            : FunctionStylePropertyType(propDef);
-
-        var accessors = propDef.IsFunctionStyle
-            ? new List<AccessorDeclarationSyntax> { GenerateInterfaceFunctionStyleAccessor(propDef) }
-            : AutoHalfAccessorKinds(propDef.Accessor)
-                .Select(kind => AccessorDeclaration(kind).WithSemicolonToken(Token(SyntaxKind.SemicolonToken)))
-                .ToList();
-
-        return PropertyDeclaration(propertyType, propertyName)
-            .WithAccessorList(AccessorList(List(accessors)));
-    }
-
 }

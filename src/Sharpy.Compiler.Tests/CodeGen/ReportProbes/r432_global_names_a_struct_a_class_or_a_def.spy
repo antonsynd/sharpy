@@ -1,0 +1,32 @@
+# SPY0623 of a `global` over the module's own struct, class and def, and the store under it.
+struct Pair:
+    a: int
+    b: int
+
+
+class Box:
+    pass
+
+
+def helper() -> int:
+    return 1
+
+
+interface IThing:
+    def go(self) -> int: ...
+
+
+enum Color:
+    RED = 1
+
+
+def use() -> None:
+    global Pair, Box, helper
+    global IThing, Color
+    print(helper())
+    print(Pair(1, 2).a)
+    helper = 3
+
+
+def main() -> None:
+    use()

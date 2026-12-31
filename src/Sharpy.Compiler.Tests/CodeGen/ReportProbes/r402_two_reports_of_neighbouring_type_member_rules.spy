@@ -1,0 +1,53 @@
+# Members named through a type, in a tuple, a conditional, a lambda, a match and an overloaded call, where two of them are wrong or their arguments are.
+
+
+class H:
+    x: int = 1
+
+    @static
+    s: int = 2
+
+    def m(self, a: int) -> int:
+        return a
+
+    class Inner:
+        y: int = 3
+
+        def n(self) -> int:
+            return 1
+
+
+class G[T]:
+    inst: int = 1
+
+    @static
+    kept: int = 2
+
+    class Deep:
+        z: int = 1
+
+
+def pick(a: int) -> int:
+    return a
+
+
+def pick(a: str) -> int:
+    return 1
+
+
+def main() -> None:
+    print((H.x, H.Inner.y, H.Inner.nope, undefined_a))
+    print(H.m(undefined_b), H.Inner.n(undefined_c))
+    a = H.x if H.Inner.nope else G[int].inst
+    f = lambda: (H.x, G[int].Deep.z, H.Inner.nope)
+    match H.x:
+        case 1:
+            print(H.Inner.nope)
+        case _:
+            print(G[int].Deep.nope)
+    print(pick(H.x), pick(H.Inner.nope), pick(G[int].inst))
+    H.x = undefined_d
+    H.x += 1
+    H.s = "a"
+    H.Inner.y, H.s = 1, "b"
+    print(H.x.nope, H.x + H.x, [H.x for i in [H.Inner.y]])

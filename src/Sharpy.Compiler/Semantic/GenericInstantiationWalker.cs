@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Parser.Ast;
 
@@ -54,66 +55,16 @@ internal static class GenericInstantiationWalker
     /// <param name="symbolTable">Symbol table used to resolve the type's definition symbol.</param>
     /// <param name="binding">Optional binding for in-progress (pre-materialization) inheritance data.</param>
     /// <param name="typeResolver">Optional resolver for source-declared interface type arguments.</param>
+    /// <remarks>Not inlined: it would widen IsGenericAssignableWithVariance and UnifyThroughSupertypes, which recurse.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     internal static IEnumerable<InstantiatedSupertype> EnumerateSupertypes(
         GenericType type,
         SymbolTable symbolTable,
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
-    {
-        var definition = ResolveDefinition(type, symbolTable);
-        if (definition == null)
-            yield break;
-
-        var initialSubstitution = BuildSubstitution(definition.TypeParameters, type.TypeArguments);
-        if (initialSubstitution == null)
-            yield break;
-
-        var queue = new Queue<(TypeSymbol Symbol, Dictionary<string, SemanticType> Substitution)>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        queue.Enqueue((definition, initialSubstitution));
-        visited.Add(MakeKey(definition, type.TypeArguments));
-
-        while (queue.Count > 0)
-        {
-            var (symbol, substitution) = queue.Dequeue();
-
-            foreach (var interfaceRef in GetInterfaceReferences(symbol, binding))
-            {
-                var rawArguments = ResolveReferenceArguments(interfaceRef, symbol, typeResolver);
-                if (rawArguments == null)
-                    continue;
-
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
-
-                if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
-                    continue;
-
-                yield return new InstantiatedSupertype(interfaceRef.Definition, concreteArguments);
-
-                var nextSubstitution = BuildSubstitution(interfaceRef.Definition.TypeParameters, concreteArguments);
-                if (nextSubstitution != null)
-                    queue.Enqueue((interfaceRef.Definition, nextSubstitution));
-            }
-
-            // Walk the base class chain so types like `class MyList[T](list[T])`
-            // expose list (and list's interfaces) as instantiated supertypes.
-            var baseSupertype = InstantiateBaseType(symbol, substitution, binding, typeResolver);
-            if (baseSupertype == null)
-                continue;
-
-            if (!visited.Add(MakeKey(baseSupertype.Definition, baseSupertype.TypeArguments)))
-                continue;
-
-            yield return baseSupertype;
-
-            var baseSubstitution = BuildSubstitution(
-                baseSupertype.Definition.TypeParameters, baseSupertype.TypeArguments);
-            if (baseSubstitution != null)
-                queue.Enqueue((baseSupertype.Definition, baseSubstitution));
-        }
-    }
+        => ResolveDefinition(type, symbolTable) is { } definition
+            ? Walk(definition, type.TypeArguments, interfacesOnly: false, binding, typeResolver)
+            : Array.Empty<InstantiatedSupertype>();
 
     /// <summary>
     /// Enumerates the BASE CLASS chain of <paramref name="symbol"/> instantiated at
@@ -201,7 +152,7 @@ internal static class GenericInstantiationWalker
     /// walked but not yielded: this channel answers "which interfaces", not "which ancestors".
     /// </para>
     /// <para>
-    /// Shares <see cref="GetInterfaceReferences"/>/<see cref="ResolveReferenceArguments"/> with
+    /// Shares <see cref="GetInterfaceReferences"/>/<see cref="ResolveArguments"/> with
     /// <see cref="EnumerateSupertypes"/>, so the compiler still reads an
     /// <see cref="InterfaceReference"/>'s arguments in exactly one place, mirroring the "exactly
     /// one reader of BaseTypeReference" contract on <see cref="EnumerateBaseChain"/>.
@@ -219,15 +170,28 @@ internal static class GenericInstantiationWalker
         IReadOnlyList<SemanticType> typeArguments,
         SemanticBinding? binding = null,
         TypeResolver? typeResolver = null)
+        => Walk(symbol, typeArguments, interfacesOnly: true, binding, typeResolver);
+
+    /// <summary>
+    /// The one BFS over the interfaces and the base chain of <paramref name="start"/>. With
+    /// <paramref name="interfacesOnly"/> a base is walked and not yielded, and each entry carries its
+    /// route; without it bases are yielded and no route is computed.
+    /// </summary>
+    private static IEnumerable<InstantiatedSupertype> Walk(
+        TypeSymbol start,
+        IReadOnlyList<SemanticType> typeArguments,
+        bool interfacesOnly,
+        SemanticBinding? binding,
+        TypeResolver? typeResolver)
     {
-        var initialSubstitution = BuildSubstitution(symbol.TypeParameters, typeArguments);
+        var initialSubstitution = BuildSubstitution(start.TypeParameters, typeArguments);
         if (initialSubstitution == null)
             yield break;
 
         var queue = new Queue<(TypeSymbol Symbol, Dictionary<string, SemanticType> Substitution, string? PathPrefix)>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
-        queue.Enqueue((symbol, initialSubstitution, null));
-        visited.Add(MakeKey(symbol, typeArguments));
+        queue.Enqueue((start, initialSubstitution, null));
+        visited.Add(MakeKey(start, typeArguments));
 
         while (queue.Count > 0)
         {
@@ -235,30 +199,32 @@ internal static class GenericInstantiationWalker
 
             foreach (var interfaceRef in GetInterfaceReferences(current, binding))
             {
-                var rawArguments = ResolveReferenceArguments(interfaceRef, current, typeResolver);
+                var rawArguments = ResolveArguments(
+                    interfaceRef.ResolvedTypeArguments, interfaceRef.TypeArgAnnotations, current, typeResolver);
                 if (rawArguments == null)
                     continue;
 
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
+                var concreteArguments = ApplyAll(rawArguments, substitution);
 
                 if (!visited.Add(MakeKey(interfaceRef.Definition, concreteArguments)))
                     continue;
 
-                yield return new InstantiatedSupertype(
-                    interfaceRef.Definition,
-                    concreteArguments,
-                    DescribePath(pathPrefix, interfaceRef.SynthesizedVia),
-                    current.ClrType != null);
+                yield return interfacesOnly
+                    ? new InstantiatedSupertype(
+                        interfaceRef.Definition,
+                        concreteArguments,
+                        DescribePath(pathPrefix, interfaceRef.SynthesizedVia),
+                        current.ClrType != null)
+                    : new InstantiatedSupertype(interfaceRef.Definition, concreteArguments);
 
                 var nextSubstitution = BuildSubstitution(interfaceRef.Definition.TypeParameters, concreteArguments);
                 if (nextSubstitution != null)
-                    queue.Enqueue((interfaceRef.Definition, nextSubstitution, $"via {interfaceRef.Definition.Name}"));
+                    queue.Enqueue((interfaceRef.Definition, nextSubstitution,
+                        interfacesOnly ? $"via {interfaceRef.Definition.Name}" : null));
             }
 
-            // Follow the base chain to reach interfaces implemented by ancestors, but do NOT yield
-            // the base class itself — this channel produces interfaces only.
+            // Walk the base class chain so types like `class MyList[T](list[T])` expose list (and
+            // list's interfaces), and so interfaces implemented by ancestors are reached.
             var baseSupertype = InstantiateBaseType(current, substitution, binding, typeResolver);
             if (baseSupertype == null)
                 continue;
@@ -266,11 +232,24 @@ internal static class GenericInstantiationWalker
             if (!visited.Add(MakeKey(baseSupertype.Definition, baseSupertype.TypeArguments)))
                 continue;
 
+            if (!interfacesOnly)
+                yield return baseSupertype;
+
             var baseSubstitution = BuildSubstitution(
                 baseSupertype.Definition.TypeParameters, baseSupertype.TypeArguments);
             if (baseSubstitution != null)
-                queue.Enqueue((baseSupertype.Definition, baseSubstitution, $"inherited from {baseSupertype.Definition.Name}"));
+                queue.Enqueue((baseSupertype.Definition, baseSubstitution,
+                    interfacesOnly ? $"inherited from {baseSupertype.Definition.Name}" : null));
         }
+    }
+
+    private static List<SemanticType> ApplyAll(
+        IReadOnlyList<SemanticType> arguments, Dictionary<string, SemanticType> substitution)
+    {
+        var result = new List<SemanticType>(arguments.Count);
+        foreach (var argument in arguments)
+            result.Add(TypeSubstitution.Apply(argument, substitution));
+        return result;
     }
 
     /// <summary>
@@ -287,18 +266,6 @@ internal static class GenericInstantiationWalker
             : pathPrefix == null
                 ? $"synthesized via {synthesizedVia}"
                 : $"{pathPrefix}, synthesized via {synthesizedVia}";
-
-    /// <summary>
-    /// Converts one interface type-argument annotation to a <see cref="SemanticType"/> in the
-    /// scope of <paramref name="declaringSymbol"/>'s own type parameters — the same conversion
-    /// the walker performs while enumerating supertypes, exposed so that the closure's two
-    /// readers (the SPY0607 gate through <see cref="EnumerateImplementedInterfaces"/>, and
-    /// <c>CodeGenInfoComputer</c>'s read of the synthesized references) resolve a reference's
-    /// arguments through ONE converter (#1746, #1717).
-    /// </summary>
-    internal static SemanticType? ConvertInterfaceArgument(
-        TypeAnnotation annotation, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
-        => ConvertAnnotation(annotation, declaringSymbol, typeResolver);
 
     /// <summary>
     /// The nearest ancestor of <paramref name="symbol"/> that is backed by a CLR type, instantiated
@@ -375,14 +342,9 @@ internal static class GenericInstantiationWalker
         var baseRef = binding?.GetBaseTypeReference(symbol) ?? symbol.BaseTypeRef;
         if (baseRef != null)
         {
-            var rawArguments = ResolveBaseReferenceArguments(baseRef, symbol, typeResolver);
+            var rawArguments = ResolveArguments(baseRef.ResolvedTypeArguments, baseRef.TypeArgAnnotations, symbol, typeResolver);
             if (rawArguments != null && rawArguments.Count > 0)
-            {
-                var concreteArguments = rawArguments
-                    .Select(arg => TypeSubstitution.Apply(arg, substitution))
-                    .ToList();
-                return new InstantiatedSupertype(baseSymbol, concreteArguments);
-            }
+                return new InstantiatedSupertype(baseSymbol, ApplyAll(rawArguments, substitution));
         }
 
         // No fallback. A generic base whose arguments we cannot read is UNKNOWN, not "the derived
@@ -394,36 +356,12 @@ internal static class GenericInstantiationWalker
         // every other coincidence: `class MyList[T](List[int])` came back as `List[T]`, which both
         // accepts `List[str] = MyList[str]()` and refuses the correct `List[int] = MyList[str]()`.
         // Guessing from arity is not a fallback, it is a second, worse answer to the question
-        // ResolveBaseReferenceArguments already answers from the written arguments.
+        // ResolveArguments already answers from the written arguments.
         //
         // Returning null degrades to "this base contributes no supertype", which the callers already
         // handle: assignability declines rather than inventing a match, and inference leaves the
         // parameter open. A wrong supertype has no such recovery.
         return null;
-    }
-
-    /// <summary>
-    /// Resolves a base type reference's type arguments to SemanticTypes, mirroring
-    /// <see cref="ResolveReferenceArguments"/> for interfaces (#1287).
-    /// </summary>
-    private static IReadOnlyList<SemanticType>? ResolveBaseReferenceArguments(
-        BaseTypeReference baseRef, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
-    {
-        if (!baseRef.ResolvedTypeArguments.IsDefaultOrEmpty)
-            return baseRef.ResolvedTypeArguments;
-
-        if (baseRef.TypeArgAnnotations.IsDefaultOrEmpty)
-            return null;
-
-        var result = new List<SemanticType>(baseRef.TypeArgAnnotations.Length);
-        foreach (var annotation in baseRef.TypeArgAnnotations)
-        {
-            var converted = ConvertAnnotation(annotation, declaringSymbol, typeResolver);
-            if (converted == null)
-                return null;
-            result.Add(converted);
-        }
-        return result;
     }
 
     /// <summary>
@@ -443,17 +381,7 @@ internal static class GenericInstantiationWalker
     private static Dictionary<string, SemanticType>? BuildSubstitution(
         IReadOnlyList<TypeParameterDef> typeParameters,
         IReadOnlyList<SemanticType> typeArguments)
-    {
-        if (typeParameters.Count != typeArguments.Count)
-            return null;
-
-        var map = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < typeParameters.Count; i++)
-        {
-            map[typeParameters[i].Name] = typeArguments[i];
-        }
-        return map;
-    }
+        => typeParameters.Count == typeArguments.Count ? TypeSubstitution.MapOf(typeParameters, typeArguments) : null;
 
     /// <summary>
     /// Returns the direct interface references for a symbol, preferring in-progress
@@ -466,22 +394,25 @@ internal static class GenericInstantiationWalker
         => binding?.GetInterfaces(symbol) ?? (IReadOnlyList<InterfaceReference>)symbol.Interfaces;
 
     /// <summary>
-    /// Resolves an interface reference's type arguments to SemanticTypes. CLR-discovered
-    /// references carry <see cref="InterfaceReference.ResolvedTypeArguments"/> directly;
-    /// source-declared references are converted from their AST annotations. Returns null
-    /// when the arguments cannot be represented (the reference is then skipped).
+    /// The type arguments of a base or interface reference. A CLR-discovered reference carries
+    /// <paramref name="resolved"/> ones; a source-declared reference is converted from its
+    /// <paramref name="annotations"/>, in the scope of <paramref name="declaringSymbol"/>'s own type
+    /// parameters. Null when an argument cannot be represented: the reference is then skipped, not guessed.
+    /// The one converter of the walker and of <see cref="SynthesizedInterfaceReader"/>, so the SPY0607 gate and
+    /// <c>CodeGenInfoComputer</c> read a reference's arguments alike (#1746, #1717).
     /// </summary>
-    private static IReadOnlyList<SemanticType>? ResolveReferenceArguments(
-        InterfaceReference interfaceRef, TypeSymbol declaringSymbol, TypeResolver? typeResolver)
+    internal static IReadOnlyList<SemanticType>? ResolveArguments(
+        ImmutableArray<SemanticType> resolved, ImmutableArray<TypeAnnotation> annotations,
+        TypeSymbol declaringSymbol, TypeResolver? typeResolver)
     {
-        if (!interfaceRef.ResolvedTypeArguments.IsDefaultOrEmpty)
-            return interfaceRef.ResolvedTypeArguments;
+        if (!resolved.IsDefaultOrEmpty)
+            return resolved;
 
-        if (interfaceRef.TypeArgAnnotations.IsDefaultOrEmpty)
+        if (annotations.IsDefaultOrEmpty)
             return Array.Empty<SemanticType>();
 
-        var result = new List<SemanticType>(interfaceRef.TypeArgAnnotations.Length);
-        foreach (var annotation in interfaceRef.TypeArgAnnotations)
+        var result = new List<SemanticType>(annotations.Length);
+        foreach (var annotation in annotations)
         {
             var converted = ConvertAnnotation(annotation, declaringSymbol, typeResolver);
             if (converted == null)

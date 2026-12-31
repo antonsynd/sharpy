@@ -1,0 +1,4 @@
+import lib
+
+def main():
+    print(list(map(lib.Num, ["1", "2"])))

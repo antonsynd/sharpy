@@ -1,5 +1,6 @@
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Analysis.ControlFlow;
 
@@ -95,10 +96,14 @@ internal sealed class ControlFlowGraphCache
         HashSet<MatchStatement>? exhaustiveMatches, SemanticInfo? semanticInfo = null)
     {
         // No semantic exhaustiveness in play for this function → the pruned graph is identical to the
-        // pure one, so hand back the shared pure graph and keep the caches unified.
+        // pure one, so hand back the shared pure graph and keep the caches unified. The match search
+        // deliberately over-approximates by walking the whole subtree (including nested definitions
+        // the CFG builder itself skips): a false positive only costs a redundant,
+        // structurally-identical pruned entry, whereas a false negative would hand a pure graph to a
+        // consumer that needs the pruned one.
         if (exhaustiveMatches == null
             || exhaustiveMatches.Count == 0
-            || !ContainsExhaustiveMatch(function, exhaustiveMatches))
+            || !AstHelper.ContainsDescendant(function, n => n is MatchStatement m && exhaustiveMatches.Contains(m)))
         {
             return GetOrBuild(function);
         }
@@ -109,26 +114,5 @@ internal sealed class ControlFlowGraphCache
         var cfg = new ControlFlowGraphBuilder(exhaustiveMatches, semanticInfo).Build(function);
         _prunedFunctionGraphs[function] = cfg;
         return cfg;
-    }
-
-    /// <summary>
-    /// Returns true if any match statement reachable from <paramref name="node"/> is in the
-    /// exhaustive-match set. Deliberately over-approximates by walking the whole subtree (including
-    /// nested definitions the CFG builder itself skips): a false positive only costs a redundant,
-    /// structurally-identical pruned entry, whereas a false negative would hand a pure graph to a
-    /// consumer that needs the pruned one — so over-reporting is the safe direction.
-    /// </summary>
-    private static bool ContainsExhaustiveMatch(Node node, HashSet<MatchStatement> exhaustiveMatches)
-    {
-        if (node is MatchStatement match && exhaustiveMatches.Contains(match))
-            return true;
-
-        foreach (var child in node.GetChildNodes())
-        {
-            if (ContainsExhaustiveMatch(child, exhaustiveMatches))
-                return true;
-        }
-
-        return false;
     }
 }

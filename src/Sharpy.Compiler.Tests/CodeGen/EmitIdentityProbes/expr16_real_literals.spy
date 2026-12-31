@@ -1,0 +1,15 @@
+# Real literals written with a point, a leading point, a small and a capital exponent, digit separators and extreme
+# values, as float, float32 and decimal; then every explicit suffix in both cases.
+def main():
+    print(1.0, .5, 1e10, 1E10, 1_000.5, 1.5e3, 1.7976931348623157e308, 5e-324)
+    a: float32 = 0.1
+    b: float32 = 1e3
+    c: float32 = 1E3
+    d: float32 = 1_000.5
+    print(a, b, c, d)
+    p: decimal = 1.50
+    q: decimal = 1e2
+    r: decimal = 1E2
+    s: decimal = 1_000.5
+    print(p, q, r, s)
+    print(2.5f, 2.5F, 2.5d, 2.5D, 2.5m, 2.5M, 1e3f, 1e3d, 1e3m)

@@ -1,0 +1,15 @@
+# A constant integer power that no width holds: by its exponent, as a uint64, as a signed one, and inside other forms.
+def main() -> None:
+    a = 2 ** 3000000000
+    b = 3UL ** 100
+    c = 3 ** 100
+    d = 2 ** 63UL
+    e = 2 ** 70UL
+    f = 4UL ** 2
+    g = (2 ** 100, 1UL ** 2147483648)
+    h = lambda: 5 ** 90
+    k = 7 ** 80 if a == 1 else 7 ** 81
+    m = (2 ** 99) + (2 ** 98)
+    n = (0UL - 3UL) ** 3UL
+    o = (0UL - 3UL) ** 2UL
+    print(n, o, b, c, d, e, f, g, h, k, m)

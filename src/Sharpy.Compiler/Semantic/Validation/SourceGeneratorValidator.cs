@@ -1,6 +1,6 @@
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
 
@@ -45,14 +45,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
     private const string GeneratorOutputTypeName = "GeneratorOutput";
     private const string SelfParameterName = "self";
 
-    private ICompilerLogger _logger = NullLogger.Instance;
-
     public override void Validate(Module module, SemanticContext context)
     {
-        _logger = context.Logger;
-        _logger.LogDebug("Starting source generator validation");
+        context.Logger.LogDebug("Starting source generator validation");
 
-        ValidateGeneratorClasses(module, context);
+        ValidateGeneratorClasses(module.Body, context);
         ValidateGeneratorBindings(context);
     }
 
@@ -64,9 +61,6 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
     /// resolution they need: a nested generator class resolved to null by bare name, so its shape
     /// went unvalidated whether or not the walk reached it.</para>
     /// </summary>
-    private void ValidateGeneratorClasses(Module module, SemanticContext context)
-        => ValidateGeneratorClasses(module.Body, context);
-
     private void ValidateGeneratorClasses(IReadOnlyList<Statement> body, SemanticContext context)
     {
         foreach (var stmt in body)
@@ -96,14 +90,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         if (!typeSymbol.IsAbstract)
             return;
 
-        AddError(
-            context,
+        ReportAtName(
+            context, classDef,
             $"Source generator class '{typeSymbol.Name}' cannot be abstract. " +
             "Generators are instantiated at compile time and must be concrete.",
-            classDef.NameLineStart != 0 ? classDef.NameLineStart : classDef.LineStart,
-            classDef.NameColumnStart != 0 ? classDef.NameColumnStart : classDef.ColumnStart,
-            code: DiagnosticCodes.Validation.AbstractGenerator,
-            span: classDef.Span);
+            DiagnosticCodes.Validation.AbstractGenerator);
     }
 
     /// <summary>
@@ -122,14 +113,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
 
         if (generateMethods.Count == 0)
         {
-            AddError(
-                context,
+            ReportAtName(
+                context, classDef,
                 $"Source generator class '{typeSymbol.Name}' must declare a 'generate' method " +
                 $"with the signature '(self, context: {GeneratorContextTypeName}) -> {GeneratorOutputTypeName}'.",
-                classDef.NameLineStart != 0 ? classDef.NameLineStart : classDef.LineStart,
-                classDef.NameColumnStart != 0 ? classDef.NameColumnStart : classDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
-                span: classDef.Span);
+                DiagnosticCodes.Validation.InvalidGeneratorSignature);
             return;
         }
 
@@ -137,15 +125,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         {
             // Overloads of 'generate' are not supported — pick the second
             // occurrence as the offending location.
-            var duplicate = generateMethods[1];
-            AddError(
-                context,
+            ReportAtName(
+                context, generateMethods[1],
                 $"Source generator class '{typeSymbol.Name}' must declare exactly one 'generate' method; " +
                 $"found {generateMethods.Count} overloads.",
-                duplicate.NameLineStart != 0 ? duplicate.NameLineStart : duplicate.LineStart,
-                duplicate.NameColumnStart != 0 ? duplicate.NameColumnStart : duplicate.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
-                span: duplicate.Span);
+                DiagnosticCodes.Validation.InvalidGeneratorSignature);
             return;
         }
 
@@ -166,14 +150,11 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
         var paramCount = funcDef.Parameters.Length;
         if (paramCount != 2)
         {
-            AddError(
-                context,
+            ReportAtName(
+                context, funcDef,
                 $"'generate' method on source generator '{typeSymbol.Name}' must have exactly " +
                 $"2 parameters '(self, context: {GeneratorContextTypeName})', got {paramCount}.",
-                funcDef.NameLineStart != 0 ? funcDef.NameLineStart : funcDef.LineStart,
-                funcDef.NameColumnStart != 0 ? funcDef.NameColumnStart : funcDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
-                span: funcDef.Span);
+                DiagnosticCodes.Validation.InvalidGeneratorSignature);
             return;
         }
 
@@ -203,15 +184,19 @@ internal sealed class SourceGeneratorValidator : SemanticValidatorBase
 
         if (funcDef.ReturnType != null && !IsTypeAnnotationName(funcDef.ReturnType, GeneratorOutputTypeName))
         {
-            AddError(
-                context,
+            ReportAtName(
+                context, funcDef,
                 $"'generate' method on source generator '{typeSymbol.Name}' must return " +
                 $"'{GeneratorOutputTypeName}', got '{TypeAnnotationHelper.GetName(funcDef.ReturnType)}'.",
-                funcDef.NameLineStart != 0 ? funcDef.NameLineStart : funcDef.LineStart,
-                funcDef.NameColumnStart != 0 ? funcDef.NameColumnStart : funcDef.ColumnStart,
-                code: DiagnosticCodes.Validation.InvalidGeneratorSignature,
-                span: funcDef.Span);
+                DiagnosticCodes.Validation.InvalidGeneratorSignature);
         }
+    }
+
+    /// <summary>Reports at the name token of <paramref name="declaration"/>, over the declaration's span.</summary>
+    private void ReportAtName(SemanticContext context, Statement declaration, string message, string code)
+    {
+        var position = DeclarationPosition.Of(declaration);
+        AddError(context, message, position?.Line, position?.Column, code: code, span: declaration.Span);
     }
 
     /// <summary>

@@ -1,0 +1,12 @@
+# The element that Iterator[Missing] names is not known, so __getitem__ says what the loop takes: SPY0220 at `y`.
+class Lost:
+    def __iter__(self) -> Iterator[Missing]:
+        return iter([1])
+
+    def __getitem__(self, i: int) -> int:
+        return i
+
+
+def main():
+    for x in Lost():
+        y: str = x

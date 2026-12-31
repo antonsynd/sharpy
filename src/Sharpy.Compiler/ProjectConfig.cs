@@ -369,29 +369,18 @@ public static class ProjectFileParser
 
         foreach (var itemGroup in root.Elements("ItemGroup"))
         {
-            // Parse SpyFile includes with Exclude support
-            foreach (var spyFile in itemGroup.Elements("SpyFile"))
+            // Parse SpyFile includes with Exclude support, then SourceFile (an alias for SpyFile)
+            foreach (var elementName in new[] { "SpyFile", "SourceFile" })
             {
-                var include = spyFile.Attribute("Include")?.Value;
-                var exclude = spyFile.Attribute("Exclude")?.Value;
-
-                if (!string.IsNullOrWhiteSpace(include))
+                foreach (var item in itemGroup.Elements(elementName))
                 {
-                    var resolvedFiles = ResolveGlobPattern(projectDirectory, include, exclude);
-                    sourceFiles.AddRange(resolvedFiles);
-                }
-            }
+                    var include = item.Attribute("Include")?.Value;
+                    var exclude = item.Attribute("Exclude")?.Value;
 
-            // Also support SourceFile element name (alias for SpyFile)
-            foreach (var sourceFile in itemGroup.Elements("SourceFile"))
-            {
-                var include = sourceFile.Attribute("Include")?.Value;
-                var exclude = sourceFile.Attribute("Exclude")?.Value;
-
-                if (!string.IsNullOrWhiteSpace(include))
-                {
-                    var resolvedFiles = ResolveGlobPattern(projectDirectory, include, exclude);
-                    sourceFiles.AddRange(resolvedFiles);
+                    if (!string.IsNullOrWhiteSpace(include))
+                    {
+                        sourceFiles.AddRange(SourceGlob.ResolveGlob(projectDirectory, include, exclude));
+                    }
                 }
             }
 
@@ -560,7 +549,4 @@ public static class ProjectFileParser
         throw new InvalidDataException(
             $"Invalid .spyproj file: {outside.Count} source file(s) outside <SourceRoot> '{sourceRoot}':\n{listed}{more}");
     }
-
-    private static List<string> ResolveGlobPattern(string baseDirectory, string includePattern, string? excludePattern = null)
-        => SourceGlob.ResolveGlob(baseDirectory, includePattern, excludePattern);
 }

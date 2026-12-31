@@ -50,35 +50,23 @@ internal partial class TypeChecker
         // caller decides: an expression statement checker produces SPY0603, #1603).
         foreach (var (node, type) in operands)
         {
-            if (type is VoidType && node != null && node is not NoneLiteral)
+            if (type is VoidType && node is not (null or NoneLiteral))
             {
                 // Check if ALL operands are void calls (multi-operand → VoidType passthrough)
-                bool allVoidCalls = operands.Count > 1
-                    && operands.All(o => o.Type is VoidType or UnknownType);
-                if (allVoidCalls)
+                if (operands.Count > 1 && operands.All(o => o.Type is VoidType or UnknownType))
                     return SemanticType.Void;
 
                 AddError(
                     $"cannot infer a type for {siteNoun}: this expression produces no value, " +
                     "so there is nothing for " + siteNoun + " to hold. Call it as a statement, " +
                     "or bind the result of an expression that returns one",
-                    host.LineStart, host.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
+                    host, code: DiagnosticCodes.Semantic.CannotInferType);
                 return SemanticType.Unknown;
             }
         }
 
         // ── Unknown propagation (error recovery) ──
-        bool allUnknown = true;
-        foreach (var (_, type) in operands)
-        {
-            if (type is not UnknownType)
-            {
-                allUnknown = false;
-                break;
-            }
-        }
-        if (allUnknown)
+        if (operands.All(o => o.Type is UnknownType))
             return SemanticType.Unknown;
 
         // ── Arm 1: slot-directed ──
@@ -89,136 +77,64 @@ internal partial class TypeChecker
                 if (type is UnknownType)
                     continue;
 
-                if (type is VoidType && node is NoneLiteral)
-                {
-                    // None into a slot — the store seam decides (SPY0229 into non-nullable,
-                    // SPY0604 into T?, accepted into T | None)
-                    if (node != null)
-                        CheckStore(position, node, type, slot, host, node.Span);
-                    continue;
-                }
-
                 if (node != null)
                 {
+                    // The store seam decides, for a None too (SPY0229 into non-nullable,
+                    // SPY0604 into T?, accepted into T | None)
                     CheckStore(position, node, type, slot, host, node.Span);
                 }
-                else
+                else if (!IsAssignable(type, slot))
                 {
                     // Node-less operand (e.g. spread element): admissibility only
-                    if (!IsAssignable(type, slot))
-                    {
-                        AddError(
-                            $"Operand of type '{type.GetDisplayName()}' cannot be assigned to '{slot.GetDisplayName()}'",
-                            host.LineStart, host.ColumnStart,
-                            code: DiagnosticCodes.Semantic.TypeMismatch, span: host.Span);
-                    }
+                    AddError(
+                        $"Operand of type '{type.GetDisplayName()}' cannot be assigned to '{slot.GetDisplayName()}'",
+                        host, code: DiagnosticCodes.Semantic.TypeMismatch);
                 }
             }
             return slot;
         }
 
-        // ── Gather typed candidates (not Void, not Unknown) ──
-        var candidates = new List<(Expression? Node, SemanticType Type)>();
+        // ── The distinct typed operands (not Void, not Unknown), in order ──
+        var distinctTypes = new Dictionary<string, SemanticType>();
         bool hasNone = false;
         foreach (var (node, type) in operands)
         {
-            if (type is UnknownType)
-                continue;
             if (type is VoidType)
-            {
-                if (node is NoneLiteral)
-                    hasNone = true;
-                continue;
-            }
-            candidates.Add((node, type));
+                hasNone |= node is NoneLiteral;
+            else if (type is not UnknownType)
+                distinctTypes.TryAdd(type.CanonicalKey, type);
         }
 
         // All operands are None/void/unknown — refuse
-        if (candidates.Count == 0)
+        if (distinctTypes.Count == 0)
         {
             if (hasNone)
-            {
                 AddError(
                     $"cannot infer a type for {siteNoun}: 'None' names no type on its own, " +
                     $"so {siteNoun} has nothing to be. Annotate the target ({NoneSteer(options)})",
-                    host.LineStart, host.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
-            }
+                    host, code: DiagnosticCodes.Semantic.CannotInferType);
             else
-            {
-                AddError(
-                    $"cannot infer a type for {siteNoun}",
-                    host.LineStart, host.ColumnStart,
-                    code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
-            }
+                AddError($"cannot infer a type for {siteNoun}", host, code: DiagnosticCodes.Semantic.CannotInferType);
             return SemanticType.Unknown;
         }
 
         // ── Arm 2: one operand's type accepts all ──
-        // For each distinct candidate type, check if every other operand is admissible into it
-        var distinctTypes = new Dictionary<string, SemanticType>();
-        foreach (var (_, type) in candidates)
-        {
-            var key = type.CanonicalKey;
-            distinctTypes.TryAdd(key, type);
-        }
-
         SemanticType? winner = null;
         int winnerCount = 0;
         foreach (var candidateType in distinctTypes.Values)
         {
-            bool acceptsAll = true;
-            foreach (var (node, type) in operands)
-            {
-                if (type is UnknownType)
-                    continue;
-                if (type is VoidType)
-                {
-                    if (node is NoneLiteral)
-                    {
-                        // None into a slot-less candidate: refuse (R-AB)
-                        acceptsAll = false;
-                        break;
-                    }
-                    continue; // void call already refused
-                }
-                if (type.CanonicalKey == candidateType.CanonicalKey)
-                    continue;
-                if (node != null)
-                {
-                    // Use the store seam to check admissibility (constant conversion etc.)
-                    var verdict = ClassifyStore(position, node, type, candidateType);
-                    if (verdict is StoreVerdict.Refused)
-                    {
-                        acceptsAll = false;
-                        break;
-                    }
-                }
-                else if (!IsAssignable(type, candidateType))
-                {
-                    acceptsAll = false;
-                    break;
-                }
-            }
-            if (acceptsAll)
+            if (AcceptsEveryOperand(candidateType, operands, position))
             {
                 winner = candidateType;
                 winnerCount++;
             }
         }
 
-        if (winnerCount == 1 && winner != null && !hasNone)
-        {
+        if (winnerCount == 1 && winner != null)
             return winner;
-        }
 
         // ── Arm 3: refuse by name ──
-        var typeNames = new List<string>();
-        foreach (var type in distinctTypes.Values)
-        {
-            var displayName = type.GetDisplayName();
-            typeNames.Add($"'{displayName}'");
-        }
+        var typeNames = distinctTypes.Values.Select(type => $"'{type.GetDisplayName()}'").ToList();
         if (hasNone)
             typeNames.Add("'None'");
 
@@ -226,9 +142,32 @@ internal partial class TypeChecker
         AddError(
             $"Cannot infer a type for {siteNoun}: its operands have no best common type " +
             $"({string.Join(", ", typeNames)}) — annotate the target (e.g. {steerText})",
-            host.LineStart, host.ColumnStart,
-            code: DiagnosticCodes.Semantic.CannotInferType, span: host.Span);
+            host, code: DiagnosticCodes.Semantic.CannotInferType);
         return SemanticType.Unknown;
+    }
+
+    /// <summary>
+    /// Whether every operand is admissible into <paramref name="candidateType"/>. A bare <c>None</c>
+    /// is admissible into no candidate (R-AB); a void operand without a node is not asked.
+    /// </summary>
+    private bool AcceptsEveryOperand(
+        SemanticType candidateType, IReadOnlyList<(Expression? Node, SemanticType Type)> operands, StorePosition position)
+    {
+        foreach (var (node, type) in operands)
+        {
+            if (type is VoidType && node is NoneLiteral)
+                return false;
+            if (type is VoidType or UnknownType || type.CanonicalKey == candidateType.CanonicalKey)
+                continue;
+
+            // The store seam decides admissibility (constant conversion etc.)
+            if (node != null
+                    ? ClassifyStore(position, node, type, candidateType) is StoreVerdict.Refused
+                    : !IsAssignable(type, candidateType))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>The steer a caller that supplied none falls back to — still real source.</summary>

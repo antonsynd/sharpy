@@ -1,0 +1,38 @@
+class Shapes:
+    property set width(self, value: int) -> str:
+        pass
+
+    property get height: int = 1
+    property set height: int
+    property get height(self) -> int:
+        return 1
+
+    property get reach: int
+    property set reach: int
+    property init reach(self, value: int):
+        pass
+
+    property depth: int
+    property init depth(self, value: int):
+        pass
+
+    @final
+    @abstract
+    property locked: int
+
+    @final
+    @virtual
+    property bolted: int
+
+    property init key: int
+
+
+class Second:
+    property init key: int
+
+    def __init__(self) -> None:
+        print(1)
+
+
+def main() -> None:
+    print(1)

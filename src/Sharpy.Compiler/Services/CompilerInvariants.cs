@@ -411,7 +411,8 @@ public static class CompilerInvariants
     /// <summary>
     /// Verify generated C# <em>text</em> parses without syntax errors, by reparsing it.
     /// Retained for the incremental cache-hit path, where only a string is available; the
-    /// hot path uses the <see cref="SyntaxTree"/> overload instead (D3, #1050).
+    /// hot path uses <see cref="AssertPostCodeGen(SyntaxTree, DiagnosticBag, string?)"/>
+    /// instead (D3, #1050).
     /// This catches codegen bugs that produce malformed C#.
     /// Always-on (not DEBUG-only) because invalid generated C# in Release builds
     /// would produce cryptic Roslyn compilation errors instead of a clear
@@ -421,18 +422,6 @@ public static class CompilerInvariants
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
         var tree = CSharpSyntaxTree.ParseText(csharpCode, parseOptions);
-        ReportSyntaxErrors(tree, diagnostics);
-    }
-
-    /// <summary>
-    /// Verify the emitter's <see cref="SyntaxTree"/> carries no syntax errors, reading
-    /// <see cref="SyntaxTree.GetDiagnostics()"/> off the existing tree instead of reparsing
-    /// its text (D3, #1050). This is the same tree the compile path hands to
-    /// <c>CSharpCompilation.Create</c>, so a structural defect surfaces here as a clear
-    /// internal-error diagnostic before Roslyn reports it as a raw CS error.
-    /// </summary>
-    internal static void AssertGeneratedCSharpParses(SyntaxTree tree, DiagnosticBag diagnostics)
-    {
         ReportSyntaxErrors(tree, diagnostics);
     }
 

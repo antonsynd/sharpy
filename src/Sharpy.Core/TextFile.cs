@@ -11,7 +11,6 @@ namespace Sharpy
     {
         private StreamReader? _reader;
         private StreamWriter? _writer;
-        private bool _disposed;
 
         /// <summary>The file path.</summary>
         public string Name { get; }
@@ -159,10 +158,7 @@ namespace Sharpy
         public void Flush()
         {
             EnsureOpen();
-            if (_writer != null)
-            {
-                _writer.Flush();
-            }
+            _writer?.Flush();
         }
 
         /// <summary>Close the file.</summary>
@@ -171,27 +167,17 @@ namespace Sharpy
             if (!Closed)
             {
                 Closed = true;
-                if (_reader != null)
-                {
-                    _reader.Dispose();
-                    _reader = null;
-                }
-                if (_writer != null)
-                {
-                    _writer.Dispose();
-                    _writer = null;
-                }
+                _reader?.Dispose();
+                _reader = null;
+                _writer?.Dispose();
+                _writer = null;
             }
         }
 
         /// <summary>Dispose the file (called by 'with' / 'using' statements).</summary>
         public void Dispose()
         {
-            if (!_disposed)
-            {
-                _disposed = true;
-                Close();
-            }
+            Close();
         }
     }
 }

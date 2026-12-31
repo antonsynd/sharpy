@@ -19,12 +19,6 @@ namespace Sharpy
         /// </example>
         public static (int, int) Divmod(int x, int y)
         {
-            // Guard before delegating so divmod's message wins over FloorMod's.
-            if (y == 0)
-            {
-                throw new ZeroDivisionError("division by zero");
-            }
-
             // Quotient from FloorDiv rather than a third copy of the algorithm (#1226): the two
             // must agree for the divmod identity to hold, and sharing the implementation is what
             // makes that structural instead of a coincidence. It also means the int.MinValue / -1
@@ -51,12 +45,6 @@ namespace Sharpy
         /// <exception cref="ZeroDivisionError">Thrown when <paramref name="y"/> is zero</exception>
         public static (long, long) Divmod(long x, long y)
         {
-            // Guard before delegating so divmod's message wins over FloorMod's.
-            if (y == 0)
-            {
-                throw new ZeroDivisionError("division by zero");
-            }
-
             // See the int overload (#1226, #1302).
             return (FloorDiv(x, y), FloorMod(x, y));
         }
@@ -74,11 +62,6 @@ namespace Sharpy
         /// <exception cref="ZeroDivisionError">Thrown when <paramref name="y"/> is zero</exception>
         public static (ulong, ulong) Divmod(ulong x, ulong y)
         {
-            if (y == 0UL)
-            {
-                throw new ZeroDivisionError("division by zero");
-            }
-
             return (FloorDiv(x, y), FloorMod(x, y));
         }
 
@@ -92,13 +75,6 @@ namespace Sharpy
         /// <exception cref="ZeroDivisionError">Thrown when <paramref name="y"/> is zero</exception>
         public static (double, double) Divmod(double x, double y)
         {
-            // Python raises only for an exact zero divisor -- a tiny-but-nonzero divisor computes.
-            // The guard runs before delegating so divmod's message wins over FloorMod's.
-            if (y == 0.0)
-            {
-                throw new ZeroDivisionError("division by zero");
-            }
-
             var remainder = FloorMod(x, y);
 
             // CPython implements float_floor_div as "float_divmod, take the first element",
@@ -118,11 +94,6 @@ namespace Sharpy
         /// <exception cref="ZeroDivisionError">Thrown when <paramref name="y"/> is zero</exception>
         public static (float, float) Divmod(float x, float y)
         {
-            if (y == 0.0f)
-            {
-                throw new ZeroDivisionError("division by zero");
-            }
-
             var remainder = FloorMod(x, y);
 
             var quotient = FloorDiv(x, y);

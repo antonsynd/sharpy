@@ -1,0 +1,41 @@
+# `None()` as the right operand of a user operator: no overload takes an Optional, one does, two do.
+class Zero:
+    def __add__(self, o: int) -> int:
+        return 1
+
+    def __eq__(self, o: int) -> bool:
+        return True
+
+
+class One:
+    def __add__(self, o: int) -> int:
+        return 1
+
+    def __add__(self, o: int?) -> int:
+        return 2
+
+
+class Two:
+    def __add__(self, o: str?) -> int:
+        return 1
+
+    def __add__(self, o: int?) -> int:
+        return 2
+
+    def __eq__(self, o: str?) -> bool:
+        return True
+
+    def __eq__(self, o: int?) -> bool:
+        return True
+
+
+def main() -> None:
+    print(Zero() + None())
+    print(One() + None())
+    print(Two() + None())
+    print(Zero() == None(), Two() == None())
+    print(Two() == None() == None())
+    print(Zero() != None() < Zero())
+    print((Zero() + None(), [Two() + None()]))
+    print((lambda z: z + None())(Two()))
+    print((Two() + None()) + (Zero() + None()))

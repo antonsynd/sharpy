@@ -1,0 +1,43 @@
+# probe: features=matmul
+# An augmented operator that is refused says which operand to change: unsigned and signed, and/or, `@=`.
+class M:
+    n: int = 1
+
+def main() -> None:
+    u: uint64 = 1
+    i: int = 1
+    l: long = 1
+    f: float32 = 1.5
+    d: decimal = 1.5
+    x: float = 1.5
+    b: bool = True
+    s: str = "a"
+    m = M()
+    n: int? = Some(1)
+    i2: int | None = 1
+    u += i
+    u += l
+    i += u
+    d += x
+    x += d
+    f <<= 1.5
+    f <<= nope
+    m @= m
+    m += m
+    m -= nope
+    m.n += "a"
+    b += 1
+    b &= 1
+    s += i
+    s *= x
+    s -= s
+    n += 1
+    n += n
+    i2 += 1
+    i += n
+    i |= x
+    i ^= s
+    i += None
+    i //= s
+    i %= m
+    print(u, i, d, x, f, m, b, s)

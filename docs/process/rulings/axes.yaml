@@ -4,7 +4,8 @@
 #
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
-# (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), and at call 48, 2026-12-04 (R-SN to R-TH). All are listed by hand.
+# (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), at call 48, 2026-12-04 (R-SN to R-TH), and for
+# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC) and of 2026-12-22 (R-UD, R-UI to R-UL): five families, and at call 50, 2026-12-29 and 2026-12-30 (R-UM to R-VH): the last twelve. All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -24,7 +25,7 @@ families:
     doc: An equality question about two values whose type declares no `__eq__`.
     axes:
       site: [operator, container-search]
-      operand: [reference-type, value-type]
+      operand: [reference-type, value-type, union]
   wrapper-str:
     doc: 'The text of a built-in wrapper value. `answer` is what is printed: the payload alone (`1`) or the constructor
       spelling (`Ok(1)`).'
@@ -91,7 +92,7 @@ families:
       type: [value-type, reference-type, nullable]
       binding: [keywordless, let, var]
       assigned: [in-every-init, by-chained-init, by-synthesized-init, in-no-init, on-one-branch, in-one-of-two-inits,
-        class-has-no-init]
+        class-has-no-init, twice-in-one-init, in-a-method]
   self-before-fields:
     doc: A use of `self` inside `__init__` before every field of the class has been assigned. A base `__init__`
       that calls a method a derived class overrides is the `super-call-order` family's.
@@ -171,7 +172,7 @@ families:
     axes:
       declaration: [global, nonlocal]
       names: [module-variable, imported-variable, enclosing-let, enclosing-by-ref-parameter, later-enclosing-local,
-        nearer-later-local]
+        nearer-later-local, enclosing-variable]
       host: [function, nested-def, class-body]
   declared-name-binder:
     doc: A construct that binds a fresh name, where the function declares that name `global` or `nonlocal`.
@@ -196,3 +197,91 @@ families:
       declaration.
     axes:
       declaration: [global, nonlocal]
+  outer-store:
+    doc: A bare `name = value` inside a function, with no `global` or `nonlocal`, over a variable an outer scope
+      binds above it, by where the variable lives. The walrus form is the `walrus-target` family's.
+    axes:
+      target: [enclosing-variable, module-variable]
+  declaring-position:
+    doc: A position that declares a name without a keyword of its own, or a declaration over a visible name, by
+      the position and by the question asked of its binding.
+    axes:
+      position: [parameter, block-declaration, for-target, comprehension-target]
+      question: [store-in-body, shadows-visible-local, fresh-per-pass, named-var]
+  declaration-keyword:
+    doc: 'A declaration with an initializer, by its keyword (`keywordless` is today''s `x: T = e`; `static-let`
+      is `@static let`; `final-field` is `@final x: T = e`; `auto` is `x: auto = e`), by where it stands and by
+      whether the initializer is a compile-time constant.'
+    axes:
+      keyword: [keywordless, let, const, static-let, final-field, auto]
+      host: [module, class-body, function]
+      initializer: [constant, computed]
+  keyword-walrus:
+    doc: '`(let x := e)` or `(var x := e)`, by its keyword (`bare` is today''s `(x := e)` on a new name), by where
+      it is written and by where its name is read.'
+    axes:
+      keyword: [let, var, bare]
+      host: [if-test, plain-statement]
+      read: [inside-construct, after-construct, later-statement]
+  static-member-use:
+    doc: A read of or a store to a class-level member, by the use (a call of a method or of a nested type is a
+      read), by the member and by the receiver it is written through.
+    axes:
+      use: [read, store]
+      member: [static-field, const, static-method, static-property, nested-type]
+      receiver: [type-name, self, another-instance, derived-type]
+  self-return:
+    doc: A method whose return type is `Self`, by what it returns and by the receiver it is called on.
+    axes:
+      returned: [self, new-declaring-instance]
+      receiver: [declaring, derived]
+  nan-ordering:
+    doc: A NaN among the arguments of an ordering builtin (`max`, `min`, `sorted`).
+    axes:
+      surface: [builtin-ordering]
+  literal-slot:
+    doc: A store to a slot of a CLR collection type, by what is stored.
+    axes:
+      source: [literal, variable]
+      slot: [array]
+  float-literal-operand:
+    doc: An unsuffixed float literal as an operand beside a value of another float type.
+    axes:
+      other: [float32]
+      site: [binary]
+  partial-application:
+    doc: A function with some arguments fixed, by how it is spelled.
+    axes:
+      spelling: [functools-partial, underscore]
+  base-list-argument:
+    doc: A type argument written in the base list of a class.
+    axes:
+      argument: [self-type]
+  carrier-conversion:
+    doc: A `T?` or `T !E` value stored where the carrier holds another type.
+    axes:
+      carrier: [optional]
+      relation: [derived]
+  named-tuple-arity:
+    doc: A tuple with named fields, by how many it has.
+    axes:
+      fields: [one]
+  pattern-coverage:
+    doc: Whether the arms of a `match` over a union cover a case, by the sub-patterns written for it.
+    axes:
+      subpatterns: [refutable-literals-covering]
+  eq-admits-none:
+    doc: '`a == b` where the class of `a` declares `__eq__` with a parameter type that admits `None`, by how the `None`
+      on the right is written.'
+    axes:
+      right: [none-variable, none-literal]
+  spread-conversion:
+    doc: A spread in a collection display whose elements are not of the display's element type.
+    axes:
+      element: [int-to-float]
+      display: [list]
+  element-ref:
+    doc: A `ref`, `out` or `in` argument that names an element of a collection.
+    axes:
+      container: [list]
+      modifier: [ref]

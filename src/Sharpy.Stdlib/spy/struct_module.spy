@@ -28,17 +28,7 @@ def calcsize(format: str) -> int:
 
 def iter_unpack(format: str, buffer: bytes) -> list[list[object]]:
     """Iteratively unpack from the buffer according to the format string."""
-    s: StructClass = StructClass(format)
-    if s.Size == 0:
-        raise StructError("cannot iteratively unpack with a struct of length 0")
-    if len(buffer) % s.Size != 0:
-        raise StructError("iterative unpacking requires a buffer of a multiple of " + str(s.Size) + " bytes")
-    result: list[list[object]] = []
-    offset: int = 0
-    while offset < len(buffer):
-        result.append(s.unpack_from(buffer, offset))
-        offset = offset + s.Size
-    return result
+    return Struct(format).iter_unpack(buffer)
 
 class Struct:
     """Compiled struct format object for repeated packing/unpacking operations."""

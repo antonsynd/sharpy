@@ -1,0 +1,59 @@
+# Interfaces synthesized from dunders on a class and a struct, and access modifiers taken from decorators
+# and from the underscore prefixes of functions.
+class Bag:
+    items: list[int]
+
+    def __init__(self, items: list[int]):
+        self.items = items
+
+    def __len__(self) -> int:
+        return len(self.items)
+
+    def __bool__(self) -> bool:
+        return len(self.items) > 0
+
+    def __iter__(self) -> int:
+        for item in self.items:
+            yield item
+
+    def __eq__(self, other: Bag) -> bool:
+        return self.items == other.items
+
+class Plain:
+    size: int = 0
+
+struct Span:
+    width: int
+
+    def __len__(self) -> int:
+        return self.width
+
+    def __eq__(self, other: Span) -> bool:
+        return self.width == other.width
+
+@public
+def shown() -> int:
+    return 1
+
+@internal
+def helper() -> int:
+    return 2
+
+@private
+def secret() -> int:
+    return 3
+
+def _single() -> int:
+    return 4
+
+def __double() -> int:
+    return 5
+
+def `_Escaped`() -> int:
+    return 6
+
+def main():
+    bag = Bag([1, 2])
+    print(len(bag), bool(bag), [item for item in bag], bag == Bag([1, 2]))
+    print(len(Span(3)), Span(3) == Span(3), Plain().size)
+    print(shown(), helper(), secret(), _single(), __double(), `_Escaped`())

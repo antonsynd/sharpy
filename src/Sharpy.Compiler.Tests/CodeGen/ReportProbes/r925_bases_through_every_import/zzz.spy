@@ -1,0 +1,26 @@
+from system import IDisposable, IComparable
+
+
+interface IMore:
+    def more(self) -> str: ...
+
+
+class First(IDisposable):
+    a: int = 1
+
+    def dispose(self) -> None:
+        pass
+
+
+class Box[T]:
+    kept: T
+
+    def __init__(self, kept: T):
+        self.kept = kept
+
+
+class Rank(IComparable[Rank]):
+    n: int = 1
+
+    def compare_to(self, other: Rank) -> int:
+        return 0

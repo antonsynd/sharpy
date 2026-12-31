@@ -1,0 +1,44 @@
+# What a nested def must leave as it was: the return type, the generator and async marks, the narrowing, the method.
+class A:
+    n: int
+
+    def __init__(self, n: int):
+        self.n = n
+
+    @virtual
+    def size(self) -> int:
+        return self.n
+
+class B(A):
+    def __init__(self):
+        super().__init__(2)
+
+    @override
+    def size(self) -> int:
+        def one() -> int:
+            return 1
+        return super().size() + one()
+
+def gen(x: int?) -> int:
+    def plain() -> str:
+        return "p"
+    if x is not None:
+        def other(y: str?) -> str:
+            return "none" if y is None else y
+        print(other(None()))
+        yield x + 1
+    print(plain())
+    return
+
+async def wait() -> int:
+    def plain() -> int:
+        return 4
+    async def inner() -> int:
+        return plain()
+    return await inner() + 1
+
+async def main():
+    print(B().size())
+    for v in gen(Some(3)):
+        print(v)
+    print(await wait())

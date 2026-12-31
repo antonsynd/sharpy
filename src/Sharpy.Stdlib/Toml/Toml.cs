@@ -171,11 +171,7 @@ namespace Sharpy
                 BindTable(instance, table);
                 return Result<T, TOMLDecodeError>.Ok(instance);
             }
-            catch (TomlException ex)
-            {
-                return Result<T, TOMLDecodeError>.Err(new TOMLDecodeError(ex.Message, s, 0));
-            }
-            catch (InvalidOperationException ex)
+            catch (Exception ex) when (ex is TomlException || ex is InvalidOperationException)
             {
                 return Result<T, TOMLDecodeError>.Err(new TOMLDecodeError(ex.Message, s, 0));
             }

@@ -33,13 +33,8 @@ internal static class FunctoolsPartialHelper
     /// <param name="call">The function call to inspect.</param>
     /// <param name="symbolTable">The symbol table for resolving the module identifier.</param>
     /// <returns>True if the call's callee resolves to <c>functools.partial</c>.</returns>
-    public static bool IsFunctoolsPartialCall(FunctionCall call, SymbolTable? symbolTable)
+    public static bool IsFunctoolsPartialCall(FunctionCall call, SymbolTable symbolTable)
     {
-        if (symbolTable == null)
-        {
-            return false;
-        }
-
         // Match: functools.partial(...) where 'functools' resolves to a ModuleSymbol
         // for the Sharpy.Core functools module. The local identifier (e.g., 'functools'
         // or an alias from `import functools as f`) is looked up; the module's canonical
@@ -48,28 +43,10 @@ internal static class FunctoolsPartialHelper
         // Matched against the canonical (paren-stripped) callee so `(functools.partial)(f, 1)`
         // desugars like the direct form (#1170). Semantic-side only since #1520: the emitter
         // dispatches on the recorded FunctoolsPartialSpec, never on this predicate.
-        if (Shared.AstHelper.UnwrapParenthesized(call.Function) is not MemberAccess memberAccess)
-        {
-            return false;
-        }
-
-        if (memberAccess.Member != PartialMemberName)
-        {
-            return false;
-        }
-
-        if (memberAccess.Object is not Identifier moduleId)
-        {
-            return false;
-        }
-
-        var moduleSymbol = symbolTable.Lookup(moduleId.Name) as ModuleSymbol;
-        if (moduleSymbol == null)
-        {
-            return false;
-        }
-
-        return IsFunctoolsModule(moduleSymbol);
+        return Shared.AstHelper.UnwrapParenthesized(call.Function)
+                is MemberAccess { Member: PartialMemberName, Object: Identifier moduleId }
+            && symbolTable.Lookup(moduleId.Name) is ModuleSymbol module
+            && IsFunctoolsModule(module);
     }
 
     /// <summary>
@@ -94,15 +71,9 @@ internal static class FunctoolsPartialHelper
     /// <returns>A new FunctionType with the fixed parameters removed, or null if the fix count exceeds the target's arity.</returns>
     public static FunctionType? ComputeResultTypeFromFunctionType(FunctionType targetType, int fixedPositionalCount)
     {
-        if (fixedPositionalCount < 0 || fixedPositionalCount > targetType.ParameterTypes.Count)
+        if (fixedPositionalCount > targetType.ParameterTypes.Count)
         {
             return null;
-        }
-
-        var remaining = new List<SemanticType>(targetType.ParameterTypes.Count - fixedPositionalCount);
-        for (var i = fixedPositionalCount; i < targetType.ParameterTypes.Count; i++)
-        {
-            remaining.Add(targetType.ParameterTypes[i]);
         }
 
         var remainingOptional = System.Math.Max(0, targetType.OptionalParameterCount - System.Math.Max(0,
@@ -110,7 +81,8 @@ internal static class FunctoolsPartialHelper
 
         return new FunctionType
         {
-            ParameterTypes = remaining,
+            ParameterTypes = targetType.ParameterTypes.GetRange(
+                fixedPositionalCount, targetType.ParameterTypes.Count - fixedPositionalCount),
             ReturnType = targetType.ReturnType,
             OptionalParameterCount = remainingOptional,
         };

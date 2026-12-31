@@ -1,0 +1,12 @@
+class `dict`[T]:
+    x: T
+    def __init__(self, x: T):
+        self.x = x
+
+def main() -> None:
+    d = `dict`[int](1)
+    d |= [(1, 2)]
+    d |= [("a", 2)]
+    d |= {"a": 1}
+    d |= 3
+    d |= d

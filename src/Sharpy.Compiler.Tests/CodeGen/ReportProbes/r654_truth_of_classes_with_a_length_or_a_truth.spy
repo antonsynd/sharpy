@@ -1,0 +1,55 @@
+# The truth test of classes: with __bool__ and __len__, with one of them, inherited, generic, over an interface, and with
+# neither; two in one condition, an unknown name beside one, and a part of a tuple, a lambda and an overloaded call.
+class Both:
+    def __bool__(self) -> bool:
+        return True
+
+    def __len__(self) -> int:
+        return 0
+
+
+class Len[T]:
+    def __len__(self) -> int:
+        return 0
+
+
+class Sub(Len[int]):
+    pass
+
+
+class No[T]:
+    pass
+
+
+class Plain:
+    pass
+
+
+def g(a: bool) -> int:
+    return 1
+
+
+def g(a: bool, b: int) -> int:
+    return 2
+
+
+def main() -> None:
+    b = Both()
+    l = Len[int]()
+    n = No[int]()
+    p = Plain()
+    if b and l and Sub():
+        print(1)
+    if n and p:
+        print(2)
+    if n or nope:
+        print(3)
+    if nope and p:
+        print(4)
+    f = lambda: not n
+    print((not n, not p), f(), g(not p), g(not nope, not p), 1 if (n if p else p) else 2)
+    while not (n or p):
+        break
+    assert p
+    assert n, not p
+    print(n and 1, 1 and n, [x for x in [1] if n if p], main or n, g and p)

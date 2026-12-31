@@ -1,0 +1,11 @@
+import functools
+
+
+def g(a: int, b: str) -> int:
+    return a
+
+
+def main() -> None:
+    k: (int, str) -> int = g
+    h = functools.partial(k, 1, "b", 3)
+    print(functools.partial())

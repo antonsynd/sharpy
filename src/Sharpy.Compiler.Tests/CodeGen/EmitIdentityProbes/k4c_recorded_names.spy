@@ -1,0 +1,49 @@
+# Reaches the attributes and calls that carry a Python name: SharpyName, SharpyFieldName, SharpyGenerator, the
+# guarded static value's two calls, a string enum's members and a string argument of a bracket attribute.
+class snake_box:
+    value: int = 1
+
+struct snake_cell:
+    x: int
+
+interface i_snake:
+    def f(self) -> int: ...
+
+enum snake_color:
+    RED = 1
+
+enum snake_mood:
+    HAPPY = "h\"\\é"
+    sad_one = ""
+
+union snake_union:
+    case small_case(x: int)
+
+delegate snake_callback(v: int) -> None
+
+MIXED_Name: str = "z"
+
+def compute(n: int) -> int:
+    print("compute", n)
+    return n
+
+LateValue: int = compute(3)
+late_value_two: int = compute(4)
+
+class Holder:
+    guarded: int = 0
+
+    @static
+    shared: list[int] = [compute(5)]
+
+    @[system.component_model.description("a \"q\" \\ é")]
+    def items(self) -> int:
+        yield 1
+
+def generate() -> int:
+    yield 2
+
+def main():
+    print(MIXED_Name, LateValue, late_value_two, Holder.shared)
+    print(snake_box().value, snake_mood.HAPPY, snake_mood.sad_one == "")
+    print(list(generate()), list(Holder().items()))

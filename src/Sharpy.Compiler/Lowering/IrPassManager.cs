@@ -34,66 +34,40 @@ internal sealed class IrPassManager
     public IrPassManager(ImmutableArray<IIrPass> passes) => _passes = passes;
 
     /// <summary>
-    /// Collects the const-folding pass's reductions from an already-rewritten <paramref name="module"/>
-    /// into <paramref name="into"/>, keyed by the AST expression the emitter will generate (only
-    /// <see cref="IrConstant"/>s that carry a <see cref="IrConstant.SourceAst"/> — i.e. operation folds,
-    /// not lone literals). This is how the tree-rewriting passes surface their results to the
-    /// AST-driven emitter (via <see cref="IrCompilation.FoldedConstants"/>).
+    /// Collects the results the passes left in an already-rewritten <paramref name="module"/>, keyed by
+    /// the AST node the emitter will generate. This is how the tree-rewriting passes surface their
+    /// results to the AST-driven emitter:
+    /// <list type="bullet">
+    /// <item><paramref name="folds"/> (<see cref="IrCompilation.FoldedConstants"/>): only
+    /// <see cref="IrConstant"/>s that carry a <see cref="IrConstant.SourceAst"/>, i.e. operation folds,
+    /// not lone literals;</item>
+    /// <item><paramref name="loops"/> (<see cref="IrCompilation.OptimizedComprehensions"/>): only loops
+    /// the comprehension pass marked (<see cref="IrLoweredLoop.ProductPreallocation"/>);</item>
+    /// <item><paramref name="stackLiterals"/> (<see cref="IrCompilation.StackAllocatedLiterals"/>): the
+    /// literals of the <see cref="IrStackArray"/> nodes, emitted in the raw-array form.</item>
+    /// </list>
     /// </summary>
-    public static void CollectFoldedConstants(IrModule module, IDictionary<Expression, IrConstant> into)
+    public static void CollectResults(
+        IrModule module,
+        IDictionary<Expression, IrConstant> folds,
+        IDictionary<Expression, IrLoweredLoop> loops,
+        ISet<ListLiteral> stackLiterals)
     {
         foreach (var statement in module.Body)
-            Collect(statement, into);
-    }
+            Collect(statement);
 
-    private static void Collect(IrNode node, IDictionary<Expression, IrConstant> into)
-    {
-        if (node is IrConstant { SourceAst: { } ast } constant)
-            into[ast] = constant;
-        foreach (var child in node.Children)
-            Collect(child, into);
-    }
+        void Collect(IrNode node)
+        {
+            if (node is IrConstant { SourceAst: { } ast } constant)
+                folds[ast] = constant;
+            else if (node is IrLoweredLoop { ProductPreallocation: true } loop)
+                loops[loop.Comprehension] = loop;
+            else if (node is IrStackArray stackArray)
+                stackLiterals.Add(stackArray.Literal);
 
-    /// <summary>
-    /// Collects the comprehension pass's optimized <see cref="IrLoweredLoop"/>s from an already-rewritten
-    /// <paramref name="module"/> into <paramref name="into"/>, keyed by the comprehension AST node the
-    /// emitter will generate (only loops the pass actually marked — currently
-    /// <see cref="IrLoweredLoop.ProductPreallocation"/>). Surfaces the pass's results to the AST-driven
-    /// emitter via <see cref="IrCompilation.OptimizedComprehensions"/>.
-    /// </summary>
-    public static void CollectOptimizedComprehensions(IrModule module, IDictionary<Expression, IrLoweredLoop> into)
-    {
-        foreach (var statement in module.Body)
-            CollectLoops(statement, into);
-    }
-
-    private static void CollectLoops(IrNode node, IDictionary<Expression, IrLoweredLoop> into)
-    {
-        if (node is IrLoweredLoop { ProductPreallocation: true } loop)
-            into[loop.Comprehension] = loop;
-        foreach (var child in node.Children)
-            CollectLoops(child, into);
-    }
-
-    /// <summary>
-    /// Collects the stack-collections pass's non-escaping <see cref="IrStackArray"/> literals from an
-    /// already-rewritten <paramref name="module"/> into <paramref name="into"/>, keyed by the list-literal
-    /// AST node the emitter will generate. Surfaces the pass's results to the AST-driven emitter via
-    /// <see cref="IrCompilation.StackAllocatedLiterals"/>, which emits the raw-array form for exactly
-    /// these literals.
-    /// </summary>
-    public static void CollectStackAllocatedLiterals(IrModule module, ISet<ListLiteral> into)
-    {
-        foreach (var statement in module.Body)
-            CollectStackLiterals(statement, into);
-    }
-
-    private static void CollectStackLiterals(IrNode node, ISet<ListLiteral> into)
-    {
-        if (node is IrStackArray stackArray)
-            into.Add(stackArray.Literal);
-        foreach (var child in node.Children)
-            CollectStackLiterals(child, into);
+            foreach (var child in node.Children)
+                Collect(child);
+        }
     }
 
     /// <summary>

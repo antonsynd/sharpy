@@ -1,0 +1,28 @@
+const K: int = 7 // 2
+
+@dataclass
+class D:
+    e: int = 7 // 2
+    f: str = "a" * 3
+    c: int? = Some(3)
+    d: tuple[int, int] = (1, 2)
+    k: int = K
+    b: list[int]? = [1]
+    ok: list[int] = [1]
+
+struct S:
+    e: int = 7 // 2
+    f: str = "a" * 3
+    c: int? = Some(3)
+    d: tuple[int, int] = (1, 2)
+    h: bool = "a" < "b"
+    i: bool = 1 in [1]
+    j: bool = 1 < 2 < 3
+    b: list[int]? = [1]
+    ok: list[int] = [1]
+
+def f(p: list[int] = [1], q: int = 2 ** 3, r: int = 5 % 2) -> None:
+    pass
+
+def main() -> None:
+    print(1)

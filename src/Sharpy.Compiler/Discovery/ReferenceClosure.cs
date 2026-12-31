@@ -34,7 +34,4 @@ internal sealed record ReferenceClosure(
     /// </summary>
     internal static readonly ReferenceClosure Empty =
         new(Array.Empty<string>(), HasUnprobedReferences: false);
-
-    /// <summary>Whether there is anything here worth probing.</summary>
-    internal bool IsEmpty => AssemblyPaths.Count == 0 && !HasUnprobedReferences;
 }

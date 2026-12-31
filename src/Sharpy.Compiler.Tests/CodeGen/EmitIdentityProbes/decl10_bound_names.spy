@@ -1,0 +1,43 @@
+# The `as` names of the three `with` forms (a disposable, a dunder manager, assert_raises), the renamed
+# parameter of an inlined operator body, and a nested function.
+from system.io import StringReader
+from unittest import assert_raises
+
+class Manager:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self) -> None:
+        print("exit")
+
+class Money:
+    cents: int
+
+    def __init__(self, cents: int):
+        self.cents = cents
+
+    def __add__(self, `class`: Money) -> Money:
+        amount = self.cents + `class`.cents
+        return Money(amount)
+
+    def __lt__(self, other: Money) -> bool:
+        return self.cents < other.cents
+
+def main():
+    def add_one(n: int) -> int:
+        return n + 1
+
+    chosen = add_one
+    print(add_one(1), chosen(2))
+    with StringReader("text") as reader:
+        print(reader.read_to_end())
+    with StringReader("more") as `lock`:
+        print(`lock`.read_to_end())
+    with Manager() as entered:
+        print(entered)
+    with Manager() as `event`:
+        print(`event`)
+    with assert_raises(ValueError) as caught:
+        raise ValueError("one")
+    print(str(caught))
+    print((Money(1) + Money(2)).cents, Money(1) < Money(2))

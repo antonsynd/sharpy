@@ -1,0 +1,59 @@
+# SPY0623 of every fresh binder of a declared name: let, annotated, def, const, type, except, a match capture.
+x: int = 1
+
+
+def as_let() -> None:
+    global x
+    let x = 2
+
+
+def as_annotated() -> None:
+    global x
+    x: int = 2
+
+
+def as_def() -> None:
+    global x
+
+    def x() -> int:
+        return 1
+
+
+def as_const() -> None:
+    global x
+    const x: int = 2
+
+
+def as_type() -> None:
+    global x
+    type x = int
+
+
+def as_except() -> None:
+    global x
+    try:
+        pass
+    except ValueError as x:
+        pass
+
+
+def as_capture(v: int) -> None:
+    global x
+    match v:
+        case int() as x:
+            pass
+
+
+def nested() -> None:
+    near = 1
+
+    def inner() -> None:
+        nonlocal near
+        let near = 2
+
+    inner()
+    print(near)
+
+
+def main() -> None:
+    nested()

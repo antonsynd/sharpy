@@ -1,0 +1,20 @@
+from system import Uri, Version, Guid, DateTime
+from system.net import Cookie
+def f(x: IEnumerable[int]) -> int:
+    return 1
+def g(c: IComparable) -> int:
+    return 1
+def first[T](x: IEnumerable[T]) -> T:
+    for i in x:
+        return i
+    raise ValueError("a")
+def main():
+    v: Version = Version(1, 2)
+    print(g(v))
+    s1: str = first([1])
+    s2: str = first({"a": 1})
+    s3: str = first({"a": 1}.items())
+    s4: str = first("abc")
+    s5: str = first(range(3))
+    s6: str = sum([1.5])
+    print(f([1]), f({1}), f({1: 2}), f("a"))

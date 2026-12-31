@@ -1,0 +1,16 @@
+# A dotted pattern whose path goes through a constant of a module names no type.
+import lib
+
+
+def f(c: lib.Color) -> None:
+    match c:
+        case lib.LIMIT.Color.RED:
+            print("no")
+        case lib.Color.RED:
+            print("red")
+        case _:
+            pass
+
+
+def main() -> None:
+    f(lib.Color.RED)

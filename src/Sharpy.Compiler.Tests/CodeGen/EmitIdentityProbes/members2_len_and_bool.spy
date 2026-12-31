@@ -1,0 +1,69 @@
+# __len__ as Count and __bool__ as IsTrue: plain, documented, @abstract, @virtual, @override, and @final with @override.
+@abstract
+class Container:
+    @abstract
+    def __len__(self) -> int: ...
+
+    @abstract
+    def __bool__(self) -> bool: ...
+
+class Basket(Container):
+    items: list[int]
+
+    def __init__(self, items: list[int]):
+        self.items = items
+
+    @override
+    def __len__(self) -> int:
+        """How many items the basket holds."""
+        return len([item for item in self.items])
+
+    @override
+    def __bool__(self) -> bool:
+        """Whether the basket holds anything."""
+        return any([item > 0 for item in self.items])
+
+class Queue:
+    size: int = 2
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __bool__(self) -> bool:
+        return self.size > 0
+
+class Shelf:
+    @virtual
+    def __len__(self) -> int:
+        return 1
+
+    @virtual
+    def __bool__(self) -> bool:
+        return False
+
+class SealedShelf(Shelf):
+    @final
+    @override
+    def __len__(self) -> int:
+        return 4
+
+    @final
+    @override
+    def __bool__(self) -> bool:
+        return True
+
+struct Span:
+    width: int
+
+    def __len__(self) -> int:
+        """The width of the span."""
+        return self.width
+
+    def __bool__(self) -> bool:
+        return self.width > 0
+
+def main():
+    print(len(Basket([1, 2])), bool(Basket([0])))
+    print(len(Queue()), bool(Queue()), len(Shelf()), bool(Shelf()))
+    print(len(SealedShelf()), bool(SealedShelf()))
+    print(len(Span(3)), bool(Span(0)))

@@ -1,0 +1,12 @@
+def f(c: bool) -> int:
+    while True:
+        try:
+            pass
+        finally:
+            return 5
+            break
+    return 0
+
+
+def main():
+    pass

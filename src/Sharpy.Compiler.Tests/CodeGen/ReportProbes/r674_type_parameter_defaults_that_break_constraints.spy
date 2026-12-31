@@ -1,0 +1,41 @@
+class R:
+    pass
+class A1[T: class = int]:
+    pass
+class A2[T: struct = str]:
+    pass
+class A3[K, V: class = K]:
+    pass
+class A4[K, V: struct = K]:
+    pass
+class A5[T: R = int]:
+    pass
+class A6[K, V: R = K]:
+    pass
+class A7[K: R, V: R = K]:
+    pass
+class A8[T: class & R = int]:
+    pass
+class A9[K, V = list[W], W = V]:
+    pass
+class B1[K = K]:
+    pass
+class B2[K = Nope]:
+    pass
+class B3[K: Nope = int]:
+    pass
+class Outer[T]:
+    def make[U, W = T](self, u: U) -> None:
+        pass
+def g[T: class = int, U](x: T) -> None:
+    pass
+struct S[T: struct = str]:
+    pass
+interface I[T: class = int]:
+    def m[Q: class = int](self) -> None: ...
+delegate D1[T: class = int](x: T) -> None
+class C1[K, V: struct & R = K]:
+    pass
+
+def main():
+    print("x")

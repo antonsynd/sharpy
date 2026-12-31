@@ -1,0 +1,19 @@
+# Wrong operands beside a refused declaration: in a tuple, a lambda, a conditional and a match arm, each once.
+x: int = 1
+
+
+def use(v: int) -> None:
+    global x, nowhere
+    t = (nowhere, undefined_a, x.missing)
+    f = lambda: (nowhere, undefined_b)
+    g = nowhere if undefined_c else "a" + 1
+    h = match v:
+        case 1: nowhere
+        case _: undefined_d
+    nowhere = undefined_e
+    x = "s" + 1
+    print(max(nowhere, undefined_f))
+
+
+def main() -> None:
+    use(1)

@@ -1,0 +1,25 @@
+# A literal argument to an imported class with two constructors for the count (it is typed from its own
+# elements), to one the count leaves, to a class with one constructor, and to an overloaded function.
+import shapes
+
+
+class Outer:
+    class Inner:
+        def __init__(self, xs: list[float]):
+            pass
+
+        def __init__(self, xs: list[str]):
+            pass
+
+
+def main():
+    a = shapes.P([1, 2])
+    b = shapes.P([1.5])
+    c = shapes.P(None(), 3)
+    d = shapes.P(["a"])
+    e = shapes.One([1])
+    f = shapes.One(["a"])
+    print(a.n, b.n, c.n, shapes.pick([1]), shapes.pick([1.5]))
+    g = Outer.Inner(["a"])
+    h = Outer.Inner([1])
+    k = Outer.Inner([b""])

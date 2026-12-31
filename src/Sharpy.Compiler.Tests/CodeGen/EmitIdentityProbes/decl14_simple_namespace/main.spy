@@ -1,0 +1,9 @@
+# From-imports under a one-segment root namespace: a module, a star, a package and a nested package.
+from counter import bump
+from words import *
+from store import load
+from store.disk import capacity
+
+def main():
+    print(bump(1), join_words("a", "b"))
+    print(load(7), capacity())

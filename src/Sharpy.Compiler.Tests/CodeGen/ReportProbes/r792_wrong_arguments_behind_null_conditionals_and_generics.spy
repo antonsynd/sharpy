@@ -1,0 +1,41 @@
+from system import Math, Convert, String
+from system.text import StringBuilder
+
+def pair[T, U](x: T, f: (T) -> U) -> U:
+    return f(x)
+def pair[T, U](x: T, f: (T) -> U, n: int) -> U:
+    return f(x)
+def single[T](x: T, y: list[T]) -> T:
+    return x
+def lam[T, U](f: (T) -> U) -> list[U]:
+    return []
+def lam[T, U](f: (T) -> U, n: int) -> list[U]:
+    return []
+
+def main():
+    o: list[int]? = Some([1])
+    p: list[int] | None = [1]
+    o?.append("x")
+    p?.append("x")
+    o?.append(1, 2)
+    p?.insert("a", 2)
+    sb: StringBuilder | None = StringBuilder()
+    sb?.append_line("ok", 42)
+    s2: StringBuilder? = Some(StringBuilder())
+    s2?.append_line("ok", 42)
+    undefined_x.foo(1)
+    d = dict(a=1, b="x")
+    e: dict[str, int] = dict(a=1, b="x")
+    f: dict[str, int8] = dict(a=1, b=2)
+    a1: str = pair(undefined_a, lambda x: x)
+    a2: str = pair(undefined_a, lambda x: x, 1)
+    a3: str = single(undefined_a, [])
+    a4: str = lam(lambda x: x)
+    a5: str = lam(lambda x: undefined_z, 1)
+    a6: str = lam(str)
+    a7: str = lam(len)
+    String.join(1, 2, 3)
+    "abc".index_of([1])
+    "abc".pad_left("x")
+    "abc".split([1], 3)
+    Convert.to_string([1], [2])

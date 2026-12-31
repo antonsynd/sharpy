@@ -1,0 +1,34 @@
+# Spread and `ref` arguments of calls whose C# signature is reordered: a spread alone, after and
+# between positional arguments, with a keyword, over a tuple; on a function, a constructor, a method.
+# The C# of the calls that pass a spread or a `ref` beside a named argument does not compile.
+def seen(n: int) -> int:
+    print("seen", n)
+    return n
+
+def collect(first: int, second: int = 2, *rest: int, low: int = 5) -> int:
+    return first
+
+def bump(cell: ref int, by: int = 1, *, again: bool = False) -> None:
+    cell = cell + by
+
+class Meter:
+    level: int
+
+    def __init__(self, level: int, *rest: int, scale: int = 1) -> None:
+        self.level = level * scale + len(rest)
+
+    def read(self, *rest: int, sign: int = 1) -> int:
+        return self.level
+
+def main():
+    pair = (3, 4)
+    collect(1, 2, *[3, 4])
+    collect(1, 2, *[3, 4], low=seen(7))
+    collect(1, 2, seen(3), *[4, 5], seen(6), *pair, low=seen(8))
+    collect(1, 2, *pair)
+    meter = Meter(seen(1), 7, *[8, 9], scale=seen(3))
+    print(meter.read(*[2, 3]), meter.read(1, *[2, 3], sign=seen(4)))
+    count = 1
+    bump(ref count, by=seen(3))
+    bump(ref count, again=True)
+    print(count)

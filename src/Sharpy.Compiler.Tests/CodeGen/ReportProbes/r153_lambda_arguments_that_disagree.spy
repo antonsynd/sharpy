@@ -1,0 +1,38 @@
+# A lambda argument of a generic call whose other arguments, or whose own annotated parameter, bind one type
+# parameter twice; arguments by keyword of an extension method; and an overloaded generic constructor that
+# another one calls, where 'self' has no argument.
+class Holder:
+    n: int = 1
+
+    def __init__(self) -> None:
+        self.__init__(lambda x: x + 1, 2)
+
+    def __init__[T](self, f: (T) -> int, x: T) -> None:
+        self.n = f(x)
+
+    def app[T, U](self, f: (T) -> U, x: T) -> U:
+        return f(x)
+
+
+def three[T](f: (T) -> T, x: T, y: T) -> T:
+    return f(x)
+
+
+def two[T, U](f: (T, T) -> U, x: T) -> U:
+    return f(x, x)
+
+
+def chained[T, U, V](x: T, f: (T) -> U, g: (U) -> V) -> V:
+    return g(f(x))
+
+
+def main() -> None:
+    h = Holder()
+    xs = [1, 2]
+    print(three(lambda x: x, 1, "a"), three(lambda x: x, 1, 2))
+    print(two(lambda a: int, b: a, "s"), two(lambda a, b: int: a, "s"), two(lambda a, b: int: a, 1))
+    print(chained(1, lambda x: x + 1, lambda y: y + "a"), chained(1, lambda x: undefined_name, lambda y: y + 1))
+    print(chained(1, g=lambda y: y + 1, f=lambda x: str(x)), two(f=lambda a, b: a, x="s"))
+    print(h.app(lambda x: x + 1, 2), h.app(f=lambda x: x + "a", x=2))
+    print(xs.aggregate(0, lambda p, q: p + q), xs.aggregate(seed=0, func=lambda p, q: p + q))
+    print(xs.aggregate(func=lambda p, q: p + "a", seed=0), xs.aggregate(seed=undefined_name, func=lambda p, q: p + q))

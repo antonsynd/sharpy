@@ -1,0 +1,13 @@
+# A static method whose second parameter is named `self`: it counts as an argument in calls, by keyword and as a value.
+class C:
+    @static
+    def join(x: int, self: int) -> int:
+        return x * 10 + self
+
+def main() -> None:
+    print(C.join(1, 2))
+    print(C.join(x=1, self=2))
+    f: (int, int) -> int = C.join
+    print(f(3, 4))
+    c = C()
+    print(c.join(5, 6))

@@ -16,7 +16,7 @@ internal partial class ImportResolver
 {
     /// <summary>
     /// Whether a module member can be from-imported: every member but a PRIVATE one. The level is
-    /// the one the declaration is emitted with (<see cref="AccessLevelConventions.OfModuleMember"/>,
+    /// the one the declaration has for other modules (<see cref="AccessLevelConventions.OfModuleMember"/>,
     /// escape included, #2033) — the level qualified access <c>lib.name</c> reads — not the raw
     /// spelling: a <c>StartsWith("__")</c> test refused <c>from lib import `__f`</c> for a public
     /// <c>`__f`</c> that <c>lib.`__f`()</c> reached, and the dunder <c>__f__</c> likewise.
@@ -27,7 +27,7 @@ internal partial class ImportResolver
     /// <summary>
     /// Check if a symbol name is exported by 'import *' (public symbols only)
     /// </summary>
-    private bool IsExportedByImportAll(string symbolName)
+    private static bool IsExportedByImportAll(string symbolName)
     {
         return !symbolName.StartsWith("_");
     }
@@ -50,6 +50,19 @@ internal partial class ImportResolver
     {
         return _moduleLoader.FindTypeInLoadedModules(typeName);
     }
+
+    /// <summary>
+    /// What an import of a Python module that Sharpy has as native syntax is told: for the module, and for a name of it.
+    /// </summary>
+    private static (string ModuleMessage, Func<string, string> MessageFor, string Code)? NativeSyntaxRedirect(string moduleName)
+        => moduleName switch
+        {
+            "typing" => (TypingEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
+                DiagnosticCodes.Semantic.TypingModuleRedirect),
+            "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
+                DiagnosticCodes.Semantic.DataclassesModuleRedirect),
+            _ => null
+        };
 
     /// <summary>
     /// Creates an error recovery symbol for a failed import.
@@ -81,25 +94,31 @@ internal partial class ImportResolver
     }
 
     /// <summary>
-    /// Creates an error recovery ModuleSymbol for a module that couldn't be loaded.
+    /// The module that an import answers with when it does not resolve or is refused. <see cref="ModuleInfo.IsErrorRecovery"/>
+    /// is the caller's: a refused from-import (typing, dataclasses, namedtuple, __future__) leaves it false.
     /// </summary>
-    /// <param name="moduleName">The module name that failed to resolve</param>
-    /// <param name="line">Declaration line for diagnostics</param>
-    /// <param name="column">Declaration column for diagnostics</param>
-    /// <returns>A ModuleSymbol marked as error recovery</returns>
-    private static ModuleSymbol CreateErrorRecoveryModule(string moduleName, int? line, int? column)
+    private static ModuleInfo ErrorRecoveryModule(string moduleName, bool isErrorRecovery) => new()
     {
-        return new ModuleSymbol
+        Path = $"<error-recovery:{moduleName}>",
+        IsErrorRecovery = isErrorRecovery
+    };
+
+    /// <summary>
+    /// <see cref="ErrorRecoveryModule(string, bool)"/> for a from-import: it exports a placeholder under each TARGET
+    /// name (the alias if present: ProjectCompiler Phase 4 falls back to the alias when the module exports nothing
+    /// under the imported name), and marks that name as a root cause, so that later "undefined identifier" errors
+    /// are suppressed. A star import names nothing.
+    /// </summary>
+    private ModuleInfo ErrorRecoveryModule(FromImportStatement fromImport, bool isErrorRecovery = false)
+    {
+        var module = ErrorRecoveryModule(fromImport.Module, isErrorRecovery);
+        foreach (var importAlias in fromImport.Names)
         {
-            Name = moduleName,
-            Kind = SymbolKind.Module,
-            FilePath = "<error-recovery>",
-            Exports = new ModuleExports(),
-            IsErrorRecovery = true,
-            DeclarationLine = line,
-            DeclarationColumn = column,
-            NameDeclarationLine = null,
-            NameDeclarationColumn = null
-        };
+            var targetName = importAlias.AsName ?? importAlias.Name;
+            module.ExportedSymbols.Add(targetName, CreateErrorRecoverySymbol(
+                targetName, fromImport.Module, importAlias.LineStart, importAlias.ColumnStart));
+            _diagnostics.MarkAsRootCause(targetName);
+        }
+        return module;
     }
 }

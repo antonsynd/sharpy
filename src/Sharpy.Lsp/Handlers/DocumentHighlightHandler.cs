@@ -2,7 +2,6 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace Sharpy.Lsp.Handlers;
 
@@ -26,18 +25,12 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, line, col))
             return null;
 
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
-            return null;
-
-        var symbol = DeclarationCursorResolver.Resolve(node, analysis.SemanticQuery, line, col, logger: null);
+        var query = analysis.SemanticQuery!;
+        var symbol = DeclarationCursorResolver.Resolve(node, query, line, col, logger: null);
 
         if (symbol == null)
             return null;
@@ -50,13 +43,7 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
         {
             if (binding.EffectiveNameLine != null)
             {
-                var declLine = System.Math.Max(0, (binding.EffectiveNameLine ?? 1) - 1);
-                var declCol = System.Math.Max(0, (binding.EffectiveNameColumn ?? 1) - 1);
-                var declEnd = declCol + SymbolExtents.NameExtentLength(binding);
-
-                var declRange = new LspRange(
-                    new Position(declLine, declCol),
-                    new Position(declLine, declEnd));
+                var declRange = SymbolLocationHelper.NameRange(binding);
 
                 if (seen.IsFirst(declRange))
                 {
@@ -68,20 +55,14 @@ internal sealed class SharpyDocumentHighlightHandler : DocumentHighlightHandlerB
                 }
             }
 
-            var references = analysis.SemanticQuery.GetReferences(binding);
+            var references = query.GetReferences(binding);
             foreach (var refLoc in references)
             {
                 if (refLoc.FilePath != null && !refLoc.FilePath.Equals(uri, StringComparison.Ordinal)
                     && !uri.EndsWith(refLoc.FilePath, StringComparison.Ordinal))
                     continue;
 
-                var refLine = System.Math.Max(0, refLoc.Line - 1);
-                var refCol = System.Math.Max(0, refLoc.Column - 1);
-                var refEnd = refCol + SymbolExtents.ReferenceExtentLength(refLoc, binding.Name);
-
-                var refRange = new LspRange(
-                    new Position(refLine, refCol),
-                    new Position(refLine, refEnd));
+                var refRange = SymbolLocationHelper.ReferenceRange(refLoc, binding.Name);
 
                 if (!seen.IsFirst(refRange))
                     continue;

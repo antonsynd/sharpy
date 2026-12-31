@@ -46,7 +46,8 @@ public class EmitterDiagnosticLocationRosterTests
     /// module-level executable statement first), was deleted with <c>ReportAt</c>.
     /// </summary>
     // 24 since P93 D3 removed the comparison chain's SPY0519 site (a link emits through its binary twin).
-    private const int ReportingSiteCount = 24;
+    // 23 since the statement dispatcher reports SPY0510 through EmitUnrecognizedStatementDiagnostic.
+    private const int ReportingSiteCount = 23;
 
     /// <summary>
     /// Reporting method names. <c>Add</c> counts only on a receiver that is a diagnostic bag.

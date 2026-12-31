@@ -23,7 +23,6 @@ internal partial class RoslynEmitter
     /// </param>
     private MethodDeclarationSyntax GenerateClassMethod(FunctionDef func, SyntaxKind? access = null)
     {
-        // Clear declared variables and version tracking for new method scope
         ResetMethodScope(func);
 
         // Check if this method is a generator and/or async
@@ -39,10 +38,6 @@ internal partial class RoslynEmitter
         {
             _isInTestFunction = true;
         }
-
-        // Pre-scan the method body to collect all variable names that will be declared.
-        // This enables us to avoid generating versioned names (x_1, x_2) that collide
-        // with user-declared variables.
 
         // For class methods, use DunderMapping for dunders, NameCasing for regular names
         var mangledName = DunderMapping.ResolveCSharpName(func.Name)
@@ -81,26 +76,13 @@ internal partial class RoslynEmitter
             }
         }
 
-        // For non-dunder generator methods, wrap return type T in IEnumerable<T> or IAsyncEnumerable<T>
+        // A generator dunder is excluded: it keeps its mapped return type, the element type.
         bool isAsync = func.IsAsync;
-        if (_isCurrentMethodGenerator && !DunderMapping.IsDunderMethod(func.Name))
-        {
-            returnType = isAsync ? WrapInIAsyncEnumerable(returnType) : WrapInIEnumerable(returnType);
-        }
-        else if (isAsync)
-        {
-            // For non-generator async methods, wrap return type in Task<T> or Task.
-            // An explicit `-> None` annotation maps to `void`, which must become bare
-            // `Task` (not `Task<void>` — that is invalid C#).
-            if (func.ReturnType != null && !IsVoidType(returnType))
-            {
-                returnType = WrapInTask(returnType);
-            }
-            else
-            {
-                returnType = TaskType();
-            }
-        }
+        returnType = WrapAsyncOrGeneratorReturnType(
+            returnType,
+            isAsync,
+            isGenerator: _isCurrentMethodGenerator && !DunderMapping.IsDunderMethod(func.Name),
+            hasReturnAnnotation: func.ReturnType != null);
 
         // Process decorators to determine modifiers
         var modifiers = GenerateMethodModifiers(access ?? MemberAccessKeyword(func), func.Decorators);
@@ -199,8 +181,7 @@ internal partial class RoslynEmitter
 
         // Primary mechanism: Method is static if it doesn't have 'self' parameter (Pythonic)
         // @static decorator is valid but OPTIONAL/redundant
-        bool hasSelfParameter = func.Parameters.Any(p =>
-            string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+        bool hasSelfParameter = func.Parameters.Any(p => IsSelfName(p.Name));
 
         if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
         {
@@ -210,31 +191,11 @@ internal partial class RoslynEmitter
         // Generate parameters with type annotations, skipping 'self' and 'cls' parameters
         // Reorder for C# compliance (required before optional, params last)
         var filteredMethodParams = func.Parameters
-            .Where(p =>
-                !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(p.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase));
+            .Where(p => !IsReceiverName(p.Name));
         var orderedMethodParams = ReorderParametersForCSharp(filteredMethodParams);
         var parameters = orderedMethodParams
             .Select(GenerateParameter)
             .ToArray();
-
-        // Track parameters as declared variables
-        foreach (var param in func.Parameters)
-        {
-            if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(param.Name, PythonNames.Cls, StringComparison.OrdinalIgnoreCase))
-                continue;
-            var paramName = ParameterCSharpName(param);
-            if (param.IsLateBound)
-            {
-                // The C# parameter is named `y__lb`; the preamble local is named `y`
-            }
-            else
-            {
-            }
-            // Also track in version map so assignments to parameters work correctly
-            var baseName = ParameterCSharpName(param);
-        }
 
         var methodSymbolByName = methodSymbol
             ?? _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
@@ -255,11 +216,7 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)));
 
         // Add C# attributes from unknown decorators
-        var methodAttributes = GenerateAttributeListsFromDecorators(func.Decorators);
-        if (methodAttributes.Count > 0)
-        {
-            method = method.WithAttributeLists(methodAttributes);
-        }
+        method = method.WithAttributeLists(GenerateAttributeListsFromDecorators(func.Decorators));
 
         if (GeneratorStampFor(func) is { } generatorStamp)
         {
@@ -282,6 +239,8 @@ internal partial class RoslynEmitter
             var preamble = GenerateLateBoundPreamble(func.Parameters);
             var userStatements = GenerateSuite(func.Body);
 
+            StatementSyntax? nullGuard = null;
+
             // For __eq__ implementing IEquatable<T> on classes, prepend null guard:
             //   if (other is null) return false;
             // This satisfies the IEquatable<T> contract (Equals(null) must return false, not throw).
@@ -292,58 +251,33 @@ internal partial class RoslynEmitter
                 var eqMethodSym = _currentTypeSymbol.Methods.FirstOrDefault(m => m.Name == func.Name);
                 var paramShape = eqMethodSym != null ? GetCodeGenInfo(eqMethodSym)?.OperatorParameterShape : null;
 
-                var otherParam = func.Parameters
-                    .FirstOrDefault(p => !string.Equals(p.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase));
+                var otherParam = FirstNonSelfParameter(func.Parameters);
 
                 if (otherParam != null && paramShape != Semantic.EqualityParameterShape.ValueOrOptional)
                 {
                     var paramName = ParameterCSharpName(otherParam);
-                    var nullGuard = IfStatement(
-                        IsPatternExpression(
-                            IdentifierName(paramName),
-                            ConstantPattern(LiteralExpression(SyntaxKind.NullLiteralExpression))),
+                    nullGuard = IfStatement(
+                        IsPatternExpression(IdentifierName(paramName), NullPattern()),
                         ReturnStatement(LiteralExpression(SyntaxKind.FalseLiteralExpression)));
+                }
+            }
 
-                    var body = AttachLineDirectiveToBlock(
-                        Block(preamble.Concat(new StatementSyntax[] { nullGuard }).Concat(userStatements)), func.LineStart);
-                    method = method.WithBody(body);
-                }
-                else
-                {
-                    var body = AttachLineDirectiveToBlock(
-                        Block(preamble.Concat(userStatements)), func.LineStart);
-                    method = method.WithBody(body);
-                }
-            }
-            else
-            {
-                var body = AttachLineDirectiveToBlock(
-                    Block(preamble.Concat(userStatements)), func.LineStart);
-                method = method.WithBody(body);
-            }
+            // The preamble is lazy: enumerated here, once, after the body it precedes was generated
+            var statements = nullGuard != null
+                ? preamble.Append(nullGuard).Concat(userStatements)
+                : preamble.Concat(userStatements);
+            method = method.WithBody(AttachLineDirectiveToBlock(Block(statements), func.LineStart));
         }
 
         // Generic methods: emit the <T...> type-parameter list and any constraint clauses.
         // Mirrors GenerateFunctionDeclaration; helpers live in RoslynEmitter.TypeDeclarations.cs.
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
-
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
         _isInTestFunction = savedIsInTestFunction;
 
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
     /// <summary>
@@ -370,17 +304,19 @@ internal partial class RoslynEmitter
     }
 
     /// <summary>
-    /// Generates a read-only IsTrue property for __bool__ to satisfy IBoolConvertible.
-    /// The user's __bool__ body becomes the getter body.
+    /// Generates the read-only property a protocol dunder stands for: IsTrue for __bool__, to satisfy
+    /// IBoolConvertible, and Count for __len__, to satisfy ISized. The user's body becomes the getter
+    /// body.
     /// </summary>
-    private PropertyDeclarationSyntax GenerateBoolProperty(FunctionDef func)
+    private PropertyDeclarationSyntax GenerateProtocolProperty(
+        FunctionDef func, SyntaxKind returnKeyword, string propertyName)
     {
         ResetMethodScope();
 
-        var returnType = PredefinedType(Token(SyntaxKind.BoolKeyword));
+        var returnType = PredefinedType(Token(returnKeyword));
 
-        var boolPropSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
-        bool isAbstract = boolPropSymbol?.IsAbstract ?? false;
+        var methodSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
+        bool isAbstract = methodSymbol?.IsAbstract ?? false;
 
         // Apply modifiers from decorators (handles public/virtual/override/abstract)
         var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
@@ -407,22 +343,13 @@ internal partial class RoslynEmitter
                 .WithBody(Block(bodyStatements));
         }
 
-        var property = PropertyDeclaration(returnType, ProtocolConstants.IsTrue)
+        var property = PropertyDeclaration(returnType, propertyName)
             .WithModifiers(modifiers)
             .WithAccessorList(AccessorList(SingletonList(getter)));
 
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            property = property.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return property;
+        return WithDocComment(property, func.DocString);
     }
 
-    /// <summary>
-    /// Generates a read-only Count property for __len__ to satisfy ISized.
-    /// The user's __len__ body becomes the getter body.
-    /// </summary>
     /// <summary>
     /// <c>def __format__(self, spec: str) -> str</c> → the <c>System.IFormattable</c> member the
     /// synthesized base-list entry requires (#2009, R-CB), by MOVE like <c>__len__</c> →
@@ -472,55 +399,6 @@ internal partial class RoslynEmitter
         return method;
     }
 
-    private PropertyDeclarationSyntax GenerateLenProperty(FunctionDef func)
-    {
-        // Clear declared variables for new scope
-        ResetMethodScope();
-
-
-        var returnType = PredefinedType(Token(SyntaxKind.IntKeyword));
-
-        var lenPropSymbol = _currentTypeSymbol?.Methods.FirstOrDefault(m => m.Name == func.Name);
-        bool isAbstract = lenPropSymbol?.IsAbstract ?? false;
-
-        // Apply modifiers from decorators (handles public/virtual/override/abstract)
-        var modifiers = GenerateMethodModifiers(MemberAccessKeyword(func), func.Decorators);
-
-        // Ensure abstract modifier is present for abstract properties
-        if (isAbstract && !modifiers.Any(m => m.IsKind(SyntaxKind.AbstractKeyword)))
-        {
-            modifiers = modifiers.Add(Token(SyntaxKind.AbstractKeyword));
-        }
-
-        modifiers = EnsureVirtualForProtocolProperty(modifiers, isAbstract, func);
-
-        // Build getter: abstract properties use semicolon, concrete use body
-        AccessorDeclarationSyntax getter;
-        if (isAbstract)
-        {
-            getter = AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-        }
-        else
-        {
-            // Generate getter body from __len__ body
-            var bodyStatements = GenerateSuite(func.Body);
-            getter = AccessorDeclaration(SyntaxKind.GetAccessorDeclaration)
-                .WithBody(Block(bodyStatements));
-        }
-
-        var property = PropertyDeclaration(returnType, ProtocolConstants.Count)
-            .WithModifiers(modifiers)
-            .WithAccessorList(AccessorList(SingletonList(getter)));
-
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            property = property.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return property;
-    }
-
     /// <summary>
     /// A member's C# modifiers: the access keyword the caller read from the member's symbol
     /// (<see cref="MemberAccessKeyword(AccessLevel)"/> and its per-member-kind overloads, #1937), then
@@ -556,6 +434,24 @@ internal partial class RoslynEmitter
         }
 
         return TokenList(tokens);
+    }
+
+    /// <summary>
+    /// The static rule of a member written with accessors: one that declares <c>self</c> is an
+    /// instance member, one that does not is static, whatever its decorators say.
+    /// </summary>
+    private static SyntaxTokenList NormalizeStaticForSelf(SyntaxTokenList modifiers, bool hasSelfParameter)
+    {
+        if (hasSelfParameter && modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
+        {
+            modifiers = TokenList(modifiers.Where(m => !m.IsKind(SyntaxKind.StaticKeyword)));
+        }
+        if (!hasSelfParameter && !modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword)))
+        {
+            modifiers = modifiers.Add(Token(SyntaxKind.StaticKeyword));
+        }
+
+        return modifiers;
     }
 
     /// <summary>
@@ -624,38 +520,17 @@ internal partial class RoslynEmitter
             // Default interface method: emit the full body
             ResetMethodScope();
 
-            // Track parameters as declared variables (skip self)
-            foreach (var param in func.Parameters)
-            {
-                if (string.Equals(param.Name, PythonNames.Self, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var paramName = ParameterCSharpName(param);
-                var baseName = ParameterCSharpName(param);
-            }
-
             var bodyStatements = GenerateSuite(func.Body);
             method = method.WithBody(AttachLineDirectiveToBlock(
                 Block(bodyStatements), func.LineStart));
         }
 
         // Generic interface methods: emit the <T...> type-parameter list and constraints.
-        if (func.TypeParameters.Length > 0)
-        {
-            var typeParams = func.TypeParameters
-                .Select(GenerateMethodTypeParameterSyntax)
-                .ToArray();
-            method = method
-                .WithTypeParameterList(TypeParameterList(SeparatedList(typeParams)))
-                .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
-        }
+        method = method
+            .WithTypeParameterList(GenerateMethodTypeParameterList(func.TypeParameters))
+            .WithConstraintClauses(GenerateConstraintClauses(func.TypeParameters));
 
-        // Add XML documentation from docstring if present
-        if (!string.IsNullOrEmpty(func.DocString))
-        {
-            method = method.WithLeadingTrivia(GenerateXmlDocComment(func.DocString));
-        }
-
-        return method;
+        return WithDocComment(method, func.DocString);
     }
 
 }

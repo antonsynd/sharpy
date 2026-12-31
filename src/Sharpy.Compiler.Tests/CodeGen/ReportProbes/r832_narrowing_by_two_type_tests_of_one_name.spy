@@ -1,0 +1,11 @@
+class A:
+    a: int = 1
+class B(A):
+    b: int = 2
+def f(x: A | None, y: object) -> None:
+    # left wins would keep B; right is A
+    print(1 if (isinstance(y, B) and isinstance(y, A)) and y.b == 2 else 0)
+    # negative and: nothing narrows
+    r = 0 if (x is not None and isinstance(y, B)) else x.a + y.b
+    # positive or: nothing narrows
+    s = y.a if (isinstance(y, A) or isinstance(y, B)) else 0

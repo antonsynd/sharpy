@@ -1,5 +1,3 @@
-using System;
-
 namespace Sharpy
 {
     /// <summary>Operator module — functions corresponding to the intrinsic operators of Python.</summary>

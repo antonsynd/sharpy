@@ -1,0 +1,15 @@
+interface IMergeable[T]:
+    def merge(self, other: Self, t: T) -> Self: ...
+
+class Box[T](IMergeable[T]):
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+    def merge(self, other: Box[T], t: T) -> Box[T]:
+        return Box[T](t)
+
+def main():
+    b = Box[int](1)
+    p: IMergeable[int] = b
+    print(b.merge(Box[int](2), 9).v)
+    print(p is not None)

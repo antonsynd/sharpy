@@ -1453,6 +1453,15 @@ namespace Sharpy.ReModule
         }
 
         /// <summary>
+        /// Wrap a successful match; an omitted endpos is the end of the string.
+        /// </summary>
+        private global::Sharpy.ReModule.MatchResult _Result(global::System.Text.RegularExpressions.Match m, string s, int pos, int? endpos)
+        {
+            int actualEndpos = endpos is not null ? endpos.Value : s.Length;
+            return new global::Sharpy.ReModule.MatchResult(m, s, this._PatternStr, pos, actualEndpos, this);
+        }
+
+        /// <summary>
         /// Scan through string looking for the first match.
         /// </summary>
         public global::Sharpy.ReModule.MatchResult? Search(string s, int pos = 0, int? endpos = null)
@@ -1464,13 +1473,7 @@ namespace Sharpy.ReModule
                 return null;
             }
 
-            int actualEndpos = s.Length;
-            if (endpos is not null)
-            {
-                actualEndpos = endpos.Value;
-            }
-
-            return new global::Sharpy.ReModule.MatchResult(m, s, this._PatternStr, pos, actualEndpos, this);
+            return this._Result(m, s, pos, endpos);
         }
 
         /// <summary>
@@ -1485,13 +1488,7 @@ namespace Sharpy.ReModule
                 return null;
             }
 
-            int actualEndpos = s.Length;
-            if (endpos is not null)
-            {
-                actualEndpos = endpos.Value;
-            }
-
-            return new global::Sharpy.ReModule.MatchResult(m, s, this._PatternStr, pos, actualEndpos, this);
+            return this._Result(m, s, pos, endpos);
         }
 
         /// <summary>
@@ -1506,13 +1503,7 @@ namespace Sharpy.ReModule
                 return null;
             }
 
-            int actualEndpos = s.Length;
-            if (endpos is not null)
-            {
-                actualEndpos = endpos.Value;
-            }
-
-            return new global::Sharpy.ReModule.MatchResult(m, s, this._PatternStr, pos, actualEndpos, this);
+            return this._Result(m, s, pos, endpos);
         }
 
         /// <summary>
@@ -1574,12 +1565,6 @@ namespace Sharpy.ReModule
             Sharpy.List<global::Sharpy.ReModule.MatchResult> result = new Sharpy.List<global::Sharpy.ReModule.MatchResult>()
             {
             };
-            int actualEndpos = s.Length;
-            if (endpos is not null)
-            {
-                actualEndpos = endpos.Value;
-            }
-
             foreach (var __loopVar_2 in matches)
             {
                 var mRaw = __loopVar_2;
@@ -1589,7 +1574,7 @@ namespace Sharpy.ReModule
                     continue;
                 }
 
-                result.Append(new global::Sharpy.ReModule.MatchResult(m, s, this._PatternStr, pos, actualEndpos, this));
+                result.Append(this._Result(m, s, pos, endpos));
             }
 
             return result;

@@ -43,17 +43,9 @@ namespace Sharpy
         }
 
         /// <summary>Create a dictionary from an existing mapping.</summary>
-        public Dict(IReadOnlyDictionary<K, V> mapping) : this()
+        public Dict(IReadOnlyDictionary<K, V> mapping)
+            : this((IEnumerable<KeyValuePair<K, V>>)mapping)
         {
-            if (mapping is null)
-            {
-                throw TypeError.IsNotInterface("NoneType", "iterable");
-            }
-
-            foreach (var kvp in mapping)
-            {
-                this[kvp.Key] = kvp.Value;
-            }
         }
 
         /// <summary>

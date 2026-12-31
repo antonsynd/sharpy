@@ -664,17 +664,6 @@ def run_sweep(
 
 
 def report(results: List[BlockResult]) -> str:
-    counts = {
-        "pool": len(results),
-        "compiled-as-is": 0,
-        "wrapped": 0,
-        "fragment": 0,
-        "error-asserted": 0,
-        "output-asserted": 0,
-        "output-mismatch": 0,
-        "allowlisted": 0,
-        "failing": 0,
-    }
     label_map = {
         "compiled_as_is": "compiled-as-is",
         "compiled_wrapped": "wrapped",
@@ -685,6 +674,7 @@ def report(results: List[BlockResult]) -> str:
         "allowlisted": "allowlisted",
         "failing": "failing",
     }
+    counts = {"pool": len(results), **{v: 0 for v in label_map.values()}}
     for r in results:
         key = label_map.get(r.classification, r.classification)
         counts[key] = counts.get(key, 0) + 1

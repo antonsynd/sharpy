@@ -1,0 +1,43 @@
+# Operators whose slot is an open type parameter, one overload and several, with a right operand that is wrong itself.
+class Open[T]:
+    def __add__[U](self, o: U) -> int:
+        return 1
+
+    def __sub__[U](self, o: U) -> int:
+        return 1
+
+    def __sub__(self, o: int) -> str:
+        return "a"
+
+    def __mul__(self, o: T) -> int:
+        return 1
+
+    def __mul__(self, o: str) -> str:
+        return "a"
+
+    def __and__(self, o: T) -> int:
+        return 1
+
+    def inside(self, t: T) -> None:
+        print(self & t, self & 1, self & missing)
+        print(self * t, self * "a", self * 1, self * missing)
+
+
+class Shut:
+    def __sub__(self, o: int) -> int:
+        return 1
+
+    def __sub__(self, o: str) -> str:
+        return "a"
+
+
+def main() -> None:
+    b = Open[int]()
+    print(b + 1, b + "a", b + missing)
+    print(b - 1, b - "a", b - 1.5, b - missing)
+    print(b * 1, b * "a", b * 1.5)
+    print(b & 1, b & "a", b & missing)
+    s = Shut()
+    print(s - 1.5, s - missing, s - (missing, 1))
+    print(s - (1 if s else missing), s - s - s)
+    print((s - missing) - missing, s - (s - 1.5))

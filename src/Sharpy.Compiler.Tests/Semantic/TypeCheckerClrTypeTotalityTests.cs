@@ -12,9 +12,9 @@ namespace Sharpy.Compiler.Tests.Semantic;
 /// <c>type.ClrType ?? type.DeclaringSymbol?.ClrType</c>). A new SemanticType subtype
 /// that is not listed here will fail this test (#1694).
 /// <para>
-/// <c>ExtractNarrowedTypes</c> is N/A for this guard: it uses an if-chain, not a switch,
-/// so SwitchArmScan cannot derive its dispatch roster. The if-chain's totality is covered
-/// by the narrowing flow analysis tests.
+/// <c>ExtractNarrowedTypes</c> is N/A for this guard: it dispatches on nothing itself, it reads the
+/// condition through <c>NarrowingConditionInterpreter.Recognize</c>, whose switch
+/// <c>NarrowingFlowAnalysisTotalityTests</c> pins.
 /// </para>
 /// </summary>
 public class TypeCheckerClrTypeTotalityTests

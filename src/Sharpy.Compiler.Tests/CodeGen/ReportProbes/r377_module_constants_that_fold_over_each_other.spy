@@ -1,0 +1,37 @@
+# Module constants read forward, in a chain, in a circle, and over one that is no constant, that does not exist or whose type is wrong.
+const FIRST: int = SECOND + 1
+const SECOND: int = THIRD * 2
+const THIRD: int = 3
+const FOURTH = FIRST + SECOND
+const TEXT: str = "a" + OTHER
+const OTHER: str = "b"
+const WRONG: int = OTHER
+const AFTER_WRONG: int = WRONG + 1
+const LOST: int = undefined_a + THIRD
+const AFTER_LOST: int = LOST + FIRST
+const CALLED: int = len(OTHER)
+const AFTER_CALLED: int = CALLED + 1
+const ROUND: int = TRIP + 1
+const TRIP: int = ROUND + 1
+const ZERO: int = THIRD // 0
+const BIG: int = 2147483647 + THIRD
+const SMALL: int8 = 100 + 100
+const PAIR: tuple[int, int] = (THIRD, undefined_b)
+const PICK: int = THIRD if FLAG else OTHER
+const FLAG: bool = THIRD > 2 and undefined_c
+size: int = THIRD
+const OVER: int = size + 1
+
+
+class C:
+    const A: int = B + THIRD
+    const B: int = LOST
+    const D: str = THIRD
+
+
+def give(a: int = FIRST, b: str = TEXT, c: int = CALLED, d: str = THIRD, e: int = LOST) -> int:
+    return a
+
+
+def main() -> None:
+    print(FIRST, FOURTH, TEXT, C.A)

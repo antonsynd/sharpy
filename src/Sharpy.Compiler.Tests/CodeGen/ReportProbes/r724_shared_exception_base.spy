@@ -1,0 +1,34 @@
+# The error type of 'try' over several types, with unknown names and types that are no exceptions.
+
+
+class MyError[T](Exception):
+    pass
+
+class B(ValueError):
+    pass
+
+def f() -> int:
+    return 1
+
+def main() -> None:
+    a = try[int] f()
+    a2: str = a
+    b = try[Nope] f()
+    c = try[ValueError | KeyError] f()
+    c2: str = c
+    d = try[ValueError | Nope] f()
+    d2: str = d
+    e = try[B | ValueError] f()
+    e2: str = e
+    g = try[int | ValueError] f()
+    g2: str = g
+    h = try[MyError[int] | ValueError] f()
+    h2: str = h
+    try:
+        pass
+    except (int, ValueError) as ex:
+        pass
+    try:
+        pass
+    except str:
+        pass

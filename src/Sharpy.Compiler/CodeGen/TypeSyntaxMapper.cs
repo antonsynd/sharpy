@@ -178,10 +178,17 @@ internal class TypeSyntaxMapper
         if (symbol.ClrType != null)
             return true;
 
-        return !string.IsNullOrEmpty(symbol.DefiningFilePath)
-            && !string.IsNullOrEmpty(_context.SourceFilePath)
-            && !string.Equals(symbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase);
+        return IsFromAnotherFile(symbol.DefiningFilePath);
     }
+
+    /// <summary>
+    /// Whether a symbol's <c>DefiningFilePath</c> names a file other than the one being emitted. False
+    /// when either path is not known.
+    /// </summary>
+    private bool IsFromAnotherFile(string? definingFilePath)
+        => !string.IsNullOrEmpty(definingFilePath)
+            && !string.IsNullOrEmpty(_context.SourceFilePath)
+            && !string.Equals(definingFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase);
 
     private TypeSyntax MapSelfType(SelfType selfType)
     {
@@ -211,26 +218,25 @@ internal class TypeSyntaxMapper
 
         var returnType = MapSemanticType(funcType.ReturnType);
 
-        // If return type is void, use Action<T1, T2, ...>
-        if (funcType.ReturnType is VoidType)
-        {
-            if (paramTypes.Length == 0)
-            {
-                return RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-            }
+        return DelegateTypeName(paramTypes, funcType.ReturnType is VoidType ? null : returnType);
+    }
 
-            return QualifiedGenericName("System.Action", globalQualified: true, paramTypes);
+    /// <summary>
+    /// The delegate type of a function type over its mapped parameters: <c>global::System.Action</c>,
+    /// generic when there are parameters, for a null <paramref name="returnType"/> (a void function),
+    /// otherwise <c>global::System.Func</c> with the return type last.
+    /// </summary>
+    private static TypeSyntax DelegateTypeName(TypeSyntax[] parameters, TypeSyntax? returnType)
+    {
+        if (returnType != null)
+        {
+            return QualifiedGenericName("System.Func", globalQualified: true,
+                parameters.Append(returnType).ToArray());
         }
 
-        // Otherwise use Func<T1, T2, ..., TResult>
-        var allTypes = paramTypes.Append(returnType).ToArray();
-
-        if (allTypes.Length == 1)
-        {
-            return QualifiedGenericName("System.Func", globalQualified: true, returnType);
-        }
-
-        return QualifiedGenericName("System.Func", globalQualified: true, allTypes);
+        return parameters.Length == 0
+            ? RoslynEmitter.MakeGlobalQualifiedName("System", "Action")
+            : QualifiedGenericName("System.Action", globalQualified: true, parameters);
     }
 
     private TypeSyntax MapSemanticTupleType(Semantic.TupleType tupleType)
@@ -255,15 +261,7 @@ internal class TypeSyntaxMapper
         if (tupleType.IsNamed)
         {
             var elements = elementTypes.Select((type, i) =>
-            {
-                var element = TupleElement(type);
-                var name = tupleType.ElementNames!.Value[i];
-                if (name != null)
-                {
-                    element = element.WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
-                }
-                return element;
-            });
+                NamedTupleElement(type, tupleType.ElementNames!.Value[i]));
 
             return SyntaxFactory.TupleType(SeparatedList(elements));
         }
@@ -271,6 +269,12 @@ internal class TypeSyntaxMapper
         // Use ValueTuple<T1, T2, ...>
         return ValueTupleName(elementTypes);
     }
+
+    /// <summary>One element of a C# tuple type, <c>T name</c>, or <c>T</c> alone for a null name.</summary>
+    private static TupleElementSyntax NamedTupleElement(TypeSyntax type, string? name)
+        => name == null
+            ? TupleElement(type)
+            : TupleElement(type).WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
 
     /// <summary>
     /// <c>global::System.ValueTuple&lt;…&gt;</c> for an element list of any length. The runtime type
@@ -370,14 +374,6 @@ internal class TypeSyntaxMapper
             }
         }
 
-        // Handle Self type — resolve via SemanticType to emit the concrete class type
-        if (type.Name == "Self")
-        {
-            var resolvedType = _context.SemanticInfo?.GetTypeAnnotation(type);
-            if (resolvedType is SelfType selfType && selfType.DeclaringType != null)
-                return WrapOptionalOrNullable(MapSemanticType(selfType), type);
-        }
-
         // Get base type name. The annotation's own escape flag rides along (#1325): base lists
         // reach here with no recorded SemanticInfo resolution, and without the flag a
         // `` class Sub(`int`) `` base spelled the C# primitive instead of the user's @int.
@@ -387,16 +383,7 @@ internal class TypeSyntaxMapper
         if (type.Name == BuiltinNames.Tuple && !type.TupleElementNames.IsEmpty && type.TypeArguments.Length >= 2)
         {
             var elements = type.TypeArguments.Select((ta, i) =>
-            {
-                var elementType = MapType(ta);
-                var element = TupleElement(elementType);
-                var name = type.TupleElementNames[i];
-                if (name != null)
-                {
-                    element = element.WithIdentifier(RoslynEmitter.EscapedIdentifier(name));
-                }
-                return element;
-            });
+                NamedTupleElement(MapType(ta), type.TupleElementNames[i]));
 
             var result = SyntaxFactory.TupleType(SeparatedList(elements));
             return WrapOptionalOrNullable(result, type);
@@ -410,34 +397,8 @@ internal class TypeSyntaxMapper
             var returnTypeSyntax = allTypeArgs[^1];
             var paramTypeSyntaxes = allTypeArgs.Take(allTypeArgs.Length - 1).ToArray();
 
-            TypeSyntax result;
-
-            // Check if return type is void → use Action
-            if (IsVoidType(type.TypeArguments[^1]))
-            {
-                if (paramTypeSyntaxes.Length == 0)
-                {
-                    result = RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-                }
-                else
-                {
-                    result = QualifiedGenericName("System.Action", globalQualified: true, paramTypeSyntaxes);
-                }
-            }
-            else
-            {
-                // Use Func<params..., return>
-                var funcTypeArgs = paramTypeSyntaxes.Append(returnTypeSyntax).ToArray();
-
-                if (funcTypeArgs.Length == 1)
-                {
-                    result = QualifiedGenericName("System.Func", globalQualified: true, returnTypeSyntax);
-                }
-                else
-                {
-                    result = QualifiedGenericName("System.Func", globalQualified: true, funcTypeArgs);
-                }
-            }
+            var result = DelegateTypeName(paramTypeSyntaxes,
+                IsVoidType(type.TypeArguments[^1]) ? null : returnTypeSyntax);
 
             return WrapOptionalOrNullable(result, type);
         }
@@ -597,9 +558,7 @@ internal class TypeSyntaxMapper
             }
 
             // Check if type is from a different file (cross-file reference in same project)
-            if (!string.IsNullOrEmpty(typeSymbol.DefiningFilePath) &&
-                !string.IsNullOrEmpty(_context.SourceFilePath) &&
-                !string.Equals(typeSymbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
+            if (IsFromAnotherFile(typeSymbol.DefiningFilePath))
             {
                 // Type from another file - use fully qualified name
                 return GetFullyQualifiedTypeName(typeSymbol, resolvedName);
@@ -721,10 +680,7 @@ internal class TypeSyntaxMapper
         // reference position prefers DefiningModule and is only reached once its caller (GetMappedTypeName /
         // GetMappedTypeNameFromSymbol) has already decided the name must be qualified.
         bool crossFile =
-            (position == NamePosition.Construction
-                && !string.IsNullOrEmpty(typeSymbol.DefiningFilePath)
-                && !string.IsNullOrEmpty(_context.SourceFilePath)
-                && !string.Equals(typeSymbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
+            (position == NamePosition.Construction && IsFromAnotherFile(typeSymbol.DefiningFilePath))
             || !string.IsNullOrEmpty(typeSymbol.DefiningModule)
             || (position == NamePosition.Reference && !string.IsNullOrEmpty(typeSymbol.DefiningFilePath));
 
@@ -848,16 +804,9 @@ internal class TypeSyntaxMapper
                 return GetFullyQualifiedTypeName(udt.Symbol, originalName);
             }
 
-            // Check if type is from a different file (cross-file reference)
-            if (!string.IsNullOrEmpty(udt.Symbol.DefiningFilePath) &&
-                !string.IsNullOrEmpty(_context.SourceFilePath) &&
-                !string.Equals(udt.Symbol.DefiningFilePath, _context.SourceFilePath, StringComparison.OrdinalIgnoreCase))
-            {
-                return GetFullyQualifiedTypeName(udt.Symbol, originalName);
-            }
-
-            // Check if type is from an external module (imported)
-            if (!string.IsNullOrEmpty(udt.Symbol.DefiningModule))
+            // Check if type is from a different file (cross-file reference) or an external module (imported)
+            if (IsFromAnotherFile(udt.Symbol.DefiningFilePath)
+                || !string.IsNullOrEmpty(udt.Symbol.DefiningModule))
             {
                 return GetFullyQualifiedTypeName(udt.Symbol, originalName);
             }
@@ -885,26 +834,7 @@ internal class TypeSyntaxMapper
 
         var returnType = MapType(funcType.ReturnType);
 
-        // If return type is void, use Action<T1, T2, ...>
-        if (IsVoidType(funcType.ReturnType))
-        {
-            if (paramTypes.Length == 0)
-            {
-                return RoslynEmitter.MakeGlobalQualifiedName("System", "Action");
-            }
-
-            return QualifiedGenericName("System.Action", globalQualified: true, paramTypes);
-        }
-
-        // Otherwise use Func<T1, T2, ..., TResult>
-        var allTypes = paramTypes.Append(returnType).ToArray();
-
-        if (allTypes.Length == 1)
-        {
-            return QualifiedGenericName("System.Func", globalQualified: true, returnType);
-        }
-
-        return QualifiedGenericName("System.Func", globalQualified: true, allTypes);
+        return DelegateTypeName(paramTypes, IsVoidType(funcType.ReturnType) ? null : returnType);
     }
 
     /// <summary>
@@ -951,37 +881,11 @@ internal class TypeSyntaxMapper
     }
 
     /// <summary>
-    /// Creates a Sharpy collection type with element type
-    /// </summary>
-    public TypeSyntax CreateCollectionType(string collectionName, TypeSyntax elementType)
-    {
-        var baseType = GetMappedTypeName(collectionName);
-
-        return QualifiedGenericName(baseType, elementType);
-    }
-
-    /// <summary>
-    /// Creates a Sharpy.Dict type with key and value types.
-    /// </summary>
-    public TypeSyntax CreateDictType(TypeSyntax keyType, TypeSyntax valueType)
-    {
-        return QualifiedGenericName(CSharpTypeNames.SharpyDict, keyType, valueType);
-    }
-
-    /// <summary>
     /// Checks if a type is void
     /// </summary>
     private bool IsVoidType(TypeAnnotation? type)
     {
         return type?.Name == BuiltinNames.Void || type?.Name == BuiltinNames.None;
-    }
-
-    /// <summary>
-    /// Creates a nullable version of a type
-    /// </summary>
-    public TypeSyntax MakeNullable(TypeSyntax type)
-    {
-        return NullableType(type);
     }
 
     /// <summary>

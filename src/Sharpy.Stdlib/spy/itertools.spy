@@ -292,6 +292,15 @@ def product[T1, T2, T3](first: list[T1], second: list[T2], third: list[T3]) -> I
     """Cartesian product of three input iterables, equivalent to nested for-loops."""
     return iter[tuple[T1, T2, T3]](_product_core(first, second, third))
 
+# The pool elements at the first `size` indices, as a new list.
+def _pick[T](pool: list[T], indices: list[int], size: int) -> list[T]:
+    picked: list[T] = []
+    i: int = 0
+    while i < size:
+        picked.append(pool[indices[i]])
+        i = i + 1
+    return picked
+
 def _combinations_core[T](iterable: list[T], r: int) -> list[T]:
     if r < 0:
         raise ValueError("r must be non-negative")
@@ -305,12 +314,7 @@ def _combinations_core[T](iterable: list[T], r: int) -> list[T]:
         indices.append(i)
         i = i + 1
     results: list[list[T]] = []
-    first: list[T] = []
-    j: int = 0
-    while j < r:
-        first.append(pool[indices[j]])
-        j = j + 1
-    results.append(first)
+    results.append(_pick(pool, indices, r))
     while True:
         i = r - 1
         while i >= 0 and indices[i] == n - r + i:
@@ -322,12 +326,7 @@ def _combinations_core[T](iterable: list[T], r: int) -> list[T]:
         while k < r:
             indices[k] = indices[k - 1] + 1
             k = k + 1
-        combo: list[T] = []
-        m: int = 0
-        while m < r:
-            combo.append(pool[indices[m]])
-            m = m + 1
-        results.append(combo)
+        results.append(_pick(pool, indices, r))
     for result in results:
         yield result
 
@@ -352,12 +351,7 @@ def _permutations_core[T](iterable: list[T], r: int) -> list[T]:
         cycles.append(c)
         c = c - 1
     results: list[list[T]] = []
-    first: list[T] = []
-    j: int = 0
-    while j < size:
-        first.append(pool[indices[j]])
-        j = j + 1
-    results.append(first)
+    results.append(_pick(pool, indices, size))
     done: bool = n == 0
     while not done:
         advanced: bool = False
@@ -377,12 +371,7 @@ def _permutations_core[T](iterable: list[T], r: int) -> list[T]:
                 temp: int = indices[i]
                 indices[i] = indices[swap_idx]
                 indices[swap_idx] = temp
-                perm: list[T] = []
-                m: int = 0
-                while m < size:
-                    perm.append(pool[indices[m]])
-                    m = m + 1
-                results.append(perm)
+                results.append(_pick(pool, indices, size))
                 advanced = True
                 break
             i = i - 1
@@ -408,12 +397,7 @@ def _combinations_with_replacement_core[T](iterable: list[T], r: int) -> list[T]
         indices.append(0)
         i = i + 1
     results: list[list[T]] = []
-    first: list[T] = []
-    j: int = 0
-    while j < r:
-        first.append(pool[indices[j]])
-        j = j + 1
-    results.append(first)
+    results.append(_pick(pool, indices, r))
     while True:
         i = r - 1
         while i >= 0 and indices[i] == n - 1:
@@ -425,12 +409,7 @@ def _combinations_with_replacement_core[T](iterable: list[T], r: int) -> list[T]
         while k < r:
             indices[k] = new_val
             k = k + 1
-        combo: list[T] = []
-        m: int = 0
-        while m < r:
-            combo.append(pool[indices[m]])
-            m = m + 1
-        results.append(combo)
+        results.append(_pick(pool, indices, r))
     for result in results:
         yield result
 

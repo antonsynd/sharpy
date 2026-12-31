@@ -134,7 +134,7 @@ The tool tests features from implementation phases 0.1.0 through 0.1.18:
 
 Generated code goes through two validation stages:
 
-1. **Quick Pre-validation** - Lexer-based token check and regex check for forbidden features
+1. **Quick Pre-validation** - Regex check for forbidden features
 2. **Compiler Semantic Validation** - Full pipeline validation via `emit csharp` (lexer → parser → semantic → codegen), which catches type errors, unknown symbols, and validation errors
 
 If the compiler validation passes, AI spec validation is skipped entirely, saving time and API calls. Only code that passes both stages is compiled and run, ensuring we only test actual compiler bugs.

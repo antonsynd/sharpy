@@ -36,7 +36,7 @@ namespace Sharpy
             if (autoDetect)
             {
                 // python opens the archive first (`open(name, "rb")`); its refusal is the classifier's.
-                using var fs = OpenForRead(name);
+                using var fs = ArchiveFiles.OpenForRead(name);
                 byte[] magic = new byte[2];
                 if (fs.Read(magic, 0, 2) == 2 && magic[0] == 0x1f && magic[1] == 0x8b)
                 {
@@ -52,7 +52,7 @@ namespace Sharpy
         public static bool IsTarfile(string name)
         {
             // python's is_tarfile: an OSError opening the file propagates; only content decides False.
-            using Stream stream = OpenForRead(name);
+            using Stream stream = ArchiveFiles.OpenForRead(name);
             if (HoldsTarEntry(stream))
             {
                 return true;
@@ -60,19 +60,6 @@ namespace Sharpy
             stream.Position = 0;
             using var gzStream = new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true);
             return HoldsTarEntry(gzStream);
-        }
-
-        private static FileStream OpenForRead(string name)
-        {
-            PathErrors.CheckNeedsFileToRead(name);
-            try
-            {
-                return new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.Read);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                throw PathErrors.TranslateNeedsFileToRead(ex, name);
-            }
         }
 
         /// <summary>Whether an already-open stream starts with a tar entry; any content failure is "no" (file CONTENT state, not path state).</summary>

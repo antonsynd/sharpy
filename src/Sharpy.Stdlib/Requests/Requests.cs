@@ -5,7 +5,6 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace Sharpy
 {
@@ -106,12 +105,7 @@ namespace Sharpy
             bool? allow_redirects = null,
             bool verify = true)
         {
-#if NET10_0_OR_GREATER
-            var patchMethod = HttpMethod.Patch;
-#else
-            var patchMethod = new HttpMethod("PATCH");
-#endif
-            return Send(patchMethod, url, headers, params_, json, data, timeout, null, auth, files, stream, allow_redirects, verify);
+            return Send(HttpMethod.Patch, url, headers, params_, json, data, timeout, null, auth, files, stream, allow_redirects, verify);
         }
 
         /// <summary>Send a HEAD request.</summary>
@@ -231,6 +225,13 @@ namespace Sharpy
                 effectiveClient = _defaultClient;
             }
 
+            Result<Response, RequestException> Fail(RequestException error)
+            {
+                ownedClient?.Dispose();
+                ownedHandler?.Dispose();
+                return Result<Response, RequestException>.Err(error);
+            }
+
             string finalUrl;
             try
             {
@@ -238,10 +239,7 @@ namespace Sharpy
             }
             catch (Exception ex)
             {
-                ownedClient?.Dispose();
-                ownedHandler?.Dispose();
-                return Result<Response, RequestException>.Err(
-                    new RequestException("invalid URL or query parameters: " + ex.Message, ex));
+                return Fail(new RequestException("invalid URL or query parameters: " + ex.Message, ex));
             }
 
             using var request = new HttpRequestMessage(method, finalUrl);
@@ -268,10 +266,7 @@ namespace Sharpy
                         catch (Exception ex)
                         {
                             multipart.Dispose();
-                            ownedClient?.Dispose();
-                            ownedHandler?.Dispose();
-                            return Result<Response, RequestException>.Err(
-                                new RequestException("failed to read file '" + filePath + "': " + ex.Message, ex));
+                            return Fail(new RequestException("failed to read file '" + filePath + "': " + ex.Message, ex));
                         }
                         var fileContent = new ByteArrayContent(fileBytes);
                         var fileName = System.IO.Path.GetFileName(filePath);
@@ -342,45 +337,19 @@ namespace Sharpy
                     }
                     catch (HttpRequestException ex)
                     {
-                        ownedClient?.Dispose();
-                        ownedHandler?.Dispose();
-                        return Result<Response, RequestException>.Err(
-                            new ConnectionError("connection failed: " + ex.Message, ex));
-                    }
-                    catch (TaskCanceledException ex)
-                    {
-                        if (cts != null && cts.IsCancellationRequested)
-                        {
-                            ownedClient?.Dispose();
-                            ownedHandler?.Dispose();
-                            return Result<Response, RequestException>.Err(
-                                new Timeout("request timed out after " + timeout!.Value + "s", ex));
-                        }
-                        ownedClient?.Dispose();
-                        ownedHandler?.Dispose();
-                        return Result<Response, RequestException>.Err(
-                            new RequestException("request was canceled: " + ex.Message, ex));
+                        return Fail(new ConnectionError("connection failed: " + ex.Message, ex));
                     }
                     catch (OperationCanceledException ex)
                     {
                         if (cts != null && cts.IsCancellationRequested)
                         {
-                            ownedClient?.Dispose();
-                            ownedHandler?.Dispose();
-                            return Result<Response, RequestException>.Err(
-                                new Timeout("request timed out after " + timeout!.Value + "s", ex));
+                            return Fail(new Timeout("request timed out after " + timeout!.Value + "s", ex));
                         }
-                        ownedClient?.Dispose();
-                        ownedHandler?.Dispose();
-                        return Result<Response, RequestException>.Err(
-                            new RequestException("request was canceled: " + ex.Message, ex));
+                        return Fail(new RequestException("request was canceled: " + ex.Message, ex));
                     }
                     catch (Exception ex)
                     {
-                        ownedClient?.Dispose();
-                        ownedHandler?.Dispose();
-                        return Result<Response, RequestException>.Err(
-                            new RequestException("request failed: " + ex.Message, ex));
+                        return Fail(new RequestException("request failed: " + ex.Message, ex));
                     }
 
                     // Response now owns ownedClient/ownedHandler (if any) and disposes them.

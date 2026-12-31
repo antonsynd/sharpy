@@ -21,7 +21,7 @@ namespace Sharpy.Compiler;
 ///   <item>Syntax analysis / parsing (static — no instance state needed)</item>
 ///   <item>Name resolution (declarations + inheritance)</item>
 ///   <item>Import resolution and imported-type inheritance materialization</item>
-///   <item>Type resolution and type checking (with <see cref="SemanticAnalysisException"/> handling)</item>
+///   <item>Type resolution and type checking</item>
 ///   <item>Type checking of imported .spy modules</item>
 ///   <item>Post-type-checking materialization of CodeGenInfo and VariableTypes</item>
 /// </list>
@@ -98,8 +98,7 @@ internal class FileCompilationPipeline
     }
 
     /// <summary>
-    /// Creates a configured <see cref="TypeChecker"/> for a single file, runs type checking,
-    /// and handles <see cref="SemanticAnalysisException"/> for early abort on too many errors.
+    /// Creates a configured <see cref="TypeChecker"/> for a single file and runs type checking.
     /// </summary>
     /// <returns>
     /// The <see cref="TypeChecker"/> instance with populated diagnostics and validator times.
@@ -118,8 +117,8 @@ internal class FileCompilationPipeline
     /// The project's root namespace (<c>RootNamespace</c>; empty or null for none): the full name of
     /// the module's recorded namespace, compared with the .NET types it uses (#2039).
     /// </param>
-    /// <param name="sourceRootPath">
-    /// The project's source root, for the recorded module-as-namespace layout (#2039). Null when
+    /// <param name="moduleRoots">
+    /// The project's source root and the folders outside it, for the recorded module-as-namespace layout (#2039). Null when
     /// unknown: the module is then its own namespace.
     /// </param>
     public TypeCheckResult TypeCheck(
@@ -138,7 +137,7 @@ internal class FileCompilationPipeline
         Shared.FeatureFlags? features = null,
         Discovery.ReferenceClosure? referenceClosure = null,
         string? moduleIdentityFilePath = null,
-        string? sourceRootPath = null,
+        Shared.ModuleRoots? moduleRoots = null,
         string? rootNamespace = null)
     {
         var effectiveSemanticInfo = fileSemanticInfo ?? _semanticInfo;
@@ -152,8 +151,8 @@ internal class FileCompilationPipeline
             // What the file is CALLED, as distinct from whose symbols these are (#1433). Callers
             // that null `filePath` for the #1087 symbol contract still pass the real name here.
             ModuleIdentityFilePath = moduleIdentityFilePath ?? filePath,
-            // The project's source root: the recorded module layout's namespace segments (#2039).
-            SourceRootPath = sourceRootPath,
+            // The project's source root and the folders outside it: the recorded module layout's namespace segments (#2039).
+            ModuleRoots = moduleRoots,
             // The project's root namespace: the module namespace's full name (#2039).
             RootNamespace = rootNamespace,
             SemanticBinding = effectiveBinding,
@@ -172,25 +171,17 @@ internal class FileCompilationPipeline
         // Import root causes so TypeChecker can suppress cascading errors
         typeChecker.ImportRootCauses(existingDiagnostics);
 
-        bool aborted = false;
-        try
+        // Coarse-stamp type-checking diagnostics with CompilerPhase.TypeChecking. The
+        // ValidationPipeline runs inside CheckModule against its own diagnostic bag under a
+        // nested producer scope (Phase = Validation); since this stamp only back-fills
+        // still-Unknown phases, those validator stamps are preserved when merged back.
+        // Shared by single-file (Compiler) and project (ProjectCompiler Phase 5) paths.
+        using (typeChecker.Diagnostics.BeginPhaseScope(CompilerPhase.TypeChecking))
         {
-            // Coarse-stamp type-checking diagnostics with CompilerPhase.TypeChecking. The
-            // ValidationPipeline runs inside CheckModule against its own diagnostic bag under a
-            // nested producer scope (Phase = Validation); since this stamp only back-fills
-            // still-Unknown phases, those validator stamps are preserved when merged back.
-            // Shared by single-file (Compiler) and project (ProjectCompiler Phase 5) paths.
-            using (typeChecker.Diagnostics.BeginPhaseScope(CompilerPhase.TypeChecking))
-            {
-                typeChecker.CheckModule(module, computeCodeGenInfo, isEntryPoint, cancellationToken);
-            }
-        }
-        catch (SemanticAnalysisException)
-        {
-            aborted = true;
+            typeChecker.CheckModule(module, computeCodeGenInfo, isEntryPoint, cancellationToken);
         }
 
-        return new TypeCheckResult(typeChecker, aborted);
+        return new TypeCheckResult(typeChecker);
     }
 
     /// <summary>
@@ -343,15 +334,11 @@ internal readonly struct NameResolveResult
 /// </summary>
 internal readonly struct TypeCheckResult
 {
-    public TypeCheckResult(TypeChecker typeChecker, bool aborted)
+    public TypeCheckResult(TypeChecker typeChecker)
     {
         TypeChecker = typeChecker;
-        Aborted = aborted;
     }
 
     /// <summary>The TypeChecker instance with populated diagnostics and validator times.</summary>
     public TypeChecker TypeChecker { get; }
-
-    /// <summary>True if type checking was aborted early due to too many errors.</summary>
-    public bool Aborted { get; }
 }

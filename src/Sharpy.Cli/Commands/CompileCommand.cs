@@ -1,4 +1,5 @@
 using System.CommandLine;
+using Sharpy.Cli.Services;
 using Sharpy.Compiler;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Logging;
@@ -231,6 +232,12 @@ internal static class CompileCommand
         int? maxErrors,
         string[]? features)
     {
+        if (!ProjectLock.TakeOrRefuse(projectFile.FullName, out var held))
+        {
+            return CliHelpers.ExitCompileError;
+        }
+
+        using var projectLock = held;
         try
         {
             var projectConfig = ProjectFileParser.Load(projectFile.FullName, configuration);

@@ -1,0 +1,38 @@
+# A type alias emits no statement: at module level, in a function body, in a nested block and in a
+# class body. `global` and `nonlocal`, the other statements without output, are here too.
+type Name = str
+
+total: int = 0
+
+class Box:
+    type Size = int
+    size: Size
+
+    def __init__(self):
+        type Local = int
+        start: Local = 3
+        self.size = start
+
+def add(n: int) -> None:
+    type Num = int
+    global total
+    step: Num = n
+    if step > 0:
+        type Inner = int
+        extra: Inner = 1
+        total += step + extra
+
+def counter() -> int:
+    count = 0
+    def bump() -> None:
+        nonlocal count
+        count += 1
+    bump()
+    return count
+
+def main():
+    type Word = str
+    word: Word = "word"
+    name: Name = "name"
+    add(2)
+    print(word, name, total, Box().size, counter())

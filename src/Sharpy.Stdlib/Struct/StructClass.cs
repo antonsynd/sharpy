@@ -41,7 +41,7 @@ namespace Sharpy
         /// </summary>
         public List<object> Unpack(Bytes buffer)
         {
-            return StructModule.UnpackWithSpec(_spec, buffer, 0);
+            return StructModule.UnpackWithSpec(_spec, buffer);
         }
 
         /// <summary>

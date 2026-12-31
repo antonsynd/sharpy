@@ -1,0 +1,5 @@
+# Accepted: min and max of a single iterable record no type arguments, so the C# writes none.
+def main():
+    print(min([1.5, 0.5]))
+    print(max([1, 7, 3]))
+    print(min((2, 1)))

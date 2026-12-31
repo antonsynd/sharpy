@@ -26,6 +26,7 @@ namespace Sharpy.Compiler.Diagnostics;
 public class CompilationMetrics
 {
     internal static readonly string CompilerVersion = VersionInfo.InformationalVersion;
+    internal static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
 
     private readonly List<PhaseMetric> _phases = new();
     private PhaseMetric? _currentPhase;
@@ -285,10 +286,7 @@ public class CompilationMetrics
 
         foreach (var phase in _phases)
         {
-            var durationStr = FormattableString.Invariant($"{phase.Duration.TotalMilliseconds:F2} ms");
-            var memoryStr = FormatMemoryDelta(phase.MemoryDelta);
-            var allocatedStr = FormatMemoryDelta(phase.AllocatedBytes);
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{phase.Name,-30} {durationStr,-15} {memoryStr,-20} {allocatedStr,-18}");
+            AppendPhaseRow(sb, phase.Name, phase.Duration, phase.MemoryDelta, phase.AllocatedBytes);
         }
 
         sb.AppendLine(new string('-', 83));
@@ -367,24 +365,37 @@ public class CompilationMetrics
             }).ToList(),
 
             // Detailed phase breakdown
-            phases = _phases.Select(p => new
-            {
-                phase = p.Name,
-                duration_ms = p.Duration.TotalMilliseconds,
-                memory_before_bytes = p.MemoryBefore,
-                memory_after_bytes = p.MemoryAfter,
-                memory_delta_bytes = p.MemoryDelta,
-                allocated_bytes = p.AllocatedBytes
-            }).ToList()
+            phases = _phases.Select(PhaseJson).ToList()
         };
 
-        return JsonSerializer.Serialize(data, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
+        return JsonSerializer.Serialize(data, IndentedJson);
     }
 
-    private static string FormatMemoryDelta(long bytes)
+    /// <summary>
+    /// Appends one row of a phase table: name, duration, memory delta and allocated bytes.
+    /// </summary>
+    internal static void AppendPhaseRow(StringBuilder sb, string name, TimeSpan duration, long memoryDelta, long allocated)
+    {
+        var durationStr = FormattableString.Invariant($"{duration.TotalMilliseconds:F2} ms");
+        var memoryStr = FormatMemoryDelta(memoryDelta);
+        var allocatedStr = FormatMemoryDelta(allocated);
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{name,-30} {durationStr,-15} {memoryStr,-20} {allocatedStr,-18}");
+    }
+
+    /// <summary>
+    /// The JSON shape of one phase in a detailed phase breakdown.
+    /// </summary>
+    internal static object PhaseJson(PhaseMetric p) => new
+    {
+        phase = p.Name,
+        duration_ms = p.Duration.TotalMilliseconds,
+        memory_before_bytes = p.MemoryBefore,
+        memory_after_bytes = p.MemoryAfter,
+        memory_delta_bytes = p.MemoryDelta,
+        allocated_bytes = p.AllocatedBytes
+    };
+
+    internal static string FormatMemoryDelta(long bytes)
     {
         if (bytes == 0)
             return "0 B";
@@ -677,10 +688,7 @@ public class ProjectCompilationMetrics
         var aggregates = AggregatePhaseMetrics;
         foreach (var (phase, metrics) in aggregates.OrderBy(kvp => kvp.Key))
         {
-            var durationStr = FormattableString.Invariant($"{metrics.Duration.TotalMilliseconds:F2} ms");
-            var memoryStr = FormatMemoryDelta(metrics.MemoryDelta);
-            var allocatedStr = FormatMemoryDelta(metrics.AllocatedBytes);
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{phase,-30} {durationStr,-15} {memoryStr,-20} {allocatedStr,-18}");
+            CompilationMetrics.AppendPhaseRow(sb, phase, metrics.Duration, metrics.MemoryDelta, metrics.AllocatedBytes);
         }
 
         // Add assembly compilation metrics if available
@@ -690,15 +698,12 @@ public class ProjectCompilationMetrics
             sb.AppendLine("Assembly Compilation:");
             foreach (var phase in _assemblyMetrics.Phases)
             {
-                var durationStr = FormattableString.Invariant($"{phase.Duration.TotalMilliseconds:F2} ms");
-                var memoryStr = FormatMemoryDelta(phase.MemoryDelta);
-                var allocatedStr = FormatMemoryDelta(phase.AllocatedBytes);
-                sb.AppendLine(CultureInfo.InvariantCulture, $"{phase.Name,-30} {durationStr,-15} {memoryStr,-20} {allocatedStr,-18}");
+                CompilationMetrics.AppendPhaseRow(sb, phase.Name, phase.Duration, phase.MemoryDelta, phase.AllocatedBytes);
             }
         }
 
         sb.AppendLine(new string('-', 83));
-        sb.AppendLine(FormattableString.Invariant($"{"TOTAL",-30} {TotalDuration.TotalMilliseconds:F2} ms{"",-4} {FormatMemoryDelta(TotalMemoryDelta),-20} {FormatMemoryDelta(TotalAllocatedBytes),-18}"));
+        sb.AppendLine(FormattableString.Invariant($"{"TOTAL",-30} {TotalDuration.TotalMilliseconds:F2} ms{"",-4} {CompilationMetrics.FormatMemoryDelta(TotalMemoryDelta),-20} {CompilationMetrics.FormatMemoryDelta(TotalAllocatedBytes),-18}"));
 
         return sb.ToString();
     }
@@ -731,15 +736,7 @@ public class ProjectCompilationMetrics
             }).ToList(),
             assembly_compilation = _assemblyMetrics != null ? new
             {
-                phases = _assemblyMetrics.Phases.Select(p => new
-                {
-                    phase = p.Name,
-                    duration_ms = p.Duration.TotalMilliseconds,
-                    memory_before_bytes = p.MemoryBefore,
-                    memory_after_bytes = p.MemoryAfter,
-                    memory_delta_bytes = p.MemoryDelta,
-                    allocated_bytes = p.AllocatedBytes
-                }).ToList()
+                phases = _assemblyMetrics.Phases.Select(CompilationMetrics.PhaseJson).ToList()
             } : null,
             files = _fileMetrics.Select(fm => new
             {
@@ -747,39 +744,10 @@ public class ProjectCompilationMetrics
                 total_duration_ms = fm.TotalDuration.TotalMilliseconds,
                 total_memory_delta_bytes = fm.TotalMemoryDelta,
                 total_allocated_bytes = fm.TotalAllocatedBytes,
-                phases = fm.Phases.Select(p => new
-                {
-                    phase = p.Name,
-                    duration_ms = p.Duration.TotalMilliseconds,
-                    memory_before_bytes = p.MemoryBefore,
-                    memory_after_bytes = p.MemoryAfter,
-                    memory_delta_bytes = p.MemoryDelta,
-                    allocated_bytes = p.AllocatedBytes
-                }).ToList()
+                phases = fm.Phases.Select(CompilationMetrics.PhaseJson).ToList()
             }).ToList()
         };
 
-        return JsonSerializer.Serialize(data, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        });
-    }
-
-    private static string FormatMemoryDelta(long bytes)
-    {
-        if (bytes == 0)
-            return "0 B";
-
-        var sign = bytes < 0 ? "-" : "+";
-        var absBytes = bytes < 0 ? -bytes : bytes;
-
-        if (absBytes < 1024)
-            return $"{sign}{absBytes} B";
-        if (absBytes < 1024 * 1024)
-            return $"{sign}{absBytes / 1024.0:F2} KB";
-        if (absBytes < 1024 * 1024 * 1024)
-            return $"{sign}{absBytes / (1024.0 * 1024.0):F2} MB";
-
-        return $"{sign}{absBytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
+        return JsonSerializer.Serialize(data, CompilationMetrics.IndentedJson);
     }
 }

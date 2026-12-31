@@ -1,0 +1,36 @@
+# Typed and arrow lambdas with no, one and two parameters; each with an expression body, a body that
+# hoists a comprehension, and a None body.
+def call0(f: () -> int) -> int:
+    return f()
+
+def call1(f: (int) -> int, a: int) -> int:
+    return f(a)
+
+def call2(f: (int, int) -> int, a: int, b: int) -> int:
+    return f(a, b)
+
+def run0(f: () -> None) -> None:
+    f()
+
+def run1(f: (int) -> None) -> None:
+    f(3)
+
+def run2(f: (int, int) -> None) -> None:
+    f(1, 2)
+
+def main():
+    print(call1(lambda x: int: x + 1, 2))
+    print(call2(lambda x: int, y: int: x - y, 5, 3))
+    print(call1(lambda x: int: sum([x + k for k in range(3)]), 2))
+    print(call2(lambda x: int, y: int: sum([x + k * y for k in range(3)]), 2, 5))
+    run1(lambda x: int: None)
+    run2(lambda x: int, y: int: None)
+    print(call0(() -> 8))
+    print(call1((x: int) -> x + 1, 2))
+    print(call2((x: int, y: int) -> x * y, 5, 3))
+    print(call0(() -> sum([k for k in range(4)])))
+    print(call1((x: int) -> sum([x + k for k in range(3)]), 2))
+    print(call2((x: int, y: int) -> sum([x + k * y for k in range(3)]), 2, 5))
+    run0(() -> None)
+    run1((x: int) -> None)
+    run2((x: int, y: int) -> None)

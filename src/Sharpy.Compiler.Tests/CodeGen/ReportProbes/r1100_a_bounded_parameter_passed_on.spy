@@ -1,0 +1,13 @@
+class Shape[T]:
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+class Round[T](Shape[T]):
+    def __init__(self, v: T):
+        super().__init__(v)
+def need[S: Shape[int]](s: S) -> S:
+    return s
+def pass_on[R: Round[int]](r: R) -> R:
+    return need(r)
+def main():
+    print(pass_on(Round[int](2)).v)

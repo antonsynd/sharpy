@@ -1,0 +1,64 @@
+import asyncio
+
+
+class Host:
+    @static
+    values: list[int] = [1, 2]
+    @static
+    count: int = len(Host.values)
+    @static
+    text: str = str(Host.count)
+    @static
+    grid: array[int] | None = None
+
+
+class Sub(Host):
+    pass
+
+
+class Box[T]:
+    @static
+    kept: list[T] = []
+    @static
+    size: int = len(Box[T].kept)
+
+
+total: int = len(Host.values)
+names: list[str] = [str(total)]
+
+
+async def go() -> int:
+    Host.count = 1
+    (Host.count) = 2
+    Host.count += 1
+    Host.values[0] = 5
+    Host.values[0:1] = [1]
+    Host.values.append(3)
+    (Host.values).append(3)
+    print(Host.values[0], Host.values[0:1], (Host.values)[0], Sub.count, Sub.values[0], Host.text.upper())
+    Host.count, x = (1, 2)
+    [Host.count, y] = [1, 2]
+    (Host.count, (z, *Sub.values)) = (1, (2, 3, 4))
+    for Host.count in [1, 2]:
+        await asyncio.sleep(0.0)
+    print([1 for Host.count in [1]], x, y, z)
+    Box[int].kept.append(1)
+    print(Box[int].size, Box[str].kept, total, names[0])
+    total = 3
+    names[0] = "a"
+    print(Host.text if Host.count > 0 else Host.text, f"{Host.count} {total}", lambda: Host.count)
+    with Host.values as Host.values:
+        print(1)
+    return Host.count
+
+
+async def later() -> int:
+    global total
+    total += 1
+    global names
+    names = []
+    return total + await go()
+
+
+def main():
+    print(asyncio.run(later()))

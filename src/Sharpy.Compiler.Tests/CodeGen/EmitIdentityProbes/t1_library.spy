@@ -1,0 +1,23 @@
+# probe: output=library
+# The playground's configuration: one file, no entry point, no namespace.
+
+shipping: int = 3
+
+names: list[str] = ["pear", "plum"]
+
+
+def total(count: int, unit: int) -> int:
+    return count * unit + shipping
+
+
+class Basket:
+    items: dict[str, int]
+
+    def __init__(self):
+        self.items = {}
+
+    def add(self, name: str, count: int = 1) -> None:
+        self.items[name] = self.items.get(name, 0) + count
+
+    def cost(self) -> int:
+        return sum([total(count, 2) for count in self.items.values()])

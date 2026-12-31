@@ -1,0 +1,21 @@
+# SPY0623 of a bare `nonlocal` whose enclosing binding is escaped, and of a bare `global` over an escaped variable.
+`count`: int = 1
+
+
+def outer() -> None:
+    `len`: int = 0
+
+    def inner() -> None:
+        nonlocal len
+        len = 2
+
+    def other() -> None:
+        global count
+        count = 3
+
+    inner()
+    other()
+
+
+def main() -> None:
+    outer()

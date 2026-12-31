@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
-using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
@@ -16,14 +15,6 @@ internal class StructRulesValidator : ValidatingAstWalker
 {
     public override string Name => "StructRulesValidator";
     public override int Order => 145;
-
-    private ICompilerLogger _logger = NullLogger.Instance;
-
-    public override void Validate(Module module, SemanticContext context)
-    {
-        _logger = context.Logger;
-        base.Validate(module, context);
-    }
 
     public override void VisitStructDef(StructDef node)
     {
@@ -63,10 +54,7 @@ internal class StructRulesValidator : ValidatingAstWalker
                 AddError(
                     $"Non-default field '{varDecl.Name}' in struct '{structSymbol.Name}' " +
                     "cannot follow a field with a default value.",
-                    varDecl.LineStart,
-                    varDecl.ColumnStart,
-                    code: DiagnosticCodes.Validation.StructFieldOrdering,
-                    span: varDecl.Span);
+                    varDecl, code: DiagnosticCodes.Validation.StructFieldOrdering);
             }
 
             if (hasDefault)
@@ -102,10 +90,7 @@ internal class StructRulesValidator : ValidatingAstWalker
                 $"Struct '{structSymbol.Name}' contains itself by value through field '{field.Name}' " +
                 $"({string.Join(" -> ", chain)} -> {structSymbol.Name}); store a reference type such as " +
                 $"'list[{structSymbol.Name}]' or make '{structSymbol.Name}' a class",
-                varDecl.LineStart,
-                varDecl.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.StructLayoutCycle,
-                span: varDecl.Span);
+                varDecl, code: DiagnosticCodes.SemanticOverflow.StructLayoutCycle);
         }
     }
 
@@ -134,10 +119,8 @@ internal class StructRulesValidator : ValidatingAstWalker
             case UserDefinedType { Symbol: { TypeKind: TypeKind.Struct } symbol }:
                 return StructHolds(symbol, new Dictionary<string, SemanticType>(), origin, visited, chain);
             case GenericType { GenericDefinition: { TypeKind: TypeKind.Struct } definition } generic:
-                var substitution = new Dictionary<string, SemanticType>();
-                for (int i = 0; i < definition.TypeParameters.Count && i < generic.TypeArguments.Count; i++)
-                    substitution[definition.TypeParameters[i].Name] = generic.TypeArguments[i];
-                return StructHolds(definition, substitution, origin, visited, chain);
+                return StructHolds(
+                    definition, TypeSubstitution.MapOf(definition.TypeParameters, generic.TypeArguments), origin, visited, chain);
             default:
                 return false;
         }
@@ -173,7 +156,7 @@ internal class StructRulesValidator : ValidatingAstWalker
 
     private void ValidateStructRules(TypeSymbol structSymbol, StructDef structDef)
     {
-        _logger.LogDebug($"Validating struct-specific rules for '{structSymbol.Name}'");
+        Context.Logger.LogDebug($"Validating struct-specific rules for '{structSymbol.Name}'");
 
         if (structSymbol.Constructors.Count > 0)
         {
@@ -230,10 +213,7 @@ internal class StructRulesValidator : ValidatingAstWalker
             AddError(
                 $"Struct '{structSymbol.Name}' constructor must initialize all fields. " +
                 $"Missing initialization for: {fieldNames}",
-                constructorDef.LineStart,
-                constructorDef.ColumnStart,
-                code: DiagnosticCodes.Semantic.UninitializedStructField,
-                span: constructorDef.Span);
+                constructorDef, code: DiagnosticCodes.Semantic.UninitializedStructField);
         }
     }
 }

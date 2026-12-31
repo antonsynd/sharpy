@@ -80,7 +80,7 @@ namespace Sharpy
             return new NdArray<double>(data, b.Shape);
         }
 
-        private static int ProductOfShapeChecked(int[] shape)
+        internal static int ProductOfShapeChecked(int[] shape)
         {
             int size = 1;
             for (int i = 0; i < shape.Length; i++)

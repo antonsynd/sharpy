@@ -1,0 +1,32 @@
+from system.threading import ITimer
+from system import TimeSpan, IAsyncDisposable
+from system.threading.tasks import ValueTask
+
+class T(ITimer):
+    def change(self, due_time: TimeSpan, period: TimeSpan) -> bool:
+        return True
+    def dispose(self):
+        print("d")
+    def dispose_async(self) -> ValueTask:
+        return ValueTask()
+
+class T2(T):
+    pass
+
+class T3(IAsyncDisposable):
+    def dispose_async(self) -> ValueTask:
+        return ValueTask()
+
+async def g():
+    async with T2():
+        pass
+    async with T3():
+        pass
+
+def main():
+    with T():
+        print("b")
+    with T2():
+        print("b")
+    with T3():
+        print("b")

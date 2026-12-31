@@ -10,11 +10,6 @@ namespace Sharpy.Compiler.Semantic.Validation;
 internal partial class DecoratorValidator
 {
     /// <summary>
-    /// Valid keyword argument names for @dataclass decorator.
-    /// </summary>
-    private static readonly IReadOnlySet<string> DataclassKnownOptions = DataclassOptionNames.KnownOptions;
-
-    /// <summary>
     /// Validates that @dataclass is not applied to a non-class type definition.
     /// </summary>
     private void ValidateDataclassOnNonClass(IEnumerable<Decorator> decorators, string typeName, string typeKind)
@@ -24,10 +19,7 @@ internal partial class DecoratorValidator
         {
             AddError(
                 $"The '@dataclass' decorator can only be applied to classes, not to {typeKind} '{typeName}'.",
-                dataclassDecorator.LineStart,
-                dataclassDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.DataclassOnNonClass,
-                span: dataclassDecorator.Span);
+                dataclassDecorator, code: DiagnosticCodes.Semantic.DataclassOnNonClass);
         }
     }
 
@@ -46,33 +38,24 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@dataclass' on '{typeName}' does not accept positional arguments. " +
                 "Use keyword arguments: @dataclass(frozen=True, eq=True, repr=True).",
-                dataclassDecorator.Arguments[0].LineStart,
-                dataclassDecorator.Arguments[0].ColumnStart,
-                code: DiagnosticCodes.Semantic.DataclassInvalidOption,
-                span: dataclassDecorator.Arguments[0].Span);
+                dataclassDecorator.Arguments[0], code: DiagnosticCodes.Semantic.DataclassInvalidOption);
         }
 
         // Validate keyword arguments
         foreach (var kwArg in dataclassDecorator.KeywordArguments)
         {
-            if (!DataclassKnownOptions.Contains(kwArg.Name))
+            if (!DataclassOptionNames.KnownOptions.Contains(kwArg.Name))
             {
                 AddError(
                     $"Unknown @dataclass option '{kwArg.Name}' on '{typeName}'. " +
                     "Valid options are: frozen, eq, repr.",
-                    kwArg.Value.LineStart,
-                    kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DataclassInvalidOption,
-                    span: kwArg.Value.Span);
+                    kwArg.Value, code: DiagnosticCodes.Semantic.DataclassInvalidOption);
             }
             else if (kwArg.Value is not BooleanLiteral)
             {
                 AddError(
                     $"@dataclass option '{kwArg.Name}' must be a boolean literal (True or False).",
-                    kwArg.Value.LineStart,
-                    kwArg.Value.ColumnStart,
-                    code: DiagnosticCodes.Semantic.DataclassInvalidOption,
-                    span: kwArg.Value.Span);
+                    kwArg.Value, code: DiagnosticCodes.Semantic.DataclassInvalidOption);
             }
         }
     }
@@ -86,20 +69,14 @@ internal partial class DecoratorValidator
         {
             AddError(
                 $"'@deprecated' on '{definitionName}' requires exactly one string argument: @deprecated(\"reason\")",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.Span);
+                decorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
 
         if (decorator.KeywordArguments.Length > 0)
         {
             AddError(
                 $"'@deprecated' on '{definitionName}' does not accept keyword arguments",
-                decorator.KeywordArguments[0].Value.LineStart,
-                decorator.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.KeywordArguments[0].Value.Span);
+                decorator.KeywordArguments[0].Value, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 
@@ -118,10 +95,7 @@ internal partial class DecoratorValidator
         {
             AddError(
                 $"'@suppress' on '{definitionName}' requires at least one diagnostic-code string argument: @suppress(\"SPY0451\")",
-                decorator.LineStart,
-                decorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.Span);
+                decorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
             return;
         }
 
@@ -129,10 +103,7 @@ internal partial class DecoratorValidator
         {
             AddError(
                 $"'@suppress' on '{definitionName}' does not accept keyword arguments",
-                decorator.KeywordArguments[0].Value.LineStart,
-                decorator.KeywordArguments[0].Value.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: decorator.KeywordArguments[0].Value.Span);
+                decorator.KeywordArguments[0].Value, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
 
         foreach (var arg in decorator.Arguments)
@@ -141,10 +112,7 @@ internal partial class DecoratorValidator
             {
                 AddError(
                     $"'@suppress' arguments must be diagnostic-code string literals, e.g. @suppress(\"SPY0451\")",
-                    arg.LineStart,
-                    arg.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                    span: arg.Span);
+                    arg, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
                 continue;
             }
 
@@ -154,10 +122,7 @@ internal partial class DecoratorValidator
             {
                 AddWarning(
                     $"'{code}' is not a valid diagnostic code; expected the form 'SPYnnnn', e.g. \"SPY0451\".",
-                    stringLiteral.LineStart,
-                    stringLiteral.ColumnStart,
-                    code: DiagnosticCodes.Validation.InvalidSuppressionCode,
-                    span: stringLiteral.Span);
+                    stringLiteral, code: DiagnosticCodes.Validation.InvalidSuppressionCode);
                 continue;
             }
 
@@ -165,10 +130,7 @@ internal partial class DecoratorValidator
             {
                 AddWarning(
                     $"'{code}' is not a recognized diagnostic code and cannot be suppressed.",
-                    stringLiteral.LineStart,
-                    stringLiteral.ColumnStart,
-                    code: DiagnosticCodes.Validation.InvalidSuppressionCode,
-                    span: stringLiteral.Span);
+                    stringLiteral, code: DiagnosticCodes.Validation.InvalidSuppressionCode);
                 continue;
             }
 
@@ -176,10 +138,7 @@ internal partial class DecoratorValidator
             {
                 AddWarning(
                     $"'{code}' is an error-severity diagnostic and cannot be suppressed; only warnings, hints, and info diagnostics can be silenced with @suppress.",
-                    stringLiteral.LineStart,
-                    stringLiteral.ColumnStart,
-                    code: DiagnosticCodes.Validation.InvalidSuppressionCode,
-                    span: stringLiteral.Span);
+                    stringLiteral, code: DiagnosticCodes.Validation.InvalidSuppressionCode);
             }
         }
     }
@@ -196,10 +155,7 @@ internal partial class DecoratorValidator
             AddError(
                 $"'@deprecated' cannot be applied to variable '{definitionName}'. " +
                 "Use @deprecated on functions, methods, classes, or properties.",
-                deprecatedDecorator.LineStart,
-                deprecatedDecorator.ColumnStart,
-                code: DiagnosticCodes.Semantic.InvalidDecoratorUsage,
-                span: deprecatedDecorator.Span);
+                deprecatedDecorator, code: DiagnosticCodes.Semantic.InvalidDecoratorUsage);
         }
     }
 }

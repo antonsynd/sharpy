@@ -1,0 +1,14 @@
+def main():
+    enum E:
+        A = nope
+        B = 2
+    class C:
+        x: Nope
+    struct S:
+        x: Nope
+    interface I:
+        def f(self) -> Nope: ...
+    union U:
+        case A(x: Nope)
+    delegate D(x: Nope) -> int
+    print(1)

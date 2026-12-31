@@ -143,10 +143,17 @@ public class SemanticBinding
     private volatile bool _netModuleNamesFrozen;
 
     /// <summary>
-    /// Throws when a frozen store is written to after the corresponding phase has completed.
+    /// The gate of every store that is keyed by a symbol: no write once the store is <paramref name="frozen"/>.
     /// This is always active (not DEBUG-only) to catch phase violations in production.
     /// </summary>
-    private static void AssertNotFrozen(string storeName, string symbolName)
+    private static void AssertNotFrozen(bool frozen, string storeName, Symbol symbol)
+    {
+        if (frozen)
+            ThrowFrozen(storeName, symbol.Name);
+    }
+
+    /// <summary>Reports a write to a store whose phase has completed.</summary>
+    private static void ThrowFrozen(string storeName, string symbolName)
     {
         var operation = storeName switch
         {
@@ -200,10 +207,7 @@ public class SemanticBinding
     /// </summary>
     public void SetCodeGenInfo(Symbol symbol, CodeGenInfo info)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _codeGenInfo[symbol] = info;
     }
 
@@ -227,18 +231,9 @@ public class SemanticBinding
     /// </summary>
     public void MarkOverridesClrBaseMember(Symbol symbol)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _clrBaseOverrides[symbol] = true;
     }
-
-    /// <summary>
-    /// Whether a method symbol was marked as overriding a CLR-backed base member.
-    /// </summary>
-    public bool OverridesClrBaseMember(Symbol symbol)
-        => _clrBaseOverrides.ContainsKey(symbol);
 
     /// <summary>
     /// Marks a method symbol as containing a METHOD-lowered <c>super()</c> call (#1740): a call to a
@@ -250,10 +245,7 @@ public class SemanticBinding
     /// </summary>
     public void MarkRequiresInstanceImpl(Symbol symbol)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _requiresInstanceImpl[symbol] = true;
     }
 
@@ -271,18 +263,9 @@ public class SemanticBinding
     /// </summary>
     public void SetForwardingConstructors(Symbol symbol, IReadOnlyList<FunctionSymbol> constructors)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _forwardingConstructors[symbol] = constructors;
     }
-
-    /// <summary>
-    /// The recorded constructor forwarders for a derived class, or null if none were recorded.
-    /// </summary>
-    public IReadOnlyList<FunctionSymbol>? GetForwardingConstructors(Symbol symbol)
-        => _forwardingConstructors.TryGetValue(symbol, out var ctors) ? ctors : null;
 
     /// <summary>
     /// Records the Self-interface bridge specs a class must emit, fully resolved through the walker's
@@ -292,30 +275,15 @@ public class SemanticBinding
     /// </summary>
     public void SetSelfInterfaceBridges(Symbol symbol, IReadOnlyList<SelfInterfaceBridgeSpec> bridges)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _selfInterfaceBridges[symbol] = bridges;
     }
 
-    /// <summary>
-    /// The recorded Self-interface bridge specs for a class, or null if none were recorded.
-    /// </summary>
-    public IReadOnlyList<SelfInterfaceBridgeSpec>? GetSelfInterfaceBridges(Symbol symbol)
-        => _selfInterfaceBridges.TryGetValue(symbol, out var bridges) ? bridges : null;
-
     public void SetSynthesizedInterfaces(Symbol symbol, IReadOnlyList<SynthesizedInterfaceInfo> interfaces)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _synthesizedInterfaces[symbol] = interfaces;
     }
-
-    public IReadOnlyList<SynthesizedInterfaceInfo>? GetSynthesizedInterfaces(Symbol symbol)
-        => _synthesizedInterfaces.TryGetValue(symbol, out var ifaces) ? ifaces : null;
 
     /// <summary>
     /// Records the compile-time constant fact for a const variable (#1791). Written by
@@ -329,10 +297,7 @@ public class SemanticBinding
         ConstIneligibilityCause cause = ConstIneligibilityCause.None,
         string? declaredSpelling = null)
     {
-        if (_codeGenInfoFrozen)
-        {
-            AssertNotFrozen("CodeGenInfo", symbol.Name);
-        }
+        AssertNotFrozen(_codeGenInfoFrozen, "CodeGenInfo", symbol);
         _compileTimeConstants[symbol] = new ConstFact(isCompileTime, cause, declaredSpelling);
     }
 
@@ -387,10 +352,7 @@ public class SemanticBinding
     /// </summary>
     public void SetVariableType(VariableSymbol symbol, SemanticType type)
     {
-        if (_variableTypesFrozen)
-        {
-            AssertNotFrozen("VariableTypes", symbol.Name);
-        }
+        AssertNotFrozen(_variableTypesFrozen, "VariableTypes", symbol);
         _variableTypes[symbol] = type;
     }
 
@@ -410,10 +372,7 @@ public class SemanticBinding
     /// </summary>
     public void SetBaseType(TypeSymbol symbol, TypeSymbol baseType)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypes[symbol] = baseType;
     }
 
@@ -423,10 +382,7 @@ public class SemanticBinding
     /// </summary>
     public void RemoveBaseType(TypeSymbol symbol)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypes.TryRemove(symbol, out _);
         _baseTypeRefs.TryRemove(symbol, out _);
     }
@@ -442,10 +398,7 @@ public class SemanticBinding
     /// </summary>
     public void SetBaseTypeReference(TypeSymbol symbol, BaseTypeReference baseRef)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         _baseTypeRefs[symbol] = baseRef;
     }
 
@@ -464,10 +417,7 @@ public class SemanticBinding
     /// </summary>
     public void AddInterface(TypeSymbol symbol, InterfaceReference iface)
     {
-        if (_inheritanceFrozen)
-        {
-            AssertNotFrozen("Inheritance", symbol.Name);
-        }
+        AssertNotFrozen(_inheritanceFrozen, "Inheritance", symbol);
         var queue = _interfaces.GetOrAdd(symbol, _ => new ConcurrentQueue<InterfaceReference>());
         queue.Enqueue(iface);
     }
@@ -672,52 +622,42 @@ public class SemanticBinding
 
         // CLR-base-override marks are consumed at MaterializeCodeGenInfo, which runs on the
         // project-level binding after this merge — so per-file marks must carry across (#1122).
-        foreach (var (symbol, _) in other._clrBaseOverrides)
-            _clrBaseOverrides.TryAdd(symbol, true);
+        AddMissing(_clrBaseOverrides, other._clrBaseOverrides);
 
         // Same consumption point, same obligation (#1740): RequiresInstanceImpl is bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge — every
-        // ProjectCompiler compile (including a single-file `sharpyc run`, ProjectCompiler.Phases.cs
-        // :869) builds a fresh per-file SemanticBinding, so a mark RecordSuperDunderLoweringFact
-        // made there is lost unless it crosses here, exactly like _clrBaseOverrides.
-        foreach (var (symbol, _) in other._requiresInstanceImpl)
-            _requiresInstanceImpl.TryAdd(symbol, true);
+        // ProjectCompiler compile (including a single-file `sharpyc run`) builds a fresh per-file
+        // SemanticBinding, so a mark RecordSuperDunderLoweringFact made there is lost unless it
+        // crosses here, exactly like _clrBaseOverrides.
+        AddMissing(_requiresInstanceImpl, other._requiresInstanceImpl);
 
         // Same consumption point, same obligation (#1408): the forwarders are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, forwarders) in other._forwardingConstructors)
-            _forwardingConstructors.TryAdd(symbol, forwarders);
+        AddMissing(_forwardingConstructors, other._forwardingConstructors);
 
         // Same consumption point, same obligation (#1342): the Self-interface bridge specs are
         // bridged at MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, bridges) in other._selfInterfaceBridges)
-            _selfInterfaceBridges.TryAdd(symbol, bridges);
-
-        foreach (var (symbol, ifaces) in other._synthesizedInterfaces)
-            _synthesizedInterfaces.TryAdd(symbol, ifaces);
+        AddMissing(_selfInterfaceBridges, other._selfInterfaceBridges);
+        AddMissing(_synthesizedInterfaces, other._synthesizedInterfaces);
 
         // Same consumption point (#1791): compile-time constant facts are bridged at
         // MaterializeCodeGenInfo on the project-level binding, after this merge.
-        foreach (var (symbol, fact) in other._compileTimeConstants)
-            _compileTimeConstants.TryAdd(symbol, fact);
+        AddMissing(_compileTimeConstants, other._compileTimeConstants);
+        AddMissing(_variableTypes, other._variableTypes);
+        AddMissing(_resolvedModulePaths, other._resolvedModulePaths);
+        AddMissing(_resolvedModuleFilePaths, other._resolvedModuleFilePaths);
+        AddMissing(_reExportedSymbols, other._reExportedSymbols);
+        AddMissing(_importChains, other._importChains);
+        AddMissing(_moduleHasSweep, other._moduleHasSweep);
+    }
 
-        foreach (var (symbol, type) in other._variableTypes)
-            _variableTypes.TryAdd(symbol, type);
-
-        foreach (var (stmt, path) in other._resolvedModulePaths)
-            _resolvedModulePaths.TryAdd(stmt, path);
-
-        foreach (var (stmt, path) in other._resolvedModuleFilePaths)
-            _resolvedModuleFilePaths.TryAdd(stmt, path);
-
-        foreach (var (stmt, symbols) in other._reExportedSymbols)
-            _reExportedSymbols.TryAdd(stmt, symbols);
-
-        foreach (var (stmt, chain) in other._importChains)
-            _importChains.TryAdd(stmt, chain);
-
-        foreach (var (path, hasSweep) in other._moduleHasSweep)
-            _moduleHasSweep.TryAdd(path, hasSweep);
+    /// <summary>Copies the entries of <paramref name="added"/> whose key <paramref name="table"/> lacks; the first value stays.</summary>
+    private static void AddMissing<TKey, TValue>(
+        ConcurrentDictionary<TKey, TValue> table, ConcurrentDictionary<TKey, TValue> added)
+        where TKey : notnull
+    {
+        foreach (var (key, value) in added)
+            table.TryAdd(key, value);
     }
 
     #region Module Resolution
@@ -793,9 +733,7 @@ public class SemanticBinding
     public void MarkAsNetModule(string moduleName, string? csharpNamespace = null, string? csharpClassName = null)
     {
         if (_netModuleNamesFrozen)
-        {
-            AssertNotFrozen("NetModuleNames", moduleName);
-        }
+            ThrowFrozen("NetModuleNames", moduleName);
         _netModuleNames[moduleName] = csharpNamespace;
         if (csharpClassName != null)
         {

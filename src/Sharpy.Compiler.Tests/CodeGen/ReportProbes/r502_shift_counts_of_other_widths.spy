@@ -1,0 +1,21 @@
+# Shift counts that are not int32, on numbers, on a user class and on a generic one.
+class Line:
+    def __lshift__(self, o: int64) -> int:
+        return 1
+
+    def __rshift__(self, o: uint8) -> int:
+        return 1
+
+
+class Of[T]:
+    def __lshift__(self, o: int64) -> int:
+        return 1
+
+
+def main() -> None:
+    n: int64 = 2L
+    b: uint8 = 2
+    print(1 << n, 1 >> b, n << n, b >> b)
+    print(Line() << n, Line() >> b, Of[int]() << n)
+    print(Line() << b, Line() >> n, Of[int]() << 1.5)
+    print(1 << 2.5, 1 << "a", 1.5 << n)

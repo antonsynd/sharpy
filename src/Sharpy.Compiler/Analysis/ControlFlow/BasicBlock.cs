@@ -90,7 +90,7 @@ internal sealed class BasicBlock
     /// match STATEMENT — which ends its own block and wears the single <see cref="MatchSubject"/> —
     /// a match expression sits inside a statement, and a block may hold several, so they are
     /// collected here. The flow analysis freezes the block's out-set for each, exactly as it does
-    /// for <see cref="MatchSubject"/>, so <c>CheckMatchExpression</c> can read the narrowing at the
+    /// for <see cref="MatchSubject"/>, so <c>CheckMatchSubject</c> can read the narrowing at the
     /// subject's evaluation point instead of clearing the facts it inherits.
     /// </summary>
     public System.Collections.Generic.List<Parser.Ast.Expression> MatchExpressionSubjects { get; } = new();

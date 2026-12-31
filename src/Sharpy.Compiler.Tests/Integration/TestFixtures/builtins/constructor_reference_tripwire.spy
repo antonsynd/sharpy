@@ -119,10 +119,10 @@ def main():
 
     # --- Positions discovered by breaking them. ---
 
-    # An ENUM name is a legitimate ITERABLE: it denotes the member set. Both spellings rescue the
-    # name into a UserDefinedType right after CheckExpression returns Unknown for it, so the name is
+    # An ENUM name is a legitimate ITERABLE: it denotes the member set. Under both spellings, the
+    # name has the enum's own UserDefinedType, restored after a read that is refused, so the name is
     # a use of the TYPE, not of a value — but it reads as a value use to IsConstructorReferenceValueUse
-    # and to IsConstructorReferenceCallArgument alike, which is what made it the #1170 over-fire in
+    # and so to IsConstructorReferenceValueOrArgument, which is what made it the #1170 over-fire in
     # its enum flavor (#1250).
     for suit in Suit:
         print(suit.name)

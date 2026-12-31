@@ -47,6 +47,9 @@ public sealed class IlReaderCoverageAwarenessConformanceTests
                 "the python-oracle call graph reads IL only of the test assemblies' own types (the executing assembly and "
                 + "IntegrationTestBase's); product methods are resolved by token, never walked",
                 new[] { "Sharpy.Compiler.Tests", "Sharpy.TestInfrastructure" }),
+            ["src/Sharpy.Stdlib.Tests/Conformance/NullKeyTestShapeTests.cs"] = (
+                "it reads IL only of an assembly it compiles itself, in memory, from the source of one product method",
+                new[] { "NullKeyShape" }),
         };
 
     private readonly ITestOutputHelper _output;

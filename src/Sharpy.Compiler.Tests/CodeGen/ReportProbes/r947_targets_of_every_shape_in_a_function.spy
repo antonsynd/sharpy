@@ -1,0 +1,83 @@
+class P:
+    x: int = 1
+    y: int = 2
+
+
+def f(xs: list[tuple[int, int]], n: int, o: object) -> None:
+    for [a, b] in xs:
+        print(a, b)
+    for (c, (d)) in xs:
+        print(c, d)
+    for e, *g in xs:
+        print(e, g)
+    for (h) in xs:
+        print(h)
+    [i, j] = xs[0]
+    (k, *l) = (1, 2, 3)
+    m = 3
+    p = 3
+    with open("a") as (q):
+        print(q)
+    print(a, b, c, d, e, g, h, i, j, k, l, m, p, q)
+
+    def a(z: int) -> int:
+        return z
+
+    def m() -> int:
+        return 1
+
+    match o:
+        case (1 | 2) as r:
+            print(r)
+        case [s, *t] as u:
+            print(s, t, u)
+        case P(x=v, y=2 as w):
+            print(v, w)
+        case P() as aa if n > 1:
+            print(aa)
+        case (int() | str()) as ab:
+            print(ab)
+        case [ac, ad]:
+            print(ac, ad)
+        case ae:
+            print(ae)
+
+    def r() -> int:
+        return 1
+
+    def v() -> int:
+        return 1
+
+    def w() -> int:
+        return 1
+
+    def ac() -> int:
+        return 1
+
+    try:
+        pass
+    except ValueError as af:
+        print(af)
+
+    def af() -> int:
+        return 1
+
+    if (ah := n) > 1:
+        print(ah)
+
+    def ah() -> int:
+        return 1
+
+    class Local:
+        x: int = 1
+
+    type Alias = int
+
+    def Alias() -> int:
+        return 1
+
+    print([ai for ai in xs], r(), v(), af(), ah(), Alias())
+
+
+def main():
+    f([(1, 2)], 1, 2)

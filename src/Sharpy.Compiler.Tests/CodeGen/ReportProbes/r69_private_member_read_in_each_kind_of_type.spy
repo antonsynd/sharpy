@@ -1,0 +1,43 @@
+class Vault:
+    __code: int = 1
+
+    def __open(self) -> int:
+        return self.__code
+
+    @protected
+    def shake(self) -> int:
+        return 1
+
+
+union Shape:
+    case Circle(radius: float)
+    case Dot()
+
+    def area(self, v: Vault) -> int:
+        return v.__code + v.__open() + v.shake()
+
+
+struct Point:
+    x: int
+
+    def peek(self, v: Vault) -> int:
+        return v.__code + v.shake()
+
+
+interface Reader:
+    def read(self, v: Vault) -> int:
+        return v.__code + v.shake()
+
+
+class Outer:
+    class Inner:
+        def peek(self, v: Vault) -> int:
+            return v.__open()
+
+    property get code(self) -> int:
+        return Vault().__code
+
+
+def main() -> None:
+    v = Vault()
+    print(v.__code, [w.__code for w in [v]], (lambda w: w.__code)(v))

@@ -1,0 +1,29 @@
+# Reaches the docstring and type-parameter steps of the @lru_cache wrapper. The generic wrapper's C# does not compile.
+from functools import lru_cache
+
+@lru_cache
+def documented(n: int) -> int:
+    """Function doc."""
+    return n + 1
+
+@lru_cache(maxsize=4)
+def generic[T: class, U](n: T, m: U) -> T:
+    """Generic doc."""
+    return n
+
+class Host:
+    @lru_cache
+    def documented(self, n: int) -> int:
+        """Method doc."""
+        return n * 2
+
+    @lru_cache
+    def bare(self, n: int) -> int:
+        return n * 3
+
+    @lru_cache
+    def generic[T: class](self, n: T) -> T:
+        return n
+
+def main():
+    print(documented(1), Host().documented(2), Host().bare(3))

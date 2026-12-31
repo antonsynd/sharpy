@@ -25,7 +25,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
 
     <!-- Optional: Fluent assertions for better readability -->
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="FluentAssertions" Version="8.12.1" />
     <PackageReference Include="CsCheck" Version="5.0.2" />
   </ItemGroup>
   <ItemGroup>

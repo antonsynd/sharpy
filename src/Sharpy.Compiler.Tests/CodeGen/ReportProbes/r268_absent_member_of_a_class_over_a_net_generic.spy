@@ -1,0 +1,16 @@
+# SPY0203 for a member that neither a generic class over a .NET list nor a plain class has, read inside the class and as an initializer.
+from system.collections.generic import List
+
+class A:
+    n: int = 1
+
+class GL[T](List[T]):
+    def size(self) -> int:
+        return self.zork
+
+def main() -> None:
+    a = A()
+    b: bool = a.zork
+    g = GL[int]()
+    c: bool = g.zork
+    print(b, c)

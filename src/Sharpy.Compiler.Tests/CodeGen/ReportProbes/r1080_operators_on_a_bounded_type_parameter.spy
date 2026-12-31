@@ -1,0 +1,18 @@
+# The bound IComparable[T] gives a type parameter its comparisons: all three are accepted.
+from system import IComparable
+
+
+def ordered[T: IComparable[T]](a: T, b: T) -> bool:
+    return a >= b
+
+
+def at_most[T: IComparable[T]](a: T, b: T) -> bool:
+    return a <= b
+
+
+def above[T: IComparable[T]](a: T, b: T) -> bool:
+    return a > b
+
+
+def main():
+    print(ordered(2, 1), at_most(2, 1), above(2, 1))

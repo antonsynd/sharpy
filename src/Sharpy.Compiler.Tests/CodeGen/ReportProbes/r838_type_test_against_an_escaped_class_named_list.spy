@@ -1,0 +1,7 @@
+class `list`:
+    pass
+def f(a: array[int], ys: list[int]) -> None:
+    print(isinstance(a, list))
+    print(isinstance(a, `list`))
+def main() -> None:
+    f([1], [1])

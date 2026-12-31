@@ -1,0 +1,55 @@
+# List patterns over a subject that has no element type: each refusal binds its captures.
+def g[T](t: T) -> None:
+    match t:
+        case [a, b]:
+            print(a.nope)
+        case _:
+            pass
+
+def main() -> None:
+    o: object = [1]
+    p: list[int]? = Some([1])
+    q: int? = Some(1)
+    s: str = "ab"
+    m: dict[int, int]? = None()
+    y: array[int]? = None()
+    match o:
+        case [a, *r]:
+            print(a, r)
+        case [["x"], 1]:
+            print(1)
+        case _:
+            pass
+    match p:
+        case [a, b]:
+            print(a)
+        case Some([a, "x"]):
+            print(a)
+        case _:
+            pass
+    match q:
+        case [a]:
+            print(a)
+        case _:
+            pass
+    match m:
+        case [a]:
+            print(a)
+        case _:
+            pass
+    match y:
+        case [a]:
+            print(a)
+        case _:
+            pass
+    match s:
+        case [a]:
+            print(a)
+        case _:
+            pass
+    match nope:
+        case [a, *_]:
+            print(a)
+        case _:
+            pass
+    g(1)

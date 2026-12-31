@@ -29,15 +29,8 @@ internal sealed class SharpyTypeHierarchyPrepareHandler : TypeHierarchyPrepareHa
         CancellationToken ct)
     {
         var uri = request.TextDocument.Uri.ToString();
-        var analysis = await _languageService.GetAnalysisAsync(uri, ct).ConfigureAwait(false);
-
-        if (analysis?.Ast == null || analysis.SemanticQuery == null)
-            return null;
-
-        var (line, col) = PositionConverter.ToCompiler(request.Position);
-        var node = _api.FindNodeAtPosition(analysis.Ast, line, col);
-
-        if (node == null)
+        if (await CursorTarget.ResolveAsync(_languageService, _api, uri, request.Position, ct).ConfigureAwait(false)
+            is not var (analysis, node, _, _))
             return null;
 
         var typeSymbol = ResolveTypeSymbol(node, analysis);
@@ -53,32 +46,14 @@ internal sealed class SharpyTypeHierarchyPrepareHandler : TypeHierarchyPrepareHa
 
     private static TypeSymbol? ResolveTypeSymbol(Node node, SemanticResult analysis)
     {
-        var query = analysis.SemanticQuery!;
-
-        // Direct type definition nodes
-        if (node is ClassDef or StructDef or InterfaceDef)
+        return node switch
         {
-            var name = node switch
-            {
-                ClassDef c => c.Name,
-                StructDef s => s.Name,
-                InterfaceDef i => i.Name,
-                _ => null
-            };
-
-            if (name != null)
-                return analysis.SymbolTable?.Lookup(name) as TypeSymbol;
-        }
-
-        // Identifier that refers to a type
-        if (node is Identifier id)
-        {
-            var symbol = query.GetIdentifierSymbol(id);
-            if (symbol is TypeSymbol ts)
-                return ts;
-        }
-
-        return null;
+            ClassDef c => analysis.SymbolTable?.Lookup(c.Name) as TypeSymbol,
+            StructDef s => analysis.SymbolTable?.Lookup(s.Name) as TypeSymbol,
+            InterfaceDef i => analysis.SymbolTable?.Lookup(i.Name) as TypeSymbol,
+            Identifier id => analysis.SemanticQuery!.GetIdentifierSymbol(id) as TypeSymbol,
+            _ => null
+        };
     }
 
     protected override TypeHierarchyRegistrationOptions CreateRegistrationOptions(

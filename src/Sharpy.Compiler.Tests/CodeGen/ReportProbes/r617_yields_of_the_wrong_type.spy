@@ -1,0 +1,30 @@
+# `yield` and `yield from` of a wrong value, no iterable or no value, and outside a function.
+def nothing() -> None:
+    pass
+
+def f() -> int:
+    yield "a"
+    yield from 5
+    yield from ["a"]
+    yield from nope
+    yield nada
+    yield from (1, "a")
+    yield from (1, 2)
+    yield from nothing()
+    yield 1 if nope else "a"
+    yield lambda x: x
+    yield from [1] if nope else ["a"]
+    return 5
+
+def g() -> Iterator[int]:
+    yield 1
+
+def h() -> list[int]:
+    yield from [1]
+    yield 2
+
+yield 1
+
+def main() -> None:
+    for x in f():
+        print(x.nope)

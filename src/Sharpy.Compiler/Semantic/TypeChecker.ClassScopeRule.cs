@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
-using Sharpy.Compiler.Text;
 
 // A switch over ClassBodyReadPosition in this file names every position and has no default arm (plan-777361 D4), so a
 // position the enum gains is CS8509 here, an error under warnings-as-errors, until its arm is written. CS8524 is the same
@@ -29,8 +28,8 @@ namespace Sharpy.Compiler.Semantic;
 /// <para>
 /// P21h D8 (R-JJ, #2384) adds the class-body READ from a position that is not a method body: a
 /// field initializer, a property default, a <c>const</c> initializer, a parameter default. One
-/// classifier (<see cref="ClassifyClassBodyReadPosition"/>), one admission table
-/// (<see cref="ClassBodyReadAdmits"/>, the measured C# rule) and one steer per position
+/// classifier (<see cref="ClassifyClassBodyReadPosition"/>), one admission rule
+/// (<see cref="ClassBodyReadReaches"/>, the measured C# rule) and one steer per position
 /// (<see cref="DescribeClassBodySiblingRefusal"/>), reached from <c>CheckIdentifier</c> through
 /// <see cref="TryResolveClassBodySiblingRead"/>.
 /// </para>
@@ -138,7 +137,7 @@ internal partial class TypeChecker
 
     /// <summary>
     /// The C# position a bare class-body read lands in (P21h D8, R-JJ): what C# resolves there is
-    /// what Sharpy resolves there (<see cref="ClassBodyReadAdmits"/>).
+    /// what Sharpy resolves there (<see cref="ClassBodyReadReaches"/>).
     /// </summary>
     private enum ClassBodyReadPosition
     {
@@ -349,22 +348,6 @@ internal partial class TypeChecker
     };
 
     /// <summary>
-    /// The ONE admission table (D8): the measured C# rule. An instance, static or const initializer
-    /// resolves a <c>const</c> and a <c>@static</c> field, property or method; a parameter default
-    /// only a <c>const</c> (CS1736 for the rest); a method body nothing (#1786).
-    /// </summary>
-    private static bool ClassBodyReadAdmits(ClassBodyReadPosition position, TypeBodyMember member)
-        => position switch
-        {
-            ClassBodyReadPosition.InstanceInitializer
-                or ClassBodyReadPosition.StaticInitializer
-                or ClassBodyReadPosition.ConstInitializer =>
-                member.IsConstant || (member.IsStatic && member.Kind != TypeBodyMemberKind.Event),
-            ClassBodyReadPosition.ParameterDefault => member.IsConstant,
-            _ => false,
-        };
-
-    /// <summary>
     /// Resolves a bare read by the position it sits in, in or under a type body (P21h D8; plan-777361 D3, D4), or
     /// returns null when the read is not one — outside a type, or a name a scope INSIDE the position binds (a
     /// comprehension variable, a lambda parameter).
@@ -422,14 +405,9 @@ internal partial class TypeChecker
                 return null;
             if (member.IsStatic || member.IsConstant)
             {
-                AddError(DescribeInheritedMemberRefusal(reader, member, id),
-                    id.LineStart, id.ColumnStart,
-                    code: DiagnosticCodes.Semantic.UndefinedVariable,
-                    span: id.Span);
-                MarkExpressionAsErrorRecovery(id,
-                    ErrorRecoveryReason.AlreadyReported(
-                        "an inherited member read by bare name outside a method (SPY0200, owner ruling R1 (b))"));
-                return SemanticType.Unknown;
+                return RefuseExpression(id, DescribeInheritedMemberRefusal(reader, member, id),
+                    "an inherited member read by bare name outside a method (SPY0200, owner ruling R1 (b))",
+                    code: DiagnosticCodes.Semantic.UndefinedVariable);
             }
         }
 
@@ -559,39 +537,29 @@ internal partial class TypeChecker
     {
         if (OrderAgainstReader(member, reader) is >= 0 and var order && IsBoundOutsideTheTypeBody(id.Name))
         {
-            AddError(DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
-                id.LineStart, id.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead,
-                span: id.Span);
-            MarkExpressionAsErrorRecovery(id,
-                ErrorRecoveryReason.AlreadyReported(
-                    "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)"));
+            RefuseExpression(id, DescribeOrderScopeAmbiguity(reader, member, id, isSelfRead: order == 0),
+                "a class-body member at or after its reader under an outer binding of its name (SPY0619, N2)",
+                code: DiagnosticCodes.SemanticOverflow.OrderScopeAmbiguousRead);
             return false;
         }
 
-        if (ClassBodyReadReaches(reader.Position, member))
+        if (ClassBodyReadReaches(member))
             return true;
 
-        ReportClassBodySiblingKindRefusal(id, reader, member);
+        RefuseExpression(id, DescribeClassBodySiblingRefusal(reader, member, id),
+            "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)",
+            code: DiagnosticCodes.Semantic.UndefinedVariable);
         return false;
     }
 
-    /// <summary>Whether a position reaches a member of this level: the admission table, and a <c>@static</c> member in a
-    /// parameter default, which binds as C# binds it before CS1736 so the constant position (SPY0401) is its verdict.</summary>
-    private static bool ClassBodyReadReaches(ClassBodyReadPosition position, TypeBodyMember member)
-        => ClassBodyReadAdmits(position, member)
-            || (position == ClassBodyReadPosition.ParameterDefault && member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
-
-    private void ReportClassBodySiblingKindRefusal(Identifier id, ClassBodyReader reader, TypeBodyMember member)
-    {
-        AddError(DescribeClassBodySiblingRefusal(reader, member, id),
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedVariable,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a class-body sibling the read's position cannot reach (SPY0200, R-JJ)"));
-    }
+    /// <summary>
+    /// The ONE admission rule (D8), the measured C# rule: an initializer, a default or an attribute argument resolves a
+    /// <c>const</c> and a <c>@static</c> member, never an instance one. Where the position takes a constant only (CS1736),
+    /// a <c>@static</c> member binds as C# binds it, and the constant position (SPY0401) is its verdict. A body resolves no
+    /// member (#1786) and never asks (<see cref="IsBodyPosition"/>).
+    /// </summary>
+    private static bool ClassBodyReadReaches(TypeBodyMember member)
+        => member.IsConstant || (member.IsStatic && member.Kind != TypeBodyMemberKind.Event);
 
     /// <summary>A member kind as a class-body refusal names it: property, event, method, else attribute.</summary>
     private static string MemberKindNoun(TypeBodyMemberKind kind) => kind switch
@@ -705,15 +673,9 @@ internal partial class TypeChecker
         if (bound != null || DescribeHiddenMemberRead(id.Name, reader) is not { } tail)
             return null;
 
-        AddError(
-            $"Undefined identifier '{id.Name}'" + tail,
-            id.LineStart, id.ColumnStart,
-            code: DiagnosticCodes.Semantic.UndefinedVariable,
-            span: id.Span);
-        MarkExpressionAsErrorRecovery(id,
-            ErrorRecoveryReason.AlreadyReported(
-                "a class-body name read by bare name from a body that does not see it (SPY0200, R-Y, plan-777361 D4)"));
-        return SemanticType.Unknown;
+        return RefuseExpression(id, $"Undefined identifier '{id.Name}'" + tail,
+            "a class-body name read by bare name from a body that does not see it (SPY0200, R-Y, plan-777361 D4)",
+            code: DiagnosticCodes.Semantic.UndefinedVariable);
     }
 
     /// <summary>
@@ -859,7 +821,7 @@ internal partial class TypeChecker
     /// outline must not list it as a declaration, and no consumer has to know the rule exists.
     /// </param>
     private bool TryRefuseBareClassAttributeStore(
-        string targetName, Node bindingNode, BareStoreForm form, int line, int column, TextSpan? span)
+        string targetName, Node bindingNode, BareStoreForm form, Node at)
     {
         // The store set is fields and properties (#1803; lead ruling (a), 2026-10-28), and methods, in
         // every bare form (R-LH, plan-074752 D4). The ONE membership predicate also names events
@@ -886,7 +848,7 @@ internal partial class TypeChecker
                 $"{write} {(method.IsInherited ? "inherited " : string.Empty)}method '{targetName}' by bare name — "
                 + "a method is not storage, and class-body names are not visible inside methods (R-LH). "
                 + $"Use 'let {targetName} = ...' to declare a new local",
-                line, column, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+                at, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore);
             return true;
         }
 
@@ -924,8 +886,7 @@ internal partial class TypeChecker
         steers.Add($"'{targetName}: <type> = ...' to declare a shadowing local");
         message += $". Use {string.Join(", or ", steers)}";
 
-        AddError(message, line, column,
-            code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore, span: span);
+        AddError(message, at, code: DiagnosticCodes.SemanticOverflow.ClassAttributeBareStore);
         return true;
     }
 }

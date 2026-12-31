@@ -1,4 +1,4 @@
-# #1405 in an interface default implementation. GenerateInterfacePropertyFromDef is the arm the
+# #1405 in an interface default implementation. GenerateInterfaceGroupedProperty is the arm the
 # original issue and the batch plan both missed, and it is the most broken of the five: unlike the
 # other setter arms it registers no `value` slot at all, and it has the same `object` type
 # fallthrough as the single-accessor generator.

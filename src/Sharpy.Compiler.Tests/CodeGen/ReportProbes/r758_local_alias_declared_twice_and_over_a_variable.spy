@@ -1,0 +1,7 @@
+def main() -> None:
+    type D = int
+    type D = str
+    v = 1
+    type v = int
+    x: D = 1
+    print(x, v)

@@ -1,0 +1,9 @@
+# A dot with no name after it: the receiver is still checked, and what is wrong in it reported.
+
+
+def main() -> None:
+    s = "abc"
+    s.
+    undefined_name.
+    s.nope.
+    print(s.upper().nope)

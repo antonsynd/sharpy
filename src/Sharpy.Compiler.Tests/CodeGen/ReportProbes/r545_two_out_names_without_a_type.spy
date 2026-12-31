@@ -1,0 +1,15 @@
+# Several `out let` and `out name: auto` whose callee gives them no type: the order of their reports, and one beside a wrong operand.
+def fill(value: out int) -> None:
+    value = 1
+
+
+def main() -> None:
+    undefined_callee(out let a, 1, out b: auto, out c: auto)
+    undefined_callee(undefined_name, out let d, key=undefined_too)
+    pair = (undefined_callee(out let e), undefined_callee(out f: auto))
+    g = lambda: undefined_callee(out let h)
+    n = 5
+    n(out let i, out j: auto)
+    n.nope(out let k)
+    fill(out let l, out let m)
+    print(a, b, c, d, pair, g, i, j, k, l)

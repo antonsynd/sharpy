@@ -1,0 +1,12 @@
+# An undefined name after a 'continue' that leaves an 'except*' handler.
+
+
+def main() -> None:
+    while True:
+        try:
+            raise ExceptionGroup("g", [ValueError("a")])
+        except* ValueError as e:
+            continue
+            print(undefined_a)
+        except* TypeError as e:
+            break

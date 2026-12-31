@@ -33,19 +33,7 @@ namespace Sharpy
         /// </example>
         public static int Sum(IEnumerable<int> iterable)
         {
-            if (iterable is null)
-            {
-                throw TypeError.ArgNone("sum", "iterable");
-            }
-
-            try
-            {
-                return iterable.Sum();
-            }
-            catch (System.OverflowException ex)
-            {
-                throw SumOverflow("int32", ex);
-            }
+            return Sum(iterable, 0);
         }
 
         /// <summary>
@@ -57,19 +45,7 @@ namespace Sharpy
         /// <exception cref="OverflowError">Thrown when the sum does not fit an <c>int64</c></exception>
         public static long Sum(IEnumerable<long> iterable)
         {
-            if (iterable is null)
-            {
-                throw TypeError.ArgNone("sum", "iterable");
-            }
-
-            try
-            {
-                return iterable.Sum();
-            }
-            catch (System.OverflowException ex)
-            {
-                throw SumOverflow("int64", ex);
-            }
+            return Sum(iterable, 0L);
         }
 
         /// <summary>
@@ -441,26 +417,7 @@ namespace Sharpy
         /// </summary>
         public static int Sum(IEnumerable<bool> iterable)
         {
-            if (iterable is null)
-            {
-                throw TypeError.ArgNone("sum", "iterable");
-            }
-
-            try
-            {
-                checked
-                {
-                    int result = 0;
-                    foreach (var b in iterable)
-                        if (b)
-                            result++;
-                    return result;
-                }
-            }
-            catch (System.OverflowException ex)
-            {
-                throw SumOverflow("int32", ex);
-            }
+            return Sum(iterable, 0);
         }
 
         /// <summary>

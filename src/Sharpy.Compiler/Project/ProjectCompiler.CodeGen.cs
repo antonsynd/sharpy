@@ -47,7 +47,7 @@ internal partial class ProjectCompiler
         var generatedCSharp = new Dictionary<string, string>();
         var generatedTrees = new Dictionary<string, SyntaxTree>();
         var builtinRegistry = SymbolTable.BuiltinRegistry;
-        var sourceRoot = ComputeSourceRootPath(config);
+        var moduleRoots = ComputeModuleRoots(config);
 
         foreach (var (_, unit) in _projectModel!.Units)
         {
@@ -96,7 +96,7 @@ internal partial class ProjectCompiler
                     SourceFilePath = sourceFile,
                     TargetsTestHost = config.TestHost,
                     ProjectNamespace = config.RootNamespace,
-                    ProjectRootPath = sourceRoot,
+                    ProjectRootPath = moduleRoots,
                     IsEntryPoint = isEntryPoint,
                     IsPackageInit = isPackageInit,
                     Logger = _logger,
@@ -285,11 +285,9 @@ internal partial class ProjectCompiler
                 rewritten ??= ir.Modules.ToBuilder();
                 rewritten[i] = optimized;
                 folds ??= new Dictionary<Expression, IrConstant>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectFoldedConstants(optimized, folds);
                 loops ??= new Dictionary<Expression, IrLoweredLoop>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectOptimizedComprehensions(optimized, loops);
                 stackLiterals ??= new HashSet<ListLiteral>(ReferenceEqualityComparer.Instance);
-                IrPassManager.CollectStackAllocatedLiterals(optimized, stackLiterals);
+                IrPassManager.CollectResults(optimized, folds, loops, stackLiterals);
             }
         }
 

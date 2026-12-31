@@ -1,0 +1,21 @@
+def main():
+    s1: str = float.parse("1.5")
+    s2: str = int.parse("1")
+    print("a" + "b")
+    print("a" * 2, 2 * "a")
+    print("a" == "b", "a" != "b")
+    t = (1, 2)
+    print(t + (3,))
+    print(t == t, t != t)
+    fs = frozenset([1, 2])
+    print(len(fs), 1 in fs)
+    for x in fs:
+        print(x)
+    print(fs[0])
+    fd = frozendict({"a": 1})
+    print(fd["a"], len(fd))
+    b = bytes.fromhex("00")
+    print(b)
+    print(len("a"), "a" in "ab")
+    x: list[int] = [1]
+    print(len(x), x + x, x == x)

@@ -1,0 +1,19 @@
+from system import IComparable, Func
+
+def compares(x: IComparable) -> bool:
+    return True
+
+def read(d: Dict[str, int]) -> int:
+    return d["a"]
+
+def main():
+    o: object = 1
+    match o:
+        case IComparable():
+            print("c")
+        case _:
+            print("n")
+    f: Func[int, int] = lambda x: x + 1
+    print(f(1))
+    print(compares(1))
+    print(read({"a": 1}))

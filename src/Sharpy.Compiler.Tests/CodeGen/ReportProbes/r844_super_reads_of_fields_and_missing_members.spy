@@ -1,0 +1,37 @@
+class Top:
+    y: int
+    def __init__(self):
+        self.y = 1
+
+class Base(Top):
+    x: int
+    def __init__(self):
+        super().__init__()
+        self.x = 1
+    @virtual
+    def run(self) -> int:
+        return 1
+    @virtual
+    def stop(self) -> int:
+        return 1
+
+class D(Base):
+    run2: int
+    def __init__(self):
+        super().__init__()
+        self.run2 = 2
+    @override
+    def run(self) -> int:
+        a = super().x
+        b = super().y
+        c = super().stop()
+        e = super().nope()
+        super().run2
+        return super().run()
+    def other(self) -> int:
+        super().x
+        super()
+        return super().x
+
+def main():
+    print(D().run())

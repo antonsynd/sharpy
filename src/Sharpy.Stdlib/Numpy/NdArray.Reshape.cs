@@ -31,9 +31,7 @@ namespace Sharpy
             }
 
             // Non-contiguous — materialize a copy in row-major order.
-            var copy = new T[Size];
-            CopyToFlat(copy);
-            return new NdArray<T>(copy, resolved);
+            return new NdArray<T>(ToArray(), resolved);
         }
 
         /// <summary>
@@ -62,9 +60,7 @@ namespace Sharpy
         /// </summary>
         public NdArray<T> Flatten()
         {
-            var copy = new T[Size];
-            CopyToFlat(copy);
-            return new NdArray<T>(copy, new[] { Size });
+            return new NdArray<T>(ToArray(), new[] { Size });
         }
 
         /// <summary>
@@ -86,9 +82,7 @@ namespace Sharpy
         /// </summary>
         public NdArray<T> Copy()
         {
-            var copy = new T[Size];
-            CopyToFlat(copy);
-            return new NdArray<T>(copy, (int[])_shape.Clone());
+            return new NdArray<T>(ToArray(), (int[])_shape.Clone());
         }
 
         /// <summary>
@@ -123,47 +117,6 @@ namespace Sharpy
             }
 
             return _data.Length == Size;
-        }
-
-        /// <summary>
-        /// Copy elements of this (possibly non-contiguous) array to a flat row-major buffer.
-        /// </summary>
-        internal void CopyToFlat(T[] dest)
-        {
-            if (dest == null)
-            {
-                throw new ArgumentNullException(nameof(dest));
-            }
-
-            if (Size == 0)
-            {
-                return;
-            }
-
-            int ndim = _shape.Length;
-            var idx = new int[ndim];
-            for (int flat = 0; flat < Size; flat++)
-            {
-                int srcOffset = _offset;
-                for (int axis = 0; axis < ndim; axis++)
-                {
-                    srcOffset += idx[axis] * _strides[axis];
-                }
-
-                dest[flat] = _data[srcOffset];
-
-                // Increment N-D index in row-major order.
-                for (int axis = ndim - 1; axis >= 0; axis--)
-                {
-                    idx[axis]++;
-                    if (idx[axis] < _shape[axis])
-                    {
-                        break;
-                    }
-
-                    idx[axis] = 0;
-                }
-            }
         }
 
         private static int[] ResolveShape(int[] shape, int totalSize)

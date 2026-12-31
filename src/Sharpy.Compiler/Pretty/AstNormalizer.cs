@@ -55,21 +55,16 @@ public sealed class AstNormalizer : AstVisitor<Node>
     public override Node VisitStringLiteral(StringLiteral node) => Zero(node);
     public override Node VisitBytesLiteral(BytesLiteralExpression node) => Zero(node);
 
-    public override Node VisitFStringLiteral(FStringLiteral node)
-    {
-        var parts = node.Parts.Select(p => p.Expression != null
-            ? p with { Expression = (Expression)Visit(p.Expression) }
-            : p).ToImmutableArray();
-        return Zero(node) with { Parts = parts };
-    }
+    public override Node VisitFStringLiteral(FStringLiteral node) =>
+        Zero(node) with { Parts = NormalizeParts(node.Parts) };
 
-    public override Node VisitTStringLiteral(TStringLiteral node)
-    {
-        var parts = node.Parts.Select(p => p.Expression != null
+    public override Node VisitTStringLiteral(TStringLiteral node) =>
+        Zero(node) with { Parts = NormalizeParts(node.Parts) };
+
+    private ImmutableArray<FStringPart> NormalizeParts(ImmutableArray<FStringPart> parts) =>
+        parts.Select(p => p.Expression != null
             ? p with { Expression = (Expression)Visit(p.Expression) }
             : p).ToImmutableArray();
-        return Zero(node) with { Parts = parts };
-    }
 
     public override Node VisitBooleanLiteral(BooleanLiteral node) => Zero(node);
     public override Node VisitNoneLiteral(NoneLiteral node) => Zero(node);

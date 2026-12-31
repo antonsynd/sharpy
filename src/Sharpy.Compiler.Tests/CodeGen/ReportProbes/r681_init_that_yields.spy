@@ -1,0 +1,6 @@
+class C:
+    def __init__(self):
+        yield 1
+
+def main():
+    print(1)

@@ -1,0 +1,12 @@
+# A parenthesized starred name as an unpacking target, in an assignment, a for, a with, a comprehension and nested.
+def main() -> None:
+    (*a) = [1, 2]
+    (*b), c = [1, 2]
+    d, ((*e), f) = 1, (2, 3)
+    for (*g) in [[1]]:
+        print(g)
+    for (*h), i in [(1, 2)]:
+        print(h, i)
+    print([j for (*j), k in [(1, 2)]])
+    let (*m), n = (1, 2)
+    print(a, b, c, d, e, f, m, n)

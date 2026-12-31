@@ -15,7 +15,7 @@ namespace Sharpy
                 throw new ValueError("Bad compression level: " + compresslevel);
             }
 
-            CompressionLevel level = MapGzipLevel(compresslevel);
+            CompressionLevel level = CompressionLevels.FromPython(compresslevel);
 
             using (var output = new MemoryStream())
             {
@@ -47,35 +47,6 @@ namespace Sharpy
             {
                 throw new BadGzipFile("Not a gzipped file (" + ex.Message + ")");
             }
-        }
-
-        internal static CompressionLevel MapGzipLevel(int level)
-        {
-            if (level == -1)
-            {
-                return CompressionLevel.Optimal;
-            }
-
-            if (level == 0)
-            {
-                return CompressionLevel.NoCompression;
-            }
-
-            if (level <= 3)
-            {
-                return CompressionLevel.Fastest;
-            }
-
-#if NET10_0_OR_GREATER
-            if (level <= 6)
-            {
-                return CompressionLevel.Optimal;
-            }
-
-            return CompressionLevel.SmallestSize;
-#else
-            return CompressionLevel.Optimal;
-#endif
         }
     }
 }

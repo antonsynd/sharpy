@@ -93,8 +93,6 @@ public class StaticStateConformanceTests
                 "Keyword→token-type table, initialized inline and read-only after.",
             [("Sharpy.Compiler.Semantic.Registry.BuiltinRegistry", "PreferredPrimitiveNames")] =
                 "CLR→canonical Sharpy name map for dedup ordering, initialized inline and read-only after (#1667).",
-            [("Sharpy.Compiler.Semantic.Registry.BuiltinRegistry", "SeparatelyRegisteredClrTypes")] =
-                "CLR types registered separately from the catalog, initialized inline and read-only after.",
             [("Sharpy.Compiler.Semantic.Registry.BuiltinRegistry", "TaggedUnionConstructors")] =
                 "Tagged-union constructor names, initialized inline and read-only after.",
             [("Sharpy.Compiler.Semantic.SynthesisAnalyzer", "SynthesizableSharpyCoreInterfaces")] =
@@ -105,8 +103,6 @@ public class StaticStateConformanceTests
                 "All known decorator names, initialized inline and read-only.",
             [("Sharpy.Compiler.Semantic.Validation.DecoratorValidator", "InvalidOnInterface")] =
                 "Decorators invalid on interfaces, initialized inline and read-only.",
-            [("Sharpy.Compiler.Semantic.Validation.DecoratorValidator", "UnsupportedDecorators")] =
-                "Unsupported decorator→message map, initialized inline and read-only.",
             [("Sharpy.Compiler.Shared.CSharpKeywords", "All")] =
                 "Set of C# reserved keywords for identifier escaping, initialized inline.",
             [("Sharpy.Compiler.Shared.SelfMatchingBuiltins", "Names")] =
@@ -143,8 +139,8 @@ public class StaticStateConformanceTests
         {
             // ---- Content-addressed (D2 warm-compile caches, #1049) ----
             [("Sharpy.Compiler.AssemblyCompiler", "s_referenceCache")] =
-                "MetadataReference keyed by (assembly path, last-write time UTC): a pure function of the file's " +
-                "bytes; a changed assembly gets a new mtime and thus a new key. Append-only.",
+                "MetadataReference keyed by the file's disk identity (path, length, last-write time): a pure function " +
+                "of the file's bytes; a changed assembly gets a new key. Append-only.",
             [("Sharpy.Compiler.Discovery.Caching.OverloadIndexCache", "s_inMemoryIndices")] =
                 "Deserialized OverloadIndex keyed by the cache-file path, which embeds the content-addressed " +
                 "AssemblyIdentity key (name-version-hash); a hit is re-validated against the identity. ClearAll " +

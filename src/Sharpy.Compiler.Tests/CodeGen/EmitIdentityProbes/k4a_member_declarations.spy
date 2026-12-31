@@ -1,0 +1,107 @@
+# Reaches the docstring, type-parameter and attribute steps of functions and members, each beside a bare twin.
+interface IConvert:
+    def convert[U: class](self, u: U) -> U:
+        """Interface method doc."""
+        ...
+
+    def bare(self) -> int: ...
+
+@[system.component_model.description("function")]
+def outer[T: struct](x: T) -> T:
+    """Function doc with "quotes", a back\\slash and café."""
+    def inner[U: class, V](u: U, v: V) -> U:
+        """Local function doc."""
+        return u
+    def bare_local(n: int) -> int:
+        return n
+    print(inner("s", 1), bare_local(2))
+    return x
+
+def bare(x: int) -> int:
+    return x
+
+@[system.component_model.description("before the generator stamp")]
+def stamped[T: struct](x: T) -> T:
+    """Generator doc."""
+    def bare_stamped[U](u: U) -> U:
+        yield u
+    for v in bare_stamped(x):
+        yield v
+
+class Box:
+    @[system.component_model.description("field")]
+    a: int = 0
+    b: int
+
+    @[system.component_model.description("constructor")]
+    def __init__(self, b: int):
+        """Constructor doc."""
+        self.b = b
+
+    @[system.component_model.description("method")]
+    @[system.obsolete("two lists")]
+    def pick[V: class](self, v: V) -> V:
+        """Method doc.
+
+        Second paragraph <b> & "c"."""
+        return v
+
+    @[system.component_model.description("before the generator stamp")]
+    def stamped(self) -> int:
+        """Generator method doc."""
+        yield self.b
+
+    def plain(self) -> int:
+        return self.b
+
+    def __getitem__(self, i: int) -> int:
+        """Indexer doc."""
+        return i + self.b
+
+    def __len__(self) -> int:
+        """Length doc."""
+        return 3
+
+    def __bool__(self) -> bool:
+        """Truth doc."""
+        return True
+
+    def __iter__(self) -> int:
+        """Iterator doc."""
+        yield 1
+
+    def __reversed__(self) -> int:
+        """Reversed doc."""
+        yield 2
+
+class BareBox:
+    b: int
+
+    def __init__(self, b: int):
+        self.b = b
+
+    def __getitem__(self, i: int) -> int:
+        return i + self.b
+
+    def __len__(self) -> int:
+        return 0
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __iter__(self) -> int:
+        yield 3
+
+    def __reversed__(self) -> int:
+        yield 4
+
+def main():
+    box = Box(5)
+    print(box.plain(), box[2], len(box), bool(box))
+    twin = BareBox(6)
+    print(twin[1], len(twin), bool(twin))
+    for n in box:
+        print(n)
+    for n in reversed(twin):
+        print(n)
+    print(outer(3), bare(4), list(stamped(5)), list(box.stamped()))

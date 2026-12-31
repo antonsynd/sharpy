@@ -1,12 +1,13 @@
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Sharpy.Compiler.Semantic;
+using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace Sharpy.Lsp.Handlers;
 
 /// <summary>
-/// Shared helper for converting a <see cref="Symbol"/>'s declaration location
-/// to an LSP <see cref="Location"/>.
+/// Shared helpers for converting a <see cref="Symbol"/>'s declaration location
+/// and a <see cref="SymbolReference"/>'s extent to LSP locations and ranges.
 /// </summary>
 internal static class SymbolLocationHelper
 {
@@ -19,21 +20,43 @@ internal static class SymbolLocationHelper
         if (symbol.DeclarationSpan == null)
             return null;
 
-        var filePath = symbol.DeclaringFilePath ?? fallbackUri;
-        var uri = filePath.StartsWith("file://", StringComparison.Ordinal)
-            ? DocumentUri.From(filePath)
-            : DocumentUri.FromFileSystemPath(filePath);
-
-        var startLine = System.Math.Max(0, (symbol.EffectiveNameLine ?? 1) - 1);
-        var startCol = System.Math.Max(0, (symbol.EffectiveNameColumn ?? 1) - 1);
-        var endCol = startCol + SymbolExtents.NameExtentLength(symbol);
-
         return new Location
         {
-            Uri = uri,
-            Range = new OmniSharp.Extensions.LanguageServer.Protocol.Models.Range(
-                new Position(startLine, startCol),
-                new Position(startLine, endCol))
+            Uri = ToDocumentUri(symbol.DeclaringFilePath ?? fallbackUri),
+            Range = NameRange(symbol)
         };
+    }
+
+    /// <summary>
+    /// The document a <c>file://</c> URI or a file system path names.
+    /// </summary>
+    internal static DocumentUri ToDocumentUri(string filePathOrUri) =>
+        filePathOrUri.StartsWith("file://", StringComparison.Ordinal)
+            ? DocumentUri.From(filePathOrUri)
+            : DocumentUri.FromFileSystemPath(filePathOrUri);
+
+    /// <summary>
+    /// The range of the symbol's name token at its declaration.
+    /// </summary>
+    internal static LspRange NameRange(Symbol symbol) =>
+        RangeAt(symbol.EffectiveNameLine ?? 1, symbol.EffectiveNameColumn ?? 1,
+            SymbolExtents.NameExtentLength(symbol));
+
+    /// <summary>
+    /// The range one reference to <paramref name="symbolName"/> occupies.
+    /// </summary>
+    internal static LspRange ReferenceRange(SymbolReference reference, string symbolName) =>
+        RangeAt(reference.Line, reference.Column,
+            SymbolExtents.ReferenceExtentLength(reference, symbolName));
+
+    /// <summary>
+    /// The single-line LSP range of <paramref name="length"/> characters at a 1-based compiler position.
+    /// </summary>
+    private static LspRange RangeAt(int compilerLine, int compilerColumn, int length)
+    {
+        var line = System.Math.Max(0, compilerLine - 1);
+        var column = System.Math.Max(0, compilerColumn - 1);
+
+        return new LspRange(new Position(line, column), new Position(line, column + length));
     }
 }

@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Immutable;
+using System.Reflection;
 using Sharpy.Compiler.CodeGen;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
@@ -600,6 +602,128 @@ public class SemanticBindingMaterializationTests
         binding.IsNetModule("math").Should().BeTrue();
         binding.IsNetModule("os").Should().BeTrue();
         binding.IsNetModule("json").Should().BeFalse();
+    }
+
+    #endregion
+
+    #region Which freeze closes which write
+
+    private static readonly TypeSymbol GatedType = new() { Name = "Gated", Kind = SymbolKind.Type, TypeKind = TypeKind.Class };
+    private static readonly VariableSymbol GatedVariable = new() { Name = "gated", Kind = SymbolKind.Variable };
+
+    /// <summary>Every write of a binding by its name, with the freeze that closes it.</summary>
+    private static readonly Dictionary<string, (string Freeze, Action<SemanticBinding> Write)> GatedWrites = new()
+    {
+        ["SetCodeGenInfo"] = ("CodeGenInfo", b => b.SetCodeGenInfo(GatedType, new CodeGenInfo { CSharpName = "Gated", OriginalName = "Gated" })),
+        ["MarkOverridesClrBaseMember"] = ("CodeGenInfo", b => b.MarkOverridesClrBaseMember(GatedType)),
+        ["MarkRequiresInstanceImpl"] = ("CodeGenInfo", b => b.MarkRequiresInstanceImpl(GatedType)),
+        ["SetForwardingConstructors"] = ("CodeGenInfo", b => b.SetForwardingConstructors(GatedType, [])),
+        ["SetSelfInterfaceBridges"] = ("CodeGenInfo", b => b.SetSelfInterfaceBridges(GatedType, [])),
+        ["SetSynthesizedInterfaces"] = ("CodeGenInfo", b => b.SetSynthesizedInterfaces(GatedType, [])),
+        ["SetCompileTimeConstant"] = ("CodeGenInfo", b => b.SetCompileTimeConstant(GatedVariable, true)),
+        ["SetVariableType"] = ("VariableTypes", b => b.SetVariableType(GatedVariable, SemanticType.Int)),
+        ["SetBaseType"] = ("Inheritance", b => b.SetBaseType(GatedType, GatedType)),
+        ["RemoveBaseType"] = ("Inheritance", b => b.RemoveBaseType(GatedType)),
+        ["SetBaseTypeReference"] = ("Inheritance", b => b.SetBaseTypeReference(GatedType, new BaseTypeReference { Definition = GatedType })),
+        ["AddInterface"] = ("Inheritance", b => b.AddInterface(GatedType, GatedType)),
+        ["MarkAsNetModule"] = ("NetModules", b => b.MarkAsNetModule("gated")),
+    };
+
+    private static readonly Dictionary<string, (Action<SemanticBinding> Close, string Operation, string Phase)> Freezes = new()
+    {
+        ["CodeGenInfo"] = (b => b.FreezeCodeGenInfo(), "set CodeGenInfo", "code generation info"),
+        ["VariableTypes"] = (b => b.FreezeVariableTypes(), "set variable type", "type checking"),
+        ["Inheritance"] = (b => b.FreezeInheritance(), "set inheritance data", "inheritance resolution"),
+        ["NetModules"] = (b => b.FreezeNetModules(), "mark .NET module", "import resolution"),
+    };
+
+    public static TheoryData<string> GatedWriteNames => new(GatedWrites.Keys);
+
+    /// <summary>One freeze closes a write and says so in full; the other three together leave it open.</summary>
+    [Theory]
+    [MemberData(nameof(GatedWriteNames))]
+    public void AWrite_IsClosedByItsOwnFreezeAlone(string name)
+    {
+        var (freeze, write) = GatedWrites[name];
+        var closed = new SemanticBinding();
+        Freezes[freeze].Close(closed);
+
+        var ex = Assert.Throws<PhaseViolationException>(() => write(closed));
+        (ex.Operation, ex.ExpectedPhase, ex.SymbolName?.ToLowerInvariant())
+            .Should().Be((Freezes[freeze].Operation, Freezes[freeze].Phase, "gated"));
+
+        var open = new SemanticBinding();
+        foreach (var (_, other) in Freezes.Where(f => f.Key != freeze))
+            other.Close(open);
+        open.Invoking(write).Should().NotThrow();
+    }
+
+    /// <summary>An open store never asks the symbol for its name: a null symbol is the dictionary's refusal.</summary>
+    [Fact]
+    public void AnOpenWrite_DoesNotReadTheSymbol() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            new SemanticBinding().SetCodeGenInfo(null!, new CodeGenInfo { CSharpName = "X", OriginalName = "X" }));
+
+    #endregion
+
+    #region MergeFrom, table by table
+
+    /// <summary>
+    /// An entry that only the other binding holds is copied into the table of the same name, and for a key that both hold
+    /// the first value stays. The import tables are written to the project's own binding, so no program meets a lost copy
+    /// of one of them: only this fact does. The two tables of marks hold no value but true.
+    /// </summary>
+    [Theory]
+    [InlineData("_clrBaseOverrides")]
+    [InlineData("_requiresInstanceImpl")]
+    [InlineData("_forwardingConstructors")]
+    [InlineData("_selfInterfaceBridges")]
+    [InlineData("_synthesizedInterfaces")]
+    [InlineData("_compileTimeConstants")]
+    [InlineData("_variableTypes")]
+    [InlineData("_resolvedModulePaths")]
+    [InlineData("_resolvedModuleFilePaths")]
+    [InlineData("_reExportedSymbols")]
+    [InlineData("_importChains")]
+    [InlineData("_moduleHasSweep")]
+    public void MergeFrom_CopiesWhatIsMissing_AndKeepsTheFirstValue(string table)
+    {
+        var field = typeof(SemanticBinding).GetField(table, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var types = field.FieldType.GetGenericArguments();
+        var (both, added) = (Key(types[0], "both"), Key(types[0], "added"));
+        var (first, second) = types[0] == typeof(Symbol) && types[1] == typeof(bool) ? (true, true) : TwoValues(types[1]);
+        var (project, perFile) = (new SemanticBinding(), new SemanticBinding());
+        ((IDictionary)field.GetValue(project)!)[both] = first;
+        ((IDictionary)field.GetValue(perFile)!)[both] = second;
+        ((IDictionary)field.GetValue(perFile)!)[added] = second;
+
+        project.MergeFrom(perFile);
+
+        var merged = (IDictionary)field.GetValue(project)!;
+        merged.Count.Should().Be(2);
+        merged[both].Should().Be(first);
+        merged[added].Should().Be(second);
+    }
+
+    private static object Key(Type type, string name) =>
+        type == typeof(string) ? name
+        : type == typeof(VariableSymbol) || type == typeof(Symbol) ? new VariableSymbol { Name = name, Kind = SymbolKind.Variable }
+        : new FromImportStatement { Module = name };
+
+    private static (object First, object Second) TwoValues(Type type)
+    {
+        if (type == typeof(bool))
+            return (true, false);
+        if (type == typeof(string))
+            return ("first", "second");
+        if (type == typeof(SemanticType))
+            return (SemanticType.Int, SemanticType.Str);
+        if (type.IsInterface)
+            return (Array.CreateInstance(type.GetGenericArguments()[0], 0), Array.CreateInstance(type.GetGenericArguments()[0], 1));
+        if (type.GetConstructor(Type.EmptyTypes) is not null)
+            return (Activator.CreateInstance(type)!, Activator.CreateInstance(type)!);
+        return (Activator.CreateInstance(type, true, ConstIneligibilityCause.None, "first")!,
+            Activator.CreateInstance(type, false, ConstIneligibilityCause.None, "second")!);
     }
 
     #endregion

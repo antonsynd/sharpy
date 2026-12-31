@@ -1,0 +1,46 @@
+# The private backing field of a mixed property and of a lone write-only one: with no initializer, a literal,
+# None, an Optional and a hoisting one, instance and static, on a class and a struct.
+def level() -> int:
+    print("level")
+    return 2
+
+class Panel:
+    property get width: int = 4
+    property set width(self, w: int):
+        print("width", w)
+    property title: str? = None()
+    property get title(self) -> str?:
+        return Some("title")
+    property get owner: str | None = None
+    property set owner(self, who: str | None):
+        print("owner", who)
+    property ready: bool = 1 < level() < 5
+    property set ready(self, now: bool):
+        print("ready", now)
+    property get `Depth`: int
+    property set `Depth`(self, d: int):
+        print("depth", d)
+
+    property set plain: int
+    property set secret: int = 5
+    property set hint: str? = None()
+    property set note: str | None = None
+    property set armed: bool = 1 < level() < 6
+    @static
+    property set shared: int = 6
+    @static
+    property set checked: bool = 1 < level() < 7
+
+struct Knob:
+    property get turn: int = 1
+    property set turn(self, t: int):
+        print("turn", t)
+    property set push: int = 2
+
+def main():
+    p = Panel()
+    p.width = 5
+    p.secret = 6
+    Panel.shared = 7
+    k = Knob()
+    print(p.width, p.title, p.owner, p.ready, k.turn)

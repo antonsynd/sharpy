@@ -1,0 +1,58 @@
+# Event accessors whose handler is missing or has no type, that disagree, and events of types that are no delegate.
+delegate Work(n: int) -> None
+delegate Other(s: str) -> None
+delegate Gen[T](v: T) -> None
+
+
+class Box[T]:
+    pass
+
+
+class Source:
+    event add first(self):
+        pass
+
+    event remove first(self, handler: Work):
+        pass
+
+    event add second(self, handler: Work):
+        pass
+
+    event remove second(self, handler):
+        pass
+
+    event add third(self, handler):
+        pass
+
+    event remove third(self, handler: Work):
+        pass
+
+    event add fourth(self, handler: Work):
+        pass
+
+    event remove fourth(self):
+        pass
+
+    event add fifth(self, handler: Work):
+        pass
+
+    event remove fifth(self, handler: Other):
+        pass
+
+    event sixth: list[int]
+    event seventh: int
+    event eighth: Gen[int]
+    event ninth: Nowhere
+    event tenth: Box[int]
+    event eleventh: array[int]
+    event twelfth: (int) -> int
+
+    event add last(self, handler: list[int]):
+        pass
+
+    event remove last(self, handler: Nowhere):
+        pass
+
+
+def main() -> None:
+    print(1)

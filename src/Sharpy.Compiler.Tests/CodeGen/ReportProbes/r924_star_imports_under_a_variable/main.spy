@@ -1,0 +1,21 @@
+from lib import *
+from zeta import *
+
+total: int = 5
+limit = 6
+print(total, limit, f(), P())
+
+from lib import *
+from lib import total
+from zeta import limit as total, f
+
+
+def g() -> int:
+    global total
+    total = 7
+    return total
+
+
+def main():
+    total = 1
+    print(total, limit, f(), g(), P().x, P().y)

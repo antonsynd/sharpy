@@ -58,8 +58,7 @@ internal sealed class SharpyCallHierarchyIncomingHandler : CallHierarchyIncoming
                 var references = analysis.SemanticQuery.FindReferencesBySymbolIdentity(symbolName, filePath);
                 if (references.Count == 0)
                 {
-                    var sym = analysis.SymbolTable?.Lookup(symbolName)
-                        ?? analysis.SymbolTable?.LookupInModuleScopes(symbolName);
+                    var sym = analysis.SymbolTable?.LookupAnyScope(symbolName);
                     if (sym != null)
                         references = analysis.SemanticQuery.GetReferences(sym);
                 }
@@ -71,8 +70,7 @@ internal sealed class SharpyCallHierarchyIncomingHandler : CallHierarchyIncoming
                         continue;
 
                     // Resolve the containing function's symbol
-                    var containingSymbol = (analysis.SymbolTable?.Lookup(containingFunc.Name)
-                        ?? analysis.SymbolTable?.LookupInModuleScopes(containingFunc.Name)) as FunctionSymbol;
+                    var containingSymbol = analysis.SymbolTable?.LookupAnyScope(containingFunc.Name) as FunctionSymbol;
                     if (containingSymbol == null)
                         continue;
 
@@ -81,12 +79,7 @@ internal sealed class SharpyCallHierarchyIncomingHandler : CallHierarchyIncoming
                         continue;
 
                     // The fromRanges indicate where in the caller the call occurs
-                    var callLine = System.Math.Max(0, refLoc.Line - 1);
-                    var callCol = System.Math.Max(0, refLoc.Column - 1);
-                    var callEnd = callCol + SymbolExtents.ReferenceExtentLength(refLoc, symbolName);
-                    var fromRange = new LspRange(
-                        new Position(callLine, callCol),
-                        new Position(callLine, callEnd));
+                    var fromRange = SymbolLocationHelper.ReferenceRange(refLoc, symbolName);
 
                     results.Add(new CallHierarchyIncomingCall
                     {

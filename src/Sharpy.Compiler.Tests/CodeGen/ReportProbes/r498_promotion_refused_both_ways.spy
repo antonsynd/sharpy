@@ -1,0 +1,15 @@
+# Pairs of numbers with no common type, in both orders, with names and with other operands, written and augmented.
+def main() -> None:
+    i: int64 = 1L
+    u: uint64 = 2UL
+    f: float32 = 1.5f
+    d: decimal = 1.5m
+    print(i + u, u + i)
+    print((i) * (u), (u * u) * (i * i), (i * i) - (u * u))
+    print(i < u, u < i < u, i // u, i % u, i / u)
+    print(f + d, d + f, 1.5 + d, d * 1.5)
+    i += u
+    u -= i
+    f *= d
+    d /= f
+    print((i + u, u + i), (i + u) + (u + i))

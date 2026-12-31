@@ -343,6 +343,22 @@ enum Color:
         Assert.Contains("Enum 'Color' is already defined", resolver.Diagnostics.GetErrors()[0].Message);
     }
 
+    [Theory]
+    [InlineData("class Inner:\n        x: int = 1\n")]
+    [InlineData("struct Inner:\n        x: int\n")]
+    [InlineData("interface Inner:\n        def f(self) -> int: ...\n")]
+    [InlineData("enum Inner:\n        A = 1\n")]
+    [InlineData("union Inner:\n        case A(x: int)\n")]
+    public void TestAccessDecorator_OnANestedTypeOfEveryKind(string declaration)
+    {
+        var (resolver, module, symbolTable) = CreateResolver("class Outer:\n    @private\n    " + declaration);
+        resolver.ResolveDeclarations(module);
+
+        Assert.False(resolver.Diagnostics.HasErrors);
+        var inner = Assert.Single(symbolTable.LookupType("Outer")!.NestedTypes);
+        Assert.Equal((AccessLevel.Private, AccessLevel.Private), (inner.AccessLevel, inner.ExplicitAccessLevel));
+    }
+
     [Fact]
     public void TestDuplicateFunctionDefinition()
     {
@@ -1485,4 +1501,21 @@ class Config:
     }
 
     #endregion
+
+    /// <summary>
+    /// A function does not take over a name that a variable holds. Functions are declared before any other name, so no
+    /// source file can put the variable first.
+    /// </summary>
+    [Fact]
+    public void AFunctionOverAVariable_IsRefusedAndLeavesTheVariable()
+    {
+        var (resolver, module, symbolTable) = CreateResolver("def held() -> int:\n    return 1\n");
+        var held = new VariableSymbol { Name = "held", Kind = SymbolKind.Variable, DeclarationLine = 1, DeclarationColumn = 1 };
+        symbolTable.Define(held);
+
+        resolver.ResolveDeclarations(module);
+
+        resolver.Diagnostics.GetErrors().Select(d => d.Message).Should().Contain("Function 'held' is already defined");
+        symbolTable.Lookup("held").Should().BeSameAs(held);
+    }
 }

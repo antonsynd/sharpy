@@ -12,8 +12,6 @@ namespace Sharpy.Compiler.Analysis.ControlFlow;
 /// </remarks>
 internal sealed class ControlFlowGraph
 {
-    private int _nextBlockId;
-
     /// <summary>
     /// The synthetic entry block - has no statements, just connects to the first real block.
     /// </summary>
@@ -37,11 +35,6 @@ internal sealed class ControlFlowGraph
     /// </summary>
     public FunctionDef? SourceFunction { get; }
 
-    /// <summary>
-    /// The source file path (for diagnostics).
-    /// </summary>
-    public string? SourceFile { get; init; }
-
     internal ControlFlowGraph(BasicBlock entry, BasicBlock exit, List<BasicBlock> blocks, FunctionDef? sourceFunction = null)
     {
         Entry = entry;
@@ -50,9 +43,10 @@ internal sealed class ControlFlowGraph
         SourceFunction = sourceFunction;
 
         // Assign sequential IDs to all blocks
+        var nextBlockId = 0;
         foreach (var block in blocks)
         {
-            block.Id = _nextBlockId++;
+            block.Id = nextBlockId++;
         }
     }
 
@@ -80,9 +74,9 @@ internal sealed class ControlFlowGraph
     }
 
     /// <summary>
-    /// Find all blocks that are unreachable from the entry block.
+    /// Find all blocks that are reachable from the entry block (the entry block included).
     /// </summary>
-    public ImmutableHashSet<BasicBlock> FindUnreachableBlocks()
+    internal HashSet<BasicBlock> FindReachableBlocks()
     {
         var reachable = new HashSet<BasicBlock>();
         var worklist = new Queue<BasicBlock>();
@@ -97,6 +91,15 @@ internal sealed class ControlFlowGraph
                 worklist.Enqueue(succ);
         }
 
+        return reachable;
+    }
+
+    /// <summary>
+    /// Find all blocks that are unreachable from the entry block.
+    /// </summary>
+    public ImmutableHashSet<BasicBlock> FindUnreachableBlocks()
+    {
+        var reachable = FindReachableBlocks();
         return _blocks.Where(b => !reachable.Contains(b)).ToImmutableHashSet();
     }
 

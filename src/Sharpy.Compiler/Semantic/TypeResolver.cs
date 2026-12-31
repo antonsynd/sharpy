@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Logging;
@@ -78,7 +78,7 @@ internal class TypeResolver
     /// bridge's <c>_interfaceSymbolCache</c> is an INSTANCE field, so a per-resolution
     /// <c>new ClrTypeBridge()</c> defeated it and minted a fresh symbol at every annotation (#1864).
     /// Reference-equality and symbol-keyed consumers then agreed only because
-    /// <c>TypeHierarchyService.SameTypeSymbol</c> has a <c>ClrType</c> arm; sharing the instance
+    /// <see cref="TypeHierarchyService.IsSameType"/> has a <c>ClrType</c> arm; sharing the instance
     /// makes the agreement structural. The bridge is <c>[ThreadSafe]</c> (concurrent caches), and
     /// both owners are per-file, so the sharing adds no cross-file state.
     /// </summary>
@@ -116,30 +116,19 @@ internal class TypeResolver
     /// </summary>
     internal void JudgeTypeAliasTarget(TypeAliasSymbol alias, TypeSymbol? typeContext, bool isStaticContext)
     {
-        var previousContext = _currentTypeContext;
-        var previousStatic = _isStaticContext;
-        var previousJudgement = _aliasesUnderJudgement;
-        _currentTypeContext = typeContext;
-        _isStaticContext = isStaticContext;
-        _aliasesUnderJudgement = new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias };
-        try
+        using (ScopedValue.Push(ref _currentTypeContext, typeContext))
+        using (ScopedValue.Push(ref _isStaticContext, isStaticContext))
+        using (ScopedValue.Push(ref _aliasesUnderJudgement,
+                   new HashSet<TypeAliasSymbol>(ReferenceEqualityComparer.Instance) { alias }))
         {
             // The alias's own parameters in scope and the cache off (ResolveInTypeParameterScope);
-            // nothing is bound, so nothing is substituted. The position is ExpandTypeAlias's: an
+            // nothing is bound, so nothing is substituted. The position is ResolveAliasBody's: an
             // alias of `None` is legal as a return type, and refused at a value-slot use (#2004).
             ResolveInTypeParameterScope(
                 alias.TypeParameters,
                 count: alias.TypeParameters.Count,
-                resolve: () => alias.TypeAnnotation != null
-                    ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
-                    : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType) : SemanticType.Unknown,
+                resolve: () => ResolveAliasBody(alias) ?? SemanticType.Unknown,
                 boundArguments: Array.Empty<SemanticType>());
-        }
-        finally
-        {
-            _aliasesUnderJudgement = previousJudgement;
-            _isStaticContext = previousStatic;
-            _currentTypeContext = previousContext;
         }
     }
 
@@ -159,7 +148,7 @@ internal class TypeResolver
 
         // An alias's target is an annotation (lead ruling (i)), even under an evaluated use; it resolves in the
         // alias's declaring scope, or in the use's when the table never defined the alias.
-        using (UseNames(NameUse.Annotation))
+        using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
         {
             if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                 return ResolveTypeAnnotation(alias.TypeAnnotation, position);
@@ -182,7 +171,7 @@ internal class TypeResolver
             return SemanticType.Unknown;
         try
         {
-            using (UseNames(NameUse.Annotation))
+            using (ScopedValue.Push(ref _nameUse, NameUse.Annotation))
             {
                 if (_symbolTable.DeclaringScopeOf(alias) is not { } scope)
                     return ExpandAlias(alias, typeArgs, isOptional);
@@ -197,35 +186,21 @@ internal class TypeResolver
     }
 
     private SemanticType ExpandAlias(TypeAliasSymbol alias, IReadOnlyList<SemanticType>? typeArgs, bool isOptional)
-        => typeArgs == null
-            ? ExpandTypeAlias(alias, isOptional)
-            : ExpandGenericTypeAlias(alias, typeArgs, isOptional);
+    {
+        var result = typeArgs == null ? ExpandTypeAlias(alias) : ExpandGenericTypeAlias(alias, typeArgs);
+
+        // The use's optional modifier (T? → OptionalType); the shared tail leaves an alias to this arm.
+        return isOptional && result != SemanticType.Unknown ? new OptionalType { UnderlyingType = result } : result;
+    }
 
     /// <summary>
-    /// Sets what the bare names of the spelling being resolved are (<see cref="_nameUse"/>) until the returned token is
-    /// disposed, which restores the previous use. A struct, so a resolution on the hot path allocates nothing.
+    /// The body of <paramref name="alias"/>, resolved as a return slot, where an alias of <c>None</c> is
+    /// legal; null when the alias carries none.
     /// </summary>
-    private NameUseScope UseNames(NameUse use)
-    {
-        var token = new NameUseScope(this, _nameUse);
-        _nameUse = use;
-        return token;
-    }
-
-    /// <summary>The token <see cref="UseNames"/> returns.</summary>
-    private readonly struct NameUseScope : IDisposable
-    {
-        private readonly TypeResolver _resolver;
-        private readonly NameUse _previous;
-
-        public NameUseScope(TypeResolver resolver, NameUse previous)
-        {
-            _resolver = resolver;
-            _previous = previous;
-        }
-
-        public void Dispose() => _resolver._nameUse = _previous;
-    }
+    private SemanticType? ResolveAliasBody(TypeAliasSymbol alias)
+        => alias.TypeAnnotation != null ? ResolveTypeAnnotation(alias.TypeAnnotation, AnnotationPosition.Return)
+            : alias.FunctionType != null ? ResolveFunctionType(alias.FunctionType)
+            : null;
 
     /// <param name="position">
     /// Whether the annotation is a return slot, where <c>None</c> means void, or a value slot, where
@@ -257,11 +232,13 @@ internal class TypeResolver
     /// names are value reads (<see cref="NameUse.Value"/>): a class-body type or alias read from a body
     /// yields to an outer binding of its name, as python's R-Y reads it (lead rulings (d) and (i) on
     /// plan-777361 T5). An alias the spelling names still expands as an annotation.
+    /// Not inlined: the pushed scope would widen the frame of <c>CheckTry</c>, which recurses.
     /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public SemanticType ResolveEvaluatedType(
         TypeAnnotation? annotation, AnnotationPosition position, bool bareGenericFillsFromContext = false)
     {
-        using (UseNames(NameUse.Value))
+        using (ScopedValue.Push(ref _nameUse, NameUse.Value))
             return ResolveTypeAnnotation(annotation, position, bareGenericFillsFromContext);
     }
 
@@ -310,15 +287,13 @@ internal class TypeResolver
             if (_currentTypeContext == null)
             {
                 AddError("'Self' can only be used inside a class, struct, or interface definition",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfOutsideClass, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.SelfOutsideClass);
                 result = SemanticType.Unknown;
             }
             else if (_isStaticContext)
             {
                 AddError("'Self' cannot be used in static methods",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.SelfInStaticMethod, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.SelfInStaticMethod);
                 result = SemanticType.Unknown;
             }
             else
@@ -397,16 +372,14 @@ internal class TypeResolver
                 if (annotation.TypeArguments.Length == 0)
                 {
                     AddError($"Generic type alias '{aliasSymbol.Name}' requires {aliasSymbol.TypeParameters.Count} type argument(s)",
-                        annotation.LineStart, annotation.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeAliasArityMismatch, span: annotation.Span);
+                        annotation, code: DiagnosticCodes.Semantic.TypeAliasArityMismatch);
                     result = SemanticType.Unknown;
                     boundSymbol = null; // error — no reference
                 }
                 else if (annotation.TypeArguments.Length != aliasSymbol.TypeParameters.Count)
                 {
                     AddError($"Type alias '{aliasSymbol.Name}' expects {aliasSymbol.TypeParameters.Count} type argument(s) but got {annotation.TypeArguments.Length}",
-                        annotation.LineStart, annotation.ColumnStart,
-                        code: DiagnosticCodes.Semantic.TypeAliasArityMismatch, span: annotation.Span);
+                        annotation, code: DiagnosticCodes.Semantic.TypeAliasArityMismatch);
                     result = SemanticType.Unknown;
                     boundSymbol = null; // error — no reference
                 }
@@ -465,18 +438,20 @@ internal class TypeResolver
             }
 
             // #1613: a CLR name group carried by the import representative must be resolved
-            // by written arity BEFORE the bare-generic dispatch — else the arity-0 representative
-            // (IComparable, non-generic) is treated as non-generic and the arity-1 member
-            // (IComparable<T>) is never selected, causing a false constraint-unsatisfied error.
+            // by written arity (0: the arm above takes every written argument) BEFORE the
+            // bare-generic dispatch — else the arity-0 representative (IComparable, non-generic)
+            // is treated as non-generic and the arity-1 member (IComparable<T>) is never selected,
+            // causing a false constraint-unsatisfied error.
             var refusedByArityGroup = false;
-            if (typeSymbol?.ClrArityGroup is { } importArityGroup
-                && (annotation.TypeArguments.Length > 0
-                    || (annotation.TypeArguments.Length == 0 && !bareGenericFillsFromContext)))
+            if (typeSymbol?.ClrArityGroup is { } importArityGroup && !bareGenericFillsFromContext)
             {
-                if (TryResolveClrArityGroup(importArityGroup, annotation.TypeArguments.Length, annotation, out var arityMember))
+                if (TrySelectArity(importArityGroup, arity: 0, annotation.Name, out var arityMember, out var refusal))
                     typeSymbol = arityMember;
                 else
+                {
+                    AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                     refusedByArityGroup = true;
+                }
             }
 
             if (refusedByArityGroup)
@@ -508,7 +483,7 @@ internal class TypeResolver
             {
                 // Try CLR type fallback for .NET interop types (Exception, etc.) — a bare-name
                 // claim, so an escaped spelling never reaches it.
-                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, annotation.TypeArguments.Length);
+                var clrTypeSymbol = escaped ? null : _symbolTable.BuiltinRegistry.TryResolveClrType(annotation.Name, arity: 0);
                 if (clrTypeSymbol != null)
                 {
                     boundSymbol = clrTypeSymbol;
@@ -529,13 +504,7 @@ internal class TypeResolver
                     }
                     else
                     {
-                        var typeMessage = $"Type '{annotation.Name}' not found";
-                        var typeSuggestion = FindTypeSuggestion(annotation.Name);
-                        if (typeSuggestion != null)
-                            typeMessage += $". Did you mean '{typeSuggestion}'?";
-                        AddError(typeMessage, annotation.LineStart, annotation.ColumnStart,
-                            code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
-                        result = SemanticType.Unknown;
+                        result = ReportTypeNotFound("Type", annotation);
                     }
                 }
             }
@@ -559,8 +528,7 @@ internal class TypeResolver
             AddError(position == AnnotationPosition.Value
                     ? "'None' is not a type; annotate a local, parameter, field or type argument as `T | None`, or use `object`"
                     : "'None' is not a type, so `None?`, `None | None` and `None !E` wrap nothing; a return type spells no value as bare `None`",
-                annotation.LineStart, annotation.ColumnStart,
-                code: DiagnosticCodes.SemanticOverflow.NoneAnnotationInValuePosition, span: annotation.Span);
+                annotation, code: DiagnosticCodes.SemanticOverflow.NoneAnnotationInValuePosition);
             result = SemanticType.Unknown;
         }
 
@@ -585,7 +553,7 @@ internal class TypeResolver
     ///
     /// <para>Order matters: <c>!E</c> binds tightest, so <c>T !E ?</c> is an optional Result and not
     /// a Result of an optional. The alias guard on <c>?</c> is preserved: an alias wraps inside
-    /// <see cref="ExpandTypeAlias"/> already, and wrapping again would give a double Optional.
+    /// <see cref="ExpandAlias"/> already, and wrapping again would give a double Optional.
     /// Unknown passes through untouched — there is nothing to wrap, and an error recovery must not
     /// grow a wrapper.</para>
     /// </summary>
@@ -603,7 +571,7 @@ internal class TypeResolver
         }
 
         // Handle T? (Optional type) — Sharpy native optional
-        // Already handled for type aliases in ExpandTypeAlias
+        // Already handled for type aliases in ExpandAlias
         if (annotation.IsOptional && result != SemanticType.Unknown
             && _symbolTable.LookupAs(annotation.Name, _nameUse) is not TypeAliasSymbol)
         {
@@ -630,7 +598,7 @@ internal class TypeResolver
     /// from here.
     /// </summary>
     /// <param name="isModuleQualified">True when the name resolved via the module-qualified arm to a
-    /// non-CLR export — the caller uses <see cref="TypeSymbol.Name"/> rather than the dotted spelling
+    /// non-CLR export — the caller uses <see cref="Symbol.Name"/> rather than the dotted spelling
     /// so a <c>Box[int]</c> instantiation's name matches (see <see cref="ResolveTypeAnnotation"/>).</param>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, out bool isModuleQualified)
     {
@@ -655,7 +623,7 @@ internal class TypeResolver
     /// </summary>
     internal TypeSymbol? ResolveDottedTypeName(string name, bool escaped, NameUse use)
     {
-        using (UseNames(use))
+        using (ScopedValue.Push(ref _nameUse, use))
             return ResolveDottedTypeName(name, escaped, out _);
     }
 
@@ -719,12 +687,6 @@ internal class TypeResolver
     }
 
     /// <summary>
-    /// Resolves a dotted name like "argparse.Namespace" or "email.message.Message" where the
-    /// leading part(s) are imported modules and the final part is an exported type. Walks nested
-    /// <see cref="ModuleSymbol.Exports"/> dictionaries, applying a PascalCase fallback for .NET
-    /// modules (mirrors the module branch in TypeChecker.Expressions.Access.cs).
-    /// </summary>
-    /// <summary>
     /// Recognizes a <c>builtins.</c>-qualified type spelling and yields the bare name it stands for
     /// (<c>builtins.int</c> → <c>int</c>), so it can be resolved by the ordinary builtin path.
     /// </summary>
@@ -776,17 +738,20 @@ internal class TypeResolver
     /// </para>
     /// </remarks>
     internal TypeSymbol? LookupModuleQualifiedType(string dottedName)
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedType(parts, startIndex: 1);
+
+    /// <summary>
+    /// The imported module the first segment of <paramref name="dottedName"/> names, or null when the name
+    /// has no dot or its first segment is no module.
+    /// </summary>
+    private ModuleSymbol? QualifyingModuleOf(string dottedName, out string[] parts)
     {
+        parts = Array.Empty<string>();
         if (!dottedName.Contains('.', StringComparison.Ordinal))
             return null;
 
-        var parts = dottedName.Split('.');
-
-        // The leading part must resolve to an imported module.
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedType(parts, startIndex: 1);
+        parts = dottedName.Split('.');
+        return _symbolTable.Lookup(parts[0]) as ModuleSymbol;
     }
 
     /// <summary>
@@ -795,52 +760,16 @@ internal class TypeResolver
     /// or the tail names no exported alias (#1436). Callers apply the same backtick-escape gate.
     /// </summary>
     internal TypeAliasSymbol? LookupModuleQualifiedAlias(string dottedName)
-    {
-        if (!dottedName.Contains('.', StringComparison.Ordinal))
-            return null;
-
-        var parts = dottedName.Split('.');
-
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedAlias(parts, startIndex: 1);
-    }
+        => QualifyingModuleOf(dottedName, out var parts)?.ResolveQualifiedAlias(parts, startIndex: 1);
 
     private bool TryResolveBuiltinType(string name, out SemanticType type)
     {
-        type = name switch
-        {
-            BuiltinNames.Int => SemanticType.Int,
-            BuiltinNames.Long => SemanticType.Long,
-            BuiltinNames.Float => SemanticType.Float,       // float -> double (per spec)
-            BuiltinNames.Float32 => SemanticType.Float32,   // float32 -> C# float
-            "float64" => SemanticType.Double,    // float64 -> double
-            BuiltinNames.Double => SemanticType.Double,
-            BuiltinNames.Decimal => SemanticType.Decimal,
-            BuiltinNames.Bool => SemanticType.Bool,
-            BuiltinNames.Str => SemanticType.Str,
-            BuiltinNames.None => SemanticType.Void,
-            BuiltinNames.Object => SemanticType.Object,
-            _ => null!
-        };
-
-        if (type != null)
-            return true;
-
-        // Fall back to PrimitiveCatalog for CLR interop types (short, byte, uint, etc.)
-        var primitiveInfo = PrimitiveCatalog.GetByName(name);
-        if (primitiveInfo != null)
-        {
-            var resolved = ClrTypeToSemanticType(primitiveInfo.ClrType);
-            if (resolved != null)
-            {
-                type = resolved;
-                return true;
-            }
-        }
-
-        return false;
+        // PrimitiveCatalog holds every builtin name; `object` alone has no arm in ClrTypeToSemanticType.
+        var resolved = name == BuiltinNames.Object
+            ? SemanticType.Object
+            : PrimitiveCatalog.GetByName(name) is { } info ? ClrTypeToSemanticType(info.ClrType) : null;
+        type = resolved!;
+        return resolved != null;
     }
 
     internal static SemanticType? ClrTypeToSemanticType(Type clrType)
@@ -882,16 +811,6 @@ internal class TypeResolver
         return null;
     }
 
-    /// <summary>
-    /// CamelCase interop spellings of the builtin collections mapped to their lowercase builtin
-    /// name; see the redirect in <see cref="ResolveGenericType"/> (#1134). The table itself lives on
-    /// <see cref="Registry.BuiltinRegistry.CamelCaseAliases"/> because the CLR fallback reads the
-    /// same set to keep a reflected <c>Sharpy.Dict</c>/<c>Sharpy.List</c> from answering for these
-    /// names (#1625) — two copies of the alias set could disagree about who owns a spelling.
-    /// </summary>
-    private static ImmutableDictionary<string, string> BuiltinCamelCaseAliases
-        => Registry.BuiltinRegistry.CamelCaseAliases;
-
     private SemanticType ResolveGenericType(TypeAnnotation annotation)
     {
         // Same escape discipline as ResolveTypeAnnotation (#1325): the name-special forms
@@ -920,8 +839,7 @@ internal class TypeResolver
             if (annotation.TypeArguments.Length != 1)
             {
                 AddError("Array type 'array' requires exactly 1 type argument",
-                    annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.WrongArgumentCount, span: annotation.Span);
+                    annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
             }
 
@@ -957,8 +875,8 @@ internal class TypeResolver
         {
             if (annotation.TypeArguments.Length == 0)
             {
-                AddError("Function type requires at least a return type", annotation.LineStart, annotation.ColumnStart,
-                    code: DiagnosticCodes.Semantic.InvalidFunctionType, span: annotation.Span);
+                AddError("Function type requires at least a return type",
+                    annotation, code: DiagnosticCodes.Semantic.InvalidFunctionType);
                 return SemanticType.Unknown;
             }
 
@@ -991,21 +909,18 @@ internal class TypeResolver
         // bare spelling whose lookup answered an escape-declared user type (e.g. `list[int]`
         // while a `` class `list`[T] `` shadows the name) falls back to the registry. An escaped
         // spelling binding a bare-declared user/import symbol is quoting (#713) and stands.
-        if (typeSymbol != null)
-        {
-            if (escaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(typeSymbol))
-                typeSymbol = null;
-            else if (!escaped && typeSymbol.IsNameBacktickEscaped)
-                typeSymbol = _symbolTable.BuiltinRegistry.GetType(annotation.Name);
-        }
+        typeSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(typeSymbol, annotation.Name, escaped) as TypeSymbol;
 
         // #1626: the representative from LookupType may be arity-0 (non-generic) while the
         // written arity selects a different group member. Swap to the correct member so
         // GenericDefinition carries the right TypeParameters and delegate Invoke signature.
         if (typeSymbol?.ClrArityGroup is { } genericArityGroup)
         {
-            if (!TryResolveClrArityGroup(genericArityGroup, annotation.TypeArguments.Length, annotation, out var genericArityMember))
+            if (!TrySelectArity(genericArityGroup, annotation.TypeArguments.Length, annotation.Name, out var genericArityMember, out var refusal))
+            {
+                AddError(refusal, annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return SemanticType.Unknown;
+            }
             typeSymbol = genericArityMember;
         }
 
@@ -1028,7 +943,7 @@ internal class TypeResolver
         var normalizedToBuiltin = false;
         if (!escaped
             && (typeSymbol == null || typeSymbol is { ClrType: { IsAbstract: true, IsSealed: true, IsInterface: false } })
-            && BuiltinCamelCaseAliases.TryGetValue(annotation.Name, out var builtinAlias)
+            && Registry.BuiltinRegistry.CamelCaseAliases.TryGetValue(annotation.Name, out var builtinAlias)
             && _symbolTable.BuiltinRegistry.GetType(builtinAlias) is { } aliasedBuiltin)
         {
             typeSymbol = aliasedBuiltin;
@@ -1036,15 +951,7 @@ internal class TypeResolver
         }
 
         if (typeSymbol == null)
-        {
-            var genericMessage = $"Generic type '{annotation.Name}' not found";
-            var genericSuggestion = FindTypeSuggestion(annotation.Name);
-            if (genericSuggestion != null)
-                genericMessage += $". Did you mean '{genericSuggestion}'?";
-            AddError(genericMessage, annotation.LineStart, annotation.ColumnStart,
-                code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
-            return SemanticType.Unknown;
-        }
+            return ReportTypeNotFound("Generic type", annotation);
 
         // Resolve type arguments
         var typeArgs = annotation.TypeArguments
@@ -1052,41 +959,11 @@ internal class TypeResolver
             .ToList();
 
         // Validate type argument count (PEP 696: allow fewer if remaining have defaults)
-        if (typeSymbol.IsGeneric && typeArgs.Count != typeSymbol.TypeParameters.Count)
+        if (typeSymbol.IsGeneric && !TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
         {
-            if (typeArgs.Count < typeSymbol.TypeParameters.Count)
-            {
-                // Fill in defaults for missing type arguments
-                bool allDefaulted = true;
-                for (int i = typeArgs.Count; i < typeSymbol.TypeParameters.Count; i++)
-                {
-                    var tp = typeSymbol.TypeParameters[i];
-                    if (tp.DefaultType != null)
-                    {
-                        typeArgs.Add(ResolveTypeParameterDefault(typeSymbol.TypeParameters, i, typeArgs));
-                    }
-                    else
-                    {
-                        allDefaulted = false;
-                        break;
-                    }
-                }
-
-                if (!allDefaulted)
-                {
-                    AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-                        annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                        span: annotation.Span);
-                    return SemanticType.Unknown;
-                }
-            }
-            else
-            {
-                AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
-                    annotation.LineStart, annotation.ColumnStart, code: DiagnosticCodes.Semantic.WrongArgumentCount,
-                    span: annotation.Span);
-                return SemanticType.Unknown;
-            }
+            AddError($"Type '{annotation.Name}' expects {typeSymbol.TypeParameters.Count} type arguments but got {typeArgs.Count}",
+                annotation, code: DiagnosticCodes.Semantic.WrongArgumentCount);
+            return SemanticType.Unknown;
         }
 
         return new GenericType
@@ -1102,34 +979,14 @@ internal class TypeResolver
         };
     }
 
-    private SemanticType ExpandTypeAlias(TypeAliasSymbol aliasSymbol, bool isOptional)
+    private SemanticType ExpandTypeAlias(TypeAliasSymbol aliasSymbol)
     {
-        SemanticType result;
+        if (ResolveAliasBody(aliasSymbol) is { } body)
+            return body;
 
-        // Expand type annotation
-        if (aliasSymbol.TypeAnnotation != null)
-        {
-            result = ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Return);
-        }
-        // Expand function type
-        else if (aliasSymbol.FunctionType != null)
-        {
-            result = ResolveFunctionType(aliasSymbol.FunctionType);
-        }
-        else
-        {
-            AddError($"Type alias '{aliasSymbol.Name}' has no type definition",
-                aliasSymbol.DeclarationLine, aliasSymbol.DeclarationColumn, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
-            return SemanticType.Unknown;
-        }
-
-        // Apply optional modifier if present at usage site (T? → OptionalType)
-        if (isOptional && result != SemanticType.Unknown)
-        {
-            result = new OptionalType { UnderlyingType = result };
-        }
-
-        return result;
+        AddError($"Type alias '{aliasSymbol.Name}' has no type definition",
+            aliasSymbol.DeclarationLine, aliasSymbol.DeclarationColumn, code: DiagnosticCodes.Semantic.InvalidTypeAlias);
+        return SemanticType.Unknown;
     }
 
     /// <summary>
@@ -1162,20 +1019,32 @@ internal class TypeResolver
         if (defaultAnnotation == null)
             return SemanticType.Unknown;
 
-        var wasSuppressed = _suppressDiagnostics;
-        _suppressDiagnostics = !reportDiagnostics;
-        try
-        {
+        using (ScopedValue.Push(ref _suppressDiagnostics, !reportDiagnostics))
             return ResolveInTypeParameterScope(
                 typeParameters,
                 count: index,
                 resolve: () => ResolveTypeAnnotation(defaultAnnotation, AnnotationPosition.Value),
                 boundArguments);
-        }
-        finally
-        {
-            _suppressDiagnostics = wasSuppressed;
-        }
+    }
+
+    /// <summary>
+    /// Completes a short type-argument vector from its parameters' declared PEP-696 defaults, in
+    /// place, stopping at the first parameter without one (defaults are trailing-only, enforced by
+    /// <c>ValidateTypeParameterDefaultOrdering</c>), and says whether the vector is now whole. The one
+    /// answer to "what does a short vector mean?", shared by the annotation and by the function and type
+    /// references (#1219): each keeps its own diagnostic wording, which is user-visible and pinned.
+    ///
+    /// <para>Filling in order matters: <paramref name="typeArgs"/> grows as it goes, so a chained default
+    /// (<c>class Dup[K, V = K]</c>, the PEP's <c>slice</c> example) sees the value its predecessor just
+    /// resolved to (#1245).</para>
+    /// </summary>
+    internal bool TryCompleteTypeArguments(
+        IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
+    {
+        for (int i = typeArgs.Count; i < typeParameters.Count && typeParameters[i].DefaultType != null; i++)
+            typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, typeArgs));
+
+        return typeArgs.Count == typeParameters.Count;
     }
 
     /// <summary>
@@ -1193,7 +1062,6 @@ internal class TypeResolver
         IReadOnlyList<SemanticType> boundArguments)
     {
         _symbolTable.EnterScope("type-parameter-scope");
-        var wasSuppressed = _suppressAnnotationCache;
         try
         {
             for (int i = 0; i < count; i++)
@@ -1212,20 +1080,17 @@ internal class TypeResolver
                 });
             }
 
-            _suppressAnnotationCache = true;
-            var resolved = resolve();
+            SemanticType resolved;
+            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
+                resolved = resolve();
             if (resolved is UnknownType)
                 return resolved;
 
-            var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < count && i < boundArguments.Count; i++)
-                substitution[typeParameters[i].Name] = boundArguments[i];
-
+            var substitution = TypeSubstitution.MapOf(typeParameters, boundArguments);
             return substitution.Count == 0 ? resolved : TypeSubstitution.Apply(resolved, substitution);
         }
         finally
         {
-            _suppressAnnotationCache = wasSuppressed;
             _symbolTable.ExitScope();
         }
     }
@@ -1236,7 +1101,7 @@ internal class TypeResolver
     /// in a temporary scope, resolves the alias body (producing TypeParameterType references),
     /// then substitutes those with the concrete type arguments.
     /// </summary>
-    private SemanticType ExpandGenericTypeAlias(TypeAliasSymbol aliasSymbol, IReadOnlyList<SemanticType> typeArgs, bool isOptional)
+    private SemanticType ExpandGenericTypeAlias(TypeAliasSymbol aliasSymbol, IReadOnlyList<SemanticType> typeArgs)
     {
         // Enter temporary scope for type parameters
         _symbolTable.EnterScope("type-alias-params");
@@ -1264,58 +1129,19 @@ internal class TypeResolver
             // shared across all usages and would produce stale TypeParameterType results.
             // The previous value is restored rather than cleared, so an expansion nested inside
             // another suppressed resolution does not re-enable the cache for its remainder.
-            var wasSuppressed = _suppressAnnotationCache;
-            _suppressAnnotationCache = true;
-            SemanticType expanded;
-            try
-            {
-                if (aliasSymbol.TypeAnnotation != null)
-                {
-                    expanded = ResolveTypeAnnotation(aliasSymbol.TypeAnnotation, AnnotationPosition.Return);
-                }
-                else if (aliasSymbol.FunctionType != null)
-                {
-                    expanded = ResolveFunctionType(aliasSymbol.FunctionType);
-                }
-                else
-                {
-                    return SemanticType.Unknown;
-                }
-            }
-            finally
-            {
-                _suppressAnnotationCache = wasSuppressed;
-            }
-
-            // Build substitution map: TypeParameter name → concrete type
-            var substitution = new Dictionary<string, SemanticType>();
-            for (int i = 0; i < aliasSymbol.TypeParameters.Count; i++)
-            {
-                substitution[aliasSymbol.TypeParameters[i].Name] = typeArgs[i];
-            }
+            SemanticType? expanded;
+            using (ScopedValue.Push(ref _suppressAnnotationCache, true))
+                expanded = ResolveAliasBody(aliasSymbol);
+            if (expanded == null)
+                return SemanticType.Unknown;
 
             // Substitute TypeParameterType references with concrete types
-            var result = SubstituteTypeParameters(expanded, substitution);
-
-            if (isOptional && result != SemanticType.Unknown)
-            {
-                result = new OptionalType { UnderlyingType = result };
-            }
-
-            return result;
+            return TypeSubstitution.Apply(expanded, TypeSubstitution.MapOf(aliasSymbol.TypeParameters, typeArgs));
         }
         finally
         {
             _symbolTable.ExitScope();
         }
-    }
-
-    /// <summary>
-    /// Recursively substitutes TypeParameterType references in a SemanticType with concrete types.
-    /// </summary>
-    private static SemanticType SubstituteTypeParameters(SemanticType type, Dictionary<string, SemanticType> substitution)
-    {
-        return TypeSubstitution.Apply(type, substitution);
     }
 
     private Semantic.FunctionType ResolveFunctionType(Parser.Ast.FunctionType functionType)
@@ -1333,21 +1159,19 @@ internal class TypeResolver
         };
     }
 
-    private bool TryResolveClrArityGroup(
-        IReadOnlyDictionary<int, TypeSymbol> arityGroup,
-        int requestedArity,
-        TypeAnnotation annotation,
-        out TypeSymbol resolved)
+    /// <summary>
+    /// The member of a CLR name group (<c>Action</c>, <c>Action[T]</c>, …) that takes <paramref name="arity"/>
+    /// arguments; false with the text of the refusal, which the caller reports in its own phase.
+    /// </summary>
+    internal static bool TrySelectArity(
+        IReadOnlyDictionary<int, TypeSymbol> group, int arity, string name, out TypeSymbol member, out string refusal)
     {
-        if (arityGroup.TryGetValue(requestedArity, out resolved!))
+        refusal = string.Empty;
+        if (group.TryGetValue(arity, out member!))
             return true;
 
-        var available = string.Join(", ", arityGroup.Keys.OrderBy(a => a));
-        AddError(
-            $"Type '{annotation.Name}' does not take {requestedArity} type argument(s) (available: {available})",
-            annotation.LineStart, annotation.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount, span: annotation.Span);
-        resolved = null!;
+        var available = string.Join(", ", group.Keys.OrderBy(a => a));
+        refusal = $"Type '{name}' does not take {arity} type argument(s) (available: {available})";
         return false;
     }
 
@@ -1356,6 +1180,17 @@ internal class TypeResolver
         var typeNames = _symbolTable.GetVisibleSymbolNames()
             .Where(n => _symbolTable.LookupType(n) != null);
         return EditDistance.FindClosestMatch(name, typeNames);
+    }
+
+    private void AddError(string message, TypeAnnotation at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code: code, span: at.Span);
+
+    /// <summary>SPY0202 for the name of <paramref name="annotation"/>, with the nearest visible type.</summary>
+    private SemanticType ReportTypeNotFound(string noun, TypeAnnotation annotation)
+    {
+        AddError($"{noun} '{annotation.Name}' not found" + EditDistance.DidYouMean(FindTypeSuggestion(annotation.Name)),
+            annotation, code: DiagnosticCodes.Semantic.UndefinedType);
+        return SemanticType.Unknown;
     }
 
     private void AddError(string message, int? line = null, int? column = null, string? code = null,

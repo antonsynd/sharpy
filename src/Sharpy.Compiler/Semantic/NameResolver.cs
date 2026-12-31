@@ -139,56 +139,9 @@ internal partial class NameResolver
         var previousFilePath = _currentFilePath;
         try
         {
-            foreach (var (classDef, symbol, modulePath, filePath) in _classDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveClassInheritance(classDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
-
-            foreach (var (structDef, symbol, modulePath, filePath) in _structDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveStructInheritance(structDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
-
-            foreach (var (interfaceDef, symbol, modulePath, filePath) in _interfaceDefs)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _currentFilePath = filePath;
-                if (modulePath != null)
-                    _symbolTable.EnterModuleScope(modulePath);
-                try
-                {
-                    ResolveInterfaceInheritance(interfaceDef, symbol);
-                }
-                finally
-                {
-                    if (modulePath != null)
-                        _symbolTable.ExitScope();
-                }
-            }
+            ForEachDefinition(_classDefs, ResolveClassInheritance, cancellationToken);
+            ForEachDefinition(_structDefs, ResolveStructInheritance, cancellationToken);
+            ForEachDefinition(_interfaceDefs, ResolveInterfaceInheritance, cancellationToken);
 
             DetectCircularInheritance();
         }
@@ -199,6 +152,29 @@ internal partial class NameResolver
 
         var totalTypes = _classDefs.Count + _structDefs.Count + _interfaceDefs.Count;
         _logger.LogInfo($"Completed name resolution pass 2 ({totalTypes} types processed)");
+    }
+
+    /// <summary>Resolves each definition with its own file and module scope in force.</summary>
+    private void ForEachDefinition<TDef>(
+        List<(TDef Def, TypeSymbol Symbol, string? ModulePath, string? FilePath)> definitions,
+        Action<TDef, TypeSymbol> resolve, CancellationToken cancellationToken)
+    {
+        foreach (var (definition, symbol, modulePath, filePath) in definitions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _currentFilePath = filePath;
+            if (modulePath != null)
+                _symbolTable.EnterModuleScope(modulePath);
+            try
+            {
+                resolve(definition, symbol);
+            }
+            finally
+            {
+                if (modulePath != null)
+                    _symbolTable.ExitScope();
+            }
+        }
     }
 
     /// <summary>
@@ -213,38 +189,25 @@ internal partial class NameResolver
         // whose chain closes has its base edge removed once all are reported, so no later walk of
         // the hierarchy (a member lookup, an MRO, a protocol check) runs on the cycle.
         var inCycle = new List<TypeSymbol>();
-        foreach (var (classDef, symbol, modulePath, filePath) in _classDefs)
+        foreach (var (classDef, symbol, _, filePath) in _classDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
 
-                var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
-                var walked = new List<string>();
-                var current = typeSymbol;
-                while (current != null)
-                {
-                    if (!visited.Add(current))
-                    {
-                        // Found a cycle - build the chain for the error message
-                        var chain = string.Join(" -> ", walked) + " -> " + current.Name;
-                        AddError($"Circular inheritance detected: {chain}",
-                            classDef.LineStart, classDef.ColumnStart,
-                            code: DiagnosticCodes.Semantic.CircularInheritance, span: classDef.Span);
-                        inCycle.Add(typeSymbol);
-                        break;
-                    }
-                    walked.Add(current.Name);
-                    current = _semanticBinding.GetBaseType(current);
-                }
-            }
-            finally
+            var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
+            var walked = new List<string>();
+            var current = symbol;
+            while (current != null)
             {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
+                if (!visited.Add(current))
+                {
+                    // Found a cycle - build the chain for the error message
+                    var chain = string.Join(" -> ", walked) + " -> " + current.Name;
+                    AddError($"Circular inheritance detected: {chain}", classDef, code: DiagnosticCodes.Semantic.CircularInheritance);
+                    inCycle.Add(symbol);
+                    break;
+                }
+                walked.Add(current.Name);
+                current = _semanticBinding.GetBaseType(current);
             }
         }
 
@@ -252,45 +215,21 @@ internal partial class NameResolver
             _semanticBinding.RemoveBaseType(symbol);
 
         // Check struct base-type chains for cycles (structs only implement interfaces)
-        foreach (var (structDef, symbol, modulePath, filePath) in _structDefs)
+        foreach (var (structDef, symbol, _, filePath) in _structDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
-
-                DetectInterfaceCycleForType(typeSymbol, structDef.LineStart, structDef.ColumnStart, structDef.Span);
-            }
-            finally
-            {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
-            }
+            DetectInterfaceCycle(symbol, structDef);
         }
 
         // Check interface chains for cycles
-        foreach (var (interfaceDef, symbol, modulePath, filePath) in _interfaceDefs)
+        foreach (var (interfaceDef, symbol, _, filePath) in _interfaceDefs)
         {
             _currentFilePath = filePath;
-            if (modulePath != null)
-                _symbolTable.EnterModuleScope(modulePath);
-            try
-            {
-                var typeSymbol = symbol;
-
-                DetectInterfaceCycle(typeSymbol, interfaceDef);
-            }
-            finally
-            {
-                if (modulePath != null)
-                    _symbolTable.ExitScope();
-            }
+            DetectInterfaceCycle(symbol, interfaceDef);
         }
     }
 
-    private void DetectInterfaceCycle(TypeSymbol startSymbol, InterfaceDef interfaceDef)
+    private void DetectInterfaceCycle(TypeSymbol startSymbol, Statement definition)
     {
         var visited = new HashSet<string>();
         var queue = new Queue<TypeSymbol>();
@@ -303,36 +242,10 @@ internal partial class NameResolver
             {
                 if (current.Name == startSymbol.Name)
                 {
-                    AddError($"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces",
-                        interfaceDef.LineStart, interfaceDef.ColumnStart,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: interfaceDef.Span);
-                }
-                continue;
-            }
-
-            foreach (var iface in TypeHierarchyService.GetDirectInterfaces(current, _semanticBinding))
-            {
-                queue.Enqueue(iface);
-            }
-        }
-    }
-
-    private void DetectInterfaceCycleForType(TypeSymbol startSymbol, int? line, int? column, Text.TextSpan? span)
-    {
-        var visited = new HashSet<string>();
-        var queue = new Queue<TypeSymbol>();
-        queue.Enqueue(startSymbol);
-
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            if (!visited.Add(current.Name))
-            {
-                if (current.Name == startSymbol.Name)
-                {
-                    AddError($"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
-                        line, column,
-                        code: DiagnosticCodes.Semantic.CircularInheritance, span: span);
+                    AddError(startSymbol.TypeKind == TypeKind.Interface
+                            ? $"Circular inheritance detected: interface '{startSymbol.Name}' inherits from itself through its base interfaces"
+                            : $"Circular inheritance detected: type '{startSymbol.Name}' has a circular interface chain",
+                        definition, code: DiagnosticCodes.Semantic.CircularInheritance);
                 }
                 continue;
             }
@@ -353,28 +266,10 @@ internal partial class NameResolver
         if (method.Body.Length == 0)
         {
             AddError($"Interface method '{method.Name}' in interface '{interfaceName}' must have a body with '...' or 'pass'",
-                method.LineStart, method.ColumnStart, code: DiagnosticCodes.Semantic.InterfaceMethodBody, span: method.Span);
+                method, code: DiagnosticCodes.Semantic.InterfaceMethodBody);
         }
 
         // Any non-empty body is now valid -- either abstract (ellipsis/pass) or default implementation
-    }
-
-    private bool TryResolveClrArityGroup(
-        IReadOnlyDictionary<int, TypeSymbol> arityGroup,
-        int requestedArity,
-        TypeAnnotation annotation,
-        out TypeSymbol resolved)
-    {
-        if (arityGroup.TryGetValue(requestedArity, out resolved!))
-            return true;
-
-        var available = string.Join(", ", arityGroup.Keys.OrderBy(a => a));
-        AddError(
-            $"Type '{annotation.Name}' does not take {requestedArity} type argument(s) (available: {available})",
-            annotation.LineStart, annotation.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount, span: annotation.Span);
-        resolved = null!;
-        return false;
     }
 
     private void AddError(string message, int? line = null, int? column = null, string? code = null,
@@ -383,6 +278,10 @@ internal partial class NameResolver
         _diagnostics.AddPhaseError(message, CompilerPhase.NameResolution,
             span, line, column, _currentFilePath, code, _logger);
     }
+
+    /// <summary>Reports at <paramref name="at"/>: its start position and its span.</summary>
+    private void AddError(string message, Node at, string code)
+        => AddError(message, at.LineStart, at.ColumnStart, code, at.Span);
 
     private void ResolveClassInheritance(ClassDef classDef, TypeSymbol typeSymbol)
     {
@@ -402,15 +301,13 @@ internal partial class NameResolver
                         continue;
                     }
 
-                    AddError($"Base type '{baseAnnot.Name}' not found",
-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: classDef.Span);
+                    AddError($"Base type '{baseAnnot.Name}' not found", classDef, code: DiagnosticCodes.Semantic.UndefinedType);
                     continue;
                 }
 
                 if (baseSymbol.TypeKind != TypeKind.Class && baseSymbol.TypeKind != TypeKind.Interface)
                 {
-                    AddError($"'{baseAnnot.Name}' is not a class or interface",
-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
+                    AddError($"'{baseAnnot.Name}' is not a class or interface", classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
                     continue;
                 }
 
@@ -422,7 +319,7 @@ internal partial class NameResolver
                     if (hasSetBaseType)
                     {
                         AddError($"Class '{classDef.Name}' cannot have multiple base classes (only one class inheritance allowed)",
-                            classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
+                            classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
                         continue;
                     }
                     _semanticBinding.SetBaseType(typeSymbol, baseSymbol);
@@ -456,44 +353,45 @@ internal partial class NameResolver
         AddSynthesizedInterfaces(typeSymbol, synthesized);
     }
 
+    /// <summary>Resolves a base list that admits interfaces only: a struct's or an interface's.</summary>
+    private void ResolveInterfaceBases(
+        ImmutableArray<TypeAnnotation> bases, Statement definition, TypeSymbol typeSymbol, string notInterfacePrefix)
+    {
+        foreach (var baseAnnot in bases)
+        {
+            var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
+            if (interfaceSymbol == null)
+            {
+                if (rawSymbol?.IsErrorRecovery != true)
+                {
+                    AddError($"Interface '{baseAnnot.Name}' not found", definition, code: DiagnosticCodes.Semantic.UndefinedType);
+                }
+
+                continue;
+            }
+
+            if (interfaceSymbol.TypeKind != TypeKind.Interface)
+            {
+                AddError($"{notInterfacePrefix}'{baseAnnot.Name}' is not an interface",
+                    definition, code: DiagnosticCodes.Semantic.InvalidInheritance);
+                continue;
+            }
+
+            if (!TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs))
+                continue;
+
+            _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
+            {
+                Definition = interfaceSymbol,
+                TypeArgAnnotations = interfaceTypeArgs,
+                SourceAnnotation = baseAnnot
+            });
+        }
+    }
+
     private void ResolveStructInheritance(StructDef structDef, TypeSymbol typeSymbol)
     {
-        if (structDef.BaseClasses.Length > 0)
-        {
-            // Structs can only implement interfaces
-            foreach (var baseAnnot in structDef.BaseClasses)
-            {
-                var interfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
-                if (interfaceSymbol == null)
-                {
-                    if (rawSymbol?.IsErrorRecovery == true)
-                    {
-                        continue;
-                    }
-
-                    AddError($"Interface '{baseAnnot.Name}' not found",
-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: structDef.Span);
-                    continue;
-                }
-
-                if (interfaceSymbol.TypeKind != TypeKind.Interface)
-                {
-                    AddError($"Structs can only implement interfaces, '{baseAnnot.Name}' is not an interface",
-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: structDef.Span);
-                    continue;
-                }
-
-                if (!TryCompleteBaseReferenceArguments(baseAnnot, interfaceSymbol, out var interfaceTypeArgs))
-                    continue;
-
-                _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
-                {
-                    Definition = interfaceSymbol,
-                    TypeArgAnnotations = interfaceTypeArgs,
-                    SourceAnnotation = baseAnnot
-                });
-            }
-        }
+        ResolveInterfaceBases(structDef.BaseClasses, structDef, typeSymbol, notInterfacePrefix: "Structs can only implement interfaces, ");
 
         var synthesized = SynthesisAnalyzer.ClassifyDundersFromAst(structDef.Body);
         AddSynthesizedInterfaces(typeSymbol, synthesized);
@@ -521,11 +419,13 @@ internal partial class NameResolver
     /// </remarks>
     private void AddSynthesizedInterfaces(
         TypeSymbol typeSymbol,
-        List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder, int Line, int Column)> synthesized)
+        List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder)> synthesized)
     {
-        foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder, _, _) in synthesized)
+        foreach (var (interfaceName, _, typeArgAnnotations, triggeringDunder) in synthesized)
         {
-            var definition = ResolveSynthesizedInterfaceDefinition(interfaceName);
+            // The rule shared with the warm re-resolution in InheritanceResolver (#1746).
+            var definition = SynthesisAnalyzer.ResolveInterfaceDefinition(
+                interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
             if (definition == null)
                 continue;
 
@@ -538,52 +438,12 @@ internal partial class NameResolver
         }
     }
 
-    /// <summary>
-    /// The definition symbol for a synthesized interface — <see cref="SynthesisAnalyzer.ResolveInterfaceDefinition"/>,
-    /// the rule shared with the warm re-resolution in <see cref="InheritanceResolver"/> (#1746).
-    /// </summary>
-    private TypeSymbol? ResolveSynthesizedInterfaceDefinition(string interfaceName)
-        => SynthesisAnalyzer.ResolveInterfaceDefinition(
-            interfaceName, name => _symbolTable.Lookup(name) as TypeSymbol, _clrTypeBridge);
-
     private void ResolveInterfaceInheritance(InterfaceDef interfaceDef, TypeSymbol typeSymbol)
     {
         if (interfaceDef.BaseInterfaces.Length == 0)
             return;
 
-        // Interfaces can extend other interfaces
-        foreach (var baseAnnot in interfaceDef.BaseInterfaces)
-        {
-            var baseInterfaceSymbol = ResolveBaseReference(baseAnnot, out var rawSymbol, resolvingType: typeSymbol);
-            if (baseInterfaceSymbol == null)
-            {
-                if (rawSymbol?.IsErrorRecovery == true)
-                {
-                    continue;
-                }
-
-                AddError($"Interface '{baseAnnot.Name}' not found",
-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: interfaceDef.Span);
-                continue;
-            }
-
-            if (baseInterfaceSymbol.TypeKind != TypeKind.Interface)
-            {
-                AddError($"'{baseAnnot.Name}' is not an interface",
-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: interfaceDef.Span);
-                continue;
-            }
-
-            if (!TryCompleteBaseReferenceArguments(baseAnnot, baseInterfaceSymbol, out var baseInterfaceTypeArgs))
-                continue;
-
-            _semanticBinding.AddInterface(typeSymbol, new InterfaceReference
-            {
-                Definition = baseInterfaceSymbol,
-                TypeArgAnnotations = baseInterfaceTypeArgs,
-                SourceAnnotation = baseAnnot
-            });
-        }
+        ResolveInterfaceBases(interfaceDef.BaseInterfaces, interfaceDef, typeSymbol, notInterfacePrefix: "");
 
         // Propagate inherited methods from base interfaces
         PropagateInterfaceMethods(typeSymbol);
@@ -636,13 +496,7 @@ internal partial class NameResolver
             }
         }
 
-        if (rawSymbol != null)
-        {
-            if (baseAnnot.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(rawSymbol))
-                rawSymbol = null;
-            else if (!baseAnnot.IsNameBacktickEscaped && rawSymbol.IsNameBacktickEscaped)
-                rawSymbol = _symbolTable.BuiltinRegistry.GetType(baseAnnot.Name);
-        }
+        rawSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(rawSymbol, baseAnnot.Name, baseAnnot.IsNameBacktickEscaped);
 
         if (rawSymbol is TypeSymbol ts)
         {
@@ -651,8 +505,10 @@ internal partial class NameResolver
             // that TypeResolver.ResolveGenericType produces for the same annotation.
             if (ts.ClrArityGroup is { } baseArityGroup && baseAnnot.TypeArguments.Length > 0)
             {
-                if (TryResolveClrArityGroup(baseArityGroup, baseAnnot.TypeArguments.Length, baseAnnot, out var baseArityMember))
+                if (TypeResolver.TrySelectArity(baseArityGroup, baseAnnot.TypeArguments.Length, baseAnnot.Name,
+                        out var baseArityMember, out var refusal))
                     return baseArityMember;
+                AddError(refusal, baseAnnot, code: DiagnosticCodes.Semantic.WrongArgumentCount);
                 return null;
             }
             return ts;
@@ -661,24 +517,18 @@ internal partial class NameResolver
         if (baseAnnot.IsNameBacktickEscaped)
             return null;
 
-        // Dotted base name: try the module-qualified path first, then the nested-type path
+        // Dotted base name: a module's export, or a nested type of an outer class
         // (e.g., `class Dog(Animal.Speakable)` where Animal is a class, not a module).
-        var moduleResult = LookupModuleQualifiedType(baseAnnot.Name);
-        if (moduleResult != null)
-            return moduleResult;
+        if (!baseAnnot.Name.Contains('.', StringComparison.Ordinal))
+            return null;
 
-        if (baseAnnot.Name.Contains('.', StringComparison.Ordinal))
+        var parts = baseAnnot.Name.Split('.');
+        return _symbolTable.Lookup(parts[0]) switch
         {
-            var parts = baseAnnot.Name.Split('.');
-            if (_symbolTable.Lookup(parts[0]) is TypeSymbol outerType)
-            {
-                var nested = ModuleSymbolExtensions.WalkNestedTypes(outerType, parts, startIndex: 1);
-                if (nested != null)
-                    return nested;
-            }
-        }
-
-        return null;
+            ModuleSymbol module => module.ResolveQualifiedType(parts, startIndex: 1),
+            TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 1),
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -689,7 +539,7 @@ internal partial class NameResolver
     /// <see cref="GenericInstantiationWalker"/> skips references it cannot read by design, and the
     /// emitter writes the base list from the annotation — so an unfilled reference reaches Roslyn
     /// as CS0305 through the SPY0908 net. The refusal wording is the arity authority's own
-    /// (<c>TypeResolver.ResolveTypeAnnotation</c>).
+    /// (<c>TypeResolver.ResolveGenericType</c>).
     ///
     /// <para>A trailing run of parameters that all carry defaults (#1245) is FILLED here rather
     /// than refused, so a base-list position means what an annotation position means (#1331):
@@ -723,8 +573,7 @@ internal partial class NameResolver
 
         AddError(
             $"Type '{baseAnnot.Name}' expects {baseSymbol.TypeParameters.Count} type arguments but got {baseAnnot.TypeArguments.Length}",
-            baseAnnot.LineStart, baseAnnot.ColumnStart,
-            code: DiagnosticCodes.Semantic.WrongArgumentCount, span: baseAnnot.Span);
+            baseAnnot, code: DiagnosticCodes.Semantic.WrongArgumentCount);
         return false;
     }
 
@@ -863,24 +712,30 @@ internal partial class NameResolver
     internal static bool IsStringEnum(EnumDef enumDef)
         => enumDef.Members.Any(m => m.Value is StringLiteral);
 
+    /// <summary>
+    /// The static field that stands for an enum member; its type stays Unknown, a member access is typed as the enum.
+    /// </summary>
+    internal static VariableSymbol EnumMemberField(EnumMember member) => new()
+    {
+        Name = member.Name,
+        IsNameBacktickEscaped = member.IsNameBacktickEscaped,
+        Kind = SymbolKind.Variable,
+        IsStatic = true,
+        IsConstant = true,
+        AccessLevel = AccessLevel.Public,
+        DeclarationLine = member.LineStart,
+        DeclarationColumn = member.ColumnStart,
+        NameDeclarationLine = member.LineStart,
+        NameDeclarationColumn = member.NameColumnStart,
+        NameDeclarationColumnEnd = member.NameColumnEnd,
+        DeclarationSpan = member.Span
+    };
+
     private static bool IsSourceGeneratorType(TypeSymbol symbol)
     {
         if (symbol.ClrType != null)
             return typeof(SharpyRT::Sharpy.Generators.SourceGenerator).IsAssignableFrom(symbol.ClrType);
 
         return symbol.Name == "SourceGenerator" && symbol.IsSourceGenerator;
-    }
-
-    private TypeSymbol? LookupModuleQualifiedType(string dottedName)
-    {
-        if (!dottedName.Contains('.', StringComparison.Ordinal))
-            return null;
-
-        var parts = dottedName.Split('.');
-
-        if (_symbolTable.Lookup(parts[0]) is not ModuleSymbol moduleSymbol)
-            return null;
-
-        return moduleSymbol.ResolveQualifiedType(parts, startIndex: 1);
     }
 }

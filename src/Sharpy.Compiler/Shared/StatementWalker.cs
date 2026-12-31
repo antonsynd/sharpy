@@ -48,83 +48,38 @@ internal static class StatementWalker
             return null;
 
         if (stmt is IfStatement ifStmt)
+            return FirstOrDefault(ifStmt.ThenBody, selector)
+                ?? FirstInEach(ifStmt.ElifClauses, static elif => elif.Body, selector)
+                ?? FirstOrDefault(ifStmt.ElseBody, selector);
+        if (stmt is WhileStatement whileStmt)
+            return FirstOrDefault(whileStmt.Body, selector) ?? FirstOrDefault(whileStmt.ElseBody, selector);
+        if (stmt is ForStatement forStmt)
+            return FirstOrDefault(forStmt.Body, selector) ?? FirstOrDefault(forStmt.ElseBody, selector);
+        if (stmt is TryStatement tryStmt)
+            return FirstOrDefault(tryStmt.Body, selector)
+                ?? FirstInEach(tryStmt.Handlers, static handler => handler.Body, selector)
+                ?? FirstOrDefault(tryStmt.ElseBody, selector)
+                ?? (tryStmt.FinallyBody != null ? FirstOrDefault(tryStmt.FinallyBody, selector) : null);
+        if (stmt is WithStatement withStmt)
+            return FirstOrDefault(withStmt.Body, selector);
+        if (stmt is MatchStatement matchStmt)
+            return FirstInEach(matchStmt.Cases, static matchCase => matchCase.Body, selector);
+        if (stmt is DeferStatement deferStmt)
+            return FirstOrDefault(deferStmt.Body, selector);
+        if (stmt is DecoratedStatement decorated)
+            return TryRecurseSelect(decorated.Statement, selector);
+
+        return null;
+    }
+
+    private static T? FirstInEach<TItem, T>(
+        ImmutableArray<TItem> items,
+        Func<TItem, ImmutableArray<Statement>> body,
+        Func<Statement, T?> selector) where T : class
+    {
+        foreach (var item in items)
         {
-            var found = FirstOrDefault(ifStmt.ThenBody, selector);
-            if (found != null)
-                return found;
-            foreach (var elif in ifStmt.ElifClauses)
-            {
-                found = FirstOrDefault(elif.Body, selector);
-                if (found != null)
-                    return found;
-            }
-            found = FirstOrDefault(ifStmt.ElseBody, selector);
-            if (found != null)
-                return found;
-        }
-        else if (stmt is WhileStatement whileStmt)
-        {
-            var found = FirstOrDefault(whileStmt.Body, selector);
-            if (found != null)
-                return found;
-            found = FirstOrDefault(whileStmt.ElseBody, selector);
-            if (found != null)
-                return found;
-        }
-        else if (stmt is ForStatement forStmt)
-        {
-            var found = FirstOrDefault(forStmt.Body, selector);
-            if (found != null)
-                return found;
-            found = FirstOrDefault(forStmt.ElseBody, selector);
-            if (found != null)
-                return found;
-        }
-        else if (stmt is TryStatement tryStmt)
-        {
-            var found = FirstOrDefault(tryStmt.Body, selector);
-            if (found != null)
-                return found;
-            foreach (var handler in tryStmt.Handlers)
-            {
-                found = FirstOrDefault(handler.Body, selector);
-                if (found != null)
-                    return found;
-            }
-            found = FirstOrDefault(tryStmt.ElseBody, selector);
-            if (found != null)
-                return found;
-            if (tryStmt.FinallyBody != null)
-            {
-                found = FirstOrDefault(tryStmt.FinallyBody, selector);
-                if (found != null)
-                    return found;
-            }
-        }
-        else if (stmt is WithStatement withStmt)
-        {
-            var found = FirstOrDefault(withStmt.Body, selector);
-            if (found != null)
-                return found;
-        }
-        else if (stmt is MatchStatement matchStmt)
-        {
-            foreach (var matchCase in matchStmt.Cases)
-            {
-                var found = FirstOrDefault(matchCase.Body, selector);
-                if (found != null)
-                    return found;
-            }
-        }
-        else if (stmt is DeferStatement deferStmt)
-        {
-            var found = FirstOrDefault(deferStmt.Body, selector);
-            if (found != null)
-                return found;
-        }
-        else if (stmt is DecoratedStatement decorated)
-        {
-            var found = TryRecurseSelect(decorated.Statement, selector);
+            var found = FirstOrDefault(body(item), selector);
             if (found != null)
                 return found;
         }

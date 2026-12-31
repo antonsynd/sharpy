@@ -385,22 +385,17 @@ namespace Sharpy
     [SharpyModuleType("collections", "Counter")]
     public class Counter<T> : ISized, IEnumerable<T>, IEquatable<Counter<T>> where T : notnull
     {
-        private readonly System.Collections.Generic.Dictionary<T, int> _counts;
+        private readonly System.Collections.Generic.Dictionary<T, int> _counts = new System.Collections.Generic.Dictionary<T, int>();
 
         /// <summary>Create an empty counter.</summary>
         public Counter()
         {
-            _counts = new System.Collections.Generic.Dictionary<T, int>();
         }
 
         /// <summary>Create a counter from elements in the iterable.</summary>
         public Counter(IEnumerable<T> iterable)
         {
-            _counts = new System.Collections.Generic.Dictionary<T, int>();
-            foreach (var item in iterable)
-            {
-                _counts[item] = _counts.TryGetValue(item, out int count) ? count + 1 : 1;
-            }
+            Update(iterable);
         }
 
         /// <summary>
@@ -410,11 +405,9 @@ namespace Sharpy
         /// </summary>
         public Counter(string s)
         {
-            _counts = new System.Collections.Generic.Dictionary<T, int>();
             foreach (var codeUnit in StringHelpers.Iterate(s))
             {
-                var key = (T)(object)codeUnit;
-                _counts[key] = _counts.TryGetValue(key, out int count) ? count + 1 : 1;
+                this[(T)(object)codeUnit]++;
             }
         }
 
@@ -482,7 +475,7 @@ namespace Sharpy
         {
             foreach (var item in iterable)
             {
-                _counts[item] = _counts.TryGetValue(item, out int count) ? count + 1 : 1;
+                this[item]++;
             }
         }
 
@@ -494,7 +487,7 @@ namespace Sharpy
         {
             foreach (var item in iterable)
             {
-                _counts[item] = _counts.TryGetValue(item, out int count) ? count - 1 : -1;
+                this[item]--;
             }
         }
 
@@ -506,9 +499,7 @@ namespace Sharpy
         {
             foreach (var kvp in other._counts)
             {
-                _counts[kvp.Key] = _counts.TryGetValue(kvp.Key, out int count)
-                    ? count - kvp.Value
-                    : -kvp.Value;
+                this[kvp.Key] -= kvp.Value;
             }
         }
 
@@ -608,9 +599,7 @@ namespace Sharpy
             var result = left.Copy();
             foreach (var kvp in right._counts)
             {
-                result._counts[kvp.Key] = result._counts.TryGetValue(kvp.Key, out int count)
-                    ? count + kvp.Value
-                    : kvp.Value;
+                result[kvp.Key] += kvp.Value;
             }
             return result;
         }
@@ -623,8 +612,7 @@ namespace Sharpy
             var result = new Counter<T>();
             foreach (var kvp in left._counts)
             {
-                int rightCount = right._counts.TryGetValue(kvp.Key, out int rc) ? rc : 0;
-                int diff = kvp.Value - rightCount;
+                int diff = kvp.Value - right[kvp.Key];
                 if (diff > 0)
                 {
                     result._counts[kvp.Key] = diff;
@@ -646,9 +634,7 @@ namespace Sharpy
             }
             foreach (var key in allKeys)
             {
-                int leftCount = left._counts.TryGetValue(key, out int lc) ? lc : 0;
-                int rightCount = right._counts.TryGetValue(key, out int rc) ? rc : 0;
-                int max = leftCount > rightCount ? leftCount : rightCount;
+                int max = Math.Max(left[key], right[key]);
                 if (max > 0)
                 {
                     result._counts[key] = max;
@@ -678,8 +664,7 @@ namespace Sharpy
         }
 
         /// <summary>The (element, count) pairs, for equality comparison by sibling mappings.</summary>
-        internal IEnumerable<System.Collections.Generic.KeyValuePair<T, int>> PairsForEquality()
-            => _counts.Select(kv => new System.Collections.Generic.KeyValuePair<T, int>(kv.Key, kv.Value));
+        internal IEnumerable<System.Collections.Generic.KeyValuePair<T, int>> PairsForEquality() => _counts;
 
         // ── Equality (Python __eq__): a Counter compares by contents like a dict of counts.
         //    Declared as operator ==/!= so the checker discovers them through the CLR op_Equality

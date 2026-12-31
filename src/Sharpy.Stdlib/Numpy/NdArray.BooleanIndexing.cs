@@ -67,36 +67,18 @@ namespace Sharpy
 
             ValidateMaskShape(mask);
 
-            int ndim = _shape.Length;
-            var index = new int[ndim];
             var maskIter = new BroadcastedIterator<bool>(mask, _shape);
+            var selfIter = new BroadcastedIterator<T>(this, _shape);
 
-            for (int flat = 0; flat < Size; flat++)
+            for (int i = 0; i < Size; i++)
             {
                 if (maskIter.Current)
                 {
-                    int dataOffset = _offset;
-                    for (int d = 0; d < ndim; d++)
-                    {
-                        dataOffset += index[d] * _strides[d];
-                    }
-
-                    _data[dataOffset] = value;
+                    _data[selfIter.Offset] = value;
                 }
 
                 maskIter.MoveNext();
-
-                // Increment row-major index.
-                for (int d = ndim - 1; d >= 0; d--)
-                {
-                    index[d]++;
-                    if (index[d] < _shape[d])
-                    {
-                        break;
-                    }
-
-                    index[d] = 0;
-                }
+                selfIter.MoveNext();
             }
         }
 
@@ -124,13 +106,12 @@ namespace Sharpy
                     $"values must be 1-D for boolean assignment, got {values.Ndim}-D");
             }
 
-            int ndim = _shape.Length;
-            var index = new int[ndim];
             var maskIter = new BroadcastedIterator<bool>(mask, _shape);
+            var selfIter = new BroadcastedIterator<T>(this, _shape);
             var valuesIter = new BroadcastedIterator<T>(values, values.Shape);
             int valuesConsumed = 0;
 
-            for (int flat = 0; flat < Size; flat++)
+            for (int i = 0; i < Size; i++)
             {
                 if (maskIter.Current)
                 {
@@ -140,29 +121,13 @@ namespace Sharpy
                             $"NumPy boolean array indexing assignment cannot assign {values.Size} input values to {valuesConsumed + 1} output values where the mask is true");
                     }
 
-                    int dataOffset = _offset;
-                    for (int d = 0; d < ndim; d++)
-                    {
-                        dataOffset += index[d] * _strides[d];
-                    }
-
-                    _data[dataOffset] = valuesIter.Current;
+                    _data[selfIter.Offset] = valuesIter.Current;
                     valuesIter.MoveNext();
                     valuesConsumed++;
                 }
 
                 maskIter.MoveNext();
-
-                for (int d = ndim - 1; d >= 0; d--)
-                {
-                    index[d]++;
-                    if (index[d] < _shape[d])
-                    {
-                        break;
-                    }
-
-                    index[d] = 0;
-                }
+                selfIter.MoveNext();
             }
         }
 
@@ -177,10 +142,10 @@ namespace Sharpy
 
             for (int d = 0; d < _shape.Length; d++)
             {
-                if (mask.Shape[d] != _shape[d])
+                if (mask._shape[d] != _shape[d])
                 {
                     throw new IndexError(
-                        $"boolean index did not match indexed array along axis {d}; size of axis is {_shape[d]} but size of corresponding boolean axis is {mask.Shape[d]}");
+                        $"boolean index did not match indexed array along axis {d}; size of axis is {_shape[d]} but size of corresponding boolean axis is {mask._shape[d]}");
                 }
             }
         }

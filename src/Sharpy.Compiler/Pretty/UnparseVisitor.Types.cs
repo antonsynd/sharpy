@@ -36,12 +36,7 @@ internal sealed partial class UnparseVisitor
             if (!type.TypeArguments.IsEmpty)
             {
                 _w.Write("[");
-                for (int i = 0; i < type.TypeArguments.Length; i++)
-                {
-                    if (i > 0)
-                        _w.Write(", ");
-                    WriteTypeAnnotation(type.TypeArguments[i]);
-                }
+                WriteSeparated(type.TypeArguments, WriteTypeAnnotation);
                 _w.Write("]");
             }
         }

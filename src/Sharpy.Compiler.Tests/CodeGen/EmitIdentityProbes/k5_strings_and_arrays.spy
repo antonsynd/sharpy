@@ -1,0 +1,29 @@
+# Reaches every StringHelpers and ArrayHelpers call: iteration, reversal, indexing, repetition and array stores.
+def pair() -> tuple[int, int]:
+    return (7, 8)
+
+def main():
+    word = "abc"
+    print(next(iter(word)))
+    for letter in word:
+        print(letter)
+    for letter in reversed(word):
+        print(letter)
+    print([letter + "!" for letter in word], {letter: 1 for letter in word})
+    print(word[-1], word[0], word[0:2], word[::2], word[1:], word[:])
+
+    count = 2
+    print(word * count, count * word, (count + 1) * word)
+    word *= 3
+    print(word)
+
+    slots: array[int] = array[int](3)
+    slots[0] = 4
+    slots[-1] += 5
+    slots[len("a")] -= 1
+    print(slots[0], slots[-1], slots[1])
+    other = 0
+    slots[1], other = pair()
+    print(slots[1], other)
+    other, slots[count] = 1, 9
+    print(other, slots[count])

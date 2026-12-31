@@ -1,0 +1,7 @@
+def v3(a: int, b: int, *xs: int) -> int:
+    return a
+
+def main():
+    print(1 |> v3())
+    print(1 |> v3(2, 3, "x"))
+    print("s" |> v3(2))

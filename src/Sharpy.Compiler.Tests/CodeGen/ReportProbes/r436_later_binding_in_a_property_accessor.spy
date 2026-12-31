@@ -1,0 +1,36 @@
+# SPY0623 of a nonlocal whose enclosing accessor, lambda host or function binds the name below the def.
+class Host:
+    _n: int = 1
+
+    property get size(self) -> int:
+        def bump() -> None:
+            nonlocal count
+            count = 2
+
+        bump()
+        count: int = 1
+        return count
+
+    def run(self) -> None:
+        def bump() -> None:
+            nonlocal count
+            count = 2
+
+        def deeper() -> None:
+            if True:
+                def lowest() -> None:
+                    nonlocal count
+                    count = 3
+
+                lowest()
+                for count in [1]:
+                    pass
+
+        bump()
+        deeper()
+        for count in [1, 2]:
+            print(count)
+
+
+def main() -> None:
+    print(Host().size)

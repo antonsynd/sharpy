@@ -1,0 +1,9 @@
+# One operand's type takes the other: an optional takes its payload's literal.
+def main():
+    a: int? = Some(1)
+    xs = [a, 2]
+    print(xs)
+    ys = [2, a]
+    print(ys)
+    zs = [a, 2, 3]
+    print(len(zs))

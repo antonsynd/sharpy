@@ -1,0 +1,31 @@
+# Every augmented operator refused on one pair of types, with a name, a field and an item as its target, and beside a wrong value.
+class Plain:
+    n: int = 1
+
+
+def main() -> None:
+    p = Plain()
+    s = "a"
+    s += 1
+    s -= 1
+    s *= "a"
+    s /= 1
+    s //= 1
+    s %= 1
+    s **= 2
+    s &= 1
+    s |= 1
+    s ^= 1
+    s <<= 1
+    s >>= 1
+    s @= 1
+    s ??= 1
+    p.n **= "a"
+    p.n <<= p
+    xs = [1]
+    xs[0] ^= "a"
+    xs *= "a"
+    xs &= [1]
+    p &= missing
+    missing &= p
+    p += p

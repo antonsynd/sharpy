@@ -1,0 +1,98 @@
+from system import IComparable, IEquatable
+from system.collections.generic import IEnumerable, IList, ICollection
+
+
+interface Gives[T]:
+    def give(self) -> T: ...
+
+
+interface GivesInt(Gives[int]):
+    pass
+
+
+interface Both(Gives[int], Gives[str]):
+    pass
+
+
+class A(Gives[int], Gives[str]):
+    def give(self) -> int:
+        return 1
+
+
+class B(GivesInt, Gives[str]):
+    def give(self) -> int:
+        return 1
+
+
+class C[T](Gives[T], Gives[int]):
+    def give(self) -> T:
+        raise ValueError("x")
+
+
+class D(IEnumerable[int], IList[str]):
+    pass
+
+
+class E(IEquatable[E], IEquatable[int], IComparable[E], IComparable):
+    def equals(self, o: E) -> bool:
+        return True
+
+    def __eq__(self, o: str) -> bool:
+        return True
+
+
+class Base(Gives[int]):
+    @virtual
+    def give(self) -> int:
+        return 1
+
+
+class F(Base, Gives[str]):
+    pass
+
+
+class G(Base, Gives[int]):
+    pass
+
+
+class H(list[int], IEnumerable[str]):
+    pass
+
+
+struct S(Gives[int], Gives[int], Missing, Gives[Missing]):
+    a: int
+
+    def give(self) -> int:
+        return 1
+
+
+class Host:
+    interface Inner[T](Gives[T]):
+        def more(self) -> T: ...
+
+    class K(Inner[int], Gives[str]):
+        def give(self) -> int:
+            return 1
+
+        def more(self) -> int:
+            return 1
+
+
+
+class M(Host.Inner[int], Host.Inner[str]):
+    def give(self) -> int:
+        return 1
+
+    def more(self) -> int:
+        return 1
+
+
+def f[T](g: Gives[T]) -> T:
+    return g.give()
+
+
+def main():
+    print(f(A()), f(B()), f(F()), f(G()), f(E()), f(M()), f(S(1)))
+    n: int = G().give()
+    for x in D():
+        print(x)

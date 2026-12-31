@@ -1,0 +1,8 @@
+# The counts of Some, Ok and Err: SPY0245 or SPY0246, one text for none and one for too many, before the reports of the arguments.
+def main() -> None:
+    a: int? = Some(1, 2, undefined_a)
+    b: int? = Some()
+    c: int !str = Ok()
+    d: int !str = Ok(undefined_b, 2)
+    e: int !str = Err()
+    f: int !str = Err(1, undefined_c)

@@ -84,9 +84,6 @@ public class DispatchSiteInventoryTests
         // a nested union's cases are walked by DetectUnionEnclosingTypeCollisions, every other kind
         // has no member namespace of its own.
         ["Semantic/CodeGenInfoComputer.cs::CodeGenInfoComputer.DetectNestedEnclosingTypeCollisions"] = "refusal-net:MemberEnclosingTypeCollisionMatrixTests",
-        // Audit R4: a union body's member names, spelled as the emitter spells them; the kinds a
-        // body can hold that emit no member (pass, docstring, alias) contribute no name.
-        ["Semantic/CodeGenInfoComputer.cs::CodeGenInfoComputer.UnionBodyMemberNames"] = "refusal-net:MemberEnclosingTypeCollisionMatrixTests",
 
         // ExhaustivenessHelper — pattern exhaustiveness/irrefutability
         ["Shared/ExhaustivenessHelper.cs::ExhaustivenessHelper.CollectCoveredCases"] = "guarded-by:ExhaustivenessHelperTotalityTests",
@@ -125,6 +122,8 @@ public class DispatchSiteInventoryTests
         // the lowering-IR rewriter and optimization passes … would silently take their default arms")
         // P93 D2: the literal-only test is partial on purpose; every other form falls to `false`, the bound (always correct) path.
         ["CodeGen/RoslynEmitter.Expressions.Operators.cs::RoslynEmitter.IsLiteralOnly"] = "documented-by-design:CodeGen/RoslynEmitter.Expressions.Operators.cs:IsLiteralOnly",
+        // #3016: which right side of `T? ?? b` may stay an argument; every other form falls to `false`, the lazy (always correct) path.
+        ["CodeGen/RoslynEmitter.Expressions.Operators.cs::RoslynEmitter.IsPlainLiteral"] = "documented-by-design:CodeGen/RoslynEmitter.Expressions.Operators.cs:IsPlainLiteral",
         ["Semantic/TypeChecker.Expressions.Operators.cs::TypeChecker.IsConstantNeedle"] = "documented-by-design:Semantic/TypeChecker.Expressions.Operators.cs:IsConstantNeedle",
         ["Lowering/IrTreeRewriter.cs::IrTreeRewriter.RewriteNode"] = "documented-by-design:Parser/Ast/Types.cs:TypeAnnotation",
         ["Lowering/Passes/ComprehensionFusionPass.cs::ComprehensionFusionPass.RewriteNode"] = "documented-by-design:Parser/Ast/Types.cs:TypeAnnotation",
@@ -151,14 +150,13 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeBodyMembership.cs::TypeBodyMembership.DeclaredMemberName"] = "documented-by-design:Semantic/TypeBodyMembership.cs:DeclaredMemberName",
         // P78 review F2b (#2425 interim): the block-scoped bindings of one function body, and its top-level
         // declarations and nested defs. Each switch is deliberately partial — the statement kinds that open a
-        // block or bind, the target shapes that bind a name, the pattern kinds that capture — and the
+        // block or bind, the pattern kinds that capture — and the
         // scoping/later_module_read_*_2425 and read_past_block_of_later_module_variable_*_2425 fixtures (every
         // block kind, every top-level declaration form and a nested def, a tuple target, a capture, and each
         // read position the 91-cell generator found running) with their controls (a sibling's block, a nested
         // def's own block and declaration, a comprehension, a declaration before the read) are the net over
         // every arm.
         ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.Collect"] = "refusal-net:FileBasedIntegrationTests",
-        ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddTarget"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/FunctionBlockBindings.cs::FunctionBlockBindings.AddCaptures"] = "refusal-net:FileBasedIntegrationTests",
         // plan-775c50 D6 (P77 T6): which uses of a Guarded value in an `async def` body take the ensure
         // arm. Each switch is deliberately partial — a scope kind, the two value spellings, the receiver
@@ -190,20 +188,18 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectModule"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectType"] = "refusal-net:StaticInitializerOrderMatrixTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.CollectStores"] = "refusal-net:InitializerDependencyDifferentialTests",
-        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreLeaves"] = "refusal-net:InitializerDependencyDifferentialTests",
+        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreTargetParts"] = "refusal-net:InitializerDependencyDifferentialTests",
+        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.StoreTargetsOf"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.ValueRead"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkInitializer"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkPattern"] = "refusal-net:InitializerDependencyDifferentialTests",
-        ["Semantic/Validation/InitializerCycleValidator.cs::InitializerCycleValidator.WalkStoreTarget"] = "refusal-net:InitializerDependencyDifferentialTests",
         // IsMutableDefault (both copies) folded onto ConstantDefaultClassifier's
         // Collection/Comprehension kinds (#1684, R-A) — the shape-switching dispatch these two rows
         // named is gone, drained here rather than left phantom.
         ["Semantic/Validation/EqualityContractValidator.cs::EqualityContractValidator.Validate"] = "walker-default-contract",
-        ["Semantic/Validation/EventValidator.cs::EventValidator.TypeStatementName"] = "walker-default-contract",
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateTypeStatement"] = "walker-default-contract",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.ValidateModuleStatement"] = "walker-default-contract",
-        ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.ValidateClassBody"] = "walker-default-contract",
         ["Semantic/Validation/FrozenDataclassValidator.cs::FrozenDataclassValidator.ValidateModuleStatement"] = "walker-default-contract",
         ["Semantic/Validation/GeneratorValidator.cs::GeneratorValidator.Validate"] = "walker-default-contract",
@@ -244,7 +240,6 @@ public class DispatchSiteInventoryTests
         // Location cells write each store site on both spellings.
         ["Semantic/SemanticInfo.cs::SemanticInfo.GetBoundValueSymbol"] = "refusal-net:InitializerDependencyDifferentialTests",
         ["CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroup"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Expressions.Access.Calls.cs::RoslynEmitter.IsMethodGroupOrLambda"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Expressions.cs::RoslynEmitter.GenerateExpressionCore"] = "refusal-net:FileBasedIntegrationTests",
         // Partial classifier over top-level statement kinds collecting the library-mode extracted
         // type names into the module shape (#1802); `_ => null` default is benign (non-type
@@ -254,14 +249,6 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateModuleMembers"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateParametrizeMemberDataProperties"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.ModuleClass.cs::RoslynEmitter.GenerateStatement"] = "refusal-net:FileBasedIntegrationTests",
-        // The operand pair of a reported node (#1699, 94e87ff99; moved out of OperandSpellings in
-        // 414009c45 so the #1819 augmented-store arm reads the same switch): a switch over the
-        // reported node's shape (binary operation / augmented assignment) that names the two
-        // operands. OperandSpellings (the cast steer) and OperandValueNode (the `or`/`and` steer)
-        // both read it; the NarrowWidthArithmeticMatrixTests refused cells assert the cast-steer
-        // text for both shapes (mutation B-M9, steer returns null, reddens them) and the
-        // LogicalResultSteerMatrixTests augmented cells assert the value-node route.
-        ["Semantic/TypeChecker.Expressions.Operators.cs::TypeChecker.OperandNodes"] = "refusal-net:NarrowWidthArithmeticMatrixTests",
         // plan-775c50 D7 (SPY0389): a ref/out/in operand is refused by the symbol it resolves to, on a
         // bare name or a qualified one; every other operand (a local, a parameter, an element) is no
         // refused kind, and the message names it as "the operand". The generated Operand cells refuse
@@ -299,10 +286,7 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateTestAssert"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.TryGetUnittestAssertionName"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertAlmostEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertCountEqualCall"] = "refusal-net:FileBasedIntegrationTests",
-        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.IsAssertRegexCall"] = "refusal-net:FileBasedIntegrationTests",
+        ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.UnittestCalleeName"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.TypeDeclarations.cs::RoslynEmitter.GenerateParametrizeAttributes"] = "refusal-net:FileBasedIntegrationTests",
         // Callee-shape resolvers — refusal via metamorphic ParensWrapCalleeTransform
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.CalleeDenotesOverloadSet"] = "refusal-net:MetamorphicCorpusSweepTests",
@@ -365,7 +349,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/ModuleLoader.cs::ModuleLoader.ExtractNestedTypes"] = "guarded-by:DeclarationKindDispatchTotalityTests",
 
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.DescribeTypeOperand"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.cs:DescribeTypeOperand",
-        ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.IterableArgumentOperationNoun"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.cs:IterableArgumentOperationNoun",
         ["Semantic/TypeChecker.Expressions.Access.Lambdas.cs::TypeChecker.InferParamTypesFromSubExpression"] = "refusal-net:LambdaTypeInferenceTests",
         ["Semantic/TypeChecker.Expressions.Access.Lambdas.cs::TypeChecker.TryResolveExpressionType"] = "refusal-net:LambdaTypeInferenceTests",
         ["Semantic/TypeChecker.Statements.cs::TypeChecker.ReportEscapingControlTransfer"] = "guarded-by:DeferBodyControlFlowTotalityTests",
@@ -425,14 +408,12 @@ public class DispatchSiteInventoryTests
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.TakesContextualCollectionType"] = "walker-default-contract",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.TryResolveGenericTypeSymbolFromIndexObject"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ClrStaticCallType"] = "refusal-net:InteropConformanceTests",
-        ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ValidateClosedExtensionArguments"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.cs::TypeChecker.ValidateSelectedGenericOverloadArguments"] = "refusal-net:FileBasedIntegrationTests",
         ["Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs::TypeChecker.DescribeMemberPath"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs:DescribeMemberPath",
         ["Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs::TypeChecker.DescribeReference"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.Calls.Overloads.cs:DescribeReference",
         ["Semantic/TypeChecker.Expressions.Access.cs::TypeChecker.ClassifyListBacking"] = "walker-default-contract",
         ["Semantic/TypeChecker.Expressions.Access.cs::TypeChecker.TryFlattenDottedName"] = "documented-by-design:Semantic/TypeChecker.Expressions.Access.cs:TryFlattenDottedName",
         ["Semantic/TypeChecker.Expressions.Access.cs::TypeChecker.TryRefuseQualifiedBuiltinCase"] = "walker-default-contract",
-        ["Semantic/TypeChecker.Expressions.Access.Lambdas.cs::TypeChecker.TryInferLambdaParamTypesFromBody"] = "refusal-net:LambdaTypeInferenceTests",
         ["Semantic/TypeChecker.Expressions.Literals.cs::TypeChecker.CheckComprehensionClauses"] = "guarded-by:ComprehensionClauseDispatchTotalityTests",
         ["Semantic/TypeChecker.Statements.cs::ReassignmentFinder.TargetBindsName"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
         ["Semantic/TypeChecker.Statements.Patterns.cs::TypeChecker.CollectPatternBindingNames"] = "walker-default-contract",
@@ -445,11 +426,10 @@ public class DispatchSiteInventoryTests
         // The one unpacking-leaf binder: star / identifier / nested tuple / complex-store dispatch,
         // exercised across every target shape by the UnpackingPositionMatrix (#1846, 5492fad00).
         ["Semantic/TypeChecker.Statements.Unpacking.cs::TypeChecker.BindUnpackingLeaf"] = "refusal-net:UnpackingPositionMatrixTests",
-        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names, refuses every binder of a
-        // declared name, and reads a construct target's names; each arm is a refusal or run cell there.
+        // N6's declaration walk (plan-074752 D2): collects `global` / `nonlocal` names and refuses every binder of a
+        // declared name; each arm is a refusal or run cell there.
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.N6DeclaredNamesIn"] = "refusal-net:N6DeclarationTests",
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.CheckN6DeclaredNameUses"] = "refusal-net:N6DeclarationTests",
-        ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.TargetIdentifiers"] = "refusal-net:N6DeclarationTests",
         // plan-4f7aad T1 (D1): the pre-pass's walk over every function and accessor body.
         ["Semantic/TypeChecker.N6Declarations.cs::TypeChecker.RecordN6BodyDeclarations"] = "refusal-net:N6BodyDeclarationsRecordTests",
         // DecoratorValidator.ValidateLruCacheMaxSizeValue: dispatch moved to AstHelper.TryGetLiteralValue (#1716)
@@ -458,12 +438,10 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/EventValidator.cs::EventValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/FinalFieldValidator.cs::FinalFieldValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/MustUseValidator.cs::MustUseValidator.ElidedMethodGroupMessage"] = "documented-by-design:Semantic/Validation/MustUseValidator.cs:ElidedMethodGroupMessage",
-        ["Semantic/Validation/NestedTypeIndex.cs::NestedTypeIndex.TypeDeclarationOf"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/AbstractMemberValidator.cs::AbstractMemberValidator.ValidateClass"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.EnumerateAllProperties"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.ValidateTypeBody"] = "guarded-by:MemberKindValidatorTotalityTests",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.ValidateTypeStatement"] = "guarded-by:MemberKindValidatorTotalityTests",
-        ["Semantic/NameResolver.Declarations.cs::NameResolver.NestedTypeDecorators"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Shared/MemberClassification.cs::MemberClassification.IsTypeDeclarationNameBacktickEscaped"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Semantic/NameResolver.Declarations.cs::NameResolver.RefuseBuiltinTypeNameShadowing"] = "guarded-by:DeclarationKindDispatchTotalityTests",
         ["Project/ProjectCompiler.Generators.cs::ProjectCompiler.GetDeclarationName"] = "guarded-by:DeclarationKindDispatchTotalityTests",
@@ -472,7 +450,6 @@ public class DispatchSiteInventoryTests
         // input names a module variable the synthesized main() declares `global`; partial by contract.
         ["Services/ReplSession.cs::ReplSession.PromptGlobalDeclaration"] = "documented-by-design:Services/ReplSession.cs:PromptGlobalDeclaration",
         ["Services/ReplSession.cs::ReplSession.CollectPromptStores"] = "documented-by-design:Services/ReplSession.cs:CollectPromptStores",
-        ["Services/ReplSession.cs::ReplSession.TargetNames"] = "documented-by-design:Services/ReplSession.cs:TargetNames",
         ["Shared/AssertRaisesForm.cs::AssertRaisesForm.NamesTheMarker"] = "walker-default-contract",
         ["Shared/AstHelper.cs::AstHelper.ExtractIndexComponentKey"] = "guarded-by:NarrowingKeyTotalityTests",
         ["Pretty/StructuralEqualityComparer.cs::StructuralEqualityComparer.Equals"] = "guarded-by:StructuralEqualityComparerTotalityTests",
@@ -525,7 +502,6 @@ public class DispatchSiteInventoryTests
         ["Sharpy.Lsp/Refactoring/ImplementInterfaceProvider.cs::ImplementInterfaceProvider.GetCodeActionsAsync"] = "documented-by-design:Sharpy.Lsp/Refactoring/ImplementInterfaceProvider.cs:GetCodeActionsAsync",
         // P47 (#2232): blocks under a statement, for "a declaration alone in its block is not inlined"; not found → refused.
         ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.BodiesOf"] = "documented-by-design:Sharpy.Lsp/Refactoring/InlineProvider.cs:BodiesOf",
-        ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.CheckReassignmentInStatement"] = "walker-default-contract",
         ["Sharpy.Lsp/Refactoring/InlineProvider.cs::InlineProvider.IsSideEffectFree"] = "walker-default-contract",
         // P47 (#2232): Organize Imports moves import units verbatim; the module-name key is rendering-only.
         ["Sharpy.Lsp/Refactoring/OrganizeImportsProvider.cs::OrganizeImportsProvider.SortKey"] = "documented-by-design:Sharpy.Lsp/Refactoring/OrganizeImportsProvider.cs:SortKey",
@@ -1283,12 +1259,11 @@ public class DispatchSiteInventoryTests
         [$"{CalleeResolverFile}::OverloadListOf"] = (1, "the resolver: the overload list the bound user function belongs to"),
         ["TypeChecker.ClassScopeRule.cs::IsBoundOutsideTheTypeBody"] = (1, "a class-body READ's fact (N2's outer binding), not a callee; D3's seam (T4)"),
         ["TypeChecker.Definitions.cs::LookupFunctionSymbol"] = (1, "a declaration site: the symbol a def declared, not a call of it"),
-        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceFamilyOf"] = (2, "a resolved builtin TYPE's conversion family, keyed on the TypeSymbol the reference bound"),
+        ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceFamilyOf"] = (1, "a resolved builtin TYPE's conversion family, keyed on the TypeSymbol the reference bound"),
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConversionSignatureSatisfies"] = (1, "an already classified constructor reference's conversions (registry by design)"),
         ["TypeChecker.Expressions.Access.Calls.Overloads.cs::ConstructorReferenceShapes"] = (1, "the same reference's conversions, for a diagnostic's candidate list"),
         ["TypeChecker.Expressions.Access.Calls.cs::TryResolveBuiltinsQualifiedType"] = (1, "a qualified `builtins.X`: the registry by design, immune to shadowing (#1322)"),
         ["TypeChecker.Expressions.Access.Calls.cs::CheckBuiltinsQualifiedCall"] = (1, "a qualified `builtins.X(...)` call: the registry by design (#1322)"),
-        ["TypeChecker.Expressions.Access.cs::CheckMemberAccessCore"] = (1, "a qualified `builtins.X` member in callee position (#1667)"),
         ["TypeChecker.Expressions.cs::SynthesizePrimitiveFunctionType"] = (1, "a resolved builtin TYPE's conversions, keyed on the TypeSymbol"),
         ["TypeChecker.Expressions.cs::TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (2, "a module-level READ's facts (N2 at load, D6): whether the name is also a builtin, and where the module's declarations of a def stand; not a callee (T6)"),
         ["TypeChecker.Utilities.cs::LookupBySpelling"] = (1, "the bare read's own spelling rule (the builtin behind an escape-declared shadow): the walk the resolver calls"),

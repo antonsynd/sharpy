@@ -1,0 +1,8 @@
+# Spreads of a set literal: a list, a set, an array, a tuple, a dict, a number and an unknown name.
+def main() -> None:
+    xs: array[int] = array[int]([1, 2])
+    print({*xs}, {*[1], 2}, {*{1}, "a"}, {*(1, "b")})
+    d = {"a": 1}
+    print({*d}, {*3}, {*undefined_name, 1})
+    s: set[str] = {*[1, 2], "x"}
+    print(s)

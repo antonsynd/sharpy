@@ -1,0 +1,14 @@
+# Two files of one project: a name one file imports is no name of the other, so a declaration of it in the other is free,
+# and one in the same file is refused.
+import lib
+from lib import limit
+from math import e
+
+pi: float = 3.0
+tau: str = 1
+limit: int = 2
+e: float = 1.0
+
+
+def main() -> None:
+    print(pi, tau, limit, e, lib.shown)

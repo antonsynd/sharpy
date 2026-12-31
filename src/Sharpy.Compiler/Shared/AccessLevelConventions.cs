@@ -38,9 +38,10 @@ internal static class AccessLevelConventions
     }
 
     /// <summary>
-    /// The access level a MODULE member (function, variable, type) is emitted with — the explicit
+    /// The access level a MODULE member (function, variable, type) has for other modules — the explicit
     /// decorator, else <see cref="FromName"/> with the declaration's escape. The from-import check and
-    /// qualified access (<c>lib.name</c>) both read this, as the emitter's module-level modifier does:
+    /// qualified access (<c>lib.name</c>) both read this, and they alone refuse a private member: the
+    /// emitter spells it <c>internal</c>, so that the module's own types reach it (#2998).
     /// <c>Symbol.AccessLevel</c> is not that fact for a module function (the name resolver records
     /// every one as public).
     /// </summary>
