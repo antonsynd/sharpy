@@ -4183,7 +4183,7 @@ internal partial class TypeChecker
         private static Dictionary<string, SemanticType>? WrittenBinding(
             IReadOnlyList<TypeParameterDef>? typeParameters, IReadOnlyList<SemanticType> typeArguments)
             => typeParameters is { Count: > 0 } && typeParameters.Count == typeArguments.Count
-                ? TypeSubstitution.MapOf(typeParameters, typeArguments)
+                ? new Dictionary<string, SemanticType>()
                 : null;
 
         /// <summary>The closed formal at a positional index, or null when the source has none there.</summary>
