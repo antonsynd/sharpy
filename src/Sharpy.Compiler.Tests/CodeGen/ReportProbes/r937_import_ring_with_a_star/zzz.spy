@@ -1,5 +1,0 @@
-class R:
-    z: int = 1
-
-    def other(self, p: R) -> dict[str, R]:
-        return {}

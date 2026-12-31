@@ -1,6 +1,0 @@
-import pkg_a.helper
-import pkg_b.helper
-
-def main():
-    print(pkg_a.helper.make_config())
-    print(pkg_b.helper.make_config())

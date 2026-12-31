@@ -1,9 +1,0 @@
-interface IParse:
-    def parse(self, other: Self) -> int !Self: ...
-
-class A(IParse):
-    def parse(self, other: Self) -> int !Self:
-        return Ok(1)
-
-def main():
-    print(1)

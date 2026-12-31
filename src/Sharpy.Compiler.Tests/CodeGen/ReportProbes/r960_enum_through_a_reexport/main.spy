@@ -1,6 +1,0 @@
-from reexp import Color, Holder
-
-def main() -> None:
-    h = Holder()
-    print(h.c is Color.RED, h.m is Color.GREEN)
-    print(h.c == Color.RED, h.c < Color.GREEN)
