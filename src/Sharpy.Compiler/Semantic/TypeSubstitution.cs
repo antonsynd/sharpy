@@ -15,7 +15,7 @@ internal static class TypeSubstitution
     internal static Dictionary<string, SemanticType> MapOf(
         IReadOnlyList<TypeParameterDef> typeParameters, IReadOnlyList<SemanticType> typeArguments)
     {
-        var count = Math.Min(typeParameters.Count, typeArguments.Count);
+        var count = typeParameters.Count;
         var map = new Dictionary<string, SemanticType>(count, StringComparer.Ordinal);
         for (int i = 0; i < count; i++)
             map[typeParameters[i].Name] = typeArguments[i];
