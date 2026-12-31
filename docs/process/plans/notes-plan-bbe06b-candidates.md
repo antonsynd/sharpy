@@ -72,7 +72,7 @@ A further 26 pairs change lines at most three apart, so a cherry-pick in another
 
 On GitHub, on a throwaway branch `claude/sxd-ci-<n>`, never merged; its only file is a workflow (`git show origin/claude/sxd-ci-100:.github/workflows/sxd-recorder.yml`). One job records the base. Then one job for each commit builds `Sharpy.Compiler.Tests` at that commit, records every input, compares the record with the base's, and runs the classes that scan the source. Base and commit are recorded at the same checkout path and with the same temporary folder, because the records contain both. A commit is compared with the base, not with its parent, so a difference shows in the commit that made it and in every later one. The job prints one line, `SXD-GATE key=<id> rc=<n> EMIT-IDENTITY ...`.
 
-Green is all of: `differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
+Green is all of: `differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. The comparison stays green when a commit answers one of the seven inputs that hang at the base; so the list of the unanswered is read too (plan, D1). A partial comparison gates nothing.
 
 **A red mutant in every recording run.** Each run also records one tree with a planted defect. The job must see the difference; if it does not, the run is red. The test in the workflow (`claude/sxd-ci-100` and `-101`) is looser than that: it passes any summary but `differing=0 missing=0`, so a lost input counts as the mutant seen. The mutants of those runs differed in 367 and 10 inputs; the lane asks for `differing` above 0. So a run that compares nothing cannot pass for a green one. The mutants of the last runs are a lost first interface in F8 and a wrong left shift in H15.
 
@@ -100,6 +100,25 @@ Green is all of: `differing=0 missing=0 problems=0` over the full input set, the
 - Whole solution: 90,060 passed, 0 failed, 10 skipped @ e8885c4ac (run 52851643663); 90,059/0/10 @ be62c5a9e (run 52851643280). The one less is the fact that G17 deletes.
 
 The result of each commit is in the coverage file, "Per commit".
+
+## On `dev` @ 6c95212de
+
+Measured by verify pass 2 on 2026-12-31, on the merge commit of pull request 3023, which changes four product files and one test file.
+
+- `git cherry-pick 4b5d8cd73..e8885c4ac`, then `e8885c4ac..be62c5a9e`: no conflict. `git range-diff` marks all 138 as equal, and so do the patch ids. The end is the tree that `git merge-tree` gives for be62c5a9e and that `dev`.
+- **Fifteen of the 115 touch a file that `dev` changed,** and so are "Moved" by the plan's rule: the reader's second check, and the mutants again (R1 and K have none).
+
+| File | Commits, in the lane's order |
+|---|---|
+| `GenericReferenceResolver.cs` | F2, F3, F1, F4, F10, F11, F12, K |
+| `TypeChecker.Expressions.Access.Calls.cs` | E5, B4, D17, F3, F16, K |
+| `TypeChecker.Expressions.Access.cs` | E3, H10, D17, F3, F1 |
+| `TypeChecker.cs` | R1 |
+
+- What `dev` added holds no new copy of a rule that has a home now, and names nothing that the slice removes (read, and the build).
+- The end builds with 0 warnings. The gate's scans with the seventeen classes: 2,366 of 2,366. `ClrOverloadChoiceTests`, the fixtures of generics and of .NET and the library tests: 958 of 958.
+- The 64 patches of `claude/sxd-ci-108` and both red mutants (a67ba7ef0; 64a6a91c6 on R1) apply.
+- Not done: a recording on this base.
 
 ## The recorder (T1)
 
@@ -318,11 +337,12 @@ How much each weighs. In F10, G8, G14 and G11 one place serves two uses, so a lo
 | D9 | `ModuleExportTotalityTests`, `ModuleLoaderTotalityTests` | a kind that no module has, added to the arms of a stub, for the first; a kind taken out of them, for the second: each red at base and tip (sweep) |
 | C11 | `ConstEligibleTypeTotalityTests` | the arm for a conditional lost: red at base and tip (sweep) |
 | F12 | `TypeResolverModifierTailScanTests` | an early return in the arm "type not found": red at base and tip (sweep) |
-| H2, H8 | several | read only |
+| H2, H8 | several | read only: H2 moves four ladders and `Invoke` copies that no scan names, H8 three bodies in `ModuleRegistry.cs` that no scan names; no mapping of a CLR type is in either (pass 2) |
+| G7 | `DiagnosticCodeEmissionSiteTests` | the overload of `AddError` made to swallow SPY0617: silent, but the same plant in the base's `AddError` is silent too, since the scan asks only whether the code's name stands somewhere (pass 2, read) |
 
 These are all the commits that lower a count of the look-up census (seven) and of the binder roster (three), and all that took a row out of the inventory of dispatch sites (C9, G11 twice, G17). Of the codes that lost a spelling, SPY0310 and SPY0311 are D2's and SPY0202, SPY0281 and SPY0522 are above; SPY0203, SPY0204 and SPY0288 are in this table; SPY0300 was in a text elsewhere at the base already (read).
 
-**What the sweep did not do.** Most of its other verdicts rest on equal sites, equal text of a method, or reading, not on a plant. Nine test classes that test behaviour, by their names, were not opened to see whether one of them now compares a helper with itself: `StubClassificationTableTests`, `ImportedStubClassificationReachabilityTests`, `BuiltinCaseReservationMatrixTests`, `CollapsedClrShapeBridgeRosterTests`, `AnnotationExpressionPathAgreementTests`, `NumericLiteralRangeMatrixTests`, `IntegerConstantEvaluatorTests`, `ClrTypeResolutionPriorityTests`, `CoreGenericTypeMappingConformanceTests`.
+**What the sweep did not do.** Most of its other verdicts rest on equal sites, equal text of a method, or reading, not on a plant. Nine test classes that test behaviour, by their names, were opened by verify pass 2: `StubClassificationTableTests`, `ImportedStubClassificationReachabilityTests`, `BuiltinCaseReservationMatrixTests`, `CollapsedClrShapeBridgeRosterTests`, `AnnotationExpressionPathAgreementTests`, `NumericLiteralRangeMatrixTests`, `IntegerConstantEvaluatorTests`, `ClrTypeResolutionPriorityTests`, `CoreGenericTypeMappingConformanceTests`. None compares a helper of this slice with itself. Seven hold stated values. `AnnotationExpressionPathAgreementTests` and one fact of `CoreGenericTypeMappingConformanceTests` compare two makers of a type, and those makers are still two at the tip (read).
 
 The mirror had blind spots at the base that this slice leaves as they are: all facts of a module property, a union case and a delegate's `Invoke`, some of the halves of properties and events, and four of a parameter. Its specimens do not show them.
 
@@ -395,6 +415,7 @@ What no run of this slice shows. For these the evidence is reading, or a measure
 - **Release only.** The recorder is a Debug build. An assertion that stops the base stops the input too, so such a program cannot be one.
 - **Stack depth, allocation and time.** No record holds them and no test guards them. They were measured apart (coverage file), at every commit on trial 1 and again at the tip. Twelve recursive methods have a larger frame than at the base (runs of be62c5a9e, `claude/sxd-ci-104` to `-106`): the eight `Equals` of E6 (16 to 32 bytes), `ExpandAlias` (8 to 48), `ExpandAliasAtUse` (128 to 144), `ResolveTypeParameterDefault` (80 to 96) and `ReplSession.TargetNames` (32 to 48). Of 528 shapes of program none uses more stack than the base does within its own scatter.
 - **Rings.** Seven inputs of `shapes` in which a class is its own ancestor are unanswered at base and tip ("The recorder (T1)"). They are listed and not compared, by the owner's words. A ring of two or more type aliases kills base and tip at any size (#2769), so it is no input.
+  - **One program, no input, on which the base hangs and the tip answers:** a module outside the project with `class E(E)`, `class Other` and `def sink[T](x: Other) -> T`, and a call `sink(e)` with `e: E`. The base does not finish in 150 seconds; the tip reports SPY0313 and SPY0237. B3 does it: the last case of `Unify` no longer asks `IsAssignableTo`, whose walk over the bases has no guard. With that call put back the tip hangs too. The base never finishes, so by the owner's words it is listed only.
 - **The hang at the edge of the stack (the class of #2769).** A program that is nested too deep kills the compiler with an overflow. For one shape, a chain of calls with explicit type arguments (`.g[int](1)`, some 960 long at the base and 1,080 at the tip, 2 MB of stack), the process sometimes hangs instead. The base did so in 3 of 179 overflowing runs (eeb8e29d8, local, optimised Release). The tip did so once on GitHub (K91 of trial 3, run 52809410805, stopped after 600 seconds), in none of 162 and none of 36 local runs, and not in the last run on GitHub (run 52851692334). Both do it, the cause was not looked for, and nothing here says that one does it less often.
 - **Orders that change from run to run at the base (#2914).** The order between modules that do not import each other and between sibling scopes: several SPY0450, several SPY0908 (r1016), the order in which a warm build replays kept warnings, which ring an SPY0302 names, and the lines `Deferring cycle` when a program holds several rings. The programs avoid them; a change of such an order cannot be told from the base's own.
 - **A package whose `__init__` imports its own submodule, while the importer does not import the package (#2752).** The emitted text of the importer changes from run to run at the base, so no such program is an input.
@@ -751,6 +772,7 @@ Trial `27db249ca` · **Net:** 36 · **Sites:** `CodeGenInfoComputer.cs`:1037-103
 - **Scan:** `DispatchSiteInventoryTests` no longer sees that the names of the members of a union are not read at all; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). `MemberEnclosingTypeCollisionMatrixTests.UnionAndNestedHosts_AreSpy0525` is red then.
 - **Allocation (D8):** for each union the enumerators of `OfType` and `Select`, in place of one iterator.
 - **Unseen:** the set of reported names left out (C9.4): the bag drops a second report of one code at one place.
+- **After:** the emitter keeps its two spellings of the same rule (`CodeGen/RoslynEmitter.ClassMembers.Methods.cs:43-44`, `:490-491`), through `DunderMapping`. It is outside this slice.
 - **Reach:** r982, r1090 (C9.7), r1091 (C9.5); `MemberEnclosingTypeCollisionMatrixTests.EscapedDeclarationAndUses_Run` sees C9.5 too.
 
 ### C11 — An unread set, a constant parameter, two flags
@@ -1003,7 +1025,7 @@ Trial `4e2e9f5e9` · **Net:** 20 · **Sites:** `SemanticType.cs`:150-154,166-187
 - **Form:** `BuildQualifiedTypeKey` puts each enclosing name in front of the key, and then the module, else the file. It had collected them in a list, reversed it and joined it by hand. One of two summaries on the method goes.
 - **Trap:** an empty module does not fall through to the file: `??` and no test for an empty text. A comment says so now.
 - **Facts (D9):** pure; the same text.
-- **Allocation (D8):** less: a builder, its buffer and a list go; one string comes per enclosing type and one for the module (-5,179,952 bytes on trial 1).
+- **Allocation (D8):** less for the programs there are: a builder, its buffer and a list go; one string comes per enclosing type and one for the module (-5,179,952 bytes on trial 1). More for a type nested deep, because each string holds the one before: with names of 64 characters from 3 enclosing types on (48 to 296 bytes per key), of 24 from 5 (64), of 12 from 6 (120), of 6 from 7 or 8 (80 to 128); 20 types deep 2,200 to 24,816 (both bodies side by side, Release, by the verifier of pass 2). A key is built for a comparison or a hash of two such types, so D8 names it.
 - **Frames (D10):** 64 to 48, a leaf.
 - **Unseen:** the order of the enclosing names: turned round they are as distinct, and the key serves equality only. An empty module: nothing writes one (read).
 - **Reach:** the fixtures `own_method_annotation_keeps_nested_2423` and `cross_module_same_name_overloads_1721`.
@@ -1471,7 +1493,7 @@ Trial `215b2abec` · **Net:** 29 · **Sites:** `FunctionBlockBindings.cs`:48,68-
 - **Scan:** `DispatchSiteInventoryTests` no longer sees that either walk takes no target apart; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). Red then: the fixture `scoping/later_module_read_block_kinds_2425` for `AddTarget`, four cases of `ReplSessionTests.PromptStore_*` for `TargetNames`. A walk with a switch of its own is still red.
 - **Allocation (D8):** an array of one per star or parenthesis: in a function body only when a refusal asks, at the prompt once per input, where the iterator objects go.
 - **Frames (D10):** `TargetNames`, recursive, 32 to 48; the `MoveNext` that ran beside it at each level goes, so a level at the prompt takes 160 bytes for 176 (trial 1). The parser refuses a target nested deeper than 120 (SPY0119).
-- **Unseen:** a list and a parenthesised target: the parser turns both into a tuple or the name. The arm for a decorated function in `Collect`: the parser wraps none.
+- **Unseen:** a list and a parenthesised target of a `for` or a `let`: the parser turns both into a tuple or the name. At the prompt an `out` or `ref` argument keeps them, so `fill(out (x))` and `fill(out [x])` do reach `TargetNames`; both are SPY0389, and base and tip print the same (local). The arm for a decorated function in `Collect`: the parser wraps none.
 - **Reach:** r1045; the prompt only `ReplSessionTests.PromptStore_TupleUnpacking_WritesEachModuleVariable` and `PromptStore_StarOverAModuleVariable_WritesIt`.
 
 ### G12 — One record for a member read by its bare name
@@ -1526,7 +1548,7 @@ Trial `1124573b9` · **Net:** 50 · **Sites:** `Registry/PrimitiveCatalog.cs`:18
 - **Form:** `GetPromotedType` picks the wider side by `WideningRank`, the order that the conversion cost uses already, and finds the singleton with `TypeResolver.ClrTypeToSemanticType`. `GetPromotionPriority` and the switch over eleven CLR types go. The three comments that named the priority table name the rank.
 - **Differs:** the numbers only. The priorities told `int32` from `uint32`; the rank gives integers of one size one level. That is never asked: two integers return above, by the rule of C#, and `None` and a decimal with a float return null above. For the pairs that are left (`1 + 1.5`, `decimal(2) + 1`) both orders agree.
 - **Trap:** `>=`, not `>`: a tie answers the left side, and the overload over `PrimitiveInfo` is public and hands out that row itself, where `float`, `double` and `float64` are rows of one CLR type (read). A rank that puts `float32` over `float64`, or `decimal` under the integers, changes `a + b` for `float32` and `float64`, or `d + l` for `decimal` and `int64`.
-- **Dead (D7):** the arms for integers, for void and for null, in both tables. The method is a function of two rows of a static table, so the answer is one for a cold build, for one restored from the cache, for a module outside the project, for a circular base, for a referenced assembly, and for the language server and the tests. No string names the private method.
+- **Dead (D7):** the arms for void and for null, in both tables, and the priorities' order among the integers. The integer arms themselves are asked: by `1 + 1.5` in the first table, by two integers in the second; the rank and `ClrTypeToSemanticType` answer there now. The method is a function of two rows of a static table, so the answer is one for a cold build, for one restored from the cache, for a module outside the project, for a circular base, for a referenced assembly, and for the language server and the tests. No string names the private method.
 - **Unseen:** nothing. The registry calls `TypeResolver` now, one static method; that class has no static field, so no order of initialisation arises (read). `.claude/agents/semantic-expert.md:136` still names the priority scale; the plan's T8 corrects it.
 - **Reach:** r1059.
 

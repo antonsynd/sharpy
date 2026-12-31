@@ -1,4 +1,7 @@
-<!-- DRAFT, not verified: revised by /create-plan on 2026-12-31 @ d30e04982 after pass 1; no /verify-plan pass has stamped this text. -->
+<!-- Verified by /verify-plan on 2026-12-31 @ 67b4267c6 -->
+<!-- Verification result: PASS WITH CORRECTIONS -->
+<!-- Adequacy: N/A -->
+<!-- Scope: ONE-GROUP · Generator: not-required -->
 
 # SXD — Simplification of the rest of `Semantic/`: one rule spelled once in 103 files
 
@@ -37,10 +40,9 @@ Defect Class: N/A — no bug input. The pass is a behaviour-preserving refactor;
 
 - **Order is behaviour.** Reports, facts, imports and definitions may swap places and every single output still look right. The notes' **Trap** lines name each order.
 - **"Dead" on another route.** D7 asks for each route by name; the legs `shapes`, `warm`, `edited` and `registry` hold such programs.
-- **Both sides lose the same.** One maker now serves the loader and the declaring file, so a scan that compares the two sees less (D4). New facts stand beside it.
-- **`dev` moves under the lane.** It has: 6c95212de (pull request 3023) edits `GenericReferenceResolver.cs` and three `TypeChecker*.cs`. The trial's tip merges with it cleanly (`git merge-tree`). The rule is under Implementation.
+- **Both sides lose the same.** One maker now serves the loader and the declaring file, so a scan that compares the two sees less (D4).
+- **`dev` moves under the lane.** It has: on 6c95212de all 138 commits apply without a conflict, each with an equal patch; 15 touch a file that it changed (notes, "On `dev` @ 6c95212de").
 - **Blast radius:** every program; the CLI, the language server, the REPL, the standard library, the incremental cache.
-- **Generated artifacts:** none may move (T5).
 
 ## Design Decisions
 
@@ -55,8 +57,7 @@ No decision adds a behaviour, so none has a layer-ladder rung. D1 to D10 are tho
 
 - **D1. The contract is identity,** the public surface of `CodeGen/`, `Lowering/` and `Semantic/` included. Predicate: T1's comparison prints `differing=0 missing=0 problems=0 unanswered=7` over the full input set, both sides recorded at one checkout path, with one temporary folder.
   - **R1 alone differs:** `differing=0 missing=0 problems=7`, and the list holds only seven rows `public surface: lost`: `OverridesClrBaseMember`, `GetForwardingConstructors`, `GetSelfInterfaceBridges`, `GetSynthesizedInterfaces` of `SemanticBinding`; `IdentifierSymbolCount` with its getter and `GetBracketAttributeResolvedNamespace` of `SemanticInfo`. The seventh member of the ruling, `ContinueAfterError`, belongs to the internal `TypeChecker` and has no row.
-  - K and K91 are compared with R1.
-  - A program on which the base never finishes is listed, not compared: seven ring shapes. The comparison stays green if the tip answers one, so its list is read: the same seven.
+  - A program on which the base never finishes is listed, not compared: seven ring shapes. The comparison stays green if the tip answers one, so its list is read: the same seven. One more, no input: base hangs, tip answers, by B3 (notes, "Rings").
 - **D2. One candidate, one commit, in the notes' order.** A difference is never explained away: the candidate is narrowed or dropped. Predicate: the body names the candidate, its order and facts, allocations, frames and each census edit with its letter.
 - **D3. Census edits (a) to (f)**, by the owner's word of 2026-12-29. Used: (a), (b), (c), (d), (f), in 13 test files, +40 −67; no count rises. Outside the letters are only the fact that G17 deletes (ruled) and K's comment in one test. The weakest reading is K91 under (c): its method was gone before. Predicate: the notes' path command prints only the files that the notes list, T8's among them.
 - **D4. What a shared helper may do:** as in slice 2. In 24 cases a scan is red at the base and silent, or sees less, at the tip. The owner accepted all; the notes have the plants.
@@ -71,6 +72,7 @@ No decision adds a behaviour, so none has a layer-ladder rung. D1 to D10 are tho
   - per compilation: G1 (192 bytes), G10 (16 to 96), and H7 and H6 where the registry is loaded;
   - per .NET type: H7 (88), H6 (a view), H10 (at most 792 for a fixture);
   - per declared or imported type: F15 (128, with two interfaces), F7 (64, with a synthesized generic one); read, not measured: C9, D9, D12;
+  - per key of a deeply nested type (from three levels, by the names' length): E7.
   - per name that is not found: E12. Only in a refused program: B15, D1. At the prompt: G11.
 
   A commit that needs another one is dropped.
@@ -122,7 +124,7 @@ git diff --quiet 4b5d8cd73 "$M" -- src global.json Directory.Build.props && echo
 
 **Goal:** the harness lands before any candidate.
 
-**Acceptance:** the test files equal those of e8885c4ac; A/A 0/0/0 over 45,783 inputs, `unanswered=7`, the seven of the notes; `/ci-gate` on the pushed tip.
+**Acceptance:** T1's files equal those of e8885c4ac; A/A 0/0/0 over 45,783 inputs (or more, by what `dev` brought), `unanswered=7`, the seven of the notes; `/ci-gate` on the pushed tip.
 
 - **T1. The recorder** — `src/Sharpy.Compiler.Tests/`, one file of `src/Sharpy.Lsp.Tests/`: 23 commits.
   - **Mutations of the harness:** in the bodies of fifteen commits, red, then green without them; the notes' table of the 23 says what each adds. The other eight add or mend inputs and state no mutant of their own.
@@ -177,7 +179,7 @@ Ruled on pull request 3004:
 - **2026-12-29, four questions, "Accept all four"** ([text](https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8175099684)): `ContinueAfterError` and six public queries go in one commit (R1); code that only tests use stays, in one issue (#3034); G17 may delete the fact `NestedTypeDecorators_Arms_MatchNestedTypeUniverse`, and no other test.
 - **2026-12-30, the scans that see less, "Accept all four"** ([text](https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8227203448)): the fourteen of D4, with two new tests: `LoadModule_RecordsHowEveryNameIsWritten` and `TestAccessDecorator_OnANestedTypeOfEveryKind`.
 - **2026-12-31, the line that H1 makes false, "correct it in the lane"** ([text](https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8240757517)): T8, that one line and no other file outside the slice.
-- **2026-12-31, ten more scan cases and a rule for later ones, "yes and yes"** ([text](https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8245226416)): the ten and the rule of D4. It replaces "No other scan may go silent" of 2026-12-30.
+- **2026-12-31, ten more scan cases and a rule for later ones, "yes and yes"** ([text](https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8245226416)): the ten and the rule of D4.
 
 **Left as it is,** so that `src/` stays the measured one: a false comment in `ConstEligibility.cs` (notes), a cell for #2458.
 
@@ -192,3 +194,50 @@ Ruled on pull request 3004:
 ## Revision log
 
 - @ 6ce0b0536 — revised after the 1st pass (NEEDS REVISION, Dimension 4): D4 (the ten cases, the rule, the predicate) by the ruling of 2026-12-31; T7 (`claude/sxd-ci-108`); the gate's filter, seventeen classes for eleven.
+
+## Verification Summary
+
+**Result:** PASS WITH CORRECTIONS (pass 2 of 2). The finding of pass 1 (Dimension 4, D4) is settled by the rulings of 2026-12-31; what is new is wording, and corrected.
+**Adequacy:** N/A
+**Verified on:** 2026-12-31 @ 67b4267c6 (product at 4b5d8cd73 and be62c5a9e, tests at e8885c4ac; the lane tried on `dev` 6c95212de)
+**Plan file:** `docs/process/plans/plan-bbe06b.md`
+
+### Paraphrase
+- **Changes:** 138 finished commits are cherry-picked in one line onto `dev`: 23 that widen a recorder of everything the compiler answers, then 115 that each give one repeated rule of `Semantic/` a single home, delete code that nothing reaches, or mend a comment. Each is recorded against the base and must be the same; only R1 differs, by the seven rows of the public members that the owner let go. A last commit mends one line of an agent's text. 24 source scans see less, and the owner knows each. · **Today:** the 103 files hold 37,256 lines with the same rule spelled in several places. · **Could not paraphrase:** none
+
+### Corrections Made
+- **"`dev` moves" (new):** only the tip had been merged. All 138 commits apply on 6c95212de without a conflict, each with an equal patch; the 15 that touch a file `dev` changed are named in the notes, "On `dev` @ 6c95212de".
+- **D1 (new, Codex):** one program on which the base hangs and the tip answers, by B3. The ruling of 2026-12-29 lists such a program only. Notes, "Rings".
+- **D8 (new, Codex):** E7 takes more, not less, for a key of a deeply nested type. Named with the other exceptions.
+- **T1's acceptance (new, Codex):** on a moved base "the test files equal" and "45,783 inputs" cannot be literal.
+- **Notes and coverage file (new):** a commit that answers a hang keeps the comparison green, so the list is read; H1's integer arms and `TargetNames`' brackets are not dead (the behaviour is equal); the emitter's two spellings beside C9; the nine unopened test classes, H2, H8 and G7 in the table of what is no case.
+- **Cut for the cap:** "Generated artifacts" of the pre-mortem (T5 says it), "New facts stand beside it" (D4's ruling names them), "K and K91 are compared with R1" (the gate says it), what the last ruling replaces (notes).
+
+### Adequacy
+- N/A: no bug input. The contract is D1, the harness is T1. No decision adds a behaviour, so none has a rung.
+
+### Scope & convergence
+- **Group:** one · **Alone:** no, required? no · **Gates:** 1
+- **Generator:** not required: no defect matrix
+- **Trackers named:** yes · **Fidelity rows:** none needed
+- **Findings of pass 1:** D4's three pairs, T7's missing patches and the gate's filter are settled; none is re-opened. All of this pass are new, none needs an owner, none is deferred.
+
+### Falsifiability
+- **Recorder (D1, T1):** as pass 1 found: red mutants with 367 and 10 differing inputs; the hangs are not the subject; positive control yes; by-direction n/a.
+- **D4, T7:** the job logs of run 52908251058: eight times `bad 0`, 32 rows at each end, the ten built losses red. Red at the base and green at the tip are the plan's cases and F11 and D17, no other. All 64 patches, and both red mutants, apply on the lane at 6c95212de. The codes of which a report was lost are nine, by script, and are those of the notes.
+- **The lane at 6c95212de (measured):** end built, 0 warnings; the gate's scans with the seventeen classes 2,366/0/0, of which the seventeen 294/0/0; `ClrOverloadChoiceTests`, fixtures of generics and .NET and the library tests 958/0/0; `test_generate_stdlib_docs.py`, a Python reader of the registry, 320 at base and tip.
+- **D6, D9 and the sizes:** hold by script: 90 files, 47 touched more than once, 29 outside (13, 4, 12), 13 test files +40 −67, 3,185 net, and the net of each of the 115 entries.
+- **B3:** the call put back into the lane's tip: it hangs as the base does.
+- **Source:** the 60 commits that pass 1 had not read, against their notes; K by script, equal without comments in 37 files. No difference for a program found but B3's.
+
+### Warnings
+- **On 6c95212de the plan's "Moved" case holds,** so fifteen commits need the second reader, and thirteen of them their mutants, before their gate counts.
+- **Codex** (`gpt-6.2-sol`, read-only, @ 67b4267c6): 9 findings. 7 reproduced and corrected above (B3, E7, T1, the hangs, `TargetNames`, H1, C9). 2 dismissed: G7 (by reading, the same plant is silent at the base too) and the filter (it ends with the two exclusions, which Codex did not read).
+
+### Missing Steps Added
+- none
+
+### Unchecked Claims
+- **No recording on 6c95212de,** and no whole solution there: the lane's own gate does both.
+- **Mutants, coverage, depth, memory, time:** read in the logs by pass 1, not run again. "Dead" stays a reading.
+- **The mirror's 38 facts:** not dropped again.
