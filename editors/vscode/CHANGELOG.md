@@ -7,6 +7,20 @@ with `SharpyVersion`), so several releases below contain no extension-facing cha
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-31
+
+No extension-facing changes beyond a dependency bump (`vscode-languageclient` 12.0.0); version bumped with the toolchain.
+
+Toolchain-side:
+- **Breaking (scoping):** some programs that ran are now refused. `global` over the module's own function, class or struct is SPY0623. `nonlocal x` is SPY0623 where a nearer enclosing function binds `x` only below the nested def. Passing a module variable as an `out` or `ref` argument in a type body's initializer is SPY0621. A name declared `global` or `nonlocal` keeps its declared type after a None test, so an `int | None` needs a local copy to be used as an `int`.
+- **Breaking (`datetime`):** `fromisoformat` follows CPython 3.15.3 and raises `ValueError` for a date part with trailing characters and for day 0 at `24:00`.
+- `a ?? b` on a `T?` evaluates `b` only when `a` is absent; before, `b` always ran (#3016).
+- .NET interop: a generic overload is chosen by its argument count, whatever the declaration order in the library (#3014), and a property accessor no longer hides a method of the same spelling, such as `set_parent` on a Unity `Transform` (#2991).
+- A module's private `__name` functions and properties can be used by its own classes (#2998), a local named like an imported module is no longer taken for the module, and modules outside the entry file's folder compile (#3000).
+- `sharpyc project` takes `--server`, as `build` and `run` do, and the compile server survives a client that disconnects.
+- Comparing and sorting numbers and structs, and struct dictionary keys under Unity's Mono, no longer allocate (#2999).
+- The compiler, language server, Core and Stdlib went through a simplification round that is meant to change no behaviour.
+
 ## [0.26.0] - 2026-12-04
 
 No extension-facing changes beyond a dependency bump (`vscode-languageclient` 11.0.1); version bumped with the toolchain.
