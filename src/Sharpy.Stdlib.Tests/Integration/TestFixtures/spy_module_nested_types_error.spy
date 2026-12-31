@@ -1,8 +1,0 @@
-import re
-
-
-def main() -> None:
-    try:
-        re.compile(r"(invalid")
-    except re.error as e:
-        print("caught re.Error")

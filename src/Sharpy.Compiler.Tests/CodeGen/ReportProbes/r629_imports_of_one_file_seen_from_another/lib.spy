@@ -1,7 +1,0 @@
-from math import pi
-from math import tau
-
-limit: int = 1
-e: float = 2.0
-pi: float = 1.0
-shown: float = pi + tau + nope

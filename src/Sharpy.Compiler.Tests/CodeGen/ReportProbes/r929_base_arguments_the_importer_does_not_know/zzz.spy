@@ -1,9 +1,0 @@
-class Box[T]:
-    kept: T
-
-    def __init__(self, kept: T):
-        self.kept = kept
-
-
-interface Gives[T]:
-    def give(self) -> T: ...

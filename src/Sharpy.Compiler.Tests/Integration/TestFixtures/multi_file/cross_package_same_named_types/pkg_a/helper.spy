@@ -1,7 +1,0 @@
-class Config:
-    def get_id(self) -> int:
-        return 1
-
-def make_config() -> int:
-    c = Config()
-    return c.get_id()

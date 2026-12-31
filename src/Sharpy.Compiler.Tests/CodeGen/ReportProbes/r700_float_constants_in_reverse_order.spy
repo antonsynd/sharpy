@@ -1,7 +1,0 @@
-# A float constant folds through a chain written in reverse order; the division reads its value.
-const C: float = B
-const B: float = A
-const A: float = 1.5
-
-def main():
-    print(1.0 / C)

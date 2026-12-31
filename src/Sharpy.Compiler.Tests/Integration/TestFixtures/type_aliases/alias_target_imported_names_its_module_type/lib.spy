@@ -1,8 +1,0 @@
-# The library half: Boxes names Thing, which this module declares.
-class Thing:
-    v: int = 5
-
-type Boxes = list[Thing]
-
-def make() -> Boxes:
-    return [Thing()]

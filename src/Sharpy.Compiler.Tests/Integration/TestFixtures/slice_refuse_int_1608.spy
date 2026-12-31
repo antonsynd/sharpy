@@ -1,3 +1,0 @@
-def main():
-    x: int = 746
-    print(x[1:2])

@@ -1,8 +1,0 @@
-import functools
-
-def add(x: int, y: int) -> int:
-    return x + y
-
-def main():
-    add_five = functools.partial(add, 5)
-    print(add_five(3))

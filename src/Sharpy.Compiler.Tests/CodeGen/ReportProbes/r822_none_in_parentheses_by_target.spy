@@ -1,5 +1,0 @@
-def main() -> None:
-    w = (None)
-    a, b = (None), 1
-    z: auto = (None)
-    p, *q = (None), 1

@@ -1,5 +1,0 @@
-{
-  "configProperties": {
-    "System.GC.HeapHardLimit": 5368709120
-  }
-}
