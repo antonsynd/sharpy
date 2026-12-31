@@ -267,3 +267,101 @@ Differences from the plan, found on the lane:
 - H2 costs a chain of over 1,200 distinct generic .NET delegates 34 bytes a level (1,262 levels to 1,213 in 1 MB). D10 does not name that frame. Left as it is, stated in the pull request, recorded on #2876.
 - C7 costs a chain of consts 3 to 4 % of its levels under the default JIT settings (1,217 levels to 1,178 in 1 MB). D10 is measured with tiering off, where the chain gains 20 %. Left as it is, recorded on #2876.
 - The tip gate was red once on the flake of #2458; that job was run again once.
+
+## Implementation Verification Record
+
+**Plan:** `docs/process/plans/plan-bbe06b.md` (stamp: PASS WITH CORRECTIONS; Adequacy: N/A)
+**Tier:** full: Agents 1–4 (contract §12)
+**Auditors:** completeness; regression; class cure in three readers and one for the guards; sibling cells in two (build routes, single files); a skeptic over their findings: all completed. Codex gpt-6.2-sol @ 0d4470769: 8 findings, 8 dismissed (its first run was stopped by the provider's filter and gave no report).
+**Branch:** `claude/simplify-semantic` · **Pull request:** https://github.com/antonsynd/sharpy/pull/3044
+**Scope:** `ec726f3e3..b9c3f2709` (base = parent of the first implementation commit; 142 commits to 0d4470769, then 3af701522, one comment, and 16445d66a and b9c3f2709, text of the plan; then this record). `$FINAL` for the product is 16445d66a.
+**Verified on:** 2026-12-31
+
+**Result: no difference in behaviour was found outside what the plan or the pull request names. One comment was wrong and is corrected. One cost was not known to the plan: C7 makes a chain of consts overflow the stack about 3 % earlier with the JIT settings that ship.**
+
+### Completeness (Agent 1)
+
+| Status | Count |
+|---|---|
+| DONE (evidence cited) | 33 of 34 checks |
+| Was PARTIAL / MISSING | 0 |
+| DIVERGED (acceptable) | 1: D10, by H2's frame; the lane had stated it |
+| Unresolved | 0 |
+
+- **D6** holds: no file added, one deleted. **R1:** the six members are gone. **T8:** `check_skill_refs.py` finds nothing broken.
+- **Text corrected:** what H2 and C7 cost, the order of SPY0450, and where the messages of G11, E7 and B14 are superseded by the notes.
+- **Issues to close:** none. The plan's own criterion holds: D1 at the tip, the gate, and the line count, +2,359 −5,544 in 90 files.
+
+### Regressions (Agent 2)
+
+- **Baseline @ HEAD:** 90090/0/10 @ b8b82d612 (measured, run 52929359741; `src/` equals 0d4470769)
+- **Post-remediation @ FINAL:** 90090/0/10 @ 16445d66a (measured, run 53009476993)
+- **Regressions (red @ HEAD, green @ BASE):** 0 · **Pre-existing reds:** 0 at either gate; the lane's first attempt was red on the flake of #2458
+- **Expectation changes in range:** 0 `.expected`, 0 `.error`, 0 `.warning`, 0 `.skip`
+
+### Attribution (control run)
+
+- **Control @ BASE:** 90091/0/10 @ 9f4ced597 (measured, run 52921534722). The one test fewer is the fact that G17 deletes, as ruled.
+
+### Class contract status (Agents 3 + 4)
+
+- **Contract:** D1, identity. **Standing harness:** `EmittedCodeIdentityTests`, green @ 16445d66a; it compares only when `SHARPY_EMIT_IDENTITY_*` is set, and the lane's runs did that for the tip and each commit
+- **Matrix rows probed / passed / failed:** 35 / 35 / 0, base build against tip build (matrix built by Agent 4)
+  - 14 rows of build routes: 207 projects, 1,449 pairs of builds, 693 executables run, 34 edits of a fact, 3 REPL sessions, 16 projects in the language server, 42 pairs with a referenced library, 22 with a module outside the project
+  - 21 rows of single files: 7,244 programs, a sample of about 17,000 generated
+  - The only differences are in the order of SPY0450 and SPY0908, which the base itself does not keep (#2914)
+- **Seam or arm:** 124 checks of a shared helper against the copies it replaced: equal. The candidates share existing rules; none adds one
+- **Allowlist delta:** none · comparisons with a builtin name in `Semantic/`: 98 and 98
+- **Refusals by direction:** 0 new diagnostics, 0 worked→rejected
+- **Not covered:** the scripts of the route prober were not tested with a planted defect; the playground
+
+### Stack depth with the shipped JIT settings
+
+D10 measures with tiering off. The released CLI runs with it on, so the 35 CLI shapes were measured again that way: 34 lose nothing beyond one step of the search, 18 of them gain 10 % or more, and `decl/const-chain-reverse` loses 3.6 %. In 1 MB a chain of `const` strings fits 1,217 levels at the base and 1,178 at the tip (5,204 and 6,260 with tiering off). The cause is C7's helper: 80 bytes a level in tier-0 code, 48 won back beside it. Left as it is: 1,178 constants that each name the next is no program anyone writes, and an edit of C7 voids the record of the hundred commits after it. Table in the coverage file, recorded on #2876.
+
+### Guards mutation-tested (Agent 3)
+
+- **Red when broken, green when restored:** 54 of 54 rows, with 86 mutants of the product
+- **Vacuous / inverted / inert:** 0
+- **Positive control for the absence of a difference:** the recorder's comparison sees a mutant (2 inputs differ) and shows 0 on the unbroken tree
+- **Accepted losses of the plan's scans:** red at the base and green at the tip as listed, for those tried; F10, G8, F12, C3 and some of the first fourteen were read, not run
+
+### Architectural Review (Section B)
+
+- **Critical:** 0 · **Warnings:** 0 · **Suggestions:** the text findings above
+
+### Independent review of the fix round
+
+@ 16445d66a: merge after fixes. The comment is true for all three writers of `NarrowedReadKind.Cast`, and the change under `src/` is a comment only. Four findings on the notes applied in b9c3f2709 (the cause of C7's cost was wrong, two omissions). One declined: two neighbouring comments that also say "isinstance narrowing" are older than the lane and stand on #2458.
+
+### Generated artifacts
+
+`regenerate_spy_stdlib.sh --check`, `regenerate_spy_tests.sh --check`, the build of the whole solution (0 warnings) and the whitespace check are clean @ 16445d66a. The stdlib docs and the oracle ledger were regenerated at 0d4470769 without a diff; only a comment changed in `src/` after it.
+
+### Fixes Applied
+
+| Commit | Description | Category |
+|---|---|---|
+| 3af701522 | the target of a narrowed read's cast may be the type of a walrus's value: comment, two lines for two | cleanup |
+| 16445d66a, b9c3f2709 | notes, coverage file and checklist corrected | cleanup |
+
+### Issues Created
+
+The auditors met 61 defects that base and tip share; 59 are real, each reproduced on both builds or read in both trees where it is no program.
+
+| | Count |
+|---|---|
+| Cell already on its tracker | 36 |
+| Posted, in 17 comments | 22: #2114, #2175, #2212, #2406, #2443, #2458 (4), #2594, #2595, #2698, #2752, #2769, #2812, #2914 (3), #2943, #2972, #3009, #3034 |
+| New issue | 1: #3045, the prompt compiles against six framework assemblies (4 cells, `lane:ice`, `reach:program`) |
+
+- **Ledger:** 23 cells recorded, 1 issue filed, 17 tracker comments, 0 deviation rows.
+- **Round ratio:** filed 1 / closed 0. Open per lane after the round: silent-wrong 131, ice 147, false-refusal 123, missing-refusal 23, runtime-throw 19, message 12, tooling 60.
+
+### Unresolved Items
+
+None that the plan promises. Named and left: the stack cost of C7 and of H2 (#2876).
+
+### Files Changed
+
+`git diff --stat ec726f3e3..b9c3f2709`: 524 files changed, 12332 insertions(+), 5656 deletions(-); `src/Sharpy.Compiler` 90 files, +2359 −5544.
