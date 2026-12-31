@@ -1999,7 +1999,8 @@ internal partial class TypeChecker
     ///
     /// <para>
     /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
-    /// taken, otherwise the first declared (#3014). C# has no other choice then.
+    /// taken, otherwise the first declared (#3014). C# has no other choice among the instance methods then,
+    /// and where it could go on to an extension method the first declared stays.
     /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
     /// binds the emitted call again, and a wrong guess would type its result wrongly.
     /// </para>
@@ -2017,7 +2018,10 @@ internal partial class TypeChecker
         var first = candidates.FirstOrDefault(m => typeArgCount == null || m.GetGenericArguments().Length == typeArgCount)
             ?? candidates.FirstOrDefault();
 
-        if (OnlyOverloadByCount() is { } only && only != first)
+        // Where C# finds no instance method that takes the arguments it goes on to the extension methods,
+        // which the count cannot rule out. Asked last: the answer reads every referenced assembly.
+        if (OnlyOverloadByCount() is { } only && only != first
+            && !ClrExtensionMethodNameIsReachable(reflectionType, memberName))
         {
             if (!_bclGenericMethodByCountMemo.TryGetValue((reflectionType, only), out var byCount))
                 _bclGenericMethodByCountMemo[(reflectionType, only)] = byCount = BuildBclGenericMethodSymbol(only, memberName);
@@ -2035,13 +2039,9 @@ internal partial class TypeChecker
 
         System.Reflection.MethodInfo? OnlyOverloadByCount()
         {
-            // A spread stands for any number of arguments. And where C# finds no instance method that takes
-            // the arguments it goes on to the extension methods, which the count cannot rule out.
-            if (first == null || call == null || call.Arguments.Any(a => a is SpreadElement)
-                || ClrExtensionMethodNameIsReachable(reflectionType, memberName))
-            {
+            // A spread stands for any number of arguments.
+            if (first == null || call == null || call.Arguments.Any(a => a is SpreadElement))
                 return null;
-            }
 
             // Reflection does not list what an interface inherits, but C# can bind it.
             var reachable = reflectionType.IsInterface
