@@ -250,7 +250,7 @@ internal static class ExceptHandlerReachability
     /// <summary>Whether CPython roots the type at <c>BaseException</c>: it, or a base, carries Core's marker.</summary>
     private static bool IsPythonBaseExceptionType(SemanticType type)
     {
-        var symbol = TypeUtils.DeclarationOf(type);
+        var symbol = (type as UserDefinedType)?.Symbol;
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         for (var current = symbol; current != null && visited.Add(current); current = current.BaseType)
         {
