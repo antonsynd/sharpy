@@ -280,6 +280,9 @@ public class DispatchSiteInventoryTests
         // line, which the sweep's commentMoved oracle (O4b) reports on every decorated fixture.
         ["Pretty/UnparseVisitor.cs::UnparseVisitor.DecoratorsOf"] = "refusal-net:FormatterMeaningPreservationSweepTests",
         ["Semantic/IntegerConstantEvaluator.cs::IntegerConstantEvaluator.TryGetConstantInteger"] = "refusal-net:IntegerConstantEvaluatorTests",
+        // Which constants Sharpy and C# shift alike (#3037): a kind missing here counts as alike, and the
+        // overload the checker then picks is compared with C#'s there.
+        ["Semantic/TypeChecker.Expressions.Access.Calls.Clr.cs::TypeChecker.ShiftsAsInCSharp"] = "refusal-net:ClrIntegerConstantChoiceTests",
         // The `/` divisor-evaluation switch (#2517): every arm (literal, signed literal, underflowing literal,
         // const name, zero) is a cell of the generated divisor axis there.
         ["Semantic/TrueDivisionRules.cs::TrueDivisionRules.TryEvaluate"] = "refusal-net:OperatorLoweringRecordingTests",

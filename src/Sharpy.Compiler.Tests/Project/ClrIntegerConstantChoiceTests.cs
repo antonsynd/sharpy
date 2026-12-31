@@ -42,8 +42,23 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
         foreach (var (name, first, second) in Pairs())
             source.AppendLine($"public class {name} {{ public static A F({first} x) => new A(); public static B F({second} x) => new B(); }}");
         source.AppendLine("public class Crossed { public static A F(int x, ulong y) => new A(); public static B F(long x, long y) => new B(); }");
+        source.AppendLine("public class Gen<V> { public A F(V x, byte y) => new A(); public B F(long x, long y) => new B(); }");
+        source.AppendLine("public class Bound<V> where V : System.IDisposable { public A F(V x, byte y) => new A(); public B F(long x, long y) => new B(); }");
+        source.AppendLine("public class Chars { public static A F(sbyte x, char y) => new A(); public static B F(float x, string y) => new B(); }");
+        source.AppendLine("public class Words { public static A F(short x, string y) => new A(); public static B F(ushort x, string y) => new B(); }");
+        source.AppendLine("public class Flags { public static A F(short x, bool y) => new A(); public static B F(ushort x, bool y) => new B(); }");
+        source.AppendLine("public class Days { public static A F(short x) => new A(); public static B F(ushort x) => new B(); public static B F(System.DayOfWeek x) => new B(); }");
+        source.AppendLine("public class Twice<V> { public A F(V x) => new A(); public B F(long x) => new B(); public B F(byte x) => new B(); }");
+        source.AppendLine("public class Tied { public static A F(short x, ushort y) => new A(); public static B F(ushort x, short y) => new B(); }");
         source.AppendLine("public class ByRef { public static A F(in int x) => new A(); public static B F(byte x) => new B(); }");
         source.AppendLine("public class Spans { public static A F(params System.ReadOnlySpan<int> x) => new A(); public static B F(byte x) => new B(); }");
+        source.AppendLine("public class RefTwo { public static A F(ref int x, byte y) => new A(); public static B F(long x, long y) => new B(); }");
+        source.AppendLine("public class InTwo { public static A F(in long x, byte y) => new A(); public static B F(byte x, int y) => new B(); }");
+        source.AppendLine("public class SpanTwo { public static A F(System.ReadOnlySpan<int> x, byte y) => new A(); public static B F(long x, long y) => new B(); }");
+        source.AppendLine("public class TypeTwo { public static A F(System.Type x, byte y) => new A(); public static B F(long x, long y) => new B(); }");
+        source.AppendLine("public class OpenTwo { public static A F(uint x, long y) => new A(); public static B F(string x, byte y) => new B(); }");
+        source.AppendLine("public class OwnTwo { public static A F(System.IFormatProvider x, byte y) => new A(); public static B F(object x, long y) => new B(); }");
+        source.AppendLine("public class Whole { public static A F(ulong x) => new A(); public static B F(object x) => new B(); }");
         source.AppendLine("public class Open { public uint Get(int x) => 7; public double Get(string x) => 7; }");
         source.AppendLine("public class Signs { public static A F(int x) => new A(); public static B F(uint x) => new B(); }");
         return source.Append('}').ToString();
@@ -77,9 +92,10 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
             emit.Success.Should().BeTrue(string.Join("\n", emit.Diagnostics));
         }
 
-        var main = $"from pairs import A, B, Crossed, ByRef, Spans, Open, Signs, {string.Join(", ", Pairs().Select(p => p.Name))}\n"
-            + "const K: int = 5\n"
-            + "def main() -> None:\n    n: int = 5\n    g: bool = n == 5\n    "
+        var main = "from system import Math, IDisposable\nfrom system.numerics import BitOperations\n"
+            + $"from pairs import A, B, Crossed, Gen, Bound, Chars, Words, Flags, Days, Twice, Tied, ByRef, Spans, RefTwo, InTwo, SpanTwo, TypeTwo, OpenTwo, OwnTwo, Whole, Open, Signs, {string.Join(", ", Pairs().Select(p => p.Name))}\n"
+            + "const K: int = 5\nconst U: uint32 = 0x80000000\nconst W: uint32 = 1\nconst X: uint32 = 3\nconst N: int = -3\nclass Own:\n    pass\nclass Closer(IDisposable):\n    def dispose(self) -> None:\n        pass\n"
+            + "def main() -> None:\n    tiny: uint8 = 5\n    n: int = 5\n    g: bool = n == 5\n    "
             + string.Join("\n    ", statements) + "\n";
         var helper = new ProjectCompilationHelper(_output);
         helper.WithRootNamespace("PairsUse").WithEntryPoint("main.spy").WithOutputType("exe").WithAssemblyReference(path);
@@ -133,37 +149,35 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
     }
 
     /// <summary>
-    /// An unsuffixed literal above <c>int32</c> has the type <c>uint</c> in C# and <c>int64</c> here, which
-    /// only shows where one overload takes <c>int64</c> itself.
-    /// </summary>
-    [Theory]
-    [InlineData("3000000000")]
-    [InlineData("0xFFFFFFFF")]
-    public void ALiteralAboveInt32_GoesWhereCSharpPutsTheSameText(string literal)
-    {
-        var identity = $"P{Array.IndexOf(Types, "uint")}x{Array.IndexOf(Types, "long")}";
-        var reversed = $"P{Array.IndexOf(Types, "long")}x{Array.IndexOf(Types, "uint")}";
-        var answers = AskCSharp(literal);
-        answers[identity].Should().Be("A");
-        answers[identity] = "B";
-        answers[reversed] = "A";
-
-        using var helper = Project(answers.Where(a => a.Value != null)
-            .Select(a => $"r{a.Key}: {a.Value} = {a.Key}.f({literal})"));
-        var result = helper.Compile();
-        result.Success.Should().BeTrue(string.Join("\n", result.Diagnostics.GetErrors().Select(e => e.Message)));
-    }
-
-    /// <summary>
-    /// Formals nothing here can judge, an argument whose type is not known, and a shift that C# computes
-    /// differently (<c>P1x6</c> takes <c>byte</c> or <c>long</c>) stay as they were.
+    /// A call with a formal nothing here can judge, with an argument that is no plain value, or with a shift
+    /// that C# computes differently (<c>P1x6</c> takes <c>byte</c> or <c>long</c>) is chosen without the
+    /// constant, as before, and so is one with an unsuffixed literal above <c>int32</c>.
     /// </summary>
     [Theory]
     [InlineData("r: A = ByRef.f(1)")]
     [InlineData("r: A = Spans.f(1)")]
     [InlineData("r: B = Signs.f(Open().get(1))")]
     [InlineData("r: B = P1x6.f(256 >> 32)")]
-    [InlineData("small: uint8 = 5 >> 40")]
+    [InlineData("r: B = Whole.f((U >> 32) * -1L)")]
+    [InlineData("r: B = Whole.f((W << 32) - 2L)")]
+    [InlineData("r: B = RefTwo.f(1, 1)")]
+    [InlineData("r: B = InTwo.f(1, 1)")]
+    [InlineData("r: B = SpanTwo.f(1, 1)")]
+    [InlineData("r: B = TypeTwo.f(1, 1)")]
+    [InlineData("r: B = Gen[Own]().f(1, 1)")]
+    [InlineData("r: B = Bound[Closer]().f(1, 1)")]
+    [InlineData("r: B = Chars.f(1, \"a\")")]
+    [InlineData("r: A = Words.f(1, \"a\")")]
+    [InlineData("r: A = Flags.f(1, True)")]
+    [InlineData("r: A = OpenTwo.f(Open().get(1), 1)")]
+    [InlineData("r: B = OwnTwo.f(Own(), 1)")]
+    [InlineData("r: B = P5x6.f(3000000000)")]
+    [InlineData("r: B = Whole.f((X << 31) - 5000000000L)")]
+    [InlineData("r: B = P1x13.f(-4 - ((N << 31) >> 30))")]
+    [InlineData("r: B = P5x9.f(3000000000)")]
+    [InlineData("r: uint32 = BitOperations.rotate_left(0x80000001, 4)")]
+    [InlineData("r: int64 = Math.max(1, 3000000000)")]
+    [InlineData("r: int64 = Math.min(tiny, 0xFFFFFFFF)")]
     public void AConstantRule_DoesNotGuess(string statement)
     {
         using var helper = Project(new[] { statement });
@@ -172,10 +186,14 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
     }
 
     /// <summary>The first argument fits the first overload better and the second the other one, as in C#.</summary>
-    [Fact]
-    public void ConstantsThatDisagree_AreAmbiguous()
+    [Theory]
+    [InlineData("Crossed.f(1, 1)")]
+    [InlineData("Tied.f(tiny, 1)")]
+    [InlineData("Days.f(0)")]
+    [InlineData("Twice[int64]().f(5)")]
+    public void ArgumentsThatDisagree_AreAmbiguous(string call)
     {
-        using var helper = Project(new[] { "Crossed.f(1, 1)" });
+        using var helper = Project(new[] { call });
         helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Which.Code.Should().Be("SPY0601");
     }
 

@@ -190,15 +190,17 @@ internal partial class TypeChecker
     /// </summary>
     /// <param name="literalAdaptation">
     /// Whether a value SHAPE may rescue a type that does not convert — an unsuffixed float literal
-    /// into a <c>float32</c> formal, a conditional of constants into a narrow one. Sharpy's store seam
-    /// allows both; C# allows neither, only a constant itself (<see cref="IsClrConstantConversion"/>),
-    /// which therefore counts either way. Applicability is asked TWICE (see
+    /// into a <c>float32</c> formal, an in-range integer constant into a narrow one. Sharpy's store
+    /// seam allows both; C# allows only the second. Applicability is therefore asked TWICE (see
     /// <see cref="DecideClrCall"/>): once with the shapes off, so that the candidate set is the one
     /// Roslyn would find, and only if that set is empty with them on, so that
     /// <c>Vector2(1.0, 2.0)</c> — where the adaptation is the only reading — still binds.
     /// </param>
+    /// <param name="constants">Whether an integer constant converts as in C# with the shapes off; see
+    /// <see cref="ClrConstantsCanBeJudged"/>.</param>
     private ClrArgumentVerdict ClrFormalVerdict(
-        ClrFormal formal, SemanticType argType, Expression? node, bool literalAdaptation = true)
+        ClrFormal formal, SemanticType argType, Expression? node, bool literalAdaptation = true,
+        bool constants = false)
     {
         // A bare `None` is C#'s null literal: applicable to every reference-type and Nullable<T>
         // formal and to nothing else. Asked FIRST: `None` is typed `Void`, and what it may enter is
@@ -269,7 +271,7 @@ internal partial class TypeChecker
                 argType, mapped,
                 literalAdaptation ? node : null,
                 allowConstantConversion: literalAdaptation)
-            || IsClrConstantConversion(node, argType, mapped))
+            || (constants && IsClrConstantConversion(node, argType, mapped)))
         {
             // The Sharpy spelling accepted — no lossy-mapping arm remains (#1843).
             return ClrAccepted;
@@ -284,15 +286,56 @@ internal partial class TypeChecker
     /// <summary>
     /// C#'s implicit constant expression conversion (§10.2.11): an integer constant enters a narrower or
     /// unsigned type that holds its value. Part of C#'s own overload resolution, unlike the other value
-    /// shapes of the store seam. An unsuffixed literal above <c>int32</c> enters <c>uint32</c> as in C#,
-    /// although Sharpy types it <c>int64</c>; the emitter writes the cast. A conditional counts as no
-    /// constant.
+    /// shapes of the store seam. A conditional counts as no constant.
     /// </summary>
+    /// <remarks>Asked only where <see cref="ClrConstantsCanBeJudged"/>.</remarks>
     private bool IsClrConstantConversion(Expression? node, SemanticType argType, SemanticType formal)
     {
         var target = StoreSlotType(StorePosition.ArgumentPositional, formal);
         return ImplicitConversions.IsImplicitIntegerConstantConversion(node, argType, target, MakeConstantResolver());
     }
+
+    /// <summary>
+    /// Whether C#'s constant conversion may take part in choosing the overload. C# binds the emitted call
+    /// again, so letting it in is right only if the rest of the call is known as well: every argument is a
+    /// plain value, and every formal an ordinary number, <c>bool</c>, <c>string</c> or <c>object</c>. An unsuffixed
+    /// literal above <c>int32</c> rules it out too: it is <c>uint</c> in C# and <c>int64</c> here. Otherwise
+    /// the choice is made without it, and a constant converts only where nothing else fits.
+    /// </summary>
+    private bool ClrConstantsCanBeJudged(IReadOnlyList<ClrCallBinding> bound)
+        => bound.SelectMany(b => b.Arguments).All(a =>
+            Registry.PrimitiveCatalog.GetPrimitiveInfo(a.Type) != null
+            && IsPlainFormal(a.Formal)
+            && !(a.Type.Equals(SemanticType.Long) && UnwrapParenthesized(a.Node) is IntegerLiteral { Suffix: null })
+            && ShiftsAsInCSharp(a.Node));
+
+    /// <remarks>In a generic type a formal may be a type parameter: C# prefers the overload without one, and
+    /// a class of the program stands there as <c>object</c>.</remarks>
+    private static bool IsPlainFormal(ClrFormal formal)
+    {
+        var type = Nullable.GetUnderlyingType(formal.ClrType) ?? formal.ClrType;
+        return formal.Parameter?.Member.DeclaringType is not { IsGenericType: true }
+            && (type == typeof(object) || type == typeof(nint) || type == typeof(nuint)
+                || (!type.IsEnum && Type.GetTypeCode(type) is TypeCode.Boolean or TypeCode.String
+                    or (>= TypeCode.SByte and <= TypeCode.Decimal)));
+    }
+
+    /// <summary>
+    /// The evaluator shifts exactly, C# takes the count modulo the width and drops the bits that leave it
+    /// (<c>256 &gt;&gt; 32</c> is 256, #2595). They agree for a small count and a result in <c>int32</c>.
+    /// </summary>
+    private bool ShiftsAsInCSharp(Expression node)
+        => UnwrapParenthesized(node) switch
+        {
+            UnaryOp unary => ShiftsAsInCSharp(unary.Operand),
+            BinaryOp binary => ShiftsAsInCSharp(binary.Left) && ShiftsAsInCSharp(binary.Right)
+                && (binary.Operator is not (BinaryOperator.LeftShift or BinaryOperator.RightShift)
+                    || (IntegerConstantEvaluator.TryGetConstantInteger(binary.Right, out var count, MakeConstantResolver())
+                        && count >= 0 && count < 32
+                        && IntegerConstantEvaluator.TryGetConstantInteger(binary, out var value, MakeConstantResolver())
+                        && value >= int.MinValue && value <= int.MaxValue)),
+            _ => true
+        };
 
     /// <summary>
     /// Sharpy's declared-nullability rule, asked of the SELECTED candidate: a formal .NET declares
@@ -473,13 +516,13 @@ internal partial class TypeChecker
 
     /// <summary>The first argument of <paramref name="binding"/> its formal refuses, or null when
     /// the candidate is applicable.</summary>
-    private ClrArgumentRefusal? FirstClrRefusal(ClrCallBinding binding, bool literalAdaptation)
+    private ClrArgumentRefusal? FirstClrRefusal(ClrCallBinding binding, bool literalAdaptation, bool constants)
     {
         for (int i = 0; i < binding.Arguments.Count; i++)
         {
             var argument = binding.Arguments[i];
             var verdict = ClrFormalVerdict(
-                argument.Formal, argument.Type, argument.Node, literalAdaptation);
+                argument.Formal, argument.Type, argument.Node, literalAdaptation, constants);
             if (!verdict.Accepted)
                 return new ClrArgumentRefusal(binding, i, verdict.ExpectedDisplay, MapClrFormal(argument.Formal));
         }
@@ -518,11 +561,12 @@ internal partial class TypeChecker
     /// <item>for the rest, C#'s better-conversion-target rule: <c>T1</c> beats <c>T2</c> when
     /// <c>T1</c> converts implicitly to <c>T2</c> and not the reverse (<c>float32</c> beats
     /// <c>float64</c>, <c>int32</c> beats <c>int64</c>);</item>
-    /// <item>and for a constant, a signed integer type beats an unsigned one that neither converts to nor
-    /// from it (<c>int64</c> beats <c>uint64</c>).</item>
+    /// <item>and where <paramref name="constants"/> holds, a signed integer type beats an unsigned one that
+    /// neither converts to nor from it (<c>int64</c> beats <c>uint64</c>).</item>
     /// </list>
     /// </summary>
-    private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType, Expression node)
+    private int CompareClrFormals(
+        ClrFormal a, ClrFormal b, SemanticType argType, Expression node, bool constants)
     {
         if (a.ClrType == b.ClrType)
             return 0;
@@ -542,15 +586,8 @@ internal partial class TypeChecker
         if (exactA != exactB)
             return exactA ? -1 : 1;
 
-        var constantA = mappedA != null && IsClrConstantConversion(node, argType, mappedA);
-        var constantB = mappedB != null && IsClrConstantConversion(node, argType, mappedB);
-
-        // Nothing here can say how well a by-ref or a span formal takes the argument. C# prefers
-        // `in int` to `byte` for a constant, so the constant's conversion alone does not beat one.
-        if (constantB && IsByRefOrSpan(a))
-            return -1;
-        if (constantA && IsByRefOrSpan(b))
-            return 1;
+        var constantA = constants && mappedA != null && IsClrConstantConversion(node, argType, mappedA);
+        var constantB = constants && mappedB != null && IsClrConstantConversion(node, argType, mappedB);
 
         // A conversion the argument's TYPE licenses beats one only its literal SHAPE does — C#
         // §12.6.4.4 reads the expression's type first, and Sharpy's float-literal adaptation has no
@@ -583,9 +620,7 @@ internal partial class TypeChecker
             if (bToA && !aToB)
                 return 1;
 
-            // Only for a constant: an argument of unknown type fits every overload, and a tie leaves its
-            // call untyped, which a guess here would turn into a wrong type.
-            if (constantA || constantB)
+            if (constants)
             {
                 var integerA = StoreSlotType(StorePosition.ArgumentPositional, mappedA);
                 var integerB = StoreSlotType(StorePosition.ArgumentPositional, mappedB);
@@ -597,8 +632,6 @@ internal partial class TypeChecker
         }
 
         return 0;
-
-        static bool IsByRefOrSpan(ClrFormal formal) => formal.ClrType.IsByRef || formal.ClrType.IsByRefLike;
     }
 
     /// <summary>Whether this seam has an honest word for the formal. <c>object</c> and a ref-struct
@@ -611,14 +644,14 @@ internal partial class TypeChecker
     /// C#'s own tie-breakers folded in so ONE predicate decides the whole order — normal form beats
     /// expanded <c>params</c> form, and fewer skipped optional parameters beats more.
     /// </summary>
-    private bool IsBetterClrBinding(ClrCallBinding a, ClrCallBinding b)
+    private bool IsBetterClrBinding(ClrCallBinding a, ClrCallBinding b, bool constants)
     {
         var anyBetter = false;
 
         for (int i = 0; i < a.Arguments.Count; i++)
         {
             var comparison = CompareClrFormals(
-                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type, a.Arguments[i].Node);
+                a.Arguments[i].Formal, b.Arguments[i].Formal, a.Arguments[i].Type, a.Arguments[i].Node, constants);
             if (comparison > 0)
                 return false;
             if (comparison < 0)
@@ -665,14 +698,14 @@ internal partial class TypeChecker
     /// <summary>The bound candidates every argument is applicable to, with the one refusal of each
     /// other candidate.</summary>
     private List<ClrCallBinding> ApplicableClrBindings(
-        IReadOnlyList<ClrCallBinding> bound, bool literalAdaptation, out List<ClrArgumentRefusal> refusals)
+        IReadOnlyList<ClrCallBinding> bound, bool literalAdaptation, bool constants, out List<ClrArgumentRefusal> refusals)
     {
         refusals = new List<ClrArgumentRefusal>();
         var applicable = new List<ClrCallBinding>();
 
         foreach (var binding in bound)
         {
-            if (FirstClrRefusal(binding, literalAdaptation) is { } refusal)
+            if (FirstClrRefusal(binding, literalAdaptation, constants) is { } refusal)
                 refusals.Add(refusal);
             else
                 applicable.Add(binding);
@@ -716,9 +749,10 @@ internal partial class TypeChecker
         // better-conversion-target rule genuinely prefers `float` for the `1`. They are therefore a
         // FALLBACK: consulted only when the C#-faithful set is empty, which is where
         // `Vector2(1.0, 2.0)` lives.
-        var applicable = ApplicableClrBindings(bound, literalAdaptation: false, out var refusals);
+        var constants = ClrConstantsCanBeJudged(bound);
+        var applicable = ApplicableClrBindings(bound, literalAdaptation: false, constants, out var refusals);
         if (applicable.Count == 0)
-            applicable = ApplicableClrBindings(bound, literalAdaptation: true, out refusals);
+            applicable = ApplicableClrBindings(bound, literalAdaptation: true, constants, out refusals);
 
         if (applicable.Count == 0)
         {
@@ -746,7 +780,7 @@ internal partial class TypeChecker
         // both of them beat.
         var maximal = applicable
             .Where(candidate => !applicable.Any(
-                other => !ReferenceEquals(other, candidate) && IsBetterClrBinding(other, candidate)))
+                other => !ReferenceEquals(other, candidate) && IsBetterClrBinding(other, candidate, constants)))
             .ToList();
 
         if (maximal.Count == 1)
