@@ -805,7 +805,7 @@ public sealed record FunctionType : SemanticType
         for (int i = 0; i < parameters.Count; i++)
         {
             if (parameters[i].IsVariadic)
-                return i;
+                return null;
         }
         return null;
     }
