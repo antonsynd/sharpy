@@ -687,7 +687,7 @@ internal class TypeInferenceService
     private bool LeftDunderApplies(BinaryOperator op, SemanticType left, SemanticType right)
     {
         var dunder = BinaryOperatorToDunder(op);
-        if (dunder == null || TypeUtils.DeclarationOf(left) is not { } leftSymbol)
+        if (dunder == null || (left as UserDefinedType)?.Symbol is not { } leftSymbol)
             return false;
 
         var methods = CollectOperatorOverloads(leftSymbol, dunder);
