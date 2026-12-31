@@ -73,7 +73,7 @@ No decision adds a behaviour, so none has a layer-ladder rung. D1 to D10 are tho
   - per .NET type: H7 (88), H6 (a view), H10 (at most 792 for a fixture);
   - per declared or imported type: F15 (128, with two interfaces), F7 (64, with a synthesized generic one); read, not measured: C9, D9, D12;
   - per key of a deeply nested type (from three levels, by the names' length): E7.
-  - per name that is not found: E12. Only in a refused program: B15, D1. At the prompt: G11.
+  - per name that is not found: E12. Only in a refused program: B15, D1. Per starred target and at the prompt: G11.
 
   A commit that needs another one is dropped.
 - **D9. No decision moves, and no fact.** Seven commits change a call that writes a fact: equal writes folded into fewer (C2, F1, G5), the same write with its arguments spelled anew (C8, C9, C11), two writes re-indented (H10). **F1 also removes five writes** of an index access's type that `CheckExpression` stores last on the same node. A1, A2 and A3 rewrite the merges and the gates inside the two stores, table by table. No store is renamed, moved or removed. Predicate: a call of a writer of `SemanticInfo`, `SemanticBinding` or `CodeGenInfo` differs in those seven commits only.
@@ -209,6 +209,7 @@ Ruled on pull request 3004:
 - **"`dev` moves" (new):** only the tip had been merged. All 138 commits apply on 6c95212de without a conflict, each with an equal patch; the 15 that touch a file `dev` changed are named in the notes, "On `dev` @ 6c95212de".
 - **D1 (new, Codex):** one program on which the base hangs and the tip answers, by B3. The ruling of 2026-12-29 lists such a program only. Notes, "Rings".
 - **D8 (new, Codex):** E7 takes more, not less, for a key of a deeply nested type. Named with the other exceptions.
+- **D8, G11 (new, after the stamp; Codex's review of the pull request, confirmed in the source):** "At the prompt" was too narrow. `FunctionBlockBindings.AddTarget` takes an array of one per starred target too, in a program that need not be refused. The notes' "only when a refusal asks" says now what asks.
 - **T1's acceptance (new, Codex):** on a moved base "the test files equal" and "45,783 inputs" cannot be literal.
 - **Notes and coverage file (new):** a commit that answers a hang keeps the comparison green, so the list is read; H1's integer arms and `TargetNames`' brackets are not dead (the behaviour is equal); the emitter's two spellings beside C9; the nine unopened test classes, H2, H8 and G7 in the table of what is no case.
 - **Cut for the cap:** "Generated artifacts" of the pre-mortem (T5 says it), "New facts stand beside it" (D4's ruling names them), "K and K91 are compared with R1" (the gate says it), what the last ruling replaces (notes).
