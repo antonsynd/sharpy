@@ -216,25 +216,28 @@ namespace Ovl
         => Prints("from ovl import Odd\n\ndef main() -> None:\n    print(Odd().scoop[int](1) / 2)\n", "2.5\n");
 
     /// <summary>
-    /// The second overload cannot be read without the other library. Once the library is in the discovery
-    /// cache it loads without that one.
+    /// An overload, or an attribute on it, cannot be read without the other library. Once the library is in the
+    /// discovery cache it loads without that one.
     /// </summary>
-    [Fact]
-    public void AnOverloadOverAMissingLibrary_LeavesTheFirst()
+    [Theory]
+    [InlineData("tone[int]()")]
+    [InlineData("mark[int](1)")]
+    public void AnOverloadOverAMissingLibrary_LeavesTheFirst(string call)
     {
         var gone = Path.Combine(_dir, "Gone.dll");
         var holey = Path.Combine(_dir, "Holey.dll");
         var alone = Path.Combine(Directory.CreateDirectory(Path.Combine(_dir, "alone")).FullName, "Holey.dll");
-        Compile(gone, "namespace Gone { public class Options { } }");
+        Compile(gone, "namespace Gone { public class Options { } public enum Level { Low, High } }");
         Compile(holey,
-            "namespace Holey { public class Half { public double Tone<T>() => 5; public double Tone<T>(int n, Gone.Options o) => 5; } }",
+            "namespace Holey { public class Half { public double Tone<T>() => 5; public double Tone<T>(int n, Gone.Options o) => 5;"
+            + " public double Mark<T>([System.ComponentModel.DefaultValue(Gone.Level.High)] int n) => 5; } }",
             Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(gone));
 
         File.Copy(holey, alone);
 
         foreach (var library in new[] { holey, alone })
         {
-            using var helper = Project("from holey import Half\n\ndef main() -> None:\n    print(Half().tone[int]() / 2)\n", library);
+            using var helper = Project($"from holey import Half\n\ndef main() -> None:\n    print(Half().{call} / 2)\n", library);
             var result = helper.CompileAndExecute();
             result.Success.Should().BeTrue($"{library}\n" + string.Join("\n", result.CompilationErrors) + result.Exception);
             result.StandardOutput.Should().Be("2.5\n");

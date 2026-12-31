@@ -2062,10 +2062,12 @@ internal partial class TypeChecker
                         && AcceptsArgumentCount(m, count, IsVariadic))
                     .ToList() is [var single] && !single.GetGenericArguments().Any(IsConstrained) ? single : null;
             }
-            catch (Exception ex) when (ex is TypeLoadException or System.IO.FileNotFoundException
-                                           or System.IO.FileLoadException or NotSupportedException)
+            catch (Exception)
             {
-                return null; // an overload names a type of an assembly that is not there
+                // An overload, or an attribute on it, names something of an assembly that is not there or is
+                // another version. Reflection throws many kinds of exceptions for that, some of them bare
+                // FormatExceptions, and any overload that cannot be read rules the count out.
+                return null;
             }
         }
 
