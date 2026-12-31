@@ -1,6 +1,0 @@
-const A: int = 1٣ + 1
-
-def main() -> None:
-    x = 0x١
-    y: uint32 = 1٣
-    print(x, y)

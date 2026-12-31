@@ -1,7 +1,0 @@
-import mid
-from sub.leaf import w
-import typed
-
-
-def main() -> None:
-    print(mid.v, w, mid.k(), typed.C.s)

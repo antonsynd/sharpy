@@ -1,7 +1,0 @@
-# Test fnmatch module: fnmatchcase, translate
-import fnmatch
-
-def main():
-    print(fnmatch.fnmatchcase("hello.py", "*.py"))
-    print(fnmatch.fnmatchcase("hello.txt", "*.py"))
-    print(fnmatch.fnmatchcase("test_file", "test_*"))

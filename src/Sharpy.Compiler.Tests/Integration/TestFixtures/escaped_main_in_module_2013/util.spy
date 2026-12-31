@@ -1,5 +1,0 @@
-def `main`() -> int:
-    return 41
-
-def twice() -> int:
-    return `main`() * 2

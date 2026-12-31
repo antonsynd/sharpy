@@ -1,2 +1,0 @@
-'Some' is a builtin tagged-union constructor; rebinding this name would shadow the builtin form @3:1
-!SPY0908

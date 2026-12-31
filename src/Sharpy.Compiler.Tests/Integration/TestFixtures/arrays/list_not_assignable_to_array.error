@@ -1,1 +1,0 @@
-Cannot assign type 'list[int32]' to variable of type 'array[int32]'

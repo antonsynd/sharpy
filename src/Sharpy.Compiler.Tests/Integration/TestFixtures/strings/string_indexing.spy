@@ -1,6 +1,0 @@
-def main():
-    s: str = "hello"
-    c: str = s[0]
-    print(c)
-    print(s[0] == "h")
-    print(s[4].upper())

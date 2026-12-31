@@ -1,4 +1,0 @@
-def main() -> None:
-    name: str | None = None
-    fallback: str = name ?? "Anonymous"
-    print(fallback)

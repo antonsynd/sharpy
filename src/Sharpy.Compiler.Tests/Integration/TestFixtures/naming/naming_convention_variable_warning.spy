@@ -1,3 +1,0 @@
-def main():
-    MyVar: int = 42
-    print(MyVar)

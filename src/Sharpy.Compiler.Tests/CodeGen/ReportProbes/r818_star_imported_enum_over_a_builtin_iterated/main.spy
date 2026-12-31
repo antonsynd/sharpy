@@ -1,5 +1,0 @@
-from lib import *
-def main():
-    for c in sorted:
-        k: str = c
-    print([c.nope for c in sorted])

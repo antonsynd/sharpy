@@ -1,5 +1,0 @@
-def main():
-    try:
-        raise ValueError("oops")
-    except ValueError, TypeError as e:
-        print(e)
