@@ -770,7 +770,7 @@ internal class GenericTypeInferenceService
         if (type is BuiltinType)
             return true;
 
-        var constraintSymbol = TypeUtils.DeclarationOf(constraint);
+        var constraintSymbol = (constraint as UserDefinedType)?.Symbol;
         if (constraintSymbol == null)
             return true; // a constraint with no declaration behind it proves nothing
 
