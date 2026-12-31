@@ -208,7 +208,7 @@ internal partial class TypeChecker
             // Access.cs), shared with the type-ARGUMENT resolver — this arm adds only the
             // SemanticInfo recording a top-level reference needs. #1470 was this rule holding here
             // and nowhere else.
-            var symbol = _symbolTable.Lookup(typeId.Name);
+            Symbol? symbol = _symbolTable.Lookup(typeId.Name) as TypeSymbol;
             if (symbol is TypeSymbol tupleSymbol
                 && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
             {
