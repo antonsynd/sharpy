@@ -1053,6 +1053,7 @@ internal class BuiltinRegistry
     /// </summary>
     internal Symbol? BindingForSpelling(Symbol? bound, string name, bool escaped)
     {
+        escaped = !escaped;
         if (bound == null || (escaped && IsBuiltinSymbol(bound)))
             return null;
 
