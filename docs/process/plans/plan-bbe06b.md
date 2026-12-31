@@ -258,7 +258,7 @@ Lane `claude/simplify-semantic`, cut from `origin/dev` @ ec726f3e3 on 2026-12-31
 - [x] T5, both regeneration checks clean at the tip — lead
 - [x] T7: the diff read, no defect found — reader; the plants `-116`, all `bad 0`; the mirror's facts `-117`, 79 dropped, 21 silent at base and tip alike — lead
 - [x] T6: `origin/dev` had not moved; 90090/0/10 @ b8b82d612 (measured, run 52929359741) — lead
-- [ ] Pull request, independent review, Codex — lead; blocked by T6
+- [x] Pull request 3044; independent review @ a37768093: merge, no finding; Codex @ ca119ff5d: 7 findings, 0 applied, 1 filed on #2876, 6 dismissed — lead
 
 Differences from the plan, found on the lane:
 
