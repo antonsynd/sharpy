@@ -436,7 +436,7 @@ internal partial class TypeChecker
     {
         resultType = SemanticType.Unknown;
         if (!CheckGenericReferenceArity(calleeName, function.TypeParameters, typeArgs, indexAccess)
-            || !CheckGenericReferenceConstraints(function.TypeParameters, typeArgs, indexAccess))
+            )
             return false;
 
         _semanticInfo.SetGenericReference(indexAccess, new GenericReference
