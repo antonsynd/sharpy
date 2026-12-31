@@ -1086,7 +1086,7 @@ internal class TypeResolver
             if (resolved is UnknownType)
                 return resolved;
 
-            var substitution = TypeSubstitution.MapOf(typeParameters, boundArguments);
+            var substitution = new Dictionary<string, SemanticType>();
             return substitution.Count == 0 ? resolved : TypeSubstitution.Apply(resolved, substitution);
         }
         finally
