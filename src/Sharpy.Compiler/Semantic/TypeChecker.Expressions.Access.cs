@@ -3618,7 +3618,6 @@ internal partial class TypeChecker
             {
                 var typeSymbol = ModuleRegistry.CreateTypeSymbolFromClrType(clrType);
                 moduleSymbol.Exports.Add(memberAccess.Member, typeSymbol);
-                _semanticInfo.MarkTypeReference(memberAccess);
                 // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
                 // reflected type (and registered as an export, so a later access hits the
                 // Exports arm above and records the same symbol).
