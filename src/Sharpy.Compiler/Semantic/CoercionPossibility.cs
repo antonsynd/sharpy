@@ -124,7 +124,7 @@ internal static class CoercionPossibility
         // definition (list[int] as? list[str]). Same-definition pairs fall through to the arm below,
         // which requires matching type arguments.
         var sourceSymbol = TypeUtils.DeclarationOf(source);
-        var targetSymbol = TypeUtils.DeclarationOf(target);
+        var targetSymbol = (target as UserDefinedType)?.Symbol;
         if (sourceSymbol != null && targetSymbol != null
             && !TypeHierarchyService.IsSameType(sourceSymbol, targetSymbol)
             && (TypeHierarchyService.InheritsFrom(sourceSymbol, targetSymbol, binding)
