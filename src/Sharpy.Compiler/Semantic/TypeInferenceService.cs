@@ -1704,7 +1704,7 @@ internal class TypeInferenceService
         SemanticType container, string dunderName, int minParameterCount)
     {
         container = TypeUtils.UnwrapAllNullable(container);
-        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
+        TypeSymbol? typeSymbol = (container as UserDefinedType)?.Symbol;
         if (typeSymbol == null || OwnOverloads(typeSymbol, dunderName) is not { } overloads)
             return null;
 
