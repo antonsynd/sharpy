@@ -1100,7 +1100,7 @@ internal partial class TypeChecker
     private bool CheckGenericTypeReferenceArity(
         TypeSymbol typeSymbol, List<SemanticType> typeArgs, IndexAccess indexAccess)
     {
-        if (_typeResolver.TryCompleteTypeArguments(typeSymbol.TypeParameters, typeArgs))
+        if (typeArgs.Count == typeSymbol.TypeParameters.Count)
             return true;
 
         AddError(
