@@ -1056,7 +1056,7 @@ internal class BuiltinRegistry
         if (bound == null || (escaped && IsBuiltinSymbol(bound)))
             return null;
 
-        return !escaped && bound.IsNameBacktickEscaped ? GetType(name) : bound;
+        return !escaped && bound.IsNameBacktickEscaped ? null : bound;
     }
 
     #region CLR Type Fallback
