@@ -1993,14 +1993,12 @@ internal partial class TypeChecker
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
     /// never eagerly discovered. Memoized per-compilation, including negative results;
     /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
-    /// receiver when available so class-level type parameters are already closed. The first declared
-    /// overload keeps the signature closed by the first receiver that asks; one chosen by the count has a
-    /// signature for each receiver.
+    /// receiver when available so class-level type parameters are already closed.
     ///
     /// <para>
     /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
     /// taken, otherwise the first declared (#3014). C# has no other choice among the instance methods then,
-    /// and where it could go on to an extension method the first declared stays.
+    /// and where it could go on to an extension method the first declared stays (but see #3041).
     /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
     /// binds the emitted call again, and a wrong guess would type its result wrongly.
     /// </para>
@@ -2018,14 +2016,19 @@ internal partial class TypeChecker
         var first = candidates.FirstOrDefault(m => typeArgCount == null || m.GetGenericArguments().Length == typeArgCount)
             ?? candidates.FirstOrDefault();
 
-        // Where C# finds no instance method that takes the arguments it goes on to the extension methods,
-        // which the count cannot rule out. Asked last: the answer reads every referenced assembly.
-        if (OnlyOverloadByCount() is { } only && only != first
-            && !ClrExtensionMethodNameIsReachable(reflectionType, memberName))
+        if (OnlyOverloadByCount() is { } only && only != first)
         {
+            // The question about extension methods reads every referenced assembly, so its answer is kept.
             if (!_bclGenericMethodByCountMemo.TryGetValue((reflectionType, only), out var byCount))
-                _bclGenericMethodByCountMemo[(reflectionType, only)] = byCount = BuildBclGenericMethodSymbol(only, memberName);
-            return byCount;
+            {
+                byCount = ClrExtensionMethodNameIsReachable(reflectionType, memberName)
+                    ? null
+                    : BuildBclGenericMethodSymbol(only, memberName);
+                _bclGenericMethodByCountMemo[(reflectionType, only)] = byCount;
+            }
+
+            if (byCount != null)
+                return byCount;
         }
 
         var memoKey = (ownerSymbol, memberName, typeArgCount);
@@ -2043,22 +2046,33 @@ internal partial class TypeChecker
             if (first == null || call == null || call.Arguments.Any(a => a is SpreadElement))
                 return null;
 
-            // Reflection does not list what an interface inherits, but C# can bind it.
-            var reachable = reflectionType.IsInterface
-                ? candidates.Concat(reflectionType.GetInterfaces()
-                    .SelectMany(i => Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(i, memberName)))
-                : candidates;
-            var count = call.Arguments.Length + call.KeywordArguments.Length;
-            return reachable.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
-                .ToList() is [var single] ? single : null;
+            try
+            {
+                // The arity check leaves out a first parameter of that name, as if it were the receiver.
+                if (first.GetParameters() is [{ Name: PythonNames.Self }, ..])
+                    return null;
+
+                // Reflection does not list what an interface inherits, but C# can bind it.
+                var reachable = reflectionType.IsInterface
+                    ? candidates.Concat(reflectionType.GetInterfaces()
+                        .SelectMany(i => Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(i, memberName)))
+                    : candidates;
+                var count = CallSiteArgumentCount(call);
+                return reachable.Where(m => m.GetGenericArguments().Length == typeArgCount
+                        && AcceptsArgumentCount(m, count, IsVariadic))
+                    .ToList() is [var single] && !single.GetGenericArguments().Any(IsConstrained) ? single : null;
+            }
+            catch (Exception ex) when (ex is TypeLoadException or System.IO.FileNotFoundException
+                                           or System.IO.FileLoadException or NotSupportedException)
+            {
+                return null; // an overload names a type of an assembly that is not there
+            }
         }
 
-        static bool TakesArgumentCount(System.Reflection.MethodInfo method, int count)
-        {
-            var parameters = method.GetParameters();
-            return count >= parameters.Count(p => !p.IsOptional && !IsVariadic(p))
-                && (count <= parameters.Length || (parameters.Length > 0 && IsVariadic(parameters[^1])));
-        }
+        // Nothing here checks a written type argument against a CLR constraint.
+        static bool IsConstrained(Type typeParameter)
+            => (typeParameter.GenericParameterAttributes & System.Reflection.GenericParameterAttributes.SpecialConstraintMask) != 0
+                || typeParameter.GetGenericParameterConstraints().Length > 0;
 
         // `params` of another collection than an array (C# 13). Compared by name: the C# compiler puts the
         // attribute into the library itself when the framework it targets has none.

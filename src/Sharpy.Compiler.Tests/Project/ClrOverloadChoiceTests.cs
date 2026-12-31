@@ -91,6 +91,16 @@ namespace Ovl
         public string Of<T, U>() => typeof(T).Name + typeof(U).Name;
     }
 
+    public class Odd
+    {
+        public double Scoop<T>(int self, int n) => 5;
+        public double Scoop<T>(int self) => 5;
+        public double Bound<T>(int n) => 5;
+        public double Bound<T>() where T : class => 5;
+        public double Based<T>(int n) => 5;
+        public double Based<T>() where T : IDisposable => 5;
+    }
+
     public class Put<V>
     {
         public int Stash<T>(V v) => 5;
@@ -106,7 +116,7 @@ namespace Ovl
     public class Bag : System.Collections.Generic.List<int>
     {
         public double Count<T>(int a, int b) => 5;
-        public double Count<T>() where T : class => 5;
+        public double Count<T>(IDisposable d) => 5;
     }
 
     public interface IBase { int Get<T>(int n); }
@@ -136,24 +146,25 @@ namespace Ovl
     }
 }";
 
-    private string BuildLibrary()
+    private string BuildLibrary() => Compile(Path.Combine(_dir, "Ovl.dll"), LibrarySource);
+
+    private static string Compile(string path, string source, params Microsoft.CodeAnalysis.MetadataReference[] references)
     {
-        var path = Path.Combine(_dir, "Ovl.dll");
         var compilation = CSharpCompilation.Create(
-            "Ovl",
-            new[] { CSharpSyntaxTree.ParseText(LibrarySource) },
-            IntegrationTestBase.GetSharedReferences(),
+            Path.GetFileNameWithoutExtension(path),
+            new[] { CSharpSyntaxTree.ParseText(source) },
+            IntegrationTestBase.GetSharedReferences().Concat(references),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var emit = compilation.Emit(path);
         emit.Success.Should().BeTrue(string.Join("\n", emit.Diagnostics));
         return path;
     }
 
-    private ProjectCompilationHelper Project(string main)
+    private ProjectCompilationHelper Project(string main, string? library = null)
     {
         var helper = new ProjectCompilationHelper(_output);
         helper.WithRootNamespace("OvlUse").WithEntryPoint("main.spy").WithOutputType("exe")
-            .WithAssemblyReference(BuildLibrary());
+            .WithAssemblyReference(library ?? BuildLibrary());
         helper.AddSourceFile("main.spy", main, isEntryPoint: true);
         helper.CreateProjectFile();
         return helper;
@@ -199,6 +210,37 @@ namespace Ovl
             + "    a: float = Counts().longer[int](True)\n    b: float = Counts().shorter[int]()\n    print(a / 2, b / 2)\n",
             "2.5 2.5\n");
 
+    /// <summary>The arity check leaves out a parameter called <c>self</c>, so this fits the first overload.</summary>
+    [Fact]
+    public void AParameterCalledSelf_IsNotCounted()
+        => Prints("from ovl import Odd\n\ndef main() -> None:\n    print(Odd().scoop[int](1) / 2)\n", "2.5\n");
+
+    /// <summary>
+    /// The second overload cannot be read without the other library. Once the library is in the discovery
+    /// cache it loads without that one.
+    /// </summary>
+    [Fact]
+    public void AnOverloadOverAMissingLibrary_LeavesTheFirst()
+    {
+        var gone = Path.Combine(_dir, "Gone.dll");
+        var holey = Path.Combine(_dir, "Holey.dll");
+        var alone = Path.Combine(Directory.CreateDirectory(Path.Combine(_dir, "alone")).FullName, "Holey.dll");
+        Compile(gone, "namespace Gone { public class Options { } }");
+        Compile(holey,
+            "namespace Holey { public class Half { public double Tone<T>() => 5; public double Tone<T>(int n, Gone.Options o) => 5; } }",
+            Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(gone));
+
+        File.Copy(holey, alone);
+
+        foreach (var library in new[] { holey, alone })
+        {
+            using var helper = Project("from holey import Half\n\ndef main() -> None:\n    print(Half().tone[int]() / 2)\n", library);
+            var result = helper.CompileAndExecute();
+            result.Success.Should().BeTrue($"{library}\n" + string.Join("\n", result.CompilationErrors) + result.Exception);
+            result.StandardOutput.Should().Be("2.5\n");
+        }
+    }
+
     /// <summary>The number of type arguments used to be forgotten between two calls.</summary>
     [Fact]
     public void OneCall_DoesNotDecideTheNext()
@@ -210,20 +252,14 @@ namespace Ovl
 
     /// <summary>
     /// Runs because the second call gets the signature of the first: a class of the program has no CLR type,
-    /// and <c>list[Own]</c> becomes <c>List&lt;object&gt;</c>, which the argument would not fit.
+    /// and <c>list[Own]</c> becomes <c>List&lt;object&gt;</c>, which the argument would not fit. A spread has no
+    /// count and shares that signature.
     /// </summary>
-    [Fact]
-    public void AReceiverOverAListOfAProgramClass_IsStillCalled()
-        => Prints(
-            "from ovl import Put\n\nclass Own:\n    pass\n\ndef main() -> None:\n    xs: list[Own] = [Own()]\n"
-            + "    print(Put[Own]().stash[str](Own()) / 2, Put[list[Own]]().stash[str](xs) / 2)\n",
-            "2.5 2.5\n");
-
-    /// <summary>`list[Own]` once more, with a spread, which has no count.</summary>
     [Theory]
+    [InlineData("Put[Own]().stash[str](Own())", "Put[list[Own]]().stash[str](xs)")]
     [InlineData("Put[Own]().stash[str](*(Own(),))", "Put[list[Own]]().stash[str](xs)")]
     [InlineData("Put[Own]().stash[str](Own())", "Put[list[Own]]().stash[str](*(xs,))")]
-    public void ASpread_SharesTheSignature(string one, string two)
+    public void AReceiverOverAListOfAProgramClass_IsStillCalled(string one, string two)
         => Prints(
             "from ovl import Put\n\nclass Own:\n    pass\n\ndef main() -> None:\n    xs: list[Own] = [Own()]\n"
             + $"    print({one} / 2, {two} / 2)\n",
@@ -248,13 +284,15 @@ namespace Ovl
     [InlineData("Counts().extra[int](1)", "SPY0354")]
     [InlineData("Counts().listed[int](1, 2)", "SPY0354")]
     [InlineData("Seen().get[int](1)", "SPY0354")]
-    [InlineData("Bag().count[int]()", "SPY0354")]
+    [InlineData("Bag().count[int](lambda x: x > 1)", "SPY0354")] // C# goes on to Enumerable.Count, an int
     [InlineData("Counts().longer[int](True, True)", "SPY0354")]
     [InlineData("Counts().shorter[int](*[1, 2])", "SPY0354")]
+    [InlineData("Odd().bound[int]()", "SPY0354")]
+    [InlineData("Odd().based[int]()", "SPY0354")]
     public void WhatTheCountDoesNotDecide_StaysRefused(string call, string code)
     {
         using var helper = Project(
-            "from ovl import Counts, Bag, IDerived, Derived\n\ndef Seen() -> IDerived:\n    return Derived()\n\n"
+            "from ovl import Counts, Bag, Odd, IDerived, Derived\n\ndef Seen() -> IDerived:\n    return Derived()\n\n"
             + $"def main() -> None:\n    x = {call}\n");
         helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Which.Code.Should().Be(code);
     }

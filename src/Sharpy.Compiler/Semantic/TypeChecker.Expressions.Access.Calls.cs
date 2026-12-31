@@ -5174,19 +5174,15 @@ internal partial class TypeChecker
             return candidates.Count;
 
         var argCount = CallSiteArgumentCount(call);
-        var applicable = 0;
-        foreach (var candidate in candidates)
-        {
-            var parameters = candidate.GetParameters();
-            var isVariadic = parameters.Length > 0
-                && parameters[^1].IsDefined(typeof(System.ParamArrayAttribute), inherit: false);
-            var required = parameters.Count(p => !p.IsOptional)
-                - (isVariadic ? 1 : 0);
-            if (isVariadic ? argCount >= required : argCount >= required && argCount <= parameters.Length)
-                applicable++;
-        }
+        return candidates.Count(candidate => AcceptsArgumentCount(candidate, argCount, IsClrParamsArray));
+    }
 
-        return applicable;
+    private static bool AcceptsArgumentCount(
+        System.Reflection.MethodInfo candidate, int argCount, Func<System.Reflection.ParameterInfo, bool> isVariadic)
+    {
+        var parameters = candidate.GetParameters();
+        return argCount >= parameters.Count(p => !p.IsOptional && !isVariadic(p))
+            && (argCount <= parameters.Length || (parameters.Length > 0 && isVariadic(parameters[^1])));
     }
 
     /// <summary>

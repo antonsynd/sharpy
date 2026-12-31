@@ -226,8 +226,8 @@ internal partial class TypeChecker
     private readonly Dictionary<(TypeSymbol, string, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
 
     // The overloads chosen by the number of arguments instead of the order of declaration (#3014), with a
-    // signature for each constructed receiver.
-    private readonly Dictionary<(Type, System.Reflection.MethodInfo), FunctionSymbol> _bclGenericMethodByCountMemo = new();
+    // signature for each constructed receiver; null if an extension method of that name is reachable.
+    private readonly Dictionary<(Type, System.Reflection.MethodInfo), FunctionSymbol?> _bclGenericMethodByCountMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above
     // finds no generic method, this records whether reflection can affirmatively prove the member does
