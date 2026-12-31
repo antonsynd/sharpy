@@ -3754,7 +3754,7 @@ internal partial class TypeChecker
 
         var origin = $"{typeSymbol.Name}[{string.Join(", ", typeArgs.Select(a => a.GetDisplayName()))}]";
         return new TypeParameterBinding(
-            TypeSubstitution.MapOf(typeParams, typeArgs),
+            new Dictionary<string, SemanticType>(),
             new HashSet<string>(typeParams.Select(tp => tp.Name), StringComparer.Ordinal),
             origin);
     }
