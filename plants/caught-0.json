@@ -1,0 +1,37 @@
+[
+ {
+  "patch": "tip-F10-loss.patch",
+  "filter": "FullyQualifiedName~ParameterizedTupleConversionTests",
+  "id": "F10-loss caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-G14-loss.patch",
+  "filter": "FullyQualifiedName~AllowsShadowingBuiltinFunction|FullyQualifiedName~UserShadowedGeneric_KeepsUserSymbol|FullyQualifiedName~ShadowedRange_InductionVar_StaysNative|FullyQualifiedName~ShadowedIsinstance_IsNotClassified",
+  "id": "G14-loss caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-G11-loss-TargetNames.patch",
+  "filter": "FullyQualifiedName~ReplSessionTests.PromptStore_",
+  "id": "G11-loss-TargetNames caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-G17-loss-reader.patch",
+  "filter": "FullyQualifiedName~NameResolverTests.TestAccessDecorator_OnANestedTypeOfEveryKind",
+  "id": "G17-loss-reader caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-C3-loss-all-SPY0522.patch",
+  "filter": "FullyQualifiedName~ManglingCollisionGridTests|FullyQualifiedName~EnumMemberSpellingMatrixTests",
+  "id": "C3-loss-all-SPY0522 caught",
+  "expect": "red",
+  "build": true
+ }
+]

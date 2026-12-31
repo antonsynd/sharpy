@@ -1,0 +1,19 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs b/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
+index c9c189207..a0fa92b49 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
+@@ -57,14 +57,6 @@ internal partial class NameResolver
+             }
+ 
+             // Allow shadowing builtins (which have no source location)
+-            // This matches Python behavior where user code can shadow builtins
+-            bool isBuiltin = existingSymbol.DeclarationLine == null;
+-            if (isBuiltin)
+-            {
+-                // Replace the builtin symbol with the user-defined function
+-                _symbolTable.Define(funcSymbol);
+-                return;
+-            }
+ 
+             // Module-level function overloading by arity/signature:
+             // when the existing symbol is a user-defined function, allow additional

@@ -1,0 +1,21 @@
+diff --git a/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs b/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
+index caaff75d3..39a8f8001 100644
+--- a/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
++++ b/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
+@@ -150,15 +150,8 @@ internal sealed class FunctionBlockBindings
+ 
+     private void AddTarget(Expression target, string blockKind)
+     {
+-        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+-        {
+-            foreach (var part in parts)
+-                AddTarget(part, blockKind);
+-        }
+-        else if (target is Identifier id)
+-        {
++        if (target is Identifier id)
+             Add(id.Name, blockKind, id.LineStart);
+-        }
+     }
+ 
+     private void AddCaptures(Node pattern)

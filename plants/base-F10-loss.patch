@@ -1,0 +1,24 @@
+diff --git a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+index 36a937f17..c2b7d2837 100644
+--- a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+@@ -210,19 +210,6 @@ internal partial class TypeChecker
+             // Access.cs), shared with the type-ARGUMENT resolver — this arm adds only the
+             // SemanticInfo recording a top-level reference needs. #1470 was this rule holding here
+             // and nowhere else.
+-            if (_symbolTable.Lookup(typeId.Name) is TypeSymbol tupleSymbol
+-                && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
+-            {
+-                _semanticInfo.SetExpressionType(indexAccess, tupleType);
+-                _semanticInfo.SetGenericReference(indexAccess, new GenericReference
+-                {
+-                    Kind = GenericReferenceKind.TupleTypeRef,
+-                    TargetSymbol = tupleSymbol,
+-                    TypeArgs = tupleType.ElementTypes,
+-                });
+-                resultType = tupleType;
+-                return true;
+-            }
+ 
+             var symbol = _symbolTable.Lookup(typeId.Name);
+ 

@@ -1,0 +1,17 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index b43ed47b2..f43e81e33 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -670,12 +670,6 @@ internal partial class NameResolver
+         if (baseAnnot.Name.Contains('.', StringComparison.Ordinal))
+         {
+             var parts = baseAnnot.Name.Split('.');
+-            if (_symbolTable.Lookup(parts[0]) is TypeSymbol outerType)
+-            {
+-                var nested = ModuleSymbolExtensions.WalkNestedTypes(outerType, parts, startIndex: 1);
+-                if (nested != null)
+-                    return nested;
+-            }
+         }
+ 
+         return null;

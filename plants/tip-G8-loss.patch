@@ -1,0 +1,12 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index a13c95bb5..c5547248d 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -526,7 +526,6 @@ internal partial class NameResolver
+         return _symbolTable.Lookup(parts[0]) switch
+         {
+             ModuleSymbol module => module.ResolveQualifiedType(parts, startIndex: 1),
+-            TypeSymbol outer => ModuleSymbolExtensions.WalkNestedTypes(outer, parts, startIndex: 1),
+             _ => null,
+         };
+     }

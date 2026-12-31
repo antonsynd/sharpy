@@ -1,0 +1,23 @@
+diff --git a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+index cdf85698d..e0300df13 100644
+--- a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+@@ -209,18 +209,6 @@ internal partial class TypeChecker
+             // SemanticInfo recording a top-level reference needs. #1470 was this rule holding here
+             // and nowhere else.
+             var symbol = _symbolTable.Lookup(typeId.Name);
+-            if (symbol is TypeSymbol tupleSymbol
+-                && TryBuildTupleTypeReference(typeId, indexAccess.Index) is { } tupleType)
+-            {
+-                _semanticInfo.SetGenericReference(indexAccess, new GenericReference
+-                {
+-                    Kind = GenericReferenceKind.TupleTypeRef,
+-                    TargetSymbol = tupleSymbol,
+-                    TypeArgs = tupleType.ElementTypes,
+-                });
+-                resultType = tupleType;
+-                return true;
+-            }
+ 
+             // Box[int] -> GenericType. As before, no expression type is recorded for indexAccess.Object
+             // (the bare Box identifier), keeping ProtocolValidator quiet.

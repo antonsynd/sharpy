@@ -13,12 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - { key: "base-0", sha: "b762794e2f428e6e3af519be0685548197bde884" }
-        - { key: "base-1", sha: "b762794e2f428e6e3af519be0685548197bde884" }
-        - { key: "base-2", sha: "b762794e2f428e6e3af519be0685548197bde884" }
-        - { key: "tip-0", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
-        - { key: "tip-1", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
-        - { key: "tip-2", sha: "a896a06504085b9c1fd904d07bc67891b070bb8c" }
+        - { key: "base-0", sha: "e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0" }
+        - { key: "base-1", sha: "e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0" }
+        - { key: "base-2", sha: "e8885c4ac9a0c293b2a688e3c0b4d5a5735515c0" }
+        - { key: "tip-0", sha: "be62c5a9efa9ad15ade2c2f8c182d52253e68738" }
+        - { key: "tip-1", sha: "be62c5a9efa9ad15ade2c2f8c182d52253e68738" }
+        - { key: "tip-2", sha: "be62c5a9efa9ad15ade2c2f8c182d52253e68738" }
+        - { key: "caught-0", sha: "be62c5a9efa9ad15ade2c2f8c182d52253e68738" }
+        - { key: "caught-1", sha: "be62c5a9efa9ad15ade2c2f8c182d52253e68738" }
     steps:
     - uses: actions/checkout@v7
       with: { ref: "${{ matrix.sha }}", path: src, persist-credentials: false }
