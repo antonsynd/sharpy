@@ -1,0 +1,27 @@
+# Throwaway: drops each member that a shared maker sets. Lives only on claude/sxd-ci-* branches.
+name: SXD facts
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  facts:
+    name: facts ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "be0a408ab768b61aea4ab0394947109e88d4720b", path: src, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: src/.python-version }
+    - run: cd src && dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - run: python3 -I ctl/facts/run.py "$PWD/src" ${{ matrix.part }} 8

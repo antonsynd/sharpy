@@ -1,9 +1,0 @@
-def f(x: int | None) -> int:
-    if (x > 1 if x is not None else False):
-        return 1
-    y = x + 1
-    return y
-
-
-def main():
-    print(f(3))

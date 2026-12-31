@@ -1,3 +1,0 @@
-'IEnumerator[int32]'
-'IEnumerator[str]'
-one generic interface cannot have conflicting type arguments

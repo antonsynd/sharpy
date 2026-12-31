@@ -1,3 +1,0 @@
-enum TaskStatus:
-    PENDING = 10
-    COMPLETE = 20

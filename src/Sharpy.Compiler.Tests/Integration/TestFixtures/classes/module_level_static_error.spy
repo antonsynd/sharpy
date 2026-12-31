@@ -1,5 +1,0 @@
-@static
-x: int = 42
-
-def main():
-    print(x)

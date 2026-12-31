@@ -1,7 +1,0 @@
-import math
-from math import log
-
-
-def main() -> None:
-    print(math.log(1.0), math.log(8.0, 2.0))
-    print(log(1.0), log(8.0, 2.0))

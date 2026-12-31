@@ -1,4 +1,0 @@
-label: str = "abcdefghij"
-
-def shout() -> str:
-    return label.upper()

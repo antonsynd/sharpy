@@ -1,1 +1,0 @@
-Cannot pass argument of type 'str' to parameter of type 'int32'; 'Slot[int32, str]' binds 'K' to 'int32' @16:24

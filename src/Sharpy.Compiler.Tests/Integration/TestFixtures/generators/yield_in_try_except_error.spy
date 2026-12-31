@@ -1,8 +1,0 @@
-def gen() -> int:
-    try:
-        yield 1
-    except Exception as e:
-        pass
-
-def main():
-    pass

@@ -1,8 +1,0 @@
-def f(x: int, y: int) -> int:
-    return 1
-def f(x: str, y: int) -> int:
-    return 2
-def main() -> None:
-    u = undefined_u
-    print(f([1], undefined_v), f(undefined_v, "a"), f(u, "a"), f(None, 1), f(x=u, y="a"), f(lambda q: q, 1), f(lambda q: q, "a"))
-    print(f(x=lambda q: q, y=1), f(x=None, y=1), f(x=[], y=1), f([], 1), f({}, 1))

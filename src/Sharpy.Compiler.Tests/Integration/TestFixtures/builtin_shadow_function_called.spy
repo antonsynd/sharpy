@@ -1,6 +1,0 @@
-def twice(x: int) -> int:
-    return x * 2
-
-def main():
-    len = twice
-    print(len(21))
