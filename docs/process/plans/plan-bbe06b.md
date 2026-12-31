@@ -242,3 +242,20 @@ Ruled on pull request 3004:
 - **No recording on 6c95212de,** and no whole solution there: the lane's own gate does both.
 - **Mutants, coverage, depth, memory, time:** read in the logs by pass 1, not run again. "Dead" stays a reading.
 - **The mirror's 38 facts:** not dropped again.
+
+## Implementation Checklist
+
+Lane `claude/simplify-semantic`, cut from `origin/dev` @ ec726f3e3 on 2026-12-31. `src` differs from 4b5d8cd73 by pull request 3023, so "Moved" holds. T1 ends at 9f4ced597, R1 is 173876d76, K91 be0a408ab, T8 the commit behind it.
+
+- [x] T1, T2.1 to T2.10, T3, T4: 138 commits picked, no conflict, 138 equal patch ids — lead
+- [x] T8, the agent's line — lead
+- [ ] T1 gate: `/ci-gate` @ 9f4ced597 (`ci/control-9f4ced597`) — lead
+- [ ] Each of the 115 commits recorded and scanned, the tip too, `claude/sxd-ci-109`, `-110` — lead
+- [ ] Each of the 115 commits built, `claude/sxd-ci-111` — lead
+- [ ] Frames and allocation `-112`, depth `-113`, depth by the CLI `-114` — lead
+- [ ] The mutants of the thirteen moved commits, 120, `claude/sxd-ci-115` — lead
+- [ ] The fifteen moved commits, second read — reader
+- [x] T5, both regeneration checks clean at the tip — lead
+- [ ] T7: the diff read — reader; the plants `-116` and the mirror's facts `-117` — lead
+- [ ] T6: `origin/dev` merged if it moved, `/ci-gate` at the tip — lead; blocked by all above
+- [ ] Pull request, independent review, Codex — lead; blocked by T6
