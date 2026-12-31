@@ -478,7 +478,7 @@ internal class ModuleRegistry
             baseTypeRef = new BaseTypeReference
             {
                 Definition = baseTypeSymbol,
-                ResolvedTypeArguments = MapClrBaseTypeArguments(clrType.BaseType)
+                ResolvedTypeArguments = ImmutableArray<SemanticType>.Empty
             };
         }
 
