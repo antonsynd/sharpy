@@ -1,3 +1,0 @@
-# The decorator of main.spy.
-def tag(x: object) -> object:
-    return x

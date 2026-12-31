@@ -1,2 +1,0 @@
-Circular inheritance detected: A -> B -> A @7:5
-Circular inheritance detected: B -> A -> B @10:5

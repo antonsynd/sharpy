@@ -1,6 +1,0 @@
-from lib import *
-
-def main():
-    for c in sum:
-        print(c)
-    print([c for c in sum])

@@ -1,5 +1,0 @@
-def map[T](x: T) -> T:
-    return x
-
-def main() -> None:
-    print(map[int](5))

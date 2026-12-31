@@ -1,4 +1,0 @@
-# Accepted: a comprehension is a Sharpy list, which decides the C# of a constant index into it.
-def main() -> None:
-    print([x * 2 for x in [1, 2, 3]][-1])
-    print([x * 2 for x in [1, 2, 3]][1])

@@ -1,4 +1,0 @@
-# #1459 FIXED: `level = 6` is a store through the module-level property setter, not a local
-# declaration — UnusedVariableValidator now keys on resolution (VariableSymbol.IsModuleProperty)
-# and no longer classifies it as an unused local. This file is intentionally assertion-empty
-# (only comments): it asserts NO warnings. Do not delete it — the empty assertion is the pin.

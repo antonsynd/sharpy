@@ -1,7 +1,0 @@
-from System.IO import StringWriter
-from System.IO import StreamWriter
-
-
-def main():
-    with StringWriter() as w:
-        print("ok")

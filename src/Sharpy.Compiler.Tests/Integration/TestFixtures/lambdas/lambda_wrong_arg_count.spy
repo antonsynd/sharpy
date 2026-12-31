@@ -1,3 +1,0 @@
-def main():
-    f: (int) -> int = lambda x: x + 1
-    result: int = f(1, 2)

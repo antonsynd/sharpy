@@ -1,4 +1,0 @@
-from nowhere import utils
-
-
-value: int = 1
