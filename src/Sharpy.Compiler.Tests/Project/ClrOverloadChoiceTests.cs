@@ -87,14 +87,26 @@ namespace Ovl
         public int Several<T>(string s) => 5;
         public int Several<T>(int n) => 5;
         public string Of<T>() => typeof(T).Name;
-        public string Of<T, U>(bool a) => """";
+        public string Of<T, U>(bool a) => ""both"";
         public string Of<T, U>() => typeof(T).Name + typeof(U).Name;
     }
 
     public class Put<V>
     {
-        public int Store<T>(V v) => 5;
-        public double Store<T>(V v, V w) => 5;
+        public int Stash<T>(V v) => 5;
+        public double Stash<T>(V v, V w) => 5;
+    }
+
+    public class Kept<V>
+    {
+        public V Give<T>() => default;
+        public V Give<T>(V v) => v;
+    }
+
+    public class Bag : System.Collections.Generic.List<int>
+    {
+        public double Count<T>(int a, int b) => 5;
+        public double Count<T>() where T : class => 5;
     }
 
     public interface IBase { int Get<T>(int n); }
@@ -192,9 +204,9 @@ namespace Ovl
     public void OneCall_DoesNotDecideTheNext()
         => Prints(
             "from ovl import Counts\n\ndef main() -> None:\n"
-            + "    print(Counts().of[int](), Counts().of[int, str]())\n"
+            + "    print(Counts().of[int](), Counts().of[int, str](), Counts().of[int, str](True))\n"
             + "    print(Counts().longer[int]() / 2, Counts().longer[int](True) / 2)\n",
-            "Int32 Int32String\n2.5 2.5\n");
+            "Int32 Int32String both\n2.5 2.5\n");
 
     /// <summary>
     /// Runs because the second call gets the signature of the first: a class of the program has no CLR type,
@@ -204,8 +216,28 @@ namespace Ovl
     public void AReceiverOverAListOfAProgramClass_IsStillCalled()
         => Prints(
             "from ovl import Put\n\nclass Own:\n    pass\n\ndef main() -> None:\n    xs: list[Own] = [Own()]\n"
-            + "    print(Put[Own]().store[str](Own()) / 2, Put[list[Own]]().store[str](xs) / 2)\n",
+            + "    print(Put[Own]().stash[str](Own()) / 2, Put[list[Own]]().stash[str](xs) / 2)\n",
             "2.5 2.5\n");
+
+    /// <summary>`list[Own]` once more, with a spread, which has no count.</summary>
+    [Theory]
+    [InlineData("Put[Own]().stash[str](*(Own(),))", "Put[list[Own]]().stash[str](xs)")]
+    [InlineData("Put[Own]().stash[str](Own())", "Put[list[Own]]().stash[str](*(xs,))")]
+    public void ASpread_SharesTheSignature(string one, string two)
+        => Prints(
+            "from ovl import Put\n\nclass Own:\n    pass\n\ndef main() -> None:\n    xs: list[Own] = [Own()]\n"
+            + $"    print({one} / 2, {two} / 2)\n",
+            "2.5 2.5\n");
+
+    /// <summary>An overload chosen by the count has the signature of its own receiver.</summary>
+    [Theory]
+    [InlineData("float", "1.5", "int", "5", "0.75 2.5")]
+    [InlineData("int", "5", "float", "1.5", "2.5 0.75")]
+    public void EachReceiver_HasItsOwnSignature(string v1, string a1, string v2, string a2, string printed)
+        => Prints(
+            "from ovl import Kept\n\ndef main() -> None:\n"
+            + $"    print(Kept[{v1}]().give[str]({a1}) / 2, Kept[{v2}]().give[str]({a2}) / 2)\n",
+            printed + "\n");
 
     /// <summary>Overloads that differ in types only are left to the first one, as before.</summary>
     [Theory]
@@ -216,12 +248,13 @@ namespace Ovl
     [InlineData("Counts().extra[int](1)", "SPY0354")]
     [InlineData("Counts().listed[int](1, 2)", "SPY0354")]
     [InlineData("Seen().get[int](1)", "SPY0354")]
+    [InlineData("Bag().count[int]()", "SPY0354")]
     [InlineData("Counts().longer[int](True, True)", "SPY0354")]
     [InlineData("Counts().shorter[int](*[1, 2])", "SPY0354")]
     public void WhatTheCountDoesNotDecide_StaysRefused(string call, string code)
     {
         using var helper = Project(
-            "from ovl import Counts, IDerived, Derived\n\ndef Seen() -> IDerived:\n    return Derived()\n\n"
+            "from ovl import Counts, Bag, IDerived, Derived\n\ndef Seen() -> IDerived:\n    return Derived()\n\n"
             + $"def main() -> None:\n    x = {call}\n");
         helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Which.Code.Should().Be(code);
     }

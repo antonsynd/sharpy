@@ -1993,11 +1993,13 @@ internal partial class TypeChecker
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
     /// never eagerly discovered. Memoized per-compilation, including negative results;
     /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
-    /// receiver when available so class-level type parameters are already closed.
+    /// receiver when available so class-level type parameters are already closed. The first declared
+    /// overload keeps the signature closed by the first receiver that asks; one chosen by the count has a
+    /// signature for each receiver.
     ///
     /// <para>
     /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
-    /// taken, otherwise the first declared (#3014). C# has no other choice among the methods of the type then.
+    /// taken, otherwise the first declared (#3014). C# has no other choice then.
     /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
     /// binds the emitted call again, and a wrong guess would type its result wrongly.
     /// </para>
@@ -2005,45 +2007,51 @@ internal partial class TypeChecker
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
         TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount, FunctionCall? call)
     {
-        // A spread stands for any number of arguments.
-        int? argCount = call == null || call.Arguments.Any(a => a is SpreadElement)
-            ? null
-            : call.Arguments.Length + call.KeywordArguments.Length;
-
-        var memoKey = (ownerSymbol, memberName, typeArgCount, argCount);
-        if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
-            return memoized;
-
         // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
         // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
         var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
         var candidates = Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(reflectionType, memberName);
 
-        FunctionSymbol? resolved = null;
-        if (candidates.Length > 0)
+        // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
+        // take the first.
+        var first = candidates.FirstOrDefault(m => typeArgCount == null || m.GetGenericArguments().Length == typeArgCount)
+            ?? candidates.FirstOrDefault();
+
+        if (OnlyOverloadByCount() is { } only && only != first)
         {
-            // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
-            // take the first.
-            var picked = typeArgCount is { } n
-                ? candidates.FirstOrDefault(m => m.GetGenericArguments().Length == n) ?? candidates[0]
-                : candidates[0];
+            if (!_bclGenericMethodByCountMemo.TryGetValue((reflectionType, only), out var byCount))
+                _bclGenericMethodByCountMemo[(reflectionType, only)] = byCount = BuildBclGenericMethodSymbol(only, memberName);
+            return byCount;
+        }
+
+        var memoKey = (ownerSymbol, memberName, typeArgCount);
+        if (!_bclGenericMethodMemo.TryGetValue(memoKey, out var resolved))
+        {
+            resolved = first == null ? null : BuildBclGenericMethodSymbol(first, memberName);
+            _bclGenericMethodMemo[memoKey] = resolved;
+        }
+
+        return resolved;
+
+        System.Reflection.MethodInfo? OnlyOverloadByCount()
+        {
+            // A spread stands for any number of arguments. And where C# finds no instance method that takes
+            // the arguments it goes on to the extension methods, which the count cannot rule out.
+            if (first == null || call == null || call.Arguments.Any(a => a is SpreadElement)
+                || ClrExtensionMethodNameIsReachable(reflectionType, memberName))
+            {
+                return null;
+            }
+
             // Reflection does not list what an interface inherits, but C# can bind it.
             var reachable = reflectionType.IsInterface
                 ? candidates.Concat(reflectionType.GetInterfaces()
                     .SelectMany(i => Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(i, memberName)))
                 : candidates;
-            if (argCount is { } count
-                && reachable.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
-                    .ToList() is [var only])
-            {
-                picked = only;
-            }
-
-            resolved = BuildBclGenericMethodSymbol(picked, memberName);
+            var count = call.Arguments.Length + call.KeywordArguments.Length;
+            return reachable.Where(m => m.GetGenericArguments().Length == typeArgCount && TakesArgumentCount(m, count))
+                .ToList() is [var single] ? single : null;
         }
-
-        _bclGenericMethodMemo[memoKey] = resolved;
-        return resolved;
 
         static bool TakesArgumentCount(System.Reflection.MethodInfo method, int count)
         {

@@ -217,12 +217,17 @@ internal partial class TypeChecker
     // (TryResolveGenericInstanceMethod, #1136). Raw BCL TypeSymbols built by
     // ModuleRegistry.CreateTypeSymbolFromClrType carry a ClrType but no Methods, so an explicit-
     // type-argument reference like `lst.convert_all[str](...)` can only be resolved by reflecting the
-    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name, number of type arguments, number
-    // of arguments); the counts can lead to another overload (#3014). A null value memoizes a negative
-    // result so repeated misses do not re-reflect. TypeSymbols from CreateTypeSymbolFromClrType
-    // are per-compilation, so this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods
-    // is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
-    private readonly Dictionary<(TypeSymbol, string, int?, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
+    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name, number of type arguments); a null
+    // value memoizes a negative result. TypeSymbols from CreateTypeSymbolFromClrType are per-compilation, so
+    // this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods is left untouched.
+    // Class-level type params are closed by the FIRST receiver that asks, and later receivers get the same
+    // signature. That can be wrong, but `Put[list[Own]]` after `Put[Own]` runs only because of it: a class
+    // of the program has no CLR type, so the second receiver's own signature would say `list[object]`.
+    private readonly Dictionary<(TypeSymbol, string, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
+
+    // The overloads chosen by the number of arguments instead of the order of declaration (#3014), with a
+    // signature for each constructed receiver.
+    private readonly Dictionary<(Type, System.Reflection.MethodInfo), FunctionSymbol> _bclGenericMethodByCountMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above
     // finds no generic method, this records whether reflection can affirmatively prove the member does
