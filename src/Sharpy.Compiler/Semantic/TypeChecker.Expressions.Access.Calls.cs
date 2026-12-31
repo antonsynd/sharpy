@@ -4182,7 +4182,7 @@ internal partial class TypeChecker
 
         private static Dictionary<string, SemanticType>? WrittenBinding(
             IReadOnlyList<TypeParameterDef>? typeParameters, IReadOnlyList<SemanticType> typeArguments)
-            => typeParameters is { Count: > 0 } && typeParameters.Count == typeArguments.Count
+            => typeParameters is { Count: > 0 }
                 ? TypeSubstitution.MapOf(typeParameters, typeArguments)
                 : null;
 
