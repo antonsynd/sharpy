@@ -953,7 +953,7 @@ internal partial class TypeChecker
             return true;
 
         var classifiedType = ClassifyPatternClassTest(head, pattern, scrutineeType, patternNoun);
-        typeSymbol = TypeUtils.DeclarationOf(classifiedType);
+        typeSymbol = (classifiedType as UserDefinedType)?.Symbol;
         return classifiedType != null;
     }
 
