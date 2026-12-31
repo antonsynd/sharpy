@@ -2875,8 +2875,8 @@ public enum NarrowedReadKind
 /// </summary>
 /// <param name="Kind">Which accessor to apply.</param>
 /// <param name="CastTarget">
-/// The target type for a <see cref="NarrowedReadKind.Cast"/> lowering: the closed type that the type test
-/// recorded, a builtin collection's included (#1619); <c>null</c> for all other kinds.
+/// The target type for a <see cref="NarrowedReadKind.Cast"/> lowering: the closed type that a type test recorded
+/// (a builtin collection's included, #1619), or the type of a walrus's value; <c>null</c> for all other kinds.
 /// </param>
 public sealed record NarrowedReadLowering(NarrowedReadKind Kind, SemanticType? CastTarget = null);
 
