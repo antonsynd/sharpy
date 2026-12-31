@@ -271,7 +271,7 @@ internal partial class TypeChecker
         // natural-type path, which the builtin operator table answers first anyway.
         var dunder = TypeInferenceService.BinaryOperatorToDunder(op);
         if (dunder == null
-            || TypeUtils.DeclarationOf(leftType) is not { ClrType: null } receiver)
+            || (leftType as UserDefinedType)?.Symbol is not { ClrType: null } receiver)
             return none;
 
         var candidates = TypeInferenceService.CollectOperatorOverloads(receiver, dunder);
