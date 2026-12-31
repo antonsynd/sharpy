@@ -37,17 +37,34 @@ Where the last round left each:
 
 The charter's order is unchanged (R-PM): **P77 → P78 → P79 → P21b → P21c**, with the compiler lane
 P86 → P82 tranche 4 → P95 → P99 beside it. P77 and P21b's codemod land alone; every lane holds for
-their gates (R-PM). The arc closes when P21c's verification record merges. P77 is in flight
-(`claude/p77`, plan-775c50). `_membershipNeedleBindings` moves onto an IR node in P82 tranche 4
-(owner, 2026-11-17).
+their gates (R-PM). The arc closes when P21c's verification record merges.
+`_membershipNeedleBindings` moves onto an IR node in P82 tranche 4 (owner, 2026-11-17).
+
+**Where it stands (2026-12-31 @ `f89bcee7c`).** The charter's call 50 (2026-12-30) is the order of
+record; this table only says how far each group is.
+
+| Group | Status |
+|---|---|
+| P77 | done 2026-11-19 (plan-775c50); its residue is P77d (#2752) |
+| P78 | done 2026-12-02 (plan-777361); #2432 stays open, in P109 |
+| P79 | done 2026-12-04 (plan-074752); its residue P79b done 2026-12-07 (plan-4f7aad) |
+| **P21b** | **next in the arc; no plan yet.** Re-chartered from the semantic model's landing order (R-TN, R-TQ) |
+| P21c | after P21b |
+| P86 | dissolved into P105 (R-SC): #2507 closed, #2508 moved |
+| P82 | tranches 1 to 3 landed (plan-eaaed2, plan-1faae3, plan-92249e); tranche 4 not started |
+| P95, P99 | not started |
+
+In the compiler lane, P112, P113, P28, the cells the Unity project reported and P108 run ahead of
+P82 tranche 4 (R-UN, R-UO, R-VE, R-VI, R-SH).
 
 **Beside the arc: the simplification round** (owner, 2026-12-29, on "Keep the document, add one
 paragraph ruling the simplification round in": "this option over B"). From 2026-12-22 a round of
 passes spells each rule once and deletes dead code: `build_tools` (#2884), the language server
 (#2910), Core (#2912), Stdlib (#2921) and the compiler outside Semantic, Lowering and CodeGen
 (#2913), each with no plan; then SCG (plan-fc5ee1), SLV (plan-607bbb), SXA (plan-961087), SXC
-(plan-273798) and SXD (planning in #3004). Each pass is a group, and §3 and §4 apply to it as
-written. Nothing a user or a tool can observe is meant to change. The arc's order above is unchanged.
+(plan-273798) and SXD (plan-bbe06b). SXD was the last: it merged on 2026-12-31 (#3044), and the
+round is closed. Each pass was a group, and §3 and §4 applied to it as written. Nothing a user or a
+tool can observe was meant to change. The arc's order above is unchanged.
 
 ## 3. Scorecard
 
@@ -72,7 +89,7 @@ Read at the start and the end of each group. Sources, after a build:
 | Open SPY0908 / CS-leak titles | 91 | down |
 | Open issues; closed ÷ filed | 352; 15 ÷ 39 | closed ≥ filed over the arc; a rise during a generator's stage 0 is discovery and is said so |
 | Known-red rows, by owner of the row | P77 668 · membership rows 57 (P94: #2674 46 · #2644 2; band #2651 6; both #2674 and #2651 2; P17 #1931 1) · emitter inspection 213 (#2443) · other 305 (1,243 outside the seed) | each plan drains what its stage 0 added; emitter inspection falls each P82 tranche |
-| `SemanticInfo` side tables | 85 | ≤ 84 after tranche 4; never up |
+| `SemanticInfo` side tables | 90 @ `f89bcee7c` (85 @ `af14cc69f`; each raise since quotes the owner in `SemanticInfoMergeConformanceTests`) | ≤ 84 after tranche 4; never up |
 | Read set, bytes | 299,372 (299,488 @ `0b8d894c0`, after #2725 on the owner's word) | not up; a new skill or section deletes as much as it adds |
 | Counted procedure key; `CLAUDE.md` | 143,159 (133,747 before #2725 counted `/plan-flow`, owner's word quoted there); 9,304 | down; `CLAUDE.md` ≤ 8 KB (the 11-06 targets) |
 | Verify passes per plan | 6, 2, 5 (the counter read 5 for the first before #2725 fixed it) | ≤ 2 |
