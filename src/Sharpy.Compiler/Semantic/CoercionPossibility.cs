@@ -82,7 +82,7 @@ internal static class CoercionPossibility
         // and must fall through to the type-argument-matching arm below.
         if (source is not GenericType && target is not GenericType)
         {
-            var sSym = TypeUtils.DeclarationOf(source);
+            var sSym = (source as UserDefinedType)?.Symbol;
             var tSym = TypeUtils.DeclarationOf(target);
             if (sSym != null && tSym != null && TypeHierarchyService.IsSameType(sSym, tSym))
                 return Verdict.Identity;
