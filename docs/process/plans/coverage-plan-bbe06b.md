@@ -40,6 +40,7 @@ NOT a plan. For every trial commit of `docs/process/plans/plan-bbe06b.md`: what 
 | `claude/sxd-ci-102` | 52851665285 | 13 mutants at the tip of trial 4 |
 | `claude/sxd-ci-103` | 52851671472 | the build of each commit of trial 4 |
 | `claude/sxd-ci-104` to `-107` | 52851678705, 52851685413, 52851692334, 52851698779 | depth, frames and bytes, CLI depth, time on trial 4 |
+| `claude/sxd-ci-108` | 52908251058 | plants on the final trees: 64 patches, and ten of them again with the tip built |
 
   ci-46, ci-89 and ci-100 end as "failure" because of R1's job alone; ci-67 and ci-69 because the search of `decl/type-list*` ran into the time limit, for the base too. ci-87 ends as "cancelled": four mutants met the limit of the job, and ci-88 ran them again.
 
@@ -2300,7 +2301,7 @@ On trial 1; the shas are those of the final chain. A plain number is the count o
 
 ## Plants
 
-Scans and facts against a plant at the base and at the tip: trial 1, b762794e2 and a896a0650 (ci-72, 14 scan classes on each plant; controls 95 of 95 at the base, 94 of 94 at the tip). They were not run again on the later chains. K91's is in its message.
+Scans and facts against a plant at the base and at the tip: trial 1, b762794e2 and a896a0650 (ci-72, 14 scan classes on each plant; controls 95 of 95 at the base, 94 of 94 at the tip). Then on the final trees, e8885c4ac and be62c5a9e: `claude/sxd-ci-108` (run 52908251058), those 44 patches, with the tip's for C9 fitted, and 20 new ones, base and tip for the ten cases of 2026-12-31. A row of that run states the colour it must give. Every one did, in all eight jobs (`bad 0`), and so did the ten losses with the tip built; controls again 95 and 94. K91's plant is in its message.
 
 **A caller of a helper is no site of a scan.** Each row was planted twice: a new caller, and a call that is lost.
 
@@ -2314,7 +2315,7 @@ Scans and facts against a plant at the base and at the tip: trial 1, b762794e2 a
 | BinderSiteRoster | G10 | red; red | green; green | no test; the recorder: G10.a, G10.b |
 | BinderSiteRoster | E1 | red; red | green; green | class, struct, interface, union: `TypeDefinitionOwnSymbolMatrixTests`, the cells `member-pair`; delegate: no test; the recorder: E1-5 |
 
-A look-up or a binder in the old form is still red at the tip (planted for B6 and G10). "No test" means the Semantic tests and the fixtures that ran; the language server's tests did not finish for those seven parts. In these plants the recorder did not finish either; its verdict is that of the mutant named, from the tables above.
+A look-up or a binder in the old form is still red at the tip (planted for B6 and G10). The owner accepted these seven, and the seven of the next table, on 2026-12-30. "No test" means the Semantic tests and the fixtures that ran; the language server's tests did not finish for those seven parts. In these plants the recorder did not finish either; its verdict is that of the mutant named, from the tables above.
 
 | Scan | Commit | Planted | Base | Tip | What closes it |
 |---|---|---|---|---|---|
@@ -2331,9 +2332,22 @@ One helper now makes the symbol for the loader and for the declaring file, so th
 | other tests that were there | 18: thirteen of a function, four of a field, the escape of a property |
 | `ModuleLoaderTests.LoadModule_RecordsHowEveryNameIsWritten`, new in 5e2ebdebd | 6: the escape of a parameter and of an event, the file of a field, the span, static and constant of an enum member |
 
-**No pair.** C9 (an arm of the switch lost is green at the base already), F11, C10, E6 and H4: the scan has the same colour at base and tip, or sees more at the tip. D17: the same defect does not compile at the tip. F12, H2, H8 and E13 were only read against their scans.
+**The ten cases of 2026-12-31,** accepted by the owner with a rule for later ones (https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8245226416). One lost use each; red at e8885c4ac, green at be62c5a9e. What each loses and how the figures were taken: the notes, "Scans: old place, new place".
 
-**Three pairs were missed.** F10 and G8 against N6LookupCensus and G14 against BinderSiteRoster: red at e8885c4ac, green at be62c5a9e when one of the two uses that now share a look-up or a binder is lost (local, by the verifier of the plan). The rows are in the notes, "Scans: old place, new place". `claude/sxd-ci-72` has no patch for them.
+| Scan | Commit | Red at the tip when the same code is lost (built, local) |
+|---|---|---|
+| N6LookupCensus | F10 | at least 7; `ParameterizedTupleConversionTests` |
+| N6LookupCensus | G8 | at least 61; `InterfaceMemberNameMatrixTests`, the fixture `nested_types/nested_interface` |
+| BinderSiteRoster | G14 | 4; `SemanticAnalyzerNegativeTests.AllowsShadowingBuiltinFunction` and three named in the notes. The recorder: G14-4 |
+| DispatchSiteInventoryTests | G11, `AddTarget` | 1; the fixture `scoping/later_module_read_block_kinds_2425` |
+| DispatchSiteInventoryTests | G11, `TargetNames` | 4; `ReplSessionTests.PromptStore_*` |
+| DispatchSiteInventoryTests | C9 | 1; `MemberEnclosingTypeCollisionMatrixTests.UnionAndNestedHosts_AreSpy0525` |
+| DispatchSiteInventoryTests | G17 | 5; `NameResolverTests.TestAccessDecorator_OnANestedTypeOfEveryKind` |
+| DiagnosticCodeEmissionSiteTests | F12, SPY0202 | 26; `TypeResolverTests.ReportsErrorForUnknownType` |
+| DiagnosticCodeEmissionSiteTests | C3, SPY0522 | 53; `ManglingCollisionGridTests` |
+| DiagnosticCodeEmissionSiteTests | G5, SPY0281 | 78; the fixture `errors/invalid_inheritance` |
+
+**No case.** C9 with one arm of the switch lost is green at the base already. C10, E6, E13 and H4: the scan has the same colour at base and tip, or sees more at the tip. F11 and D17 have a red row at the base and a green one at the tip, but the two plants of each are two different things: for F11 the raw mapping that is red at the base is red at the tip too, and for D17 the same defect does not compile there or is red as before. H2 and H8 were only read against their scans. The notes have the measurement of each.
 
 ## Stack depth (D10)
 

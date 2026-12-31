@@ -12,7 +12,7 @@ NOT a plan. This is the work list `docs/process/plans/plan-bbe06b.md` decides ov
 | `claude/sxd-trial-2` (fef570845) | superseded: the same after twelve repairs, 115 commits on b762794e2. Called trial 2 below |
 | `claude/sxd-trial-3` (b67710889) | superseded: trial 2 on eeb8e29d8. Called trial 3 below |
 | `claude/sxd-l1` (780a20798), `-l2` (911f58e70), `-l3` (54c984e6a), `-l4` (d739d60ee) | the lanes trial 1 was built in, on an older recorder (e8a47e5ef): stretches 1 and 2 without C10; 3 and 4; 5 and 6; 7. History |
-| `claude/sxd-ci-1` to `-107` | throwaway: recordings, gates, plants, mutants, measurements |
+| `claude/sxd-ci-1` to `-108` | throwaway: recordings, gates, plants, mutants, measurements |
 
 The shas are those of the remote on 2026-12-31. The trial stands on the recorder, so no join of the two is needed, as slice 3 needed one. `claude/sxd-recorder` and `-recorder-2` and the trials on them stand on 6cfe47c62; `dev` moved to 4b5d8cd73 afterwards and changed 33 files of the compiler.
 
@@ -78,7 +78,7 @@ Green is all of: `differing=0 missing=0 problems=0` over the full input set, the
 
 **The scans.** The filter has 56 patterns of test classes, 54 of them different, the same as slice 3's gate and `TruthinessConformanceTests`: the censuses and rosters of `Conformance/`, the scans of `Semantic/`, `Diagnostics/`, `Infrastructure/` and `Discovery/`, and the `TypeChecker*` classes. 2,074 tests; 2,073 from G17 on, which deletes one fact. It leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`, which take most of the time; the whole-solution run holds them.
 
-**What the filter lacks.** Slice 3's notes ask a new gate to add five classes. Only `TruthinessConformanceTests` is in. `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests` are not, and five classes that this slice touches or leans on are not either: `StaticStateConformanceTests` (H5 edits it), `NameResolverDeclarationsTotalityTests` (G15), `TypeAnnotationModifierMatrixTests` (F6), `IterableProducerAnnotationMatrixTests` (K) and `SymbolFactMirrorConformanceTests` (the mirror). They ran in the whole-solution runs of the two tips and, for the commits that edit them, in the builder's local runs; no run holds them for each of the 115 commits. Two scans of source text are missing as well: `TypeResolverModifierTailScanTests`, which counts the returns that F12 and F18 must not add to, and `TypeNameMessageSourceScanTests`, which reads every file of the compiler. The implementation adds the eleven to its filter; together they are 207 tests, green @ be62c5a9e.
+**What the filter lacks.** Slice 3's notes ask a new gate to add five classes. Only `TruthinessConformanceTests` is in. `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests` are not, and five classes that this slice touches or leans on are not either: `StaticStateConformanceTests` (H5 edits it), `NameResolverDeclarationsTotalityTests` (G15), `TypeAnnotationModifierMatrixTests` (F6), `IterableProducerAnnotationMatrixTests` (K) and `SymbolFactMirrorConformanceTests` (the mirror). They ran in the whole-solution runs of the two tips and, for the commits that edit them, in the builder's local runs; no run holds them for each of the 115 commits. Two scans of source text are missing as well: `TypeResolverModifierTailScanTests`, which counts the returns that F12 and F18 must not add to, and `TypeNameMessageSourceScanTests`, which reads every file of the compiler. Six more read a file by name that this slice changes: `ConstEligibleTypeTotalityTests` (`ConstEligibility.cs`), `CodeGenInfoComputerTotalityTests` (`CodeGenInfoComputer.cs`, `ModuleLoader.cs`), `ModuleExportTotalityTests` and `ModuleLoaderTotalityTests` (`ModuleLoader.cs`), `CheckPatternTotalityTests` and `CheckStatementCoreTotalityTests` (the type checker). They were found when the list of all 105 source scans was laid beside the filter (2026-12-31); the other scans that the filter lacks read nothing that the slice changes, as far as the sweep below and a search by file name show. The implementation adds the seventeen to its filter; together they are 294 tests, green @ be62c5a9e, the last six 87 of them, green @ e8885c4ac too (measured, local).
 
 **R1 is the one commit with a difference, and then the base.** The recorder writes the public surface of the compiler's assembly. R1 takes six queries away, which are seven rows (a property has two), so its job says `differing=0 missing=0 problems=7` and is red by rule. Its rule is stricter than a count: the whole list of the comparison holds nothing but the seven rows `public surface: lost` (`SemanticBinding.OverridesClrBaseMember`, `.GetForwardingConstructors`, `.GetSelfInterfaceBridges`, `.GetSynthesizedInterfaces`; `SemanticInfo.IdentifierSymbolCount`, its getter, and `.GetBracketAttributeResolvedNamespace`), and no row `gained`. K and K91 are compared with a record of R1, in a run of their own, and read 0/0/0. This is why the runs that hold R1 are shown as failed on GitHub.
 
@@ -244,9 +244,14 @@ The union was run at be62c5a9e in two parts, base to recorder and recorder to ti
 
 ## Scans: old place, new place
 
-For each scan that watches code of a candidate, the defect it looks for was planted at the base in the old place, and at the tip as a new caller of the helper and as a lost call. **Measured on trial 1**, base b762794e2 and tip a896a0650 (`claude/sxd-ci-72`, 14 classes on each plant; the controls without a plant are green, 95 tests at the base, 94 at the tip), and most plants again in local runs. The plants were not repeated on be62c5a9e; the scans there are green, and the helpers are the same but for the repairs of X2, D16, D15, C7 and X8.
+For each scan that watches code of a candidate, the defect it looks for was planted at the base in the old place, and at the tip as a new caller of the helper and as a lost call; 14 scan classes ran on each plant. Two runs hold the plants:
 
-The table gives the pairs that were red at the base and are silent now. A place is a file of `Semantic/`; the base's lines are @ 4b5d8cd73, the tip's @ be62c5a9e.
+- `claude/sxd-ci-72` (run 52634921865), trial 1: 44 patches, base b762794e2 and tip a896a0650.
+- `claude/sxd-ci-108` (bfcdc631e, run 52908251058), the final trees: 64 patches, base e8885c4ac and tip be62c5a9e. They are the 44, the tip's patch for C9 fitted to the final tree, and base and tip for each of the ten cases of 2026-12-31. Each row states the colour that it must give, and a job is red when one differs. Two more jobs build the tip with each of the ten losses and run ordinary tests, which must be red. Result: all eight jobs `bad 0`; 64 rows and the ten built ones each gave their colour, and the controls are green, 95 tests at the base and 94 at the tip. The built losses turned red: F10 2 tests, G8 62, G14 4, `AddTarget` 1, `TargetNames` 4, C9 1, G17 5, F12 17, C3 27, G5 2, in filters that hold the named tests and little else.
+
+So in 24 cases a scan saw a defect at the base and does not see it, or sees less of it, at the tip: fourteen that the owner accepted on 2026-12-30, and ten on 2026-12-31.
+
+**The fourteen of 2026-12-30.** A place is a file of `Semantic/`; the base's lines are @ 4b5d8cd73, the tip's @ be62c5a9e.
 
 | Scan | Commit | Base, old place | Tip, the helper | What it no longer sees |
 |---|---|---|---|---|
@@ -276,25 +281,48 @@ A look-up or a binder written in the old form is still red at the tip, in the he
    - B6 (the look-up by name inside the helper) and G10 (both calls): by no test; the recorder sees each ("What cannot be seen").
 4. **D2: accepted.** `ImportRedirectTests` is red when any one of the three reports is lost.
 
-"No other scan may go silent on this ruling." **Three more pairs do,** and no ruling names them. Planted at e8885c4ac and be62c5a9e, one lost use each:
+The last sentence of that ruling, "No other scan may go silent on this ruling", was replaced on 2026-12-31.
 
-| Scan | Commit | Planted | Base | Tip | What is red at the tip |
+**The ten of 2026-12-31** (https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8245226416): "yes and yes" to the ten and to a rule for later ones. Verify pass 1 found the first three; a sweep over the 105 tests and tools that read source, and over the diffs of all 115 commits, found the other seven. Each was planted at both ends (F10, G8, G14 by the verifier, then all but G8 by the sweep, local; the run above holds all ten).
+
+| Scan | Commit | Lost in the plant | Base | Tip | Ordinary tests red at the tip, built with the loss (local) |
 |---|---|---|---|---|---|
-| the look-up census | F10 | the arm for a tuple reference lost | red, `GenericReferenceResolver.cs` 3 for 4 | green | fixtures (`basics/tuple_parameterized_construction` and two more), `ParameterizedTupleConversionTests`, `ExpressionTypeArgumentZeroArityTupleTests` |
-| the same | G8 | the arm for a nested type in a base list lost | red, `NameResolver.cs` 3 for 4 | green | the fixture `nested_types/nested_interface`, 60 cells of `InterfaceMemberNameMatrixTests`; the recorder: G8.2, and G8.3 for a module |
-| the binder roster, three facts | G14 | a builtin is not taken over | red | green | no test of `NameResolverTests`; the recorder: G14-4, 3 inputs |
+| the look-up census | F10 | the look-up for a tuple callee | red, `GenericReferenceResolver.cs` 3 for 4 | green | at least 7, the run was stopped once red: `ParameterizedTupleConversionTests`, `ExpressionTypeArgumentZeroArityTupleTests`, the fixture `basics/tuple_parameterized_construction` and two more |
+| the same | G8 | the look-up of a dotted base's first part, for a nested type | red, `NameResolver.cs` 3 for 4 | green | at least 61, stopped likewise: 60 cells of `InterfaceMemberNameMatrixTests`, the fixture `nested_types/nested_interface`. For a module the recorder: G8.3 |
+| the binder roster, three facts | G14 | that a module function takes over from a builtin | red | green | 4 of 7,095: `SemanticAnalyzerNegativeTests.AllowsShadowingBuiltinFunction`, `ArityOverloadShadowingTests.UserShadowedGeneric_KeepsUserSymbol_OverSameNameBuiltin`, `NonNegativeIndexLoweringTests.ShadowedRange_InductionVar_StaysNative`, `TypeTestLoweringTests.ShadowedIsinstance_IsNotClassified`; the recorder too: G14-4 |
+| `DispatchSiteInventoryTests` | G11, `FunctionBlockBindings.AddTarget` | the parts of a tuple or star target | red, a roster row without its site | green | 1 of 591: the fixture `scoping/later_module_read_block_kinds_2425` |
+| the same | G11, `ReplSession.TargetNames` | the same at the prompt | red, likewise | green | 4 of 71, all `ReplSessionTests.PromptStore_*`: `TupleUnpacking_WritesEachModuleVariable`, `StarOverAModuleVariable_WritesIt`, two rows of `ArgumentAndLeafForms_WriteTheModuleVariable` |
+| the same | C9 | the names of a union's own members, the whole reader | red, likewise | green | 1 of 85: `MemberEnclosingTypeCollisionMatrixTests.UnionAndNestedHosts_AreSpy0525` |
+| the same | G17 | the decorators of a nested type, the whole reader | red, likewise, and in the fact that G17 deletes | green | 5 of 228: `NameResolverTests.TestAccessDecorator_OnANestedTypeOfEveryKind`, each kind |
+| `DiagnosticCodeEmissionSiteTests` | F12 | every report of SPY0202 together: seven, at the tip two calls and four reports | red | green, the uncalled `ReportTypeNotFound` names the code | 26 of 182: `ExceptTypeResolutionMatrixTests` (16), `AnnotationErrorRecoveryCascadeTests` (6), `TypeResolverTests.ReportsErrorForUnknownType`, three fixtures |
+| the same | C3 | every report of SPY0522 together: nine, at the tip three calls and six reports | red | green, the uncalled `ReportNameCollision` | 53 of 249: `ManglingCollisionGridTests` (16), `ExplicitMemberEmittedNameMatrixTests` (13), `EnumMemberSpellingMatrixTests` (11) and three more classes |
+| the same | G5 | every report of SPY0281 together: four, at the tip two reports and both calls of `ResolveInterfaceBases` | red | green, the uncalled `ResolveInterfaceBases` | 78 of 2,859, with the fixtures `errors/invalid_inheritance` and `structs/struct_inheritance_error` |
 
-One look-up, or one binder, serves two uses there, so a use that is lost takes no site with it. These are all the commits that lower a count of the two scans and were not named: the census is edited by seven commits and the roster's count by three. The question is in the plan, "Owner decisions". The others, as far as it was measured:
+How much each weighs. In F10, G8, G14 and G11 one place serves two uses, so a lost use is no lost site. C9 and G17 are silent only when the whole reader is lost: with the call or its argument alone lost, the scan was green at the base already, and so it was for one shape less in `AddTarget`. In F12, C3 and G5 all reports of a code must go at once, as in D2: one lost report was never seen. G5 is the weakest, since the lost calls do more than report.
 
-| Commit | Scan | Measured (trial 1) |
+**A later case of this slice,** by the same ruling: a scan that sees less because of a shared helper is accepted if a named ordinary test is red at the tip when the same code is lost. The plan lists the case and the owner is told. Without such a test it goes back to the owner.
+
+**What was tried and is no case.** Final trees unless trial 1 is named; "sweep" is the one of 2026-12-31.
+
+| Commit | Scan | Measured |
 |---|---|---|
-| C9 | `DispatchSiteInventoryTests` | an arm less in the switch was green at the base already; the roster lists the site, not its arms. A lost call of the helper is red in `MemberEnclosingTypeCollisionMatrixTests` |
-| D17 | `DiagnosticInterpolationScanTests` | a raw type in the text is red at the base. The helper takes a string, so the same defect does not compile; the green of that plant counts for nothing |
-| F11 | `ClrNullabilityConsumerTotalityTests` | a new raw mapping is red at the base; the row is there for the helper's site. A call of the helper is green at the tip, and was no site at the base either (read) |
-| C10 | `EmitterCarrierOnlyConformanceTests` | the helper used in the emitter is red at the tip: the scan sees more |
-| E6 | `SemanticDisplayKeyScanTests` | a display name in the helper is red at the tip |
-| H4 | the Python test of the rendered type roster | the flag dropped row by row, 14 rows: the same colours at base and tip |
-| F12, H2, H8, E13 | several | read only: the scan asks that a code stands somewhere, or leaves the file out at the base too, or there is no helper |
+| F11 | `ClrNullabilityConsumerTotalityTests` | Its two rows in the runs, red at the base and green at the tip, plant two different things: a raw mapping, and a call of the helper. The same raw mapping is red at the tip as well. The helper lowers type arguments, or applies the declared nullability, so a new caller of it is not the defect that the scan looks for. Lost code: one of the two copies of the lowering was green at the base, both red; the one that is left is red at the tip, so the scan sees more. Both calls of `RecordBclExtensionMethodFact` lost are green at base and tip. Even if one counts that loss as a case, the rule accepts it: 21 of 1,843 tests are red at the tip, among them `generics/bcl_extension_staged_1206` and `generics/bcl_extension_method_explicit_args`, and 0 without the plant (e8885c4ac and be62c5a9e, local) |
+| D17 | `DiagnosticInterpolationScanTests` | Its row at the tip plants a raw type inside `DidYouMean`, whose only argument is a `string?`: a type handed to it does not compile (CS1503, built @ be62c5a9e). A raw type in a caller's text, or in a text handed to the helper, is red at the tip as at the base. So nothing that the scan saw is lost |
+| C9 | `DispatchSiteInventoryTests` | one arm less in the switch, for a function or a property: green at the base already; the roster lists the site, not its arms |
+| C10 | `EmitterCarrierOnlyConformanceTests` | the helper used in the emitter is red at the tip: the scan sees more (trial 1) |
+| E6 | `SemanticDisplayKeyScanTests` | a display name in the comparison is red at the base and, in the helper, at the tip (trial 1; again by the sweep) |
+| E13 | `BuiltinTypeNameComparisonScanTests` | a comparison of the name in `TypeUtils.IsNumeric` is red at the base and at the tip (sweep) |
+| H4 | the Python test of the rendered type roster | the flag dropped row by row, 14 rows: the same colours at base and tip (trial 1) |
+| G6, G2 | `DiagnosticCodeEmissionSiteTests` | every report of SPY0204, or of SPY0288, lost together: green at the base already (sweep) |
+| F2 | the same | SPY0203: the helper held the code at the base already (sweep, read) |
+| D9 | `ModuleExportTotalityTests`, `ModuleLoaderTotalityTests` | a kind that no module has, added to the arms of a stub, for the first; a kind taken out of them, for the second: each red at base and tip (sweep) |
+| C11 | `ConstEligibleTypeTotalityTests` | the arm for a conditional lost: red at base and tip (sweep) |
+| F12 | `TypeResolverModifierTailScanTests` | an early return in the arm "type not found": red at base and tip (sweep) |
+| H2, H8 | several | read only |
+
+These are all the commits that lower a count of the look-up census (seven) and of the binder roster (three), and all that took a row out of the inventory of dispatch sites (C9, G11 twice, G17). Of the codes that lost a spelling, SPY0310 and SPY0311 are D2's and SPY0202, SPY0281 and SPY0522 are above; SPY0203, SPY0204 and SPY0288 are in this table; SPY0300 was in a text elsewhere at the base already (read).
+
+**What the sweep did not do.** Most of its other verdicts rest on equal sites, equal text of a method, or reading, not on a plant. Nine test classes that test behaviour, by their names, were not opened to see whether one of them now compares a helper with itself: `StubClassificationTableTests`, `ImportedStubClassificationReachabilityTests`, `BuiltinCaseReservationMatrixTests`, `CollapsedClrShapeBridgeRosterTests`, `AnnotationExpressionPathAgreementTests`, `NumericLiteralRangeMatrixTests`, `IntegerConstantEvaluatorTests`, `ClrTypeResolutionPriorityTests`, `CoreGenericTypeMappingConformanceTests`.
 
 The mirror had blind spots at the base that this slice leaves as they are: all facts of a module property, a union case and a delegate's `Invoke`, some of the halves of properties and events, and four of a parameter. Its specimens do not show them.
 
@@ -663,6 +691,7 @@ Trial `56e15367b` · **Net:** 35 · **Sites:** `CodeGenInfoComputer.cs`:1229-123
 - **Trap:** the related locations are null, not an empty list, when the first position is unknown: a nested union `FooBar` first, then `property foo_bar` (C3.4). The cache tells the two apart, and the recorder writes an empty list as such.
 - **Trap:** the first and the second position are neighbours in one call (C3.1).
 - **Not merged:** the report on a namespace that shadows a CLR type, which has a plain line and column.
+- **Scan:** `DiagnosticCodeEmissionSiteTests` stays green when all reports of SPY0522 are lost together, because `ReportNameCollision` names the code; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). 53 tests are red then, `ManglingCollisionGridTests` among them.
 - **Allocation (D8):** only when it reports, as before.
 - **Reach:** r977, r978.
 
@@ -719,6 +748,7 @@ Trial `27db249ca` · **Net:** 36 · **Sites:** `CodeGenInfoComputer.cs`:1037-103
 - **Trap:** the host is compared by its C# name and printed by its source name: `union circle` with `def circle` (C9.3), a nested host whose two names differ (C9.7). Each host has its own set of reported names.
 - **Trap:** if a union body ever admits a property, a type or a decorated function, its name goes unchecked against the union's (SPY0525), and no scan or test turns red. The comment "Methods only: …" belongs to the commit.
 - **Census:** `Infrastructure/DispatchSiteInventoryTests.cs`: `:87-89`, the row of `UnionBodyMemberNames` with its comment, (c).
+- **Scan:** `DispatchSiteInventoryTests` no longer sees that the names of the members of a union are not read at all; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). `MemberEnclosingTypeCollisionMatrixTests.UnionAndNestedHosts_AreSpy0525` is red then.
 - **Allocation (D8):** for each union the enumerators of `OfType` and `Select`, in place of one iterator.
 - **Unseen:** the set of reported names left out (C9.4): the bag drops a second report of one code at one place.
 - **Reach:** r982, r1090 (C9.7), r1091 (C9.5); `MemberEnclosingTypeCollisionMatrixTests.EscapedDeclarationAndUses_Run` sees C9.5 too.
@@ -1255,6 +1285,7 @@ Trial `77f66f021` · **Net:** 11 · **Sites:** `GenericReferenceResolver.cs`:213
 - **Form:** the bare callee is looked up once, above the tuple arm. `IsBuiltinGenericFunction` is `BuiltinOverloads?.Contains(symbol) == true`; a function symbol compares by reference, as the loop did.
 - **Trap:** the look-up stands behind the arm for `array`. The tuple arm asks for a `TypeSymbol`, the arms below for any symbol, so the local is a `Symbol?` (mutant F10.1, seen).
 - **Census:** `N6LookupCensus`, `GenericReferenceResolver.cs` 4 to 3 and the total 287 to 286, (a); its history, (f). The total is a running one: G6, G8 and F13a write the same lines.
+- **Scan:** one look-up serves the tuple arm and the general one, so the census does not see that the tuple arm is lost; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). `ParameterizedTupleConversionTests` is red then.
 - **Frames (D10):** `TryResolveGenericReference`, recursive, 400 to 384.
 - **After:** `LookupNestedTypeSymbol` looks alike and stays; the pair would cost a wider recursive frame than it saves.
 - **Reach:** r1031, r1032.
@@ -1267,7 +1298,7 @@ Trial `918a7929d` · **Net:** 29 · **Sites:** `GenericReferenceResolver.cs`:564
 - **Trap:** `ClrNullabilityConsumerTotalityTests` pins whole lines. The mapping of a parameter and the line `loweredTypeArgs.Add(…)` keep their text; put the conditional in front of `ClrDeclaredNullability.Apply`, not inside it. The lowering is the first thing `RecordBclExtensionMethodFact` does.
 - **Facts (D9):** the same. A reference that is refused because nobody calls it (`g = lst.select[str]`) no longer lowers its arguments; that filled a cache of the bridge only.
 - **Census:** `ClrNullabilityConsumerTotalityTests.cs`, the reason that counted two sites, (f).
-- **Scan:** a new call of the builder is no site there. It was none at the base either (read).
+- **Scan:** none goes silent. A new call of a helper is no site there and no defect of the kind; a raw mapping is red as before ("Scans: old place, new place").
 - **Frames (D10):** `CompleteStagedExtensionCall`, recursive, 208 to 176; `RecordBclExtensionMethodFact`, a leaf, 304 to 352.
 - **Unseen:** the return type and the `ClrMethod` of the staged symbol, which nothing reads (read). The nullability of a staged parameter only by the scan.
 - **Reach:** r1030 (`lst.select[str](f)`), the fixture `generics/bcl_extension_permissive_1206`.
@@ -1278,6 +1309,7 @@ Trial `5fc66de4b` · **Net:** 20 · **Sites:** `GenericReferenceResolver.cs`:577
 - **Form:** `TypeResolver` gets `AddError(message, TypeAnnotation at, code)` and `ReportTypeNotFound(noun, annotation)` for "Type '…' not found" and "Generic type '…' not found", both SPY0202 with the near miss. Eleven reports there and five in `GenericReferenceResolver`, which has the overload from the checker, stop spelling line, column and span.
 - **Trap:** the report at an alias's declaration ("has no type definition") has no span and keeps the long form. `code:` stays by name; the scans of the codes read it.
 - **Trap:** in `ResolveTypeAnnotationCore` write `result = ReportTypeNotFound(…)`, not `return`: the tail that applies the modifiers must run, and `TypeResolverModifierTailScanTests` counts the returns. In `ResolveGenericType` it is a `return`, as before.
+- **Scan:** `DiagnosticCodeEmissionSiteTests` stays green when all reports of SPY0202 are lost together, because `ReportTypeNotFound` names the code; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). 26 tests are red then, `TypeResolverTests.ReportsErrorForUnknownType` among them.
 - **Frames (D10):** on the recursion over annotations `ResolveTypeAnnotationCore` 480 to 256 and `ResolveGenericType` 272 to 192; `ReportTypeNotFound` has 48. F5, F6 and F13b spend part of this.
 - **Unseen:** `function` without arguments: SPY0202 refuses the name before (tried on trial 1). Read only.
 - **Reach:** r1024, r1036, r1043.
@@ -1352,6 +1384,7 @@ Trial `70975a893` · **Net:** 14 · **Sites:** `NameResolver.Members.cs`:51-84,8
 - **Form:** `ResolveFunctionDeclaration` defines the function once, when `existingSymbol?.DeclarationLine == null`: the name is free, or a builtin holds it. The other cases return early instead of nesting: the same function already registered; no function holds the name (SPY0204); the same overload registered; an equal signature (SPY0204); else one more overload.
 - **Trap:** the test for a function that the pre-pass has registered stays first. The list of overloads is seeded with the first function when there is none, and the first one stays the symbol of the name.
 - **Census:** `NameResolutionDifferentialTests.Rosters.cs`, the row `ResolveFunctionDeclaration(funcSymbol)#2` goes, (c); `BinderSiteCensus` 61 to 60, and in `.Checks.cs` 38 to 37 and 28 to 27, (a); a clause and a line that say why, (f).
+- **Scan:** one `Define` serves a free name and a name of a builtin, so the roster does not see that the second is lost; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). Four tests are red then, `SemanticAnalyzerNegativeTests.AllowsShadowingBuiltinFunction` the most direct.
 - **Frames (D10):** 192 as before, a leaf.
 - **Unseen:** the refusal over a variable or a type in a program: module functions are entered first, so the other declaration reports. `NameResolverTests.AFunctionOverAVariable_IsRefusedAndLeavesTheVariable` holds it. A builtin is found in the same scope only where a file is resolved in the global one (the unit tests); a compilation enters a module's scope.
 - **Reach:** r1009, r1013, r1015.
@@ -1381,6 +1414,7 @@ Trial `a6e6e482c` · **Net:** 30 · **Sites:** `NameResolver.cs`:459,461,463-464
 - **Trap:** both reports stand at the definition, not at the base's annotation. A base that a failed import left (`IsErrorRecovery`) is silent. A wrong count of arguments reports and adds no row. The row holds the completed arguments and, beside them, the written annotation: `struct S(P2[int])` with `interface P2[T, U = T]`.
 - **Trap:** an interface without bases still returns before `PropagateInterfaceMethods`.
 - **Facts (D9):** the same `AddInterface` rows in the same order.
+- **Scan:** `DiagnosticCodeEmissionSiteTests` stays green when all reports of SPY0281 are lost together, because `ResolveInterfaceBases` names the code; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). 78 tests are red then, the fixture `errors/invalid_inheritance` among them.
 - **Not merged:** the loop of a class, which also takes a base class.
 - **Reach:** r1049, r1050; that the resolving type is passed on, the fixture `nested_struct_interface_1528`.
 
@@ -1412,6 +1446,7 @@ Trial `21358c959` · **Net:** 19 · **Sites:** `NameResolver.cs`:664,666-668,670
 - **Differs:** a module whose path led nowhere fell through to the second look-up. That gave the same module again, which is no type, so the answer was null there too.
 - **Trap:** a name in backticks returns before this: `` class Quoted(`Plain.Inner`) `` is no dotted name (mutant G8.4, seen). Both walks start at index 1.
 - **Census:** `N6LookupCensus`, `NameResolver.cs` 4 to 3 and the total 278 to 277, (a); its history, (f).
+- **Scan:** one look-up serves a module and a type, so the census does not see that the arm for one is lost; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). `InterfaceMemberNameMatrixTests` is red when the type's is.
 - **Allocation (D8):** one split fewer per dotted base that no module answers.
 - **Reach:** r1049 (a module), r1050 (`Plain.Inner`, `Plain.Nope`, `Nope.Inner`).
 
@@ -1433,6 +1468,7 @@ Trial `215b2abec` · **Net:** 29 · **Sites:** `FunctionBlockBindings.cs`:48,68-
 - **Form:** `FunctionBlockBindings.AddTarget` and `ReplSession.TargetNames` ask `InitializerCycleValidator.StoreTargetParts` for the parts of a tuple, a list, a parenthesis and a star, and stop at a name. `Collect` takes a block kind that is never null; the outermost call passes `TopLevel`, and five `?? TopLevel` go.
 - **Trap:** the order of the parts: the first binding of a name wins (`TryAdd`) and gives the line in the report. Only a target written over two lines shows it: `for (v,` with `v) in …` on the next line, and a read of `v` before the loop.
 - **Census:** `DispatchSiteInventoryTests.cs`, the rows of the two switches go, (c); one comment, (f).
+- **Scan:** `DispatchSiteInventoryTests` no longer sees that either walk takes no target apart; accepted by the owner on 2026-12-31 ("Scans: old place, new place"). Red then: the fixture `scoping/later_module_read_block_kinds_2425` for `AddTarget`, four cases of `ReplSessionTests.PromptStore_*` for `TargetNames`. A walk with a switch of its own is still red.
 - **Allocation (D8):** an array of one per star or parenthesis: in a function body only when a refusal asks, at the prompt once per input, where the iterator objects go.
 - **Frames (D10):** `TargetNames`, recursive, 32 to 48; the `MoveNext` that ran beside it at each level goes, so a level at the prompt takes 160 bytes for 176 (trial 1). The parser refuses a target nested deeper than 120 (SPY0119).
 - **Unseen:** a list and a parenthesised target: the parser turns both into a tuple or the name. The arm for a decorated function in `Collect`: the parser wraps none.
@@ -1474,7 +1510,7 @@ Trial `6438d1417` · **Net:** 19 · **Sites:** `NameResolver.Declarations.cs`:66
 - **Form:** `ResolveNestedTypeDeclaration` passes `declaration.Decorators`, which `TryGetNestedDeclaration` has just answered, and the switch `NestedTypeDecorators` over the seven kinds goes.
 - **Differs:** nothing; the record holds the declared list for five kinds and an empty one for a delegate and an alias.
 - **Census:** `DispatchSiteInventoryTests.cs`, the row of the switch, (c). The fact `NestedTypeDecorators_Arms_MatchNestedTypeUniverse` scanned that switch and goes with it, by the owner's ruling of 2026-12-29 for this one (https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8175099684); the next banner, (f).
-- **Scan:** a kind that loses its decorators in the classifier is seen by no scan now. `NameResolverTests.TestAccessDecorator_OnANestedTypeOfEveryKind`, new in the recorder, and r1055 see it: `@private class Pocket` read from outside is refused. A missing arm of the classifier is red in its own totality fact.
+- **Scan:** a kind that loses its decorators in the classifier is seen by no scan now: not by the deleted fact (ruling of 2026-12-30), nor by `DispatchSiteInventoryTests`, which was red at the base when the whole switch was lost (ruling of 2026-12-31). `NameResolverTests.TestAccessDecorator_OnANestedTypeOfEveryKind`, new in the recorder, and r1055 see it: `@private class Pocket` read from outside is refused. A missing arm of the classifier is red in its own totality fact.
 - **Dead (D7):** the switch: private, one caller. Its input is the syntax tree in a cold build, a module outside the project, a circular base, the language server and the tests; a symbol restored from the cache or read from an assembly does not come here.
 - **Frames (D10):** equal.
 - **Unseen:** a decorator on a nested delegate: the parser refuses it (SPY0105).
