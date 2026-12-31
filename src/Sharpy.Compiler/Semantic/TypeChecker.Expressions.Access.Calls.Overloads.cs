@@ -267,7 +267,7 @@ internal partial class TypeChecker
     /// </summary>
     private static Func<SemanticType, SemanticType>? BuildReceiverSubstitution(SemanticType? receiver)
         => TypeInferenceService.ReceiverSubstitution(receiver) is { } substitutions
-            ? t => TypeSubstitution.Apply(t, substitutions)
+            ? t => substitutions.Count == 0 ? TypeSubstitution.Apply(t, substitutions) : t
             : null;
 
     /// <summary>
