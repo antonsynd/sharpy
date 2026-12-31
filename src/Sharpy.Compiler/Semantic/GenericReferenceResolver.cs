@@ -405,7 +405,8 @@ internal partial class TypeChecker
                     && !IsZeroArityTupleTypeSpelling(argTuple)
                         ? argTuple.Elements.Length
                         : 1;
-                if (TryResolveGenericInstanceMethod(ownerType, memberAccessObj.Member, typeArgCount)
+                var call = IsCurrentCallCallee(indexAccess) ? _currentCall : null;
+                if (TryResolveGenericInstanceMethod(ownerType, memberAccessObj.Member, typeArgCount, call)
                         is { } instanceMethod
                     && TryResolveTypeArguments(indexAccess.Index) is { } typeArgs)
                 {

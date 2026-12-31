@@ -1954,13 +1954,14 @@ internal partial class TypeChecker
     /// (a <see cref="TypeSymbol"/> from <c>ModuleRegistry.CreateTypeSymbolFromClrType</c> with a
     /// <see cref="TypeSymbol.ClrType"/> but no <c>Methods</c>), the generic method is resolved by
     /// reflecting the owning CLR type (#1136). <paramref name="typeArgCount"/>, when known, selects
-    /// the arity-matching overload; the arm re-validates the count afterwards. The absence of this
-    /// fallback is exactly what made <c>lst.convert_all[str](...)</c> on an imported
+    /// the arity-matching overload; the arm re-validates the count afterwards. <paramref name="call"/>,
+    /// when the reference is its callee, says how many arguments the overload has to take (#3014). The
+    /// absence of this fallback is exactly what made <c>lst.convert_all[str](...)</c> on an imported
     /// <c>List[int]</c> fall through to value-indexing and silently mis-emit.
     /// </para>
     /// </summary>
     private FunctionSymbol? TryResolveGenericInstanceMethod(
-        SemanticType ownerType, string memberName, int? typeArgCount = null)
+        SemanticType ownerType, string memberName, int? typeArgCount = null, FunctionCall? call = null)
     {
         var ownerSymbol = ResolveInstanceMemberOwnerSymbol(ownerType);
         if (ownerSymbol == null)
@@ -1982,7 +1983,7 @@ internal partial class TypeChecker
         // Raw BCL fallback (#1136): the discovered TypeSymbol has a ClrType but empty Methods, so
         // reflect the owning CLR type for a matching generic method definition.
         if (ownerSymbol.ClrType != null)
-            return ResolveBclGenericInstanceMethod(ownerSymbol, ownerType, memberName, typeArgCount);
+            return ResolveBclGenericInstanceMethod(ownerSymbol, ownerType, memberName, typeArgCount, call);
 
         return null;
     }
@@ -1990,36 +1991,97 @@ internal partial class TypeChecker
     /// <summary>
     /// CLR-reflection fallback for <see cref="TryResolveGenericInstanceMethod"/> (#1136): materializes
     /// a <see cref="FunctionSymbol"/> for a generic instance method of a raw BCL type whose members were
-    /// never eagerly discovered. Memoized per-compilation on <c>(ownerSymbol, memberName)</c> including
-    /// negative results; <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
+    /// never eagerly discovered. Memoized per-compilation, including negative results;
+    /// <see cref="TypeSymbol.Methods"/> is never mutated. Reflects on the constructed
     /// receiver when available so class-level type parameters are already closed.
+    ///
+    /// <para>
+    /// Of several overloads the only one that can take as many arguments as <paramref name="call"/> has is
+    /// taken, otherwise the first declared (#3014). C# has no other choice among the instance methods then,
+    /// and where it could go on to an extension method the first declared stays (but see #3041).
+    /// Overloads that differ only in the types of their parameters are NOT told apart here (#3035): Roslyn
+    /// binds the emitted call again, and a wrong guess would type its result wrongly.
+    /// </para>
     /// </summary>
     private FunctionSymbol? ResolveBclGenericInstanceMethod(
-        TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount)
+        TypeSymbol ownerSymbol, SemanticType ownerType, string memberName, int? typeArgCount, FunctionCall? call)
     {
-        var memoKey = (ownerSymbol, memberName);
-        if (_bclGenericMethodMemo.TryGetValue(memoKey, out var memoized))
-            return memoized;
-
         // Prefer the constructed generic (e.g. List<int>) so class-level params are closed; fall back
         // to the definition's ClrType (e.g. the open List<>) when construction is unavailable.
         var reflectionType = TryGetClrType(ownerType) ?? ownerSymbol.ClrType!;
         var candidates = Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(reflectionType, memberName);
 
-        FunctionSymbol? resolved = null;
-        if (candidates.Length > 0)
+        // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
+        // take the first.
+        var first = candidates.FirstOrDefault(m => typeArgCount == null || m.GetGenericArguments().Length == typeArgCount)
+            ?? candidates.FirstOrDefault();
+
+        if (OnlyOverloadByCount() is { } only && only != first)
         {
-            // Prefer the overload whose generic arity matches the supplied type-arg count; otherwise
-            // take the first. Full parameter-based overload resolution is deliberately not attempted —
-            // the emitted C# carries explicit type args + the verbatim CLR name and Roslyn binds it.
-            var picked = typeArgCount is { } n
-                ? candidates.FirstOrDefault(m => m.GetGenericArguments().Length == n) ?? candidates[0]
-                : candidates[0];
-            resolved = BuildBclGenericMethodSymbol(picked, memberName);
+            // The question about extension methods reads every referenced assembly, so its answer is kept.
+            if (!_bclGenericMethodByCountMemo.TryGetValue((reflectionType, only), out var byCount))
+            {
+                byCount = ClrExtensionMethodNameIsReachable(reflectionType, memberName)
+                    ? null
+                    : BuildBclGenericMethodSymbol(only, memberName);
+                _bclGenericMethodByCountMemo[(reflectionType, only)] = byCount;
+            }
+
+            if (byCount != null)
+                return byCount;
         }
 
-        _bclGenericMethodMemo[memoKey] = resolved;
+        var memoKey = (ownerSymbol, memberName, typeArgCount);
+        if (!_bclGenericMethodMemo.TryGetValue(memoKey, out var resolved))
+        {
+            resolved = first == null ? null : BuildBclGenericMethodSymbol(first, memberName);
+            _bclGenericMethodMemo[memoKey] = resolved;
+        }
+
         return resolved;
+
+        System.Reflection.MethodInfo? OnlyOverloadByCount()
+        {
+            // A spread stands for any number of arguments.
+            if (first == null || call == null || call.Arguments.Any(a => a is SpreadElement))
+                return null;
+
+            try
+            {
+                // The arity check leaves out a first parameter of that name, as if it were the receiver.
+                if (first.GetParameters() is [{ Name: PythonNames.Self }, ..])
+                    return null;
+
+                // Reflection does not list what an interface inherits, but C# can bind it.
+                var reachable = reflectionType.IsInterface
+                    ? candidates.Concat(reflectionType.GetInterfaces()
+                        .SelectMany(i => Discovery.ClrTypeHelper.ResolveGenericInstanceMethods(i, memberName)))
+                    : candidates;
+                var count = CallSiteArgumentCount(call);
+                return reachable.Where(m => m.GetGenericArguments().Length == typeArgCount
+                        && AcceptsArgumentCount(m, count, IsVariadic))
+                    .ToList() is [var single] && !single.GetGenericArguments().Any(IsConstrained) ? single : null;
+            }
+            catch (Exception)
+            {
+                // An overload, or an attribute on it, names something of an assembly that is not there or is
+                // another version. Reflection throws many kinds of exceptions for that, some of them bare
+                // FormatExceptions, and any overload that cannot be read rules the count out.
+                return null;
+            }
+        }
+
+        // Nothing here checks a written type argument against a CLR constraint.
+        static bool IsConstrained(Type typeParameter)
+            => (typeParameter.GenericParameterAttributes & System.Reflection.GenericParameterAttributes.SpecialConstraintMask) != 0
+                || typeParameter.GetGenericParameterConstraints().Length > 0;
+
+        // `params` of another collection than an array (C# 13). Compared by name: the C# compiler puts the
+        // attribute into the library itself when the framework it targets has none.
+        static bool IsVariadic(System.Reflection.ParameterInfo parameter)
+            => IsClrParamsArray(parameter)
+                || parameter.CustomAttributes.Any(a =>
+                    a.AttributeType.FullName == "System.Runtime.CompilerServices.ParamCollectionAttribute");
     }
 
     /// <summary>

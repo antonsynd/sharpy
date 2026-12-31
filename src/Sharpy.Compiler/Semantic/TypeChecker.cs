@@ -217,17 +217,23 @@ internal partial class TypeChecker
     // (TryResolveGenericInstanceMethod, #1136). Raw BCL TypeSymbols built by
     // ModuleRegistry.CreateTypeSymbolFromClrType carry a ClrType but no Methods, so an explicit-
     // type-argument reference like `lst.convert_all[str](...)` can only be resolved by reflecting the
-    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name); a null value memoizes a
-    // negative result so repeated misses do not re-reflect. TypeSymbols from CreateTypeSymbolFromClrType
-    // are per-compilation, so this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods
-    // is left untouched. Lazily reflects on the constructed receiver so class-level type params are closed.
-    private readonly Dictionary<(TypeSymbol, string), FunctionSymbol?> _bclGenericMethodMemo = new();
+    // owning ClrType. Keyed on (owning TypeSymbol, Sharpy member name, number of type arguments); a null
+    // value memoizes a negative result. TypeSymbols from CreateTypeSymbolFromClrType are per-compilation, so
+    // this never mutates shared state (StaticStateConformance) and TypeSymbol.Methods is left untouched.
+    // Class-level type params are closed by the FIRST receiver that asks, and later receivers get the same
+    // signature. That can be wrong, but `Put[list[Own]]` after `Put[Own]` runs only because of it: a class
+    // of the program has no CLR type, so the second receiver's own signature would say `list[object]`.
+    private readonly Dictionary<(TypeSymbol, string, int?), FunctionSymbol?> _bclGenericMethodMemo = new();
+
+    // The overloads chosen by the number of arguments instead of the order of declaration (#3014), with a
+    // signature for each constructed receiver; null if an extension method of that name is reachable.
+    private readonly Dictionary<(Type, System.Reflection.MethodInfo), FunctionSymbol?> _bclGenericMethodByCountMemo = new();
 
     // Companion memo for the BCL member-absence proof (#1141): when the reflection fallback above
     // finds no generic method, this records whether reflection can affirmatively prove the member does
     // not exist AT ALL on the receiver's ClrType (no member by any mangling candidate, no reachable
-    // extension method) together with the closest member name to suggest. Keyed identically to
-    // _bclGenericMethodMemo so both negative results are computed once per (type, member).
+    // extension method) together with the closest member name to suggest. Computed once
+    // per (type, member).
     private readonly Dictionary<(TypeSymbol, string), (bool Absent, string? Suggestion)> _bclMemberAbsenceMemo = new();
 
     // Bridges reflected CLR parameter/return types to SemanticTypes when materializing a reflected BCL
