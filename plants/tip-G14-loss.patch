@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs b/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
+index 65f89bf9b..38be28e63 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Members.cs
+@@ -64,7 +64,7 @@ internal partial class NameResolver
+             return;
+ 
+         // The name is free, or a builtin holds it (no source location): user code can shadow builtins, as in Python.
+-        if (existingSymbol?.DeclarationLine == null)
++        if (existingSymbol == null)
+         {
+             _symbolTable.Define(funcSymbol);
+             return;

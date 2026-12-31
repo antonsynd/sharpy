@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/InheritanceResolver.cs
+@@ -175,8 +175,6 @@
+             {
+                 if (!string.IsNullOrEmpty(type.UnresolvedBaseName))
+                     addedNew |= TryAutoImport(importResolver, type.UnresolvedBaseName, "base", type);
+-                foreach (var ifaceAnnotation in type.UnresolvedInterfaces)
+-                    addedNew |= TryAutoImport(importResolver, ifaceAnnotation.Name, "interface", type);
+             }
+ 
+             if (!addedNew)

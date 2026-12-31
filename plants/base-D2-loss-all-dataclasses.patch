@@ -1,0 +1,29 @@
+--- a/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
++++ b/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
+@@ -58,7 +58,7 @@
+                 AddError(
+                     Shared.DataclassesEquivalences.GenericModuleMessage,
+                     importAlias.LineStart, importAlias.ColumnStart,
+-                    code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
++                    code: DiagnosticCodes.Semantic.ModuleNotFound,
+                     span: importAlias.Span ?? importStmt.Span);
+ 
+                 var errorRecoveryModule = CreateErrorRecoveryModule(
+@@ -313,7 +313,7 @@
+                 AddError(
+                     Shared.DataclassesEquivalences.GenericModuleMessage,
+                     fromImport.LineStart, fromImport.ColumnStart,
+-                    code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
++                    code: DiagnosticCodes.Semantic.ModuleNotFound,
+                     span: fromImport.Span);
+             }
+             else
+@@ -323,7 +323,7 @@
+                     AddError(
+                         Shared.DataclassesEquivalences.GetMessage(alias.Name),
+                         alias.LineStart, alias.ColumnStart,
+-                        code: DiagnosticCodes.Semantic.DataclassesModuleRedirect,
++                        code: DiagnosticCodes.Semantic.ModuleNotFound,
+                         span: alias.Span ?? fromImport.Span);
+                 }
+             }

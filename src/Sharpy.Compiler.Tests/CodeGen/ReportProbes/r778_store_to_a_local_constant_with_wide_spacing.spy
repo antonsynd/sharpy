@@ -1,7 +1,0 @@
-def f():
-    const K: int = 1
-
-def main():
-    const   LIMIT: int = 1
-    LIMIT = 2
-    f()

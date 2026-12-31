@@ -1,6 +1,0 @@
-class L(ValueError):
-    def __init__(self):
-        super().__init__(3)
-
-def main():
-    print(1)

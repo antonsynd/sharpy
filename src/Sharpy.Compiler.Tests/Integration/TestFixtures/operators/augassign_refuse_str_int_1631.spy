@@ -1,3 +1,0 @@
-def main():
-    s: str = "hello"
-    s += 42

@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/ImportResolver.Helpers.cs
++++ b/src/Sharpy.Compiler/Semantic/ImportResolver.Helpers.cs
+@@ -58,7 +58,7 @@
+         => moduleName switch
+         {
+             "typing" => (TypingEquivalences.GenericModuleMessage, TypingEquivalences.GetMessage,
+-                DiagnosticCodes.Semantic.TypingModuleRedirect),
++                DiagnosticCodes.Semantic.ModuleNotFound),
+             "dataclasses" => (DataclassesEquivalences.GenericModuleMessage, DataclassesEquivalences.GetMessage,
+                 DiagnosticCodes.Semantic.DataclassesModuleRedirect),
+             _ => null

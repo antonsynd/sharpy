@@ -1,0 +1,10 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -357,7 +357,6 @@
+                 NameDeclarationLine = typeParam.LineStart,
+                 NameDeclarationColumn = typeParam.ColumnStart
+             };
+-            _symbolTable.Define(typeParamSymbol);
+         }
+ 
+         // Create a synthetic Invoke method with the delegate's parameters and return type

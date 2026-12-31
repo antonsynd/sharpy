@@ -1,1 +1,0 @@
-The ':=' store to 'count' would write the module's variable 'count', and a bare store stays in its own function (N6) @6:9

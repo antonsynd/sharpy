@@ -1,0 +1,70 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index a13c95bb5..53621a28d 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -301,7 +301,7 @@ internal partial class NameResolver
+                         continue;
+                     }
+ 
+-                    AddError($"Base type '{baseAnnot.Name}' not found", classDef, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+                     continue;
+                 }
+ 
+@@ -364,7 +364,7 @@ internal partial class NameResolver
+             {
+                 if (rawSymbol?.IsErrorRecovery != true)
+                 {
+-                    AddError($"Interface '{baseAnnot.Name}' not found", definition, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+                 }
+ 
+                 continue;
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index f8def26af..82a2e3c41 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -848,9 +848,7 @@ internal partial class TypeChecker
+                 ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
+             if (knownSymbol == null)
+             {
+-                AddError(
+-                    $"Unknown type '{annotation.Name}' in {patternNoun}",
+-                    lodgeOn, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+             }
+             return null;
+         }
+@@ -1150,9 +1148,7 @@ internal partial class TypeChecker
+ 
+         if (typeSymbol == null)
+         {
+-            AddError(
+-                $"Undefined type '{parts[0]}' in pattern",
+-                memberAccess, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+             return;
+         }
+ 
+diff --git a/src/Sharpy.Compiler/Semantic/TypeResolver.cs b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+index 8771fb94d..d09257726 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+@@ -504,7 +504,7 @@ internal class TypeResolver
+                     }
+                     else
+                     {
+-                        result = ReportTypeNotFound("Type", annotation);
++                        result = SemanticType.Unknown;
+                     }
+                 }
+             }
+@@ -951,7 +951,7 @@ internal class TypeResolver
+         }
+ 
+         if (typeSymbol == null)
+-            return ReportTypeNotFound("Generic type", annotation);
++            return SemanticType.Unknown;
+ 
+         // Resolve type arguments
+         var typeArgs = annotation.TypeArguments

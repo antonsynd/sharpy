@@ -1,0 +1,28 @@
+--- a/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
++++ b/src/Sharpy.Compiler/Semantic/ImportResolver.ModuleLoading.cs
+@@ -36,7 +36,7 @@
+             if (NativeSyntaxRedirect(importAlias.Name) is { } redirect)
+             {
+                 AddError(redirect.ModuleMessage, importAlias.LineStart, importAlias.ColumnStart,
+-                    code: redirect.Code, span: importAlias.Span ?? importStmt.Span);
++                    code: DiagnosticCodes.Semantic.ModuleNotFound, span: importAlias.Span ?? importStmt.Span);
+                 result.Add(ErrorRecoveryModule(importAlias.Name, isErrorRecovery: true));
+                 continue;
+             }
+@@ -195,14 +195,14 @@
+             if (fromImport.ImportAll)
+             {
+                 AddError(redirect.ModuleMessage, fromImport.LineStart, fromImport.ColumnStart,
+-                    code: redirect.Code, span: fromImport.Span);
++                    code: DiagnosticCodes.Semantic.ModuleNotFound, span: fromImport.Span);
+             }
+             else
+             {
+                 foreach (var alias in fromImport.Names)
+                 {
+                     AddError(redirect.MessageFor(alias.Name), alias.LineStart, alias.ColumnStart,
+-                        code: redirect.Code, span: alias.Span ?? fromImport.Span);
++                        code: DiagnosticCodes.Semantic.ModuleNotFound, span: alias.Span ?? fromImport.Span);
+                 }
+             }
+ 

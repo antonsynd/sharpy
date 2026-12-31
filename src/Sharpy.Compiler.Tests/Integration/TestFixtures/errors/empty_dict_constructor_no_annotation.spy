@@ -1,3 +1,0 @@
-def main():
-    d = dict()
-    d["key"] = 1

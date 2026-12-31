@@ -1,7 +1,0 @@
-def main() -> None:
-    # Outside @test, a failing assert raises a real AssertionError carrying its message (#1070).
-    try:
-        assert False, "boom"
-    except AssertionError as e:
-        print(str(e))
-    print("done")

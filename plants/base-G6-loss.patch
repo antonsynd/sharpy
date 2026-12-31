@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -185,7 +185,7 @@
+     {
+         _logger.LogDebug($"Resolving struct declaration: {structDef.Name}");
+ 
+-        if (_symbolTable.Lookup(structDef.Name, searchParents: false) != null)
++        if (false)
+         {
+             AddError($"Struct '{structDef.Name}' is already defined",
+                 structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: structDef.Span);

@@ -1,0 +1,84 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index b43ed47b2..7759a932c 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -402,8 +402,7 @@ internal partial class NameResolver
+                         continue;
+                     }
+ 
+-                    AddError($"Base type '{baseAnnot.Name}' not found",
+-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: classDef.Span);
++            { }
+                     continue;
+                 }
+ 
+@@ -471,8 +470,7 @@ internal partial class NameResolver
+                         continue;
+                     }
+ 
+-                    AddError($"Interface '{baseAnnot.Name}' not found",
+-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: structDef.Span);
++            { }
+                     continue;
+                 }
+ 
+@@ -562,8 +560,7 @@ internal partial class NameResolver
+                     continue;
+                 }
+ 
+-                AddError($"Interface '{baseAnnot.Name}' not found",
+-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.UndefinedType, span: interfaceDef.Span);
++            { }
+                 continue;
+             }
+ 
+diff --git a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+index db9b37043..fd79091e0 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeChecker.Statements.Patterns.cs
+@@ -848,9 +848,7 @@ internal partial class TypeChecker
+                 ?? _typeResolver.ResolveDottedTypeName(annotation.Name, annotation.IsNameBacktickEscaped, NameUse.Value);
+             if (knownSymbol == null)
+             {
+-                AddError(
+-                    $"Unknown type '{annotation.Name}' in {patternNoun}",
+-                    lodgeOn, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+             }
+             return null;
+         }
+@@ -1155,9 +1153,7 @@ internal partial class TypeChecker
+ 
+         if (typeSymbol == null)
+         {
+-            AddError(
+-                $"Undefined type '{parts[0]}' in pattern",
+-                memberAccess, code: DiagnosticCodes.Semantic.UndefinedType);
++            { }
+             return;
+         }
+ 
+diff --git a/src/Sharpy.Compiler/Semantic/TypeResolver.cs b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+index 36168e203..ca7f41ad8 100644
+--- a/src/Sharpy.Compiler/Semantic/TypeResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/TypeResolver.cs
+@@ -533,8 +533,7 @@ internal class TypeResolver
+                         var typeSuggestion = FindTypeSuggestion(annotation.Name);
+                         if (typeSuggestion != null)
+                             typeMessage += $". Did you mean '{typeSuggestion}'?";
+-                        AddError(typeMessage, annotation.LineStart, annotation.ColumnStart,
+-                            code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
++            { }
+                         result = SemanticType.Unknown;
+                     }
+                 }
+@@ -1041,8 +1040,7 @@ internal class TypeResolver
+             var genericSuggestion = FindTypeSuggestion(annotation.Name);
+             if (genericSuggestion != null)
+                 genericMessage += $". Did you mean '{genericSuggestion}'?";
+-            AddError(genericMessage, annotation.LineStart, annotation.ColumnStart,
+-                code: DiagnosticCodes.Semantic.UndefinedType, span: annotation.Span);
++            { }
+             return SemanticType.Unknown;
+         }
+ 

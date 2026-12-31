@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
++++ b/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
+@@ -421,7 +421,7 @@
+         if (Resolve(id, from) is { } referenced)
+             return ComputeFact(referenced);
+ 
+-        return ConstInScope(id.Name, id.IsNameBacktickEscaped) is { } sym && IsImportedCompileTimeConstant(sym);
++        return false;
+     }
+ 
+     /// <summary>

@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -105,6 +105,8 @@
+                 code: BuiltinNameShadowing.RefusalCode);
+         }
+     }
++
++    private void Planted(EnumDef d) => _symbolTable.Define(new TypeParameterSymbol { Name = d.Name, Kind = SymbolKind.TypeParameter });
+ 
+     private void ResolveClassDeclaration(ClassDef classDef)
+     {

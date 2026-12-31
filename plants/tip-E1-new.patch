@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -142,6 +142,8 @@
+         return true;
+     }
+ 
++    private void Planted(EnumDef d, TypeSymbol t) => DefineTypeParameters(ImmutableArray<TypeParameterDef>.Empty, t);
++
+     private void ResolveClassDeclaration(ClassDef classDef)
+     {
+         _logger.LogDebug($"Resolving class declaration: {classDef.Name}");

@@ -1,0 +1,10 @@
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -313,7 +313,6 @@
+ 
+         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
+ 
+-        DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
+ 
+         // Create a synthetic Invoke method with the delegate's parameters and return type
+         typeSymbol.Methods.Add(DelegateInvoke(

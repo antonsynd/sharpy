@@ -1,0 +1,13 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+index 009f0c95e..bb9db4fcb 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs
+@@ -562,7 +562,7 @@ internal partial class NameResolver
+             // private, not protected (CS0666), and the explicit decorator is read by the same
+             // last-wins helper every other member kind uses.
+             var (access, explicitAccess) = Shared.MemberClassification.ClassifyAccess(
+-                declaration.Name, declaration.Decorators, enclosingType.TypeKind,
++                declaration.Name, System.Collections.Immutable.ImmutableArray<Decorator>.Empty, enclosingType.TypeKind,
+                 Shared.MemberClassification.IsTypeDeclarationNameBacktickEscaped(statement));
+             nestedSymbol.AccessLevel = access;
+             if (explicitAccess != null)

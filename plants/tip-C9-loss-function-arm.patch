@@ -1,0 +1,14 @@
+diff --git a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+index a51209cfa..55fa699fe 100644
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -1492,9 +1492,6 @@ internal class CodeGenInfoComputer
+         // GenerateClassMembers, so `union Shape: … def shape(self)` is CS0542 like any class member.
+         // Methods only: the grammar admits nothing else beside the cases. Their names are spelled from
+         // the tree, because the members of a module-level union carry no CodeGenInfo.
+-        ReportMembersNamedLikeTheirType(
+-            unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
+-            unionName, unionDef.Name, unionDef.Body);
+         foreach (var caseDef in unionDef.Cases)
+         {
+             var caseName = NameMangler.Transform(caseDef.Name, NameContext.Type);

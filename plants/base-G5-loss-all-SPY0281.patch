@@ -1,0 +1,44 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index b43ed47b2..69370a9df 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -409,8 +409,7 @@ internal partial class NameResolver
+ 
+                 if (baseSymbol.TypeKind != TypeKind.Class && baseSymbol.TypeKind != TypeKind.Interface)
+                 {
+-                    AddError($"'{baseAnnot.Name}' is not a class or interface",
+-                        classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
++            { }
+                     continue;
+                 }
+ 
+@@ -421,8 +420,7 @@ internal partial class NameResolver
+                 {
+                     if (hasSetBaseType)
+                     {
+-                        AddError($"Class '{classDef.Name}' cannot have multiple base classes (only one class inheritance allowed)",
+-                            classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: classDef.Span);
++            { }
+                         continue;
+                     }
+                     _semanticBinding.SetBaseType(typeSymbol, baseSymbol);
+@@ -478,8 +476,7 @@ internal partial class NameResolver
+ 
+                 if (interfaceSymbol.TypeKind != TypeKind.Interface)
+                 {
+-                    AddError($"Structs can only implement interfaces, '{baseAnnot.Name}' is not an interface",
+-                        structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: structDef.Span);
++            { }
+                     continue;
+                 }
+ 
+@@ -569,8 +566,7 @@ internal partial class NameResolver
+ 
+             if (baseInterfaceSymbol.TypeKind != TypeKind.Interface)
+             {
+-                AddError($"'{baseAnnot.Name}' is not an interface",
+-                    interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.InvalidInheritance, span: interfaceDef.Span);
++            { }
+                 continue;
+             }
+ 

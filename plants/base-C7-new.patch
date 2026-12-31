@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
++++ b/src/Sharpy.Compiler/Semantic/ConstEligibility.cs
+@@ -261,6 +261,8 @@
+     /// and function-level consts — the symbol the checker recorded for the declaration node
+     /// (<see cref="SemanticInfo.GetDeclarationSymbol"/>), falling back to the symbol table.
+     /// </summary>
++    private bool Planted(Identifier id) => _symbolTable.Lookup(id.Name) is VariableSymbol { IsConstant: true };
++
+     private VariableSymbol? ResolveDeclaredSymbol(VariableDeclaration decl, TypeSymbol? owningType)
+     {
+         if (owningType != null)

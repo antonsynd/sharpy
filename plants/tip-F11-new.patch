@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+@@ -757,6 +757,8 @@
+     /// and return type are <c>Unknown</c>, and it names no CLR method.
+     /// </para>
+     /// </summary>
++    private SemanticType Planted(Discovery.ClrExtensionMethodResolver.PartialResolution p) => BuildStagedExtensionSymbol("m", p).ReturnType;
++
+     private FunctionSymbol BuildStagedExtensionSymbol(
+         string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial, bool permissive = false)
+     {

@@ -1,0 +1,124 @@
+diff --git a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+index a51209cfa..699662e61 100644
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -1308,9 +1308,7 @@ internal class CodeGenInfoComputer
+                 if (string.Equals(originalName, existing.originalName, StringComparison.Ordinal))
+                     continue;
+ 
+-                ReportNameCollision(
+-                    $"'{originalName}' and '{existing.originalName}'", csharpName, existing,
+-                    "Rename one, or backtick-escape the name you need to keep.", position);
++                ;
+             }
+             else
+             {
+@@ -1342,11 +1340,7 @@ internal class CodeGenInfoComputer
+                     && reported.Add(originalName))
+                 {
+                     var position = FindMemberPosition(body, originalName);
+-                    ReportCollision(
+-                        $"Name collision: '{originalName}' compiles to '{csharpName}', " +
+-                        $"which conflicts with a synthesized {surface.Description} member. " +
+-                        $"Rename the member to avoid the collision.",
+-                        DiagnosticCodes.CodeGen.MemberNameCollision, position);
++            { }
+                 }
+             }
+         }
+@@ -1380,12 +1374,7 @@ internal class CodeGenInfoComputer
+                 continue;
+ 
+             var position = FindMemberPosition(body, originalName);
+-            ReportCollision(
+-                $"Name collision: '{originalName}' compiles to '{csharpName}', which conflicts with the " +
+-                $"System.IFormattable member '{DunderNames.Format}' synthesizes " +
+-                "(ToString(string? format, IFormatProvider? formatProvider)). Keep one spelling of the " +
+-                "format protocol: remove the member, or remove __format__.",
+-                DiagnosticCodes.CodeGen.MemberNameCollision, position);
++            { }
+         }
+     }
+ 
+@@ -1585,13 +1574,7 @@ internal class CodeGenInfoComputer
+             if (isStringEnum && StringEnumShape.SynthesizedMembers.Contains(csharpName, StringComparer.Ordinal))
+             {
+                 var escapeHelps = NameCasing.ResolveEnumMember(member.Name, isStringEnum: true, isBacktickEscaped: true) != csharpName;
+-                ReportCollision(
+-                    $"Name collision: enum member '{member.Name}' compiles to '{csharpName}', which conflicts " +
+-                    $"with the member its string enum's class synthesizes. " +
+-                    (escapeHelps
+-                        ? $"Rename the member, or backtick-escape its declaration (`{member.Name}`) to keep the Python spelling."
+-                        : "Rename the member."),
+-                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
++            { }
+                 continue;
+             }
+ 
+@@ -1604,9 +1587,7 @@ internal class CodeGenInfoComputer
+ 
+                 // The escape is the other fix: an escaped member compiles verbatim, and every
+                 // reference follows the declaration (#2037).
+-                ReportNameCollision(
+-                    $"enum members '{member.Name}' and '{existing.originalName}'", csharpName, existing,
+-                    "Rename one.", position);
++                ;
+             }
+             else
+             {
+@@ -1685,9 +1666,7 @@ internal class CodeGenInfoComputer
+                 if (symbolName == existing.originalName)
+                     continue;
+ 
+-                ReportNameCollision(
+-                    $"'{symbolName}' and '{existing.originalName}'", csharpName, existing,
+-                    "Rename one, or backtick-escape the name you need to keep.", stmtPos);
++                ;
+             }
+             else
+             {
+@@ -1821,10 +1800,7 @@ internal class CodeGenInfoComputer
+             }
+             else if (isType && classSeeds.TryGetValue(csharpName, out var seed))
+             {
+-                ReportCollision(
+-                    $"Name collision: '{name}' compiles to '{csharpName}', which is {seed} this module emits " +
+-                    "in the same namespace. Rename it.",
+-                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
++            { }
+             }
+         }
+     }
+diff --git a/src/Sharpy.Compiler/Semantic/Validation/LocalNameCollisionValidator.cs b/src/Sharpy.Compiler/Semantic/Validation/LocalNameCollisionValidator.cs
+index d6df46535..fb01ce714 100644
+--- a/src/Sharpy.Compiler/Semantic/Validation/LocalNameCollisionValidator.cs
++++ b/src/Sharpy.Compiler/Semantic/Validation/LocalNameCollisionValidator.cs
+@@ -225,13 +225,7 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
+             return false;
+         }
+ 
+-        AddError(
+-            $"Escaped local '{spelling}' is reserved: a name starting with '__' is the compiler's own "
+-            + "temporary-name space, and an escaped local is emitted verbatim. Drop the backticks or "
+-            + "rename it.",
+-            line,
+-            column,
+-            code: DiagnosticCodes.CodeGen.MemberNameCollision);
++            { }
+         return true;
+     }
+ 
+@@ -265,12 +259,6 @@ internal sealed class LocalNameCollisionValidator : ValidatingAstWalker
+             return; // Rebinding the same name: the emitter's version machinery handles it.
+         }
+ 
+-        AddError(
+-            $"Name collision: local '{spelling}' and '{first.Spelling}' (line {first.Line}) both "
+-            + $"compile to '{emitted}', so they would share one variable. Rename one of them, or "
+-            + $"backtick-escape one to keep its spelling — an escaped local is emitted verbatim.",
+-            line,
+-            column,
+-            code: DiagnosticCodes.CodeGen.MemberNameCollision);
++            { }
+     }
+ }

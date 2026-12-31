@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/GenericReferenceResolver.cs
+@@ -854,6 +854,8 @@
+         };
+     }
+ 
++    private SemanticType Planted(Type t) => _clrTypeBridge.Value.MapClrTypeToSemanticType(t);
++
+     private FunctionSymbol BuildPermissiveStagedExtensionSymbol(
+         string memberName, Discovery.ClrExtensionMethodResolver.PartialResolution partial)
+     {

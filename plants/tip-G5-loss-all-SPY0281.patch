@@ -1,0 +1,41 @@
+diff --git a/src/Sharpy.Compiler/Semantic/NameResolver.cs b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+index a13c95bb5..c65e156e0 100644
+--- a/src/Sharpy.Compiler/Semantic/NameResolver.cs
++++ b/src/Sharpy.Compiler/Semantic/NameResolver.cs
+@@ -307,7 +307,7 @@ internal partial class NameResolver
+ 
+                 if (baseSymbol.TypeKind != TypeKind.Class && baseSymbol.TypeKind != TypeKind.Interface)
+                 {
+-                    AddError($"'{baseAnnot.Name}' is not a class or interface", classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
++            { }
+                     continue;
+                 }
+ 
+@@ -318,8 +318,7 @@ internal partial class NameResolver
+                 {
+                     if (hasSetBaseType)
+                     {
+-                        AddError($"Class '{classDef.Name}' cannot have multiple base classes (only one class inheritance allowed)",
+-                            classDef, code: DiagnosticCodes.Semantic.InvalidInheritance);
++            { }
+                         continue;
+                     }
+                     _semanticBinding.SetBaseType(typeSymbol, baseSymbol);
+@@ -391,7 +390,7 @@ internal partial class NameResolver
+ 
+     private void ResolveStructInheritance(StructDef structDef, TypeSymbol typeSymbol)
+     {
+-        ResolveInterfaceBases(structDef.BaseClasses, structDef, typeSymbol, notInterfacePrefix: "Structs can only implement interfaces, ");
++        ;
+ 
+         var synthesized = SynthesisAnalyzer.ClassifyDundersFromAst(structDef.Body);
+         AddSynthesizedInterfaces(typeSymbol, synthesized);
+@@ -443,7 +442,7 @@ internal partial class NameResolver
+         if (interfaceDef.BaseInterfaces.Length == 0)
+             return;
+ 
+-        ResolveInterfaceBases(interfaceDef.BaseInterfaces, interfaceDef, typeSymbol, notInterfacePrefix: "");
++        ;
+ 
+         // Propagate inherited methods from base interfaces
+         PropagateInterfaceMethods(typeSymbol);

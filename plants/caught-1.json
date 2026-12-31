@@ -1,0 +1,37 @@
+[
+ {
+  "patch": "tip-G8-loss.patch",
+  "filter": "FullyQualifiedName~InterfaceMemberNameMatrixTests|DisplayName~nested_types/nested_interface",
+  "id": "G8-loss caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-G11-loss-AddTarget.patch",
+  "filter": "DisplayName~later_module_read_block_kinds_2425",
+  "id": "G11-loss-AddTarget caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-C9-loss-reader.patch",
+  "filter": "FullyQualifiedName~MemberEnclosingTypeCollisionMatrixTests.UnionAndNestedHosts_AreSpy0525",
+  "id": "C9-loss-reader caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-F12-loss-all-SPY0202.patch",
+  "filter": "FullyQualifiedName~TypeResolverTests.ReportsErrorForUnknownType|FullyQualifiedName~ExceptTypeResolutionMatrixTests",
+  "id": "F12-loss-all-SPY0202 caught",
+  "expect": "red",
+  "build": true
+ },
+ {
+  "patch": "tip-G5-loss-all-SPY0281.patch",
+  "filter": "DisplayName~errors/invalid_inheritance|DisplayName~structs/struct_inheritance_error",
+  "id": "G5-loss-all-SPY0281 caught",
+  "expect": "red",
+  "build": true
+ }
+]

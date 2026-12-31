@@ -1,0 +1,33 @@
+diff --git a/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs b/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
+index 43610374f..e0fb2afb8 100644
+--- a/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
++++ b/src/Sharpy.Compiler/Semantic/FunctionBlockBindings.cs
+@@ -150,26 +150,8 @@ internal sealed class FunctionBlockBindings
+ 
+     private void AddTarget(Expression target, string blockKind)
+     {
+-        switch (target)
+-        {
+-            case Identifier id:
+-                Add(id.Name, blockKind, id.LineStart);
+-                break;
+-            case TupleLiteral tuple:
+-                foreach (var element in tuple.Elements)
+-                    AddTarget(element, blockKind);
+-                break;
+-            case ListLiteral list:
+-                foreach (var element in list.Elements)
+-                    AddTarget(element, blockKind);
+-                break;
+-            case Parenthesized parenthesized:
+-                AddTarget(parenthesized.Expression, blockKind);
+-                break;
+-            case StarExpression star:
+-                AddTarget(star.Operand, blockKind);
+-                break;
+-        }
++        if (target is Identifier id)
++            Add(id.Name, blockKind, id.LineStart);
+     }
+ 
+     private void AddCaptures(Node pattern)

@@ -1,0 +1,15 @@
+--- a/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
++++ b/src/Sharpy.Compiler/Semantic/CodeGenInfoComputer.cs
+@@ -794,6 +794,12 @@
+             // its interface's name.
+             DetectMemberCollisions(typeSymbol, interfaceDef.Body, enclosingCSharpName: null);
+         }
++    }
++
++    private void Planted(DelegateDef d)
++    {
++        if (_symbolTable.Lookup(d.Name) is TypeSymbol t)
++            SetCodeGenInfo(t, new CodeGenInfo { CSharpName = d.Name, OriginalName = d.Name });
+     }
+ 
+     private void ProcessEnumDef(EnumDef enumDef)

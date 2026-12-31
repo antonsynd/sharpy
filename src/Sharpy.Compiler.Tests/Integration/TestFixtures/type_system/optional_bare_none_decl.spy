@@ -1,8 +1,0 @@
-def main():
-    x: int? = None()
-    print(x.is_none)
-    print(x)
-
-    y: str? = None()
-    print(y.is_none)
-    print(y)

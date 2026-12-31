@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Utilities/EditDistance.cs
++++ b/src/Sharpy.Compiler/Utilities/EditDistance.cs
+@@ -7,7 +7,7 @@
+ {
+     /// <summary>The tail a report gives a near miss: empty when there is no <paramref name="suggestion"/>.</summary>
+     internal static string DidYouMean(string? suggestion)
+-        => suggestion == null ? "" : $". Did you mean '{suggestion}'?";
++        => suggestion == null ? "" : $". Did you mean '{suggestionType}'?";
+ 
+     /// <summary>
+     /// Computes the Levenshtein edit distance between two strings.

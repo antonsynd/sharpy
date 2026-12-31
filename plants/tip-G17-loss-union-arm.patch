@@ -1,0 +1,11 @@
+--- a/src/Sharpy.Compiler/Parser/Ast/StatementExtensions.cs
++++ b/src/Sharpy.Compiler/Parser/Ast/StatementExtensions.cs
+@@ -140,7 +140,7 @@
+             EnumDef enumDef => new NestedDeclaration(
+                 NestedDeclarationKind.Enum, enumDef.Name, ImmutableArray<Statement>.Empty, enumDef.Decorators),
+             UnionDef unionDef => new NestedDeclaration(
+-                NestedDeclarationKind.Union, unionDef.Name, unionDef.Body, unionDef.Decorators),
++                NestedDeclarationKind.Union, unionDef.Name, unionDef.Body, ImmutableArray<Decorator>.Empty),
+             DelegateDef delegateDef => new NestedDeclaration(
+                 NestedDeclarationKind.Delegate, delegateDef.Name, ImmutableArray<Statement>.Empty,
+                 ImmutableArray<Decorator>.Empty),

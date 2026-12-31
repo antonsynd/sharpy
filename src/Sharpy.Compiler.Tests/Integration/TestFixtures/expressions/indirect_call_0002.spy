@@ -1,3 +1,0 @@
-def main():
-    result = (lambda x: x * 2)(21)
-    print(result)

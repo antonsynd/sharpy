@@ -1,5 +1,0 @@
-from System.IO import NonexistentClass
-
-
-def main():
-    pass

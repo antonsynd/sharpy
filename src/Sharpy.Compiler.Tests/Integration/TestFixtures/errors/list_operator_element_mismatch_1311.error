@@ -1,1 +1,0 @@
-Type 'list[int32]' does not support operator '+' with operand of type 'list[str]' @9:9

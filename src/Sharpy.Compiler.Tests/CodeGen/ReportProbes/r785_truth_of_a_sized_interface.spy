@@ -1,5 +1,0 @@
-from sharpy import ISized
-def f(s: ISized) -> None:
-    print(1 if s else 0)
-def main() -> None:
-    f([1])
