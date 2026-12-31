@@ -1183,7 +1183,7 @@ internal class TypeResolver
     }
 
     private void AddError(string message, TypeAnnotation at, string code)
-        => AddError(message, at.LineStart, at.ColumnStart, code: code, span: at.Span);
+        => AddError(message, at.LineStart, at.ColumnStart + 1, code: code, span: at.Span);
 
     /// <summary>SPY0202 for the name of <paramref name="annotation"/>, with the nearest visible type.</summary>
     private SemanticType ReportTypeNotFound(string noun, TypeAnnotation annotation)
