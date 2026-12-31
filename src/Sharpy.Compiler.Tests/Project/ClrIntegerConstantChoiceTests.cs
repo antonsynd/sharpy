@@ -42,6 +42,10 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
         foreach (var (name, first, second) in Pairs())
             source.AppendLine($"public class {name} {{ public static A F({first} x) => new A(); public static B F({second} x) => new B(); }}");
         source.AppendLine("public class Crossed { public static A F(int x, ulong y) => new A(); public static B F(long x, long y) => new B(); }");
+        source.AppendLine("public class ByRef { public static A F(in int x) => new A(); public static B F(byte x) => new B(); }");
+        source.AppendLine("public class Spans { public static A F(params System.ReadOnlySpan<int> x) => new A(); public static B F(byte x) => new B(); }");
+        source.AppendLine("public class Open { public uint Get(int x) => 7; public double Get(string x) => 7; }");
+        source.AppendLine("public class Signs { public static A F(int x) => new A(); public static B F(uint x) => new B(); }");
         return source.Append('}').ToString();
     }
 
@@ -73,7 +77,7 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
             emit.Success.Should().BeTrue(string.Join("\n", emit.Diagnostics));
         }
 
-        var main = $"from pairs import A, B, Crossed, {string.Join(", ", Pairs().Select(p => p.Name))}\n"
+        var main = $"from pairs import A, B, Crossed, ByRef, Spans, Open, Signs, {string.Join(", ", Pairs().Select(p => p.Name))}\n"
             + "const K: int = 5\n"
             + "def main() -> None:\n    n: int = 5\n    g: bool = n == 5\n    "
             + string.Join("\n    ", statements) + "\n";
@@ -93,7 +97,8 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
     [InlineData("70000", "70000")]
     [InlineData("5L", "5L")]
     [InlineData("-5L", "-5L")]
-    [InlineData("3000000000", "3000000000L")]
+    [InlineData("5 + 3000000000", "5 + 3000000000L")]
+    [InlineData("1 << 3", "1 << 3")]
     [InlineData("K", "K")]
     [InlineData("(K + 1) * 2", "(K + 1) * 2")]
     [InlineData("n", "n")]
@@ -127,6 +132,45 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
         errors.Should().HaveCount(refused.Count).And.OnlyContain(e => e.Code != "SPY0908");
     }
 
+    /// <summary>
+    /// An unsuffixed literal above <c>int32</c> has the type <c>uint</c> in C# and <c>int64</c> here, which
+    /// only shows where one overload takes <c>int64</c> itself.
+    /// </summary>
+    [Theory]
+    [InlineData("3000000000")]
+    [InlineData("0xFFFFFFFF")]
+    public void ALiteralAboveInt32_GoesWhereCSharpPutsTheSameText(string literal)
+    {
+        var identity = $"P{Array.IndexOf(Types, "uint")}x{Array.IndexOf(Types, "long")}";
+        var reversed = $"P{Array.IndexOf(Types, "long")}x{Array.IndexOf(Types, "uint")}";
+        var answers = AskCSharp(literal);
+        answers[identity].Should().Be("A");
+        answers[identity] = "B";
+        answers[reversed] = "A";
+
+        using var helper = Project(answers.Where(a => a.Value != null)
+            .Select(a => $"r{a.Key}: {a.Value} = {a.Key}.f({literal})"));
+        var result = helper.Compile();
+        result.Success.Should().BeTrue(string.Join("\n", result.Diagnostics.GetErrors().Select(e => e.Message)));
+    }
+
+    /// <summary>
+    /// Formals nothing here can judge, an argument whose type is not known, and a shift that C# computes
+    /// differently (<c>P1x6</c> takes <c>byte</c> or <c>long</c>) stay as they were.
+    /// </summary>
+    [Theory]
+    [InlineData("r: A = ByRef.f(1)")]
+    [InlineData("r: A = Spans.f(1)")]
+    [InlineData("r: B = Signs.f(Open().get(1))")]
+    [InlineData("r: B = P1x6.f(256 >> 32)")]
+    [InlineData("small: uint8 = 5 >> 40")]
+    public void AConstantRule_DoesNotGuess(string statement)
+    {
+        using var helper = Project(new[] { statement });
+        var result = helper.Compile();
+        result.Success.Should().BeTrue(string.Join("\n", result.Diagnostics.GetErrors().Select(e => e.Message)));
+    }
+
     /// <summary>The first argument fits the first overload better and the second the other one, as in C#.</summary>
     [Fact]
     public void ConstantsThatDisagree_AreAmbiguous()
@@ -135,18 +179,19 @@ public sealed class ClrIntegerConstantChoiceTests : IDisposable
         helper.Compile().Diagnostics.GetErrors().Should().ContainSingle().Which.Code.Should().Be("SPY0601");
     }
 
-    /// <summary>The same rule for an instance method, a constructor and a real .NET type.</summary>
+    /// <summary>The same rule for ordinary .NET methods.</summary>
     [Fact]
     public void AnOrdinaryDotNetType_TakesAConstant()
     {
         using var helper = new ProjectCompilationHelper(_output);
         helper.WithRootNamespace("PairsUse").WithEntryPoint("main.spy").WithOutputType("exe");
         helper.AddSourceFile("main.spy",
-            "from system.numerics import BigInteger\n\ndef main() -> None:\n    big = BigInteger(7)\n"
-            + "    print(big.compare_to(1), big.equals(7), BigInteger(0xFF))\n", isEntryPoint: true);
+            "from system import Math\nfrom system.numerics import BitOperations\n\ndef main() -> None:\n"
+            + "    u: uint32 = 7\n    m: uint32 = Math.max(u, 1)\n    r: uint32 = BitOperations.rotate_left(0x80000001, 4)\n"
+            + "    print(m, r, BitOperations.leading_zero_count(0xFFFFFFFF))\n", isEntryPoint: true);
         helper.CreateProjectFile();
         var result = helper.CompileAndExecute();
         result.Success.Should().BeTrue(string.Join("\n", result.CompilationErrors));
-        result.StandardOutput.Should().Be("1 True 255\n");
+        result.StandardOutput.Should().Be("7 24 0\n");
     }
 }

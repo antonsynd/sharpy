@@ -264,8 +264,7 @@ internal partial class TypeChecker
         // its value SHAPE — so it passes NO argument node. `allowConstantConversion` alone would not
         // do it: the float32 and decimal literal narrowings (#1688 Decision 6) are keyed on the node
         // and are not gated by that flag, and neither has a C# counterpart at all (`float f = 2.5;` is
-        // CS0664). Withholding the node is also why this stays out of the value-shape predicates:
-        // the question is the store seam's, asked of the type.
+        // CS0664). An integer constant is the one shape C# itself reads, so it is asked separately.
         if (IsArgumentAssignable(
                 argType, mapped,
                 literalAdaptation ? node : null,
@@ -285,14 +284,14 @@ internal partial class TypeChecker
     /// <summary>
     /// C#'s implicit constant expression conversion (§10.2.11): an integer constant enters a narrower or
     /// unsigned type that holds its value. Part of C#'s own overload resolution, unlike the other value
-    /// shapes of the store seam. A conditional is no constant, whatever its branches are, and an
-    /// <c>int64</c> literal that only the emitter's cast takes into a smaller type is none here either.
+    /// shapes of the store seam. An unsuffixed literal above <c>int32</c> enters <c>uint32</c> as in C#,
+    /// although Sharpy types it <c>int64</c>; the emitter writes the cast. A conditional counts as no
+    /// constant.
     /// </summary>
     private bool IsClrConstantConversion(Expression? node, SemanticType argType, SemanticType formal)
     {
         var target = StoreSlotType(StorePosition.ArgumentPositional, formal);
-        return ImplicitConversions.IsImplicitIntegerConstantConversion(node, argType, target, MakeConstantResolver())
-            && !ImplicitConversions.RequiresConstantCast(argType, target);
+        return ImplicitConversions.IsImplicitIntegerConstantConversion(node, argType, target, MakeConstantResolver());
     }
 
     /// <summary>
@@ -519,8 +518,8 @@ internal partial class TypeChecker
     /// <item>for the rest, C#'s better-conversion-target rule: <c>T1</c> beats <c>T2</c> when
     /// <c>T1</c> converts implicitly to <c>T2</c> and not the reverse (<c>float32</c> beats
     /// <c>float64</c>, <c>int32</c> beats <c>int64</c>);</item>
-    /// <item>and a signed integer type beats an unsigned one that neither converts to nor from it
-    /// (<c>int64</c> beats <c>uint64</c>), which only a constant can reach.</item>
+    /// <item>and for a constant, a signed integer type beats an unsigned one that neither converts to nor
+    /// from it (<c>int64</c> beats <c>uint64</c>).</item>
     /// </list>
     /// </summary>
     private int CompareClrFormals(ClrFormal a, ClrFormal b, SemanticType argType, Expression node)
@@ -543,15 +542,23 @@ internal partial class TypeChecker
         if (exactA != exactB)
             return exactA ? -1 : 1;
 
+        var constantA = mappedA != null && IsClrConstantConversion(node, argType, mappedA);
+        var constantB = mappedB != null && IsClrConstantConversion(node, argType, mappedB);
+
+        // Nothing here can say how well a by-ref or a span formal takes the argument. C# prefers
+        // `in int` to `byte` for a constant, so the constant's conversion alone does not beat one.
+        if (constantB && IsByRefOrSpan(a))
+            return -1;
+        if (constantA && IsByRefOrSpan(b))
+            return 1;
+
         // A conversion the argument's TYPE licenses beats one only its literal SHAPE does — C#
         // §12.6.4.4 reads the expression's type first, and Sharpy's float-literal adaptation has no
         // C# counterpart at all (`float f = 2.5;` is CS0664).
-        var typeAcceptsA = mappedA != null
-            && (IsArgumentAssignable(argType, mappedA, argument: null, allowConstantConversion: false)
-                || IsClrConstantConversion(node, argType, mappedA));
-        var typeAcceptsB = mappedB != null
-            && (IsArgumentAssignable(argType, mappedB, argument: null, allowConstantConversion: false)
-                || IsClrConstantConversion(node, argType, mappedB));
+        var typeAcceptsA = constantA || (mappedA != null
+            && IsArgumentAssignable(argType, mappedA, argument: null, allowConstantConversion: false));
+        var typeAcceptsB = constantB || (mappedB != null
+            && IsArgumentAssignable(argType, mappedB, argument: null, allowConstantConversion: false));
         if (typeAcceptsA != typeAcceptsB)
             return typeAcceptsA ? -1 : 1;
 
@@ -576,15 +583,22 @@ internal partial class TypeChecker
             if (bToA && !aToB)
                 return 1;
 
-            var integerA = StoreSlotType(StorePosition.ArgumentPositional, mappedA);
-            var integerB = StoreSlotType(StorePosition.ArgumentPositional, mappedB);
-            if (IsSignedBeatsUnsigned(integerA, integerB))
-                return -1;
-            if (IsSignedBeatsUnsigned(integerB, integerA))
-                return 1;
+            // Only for a constant: an argument of unknown type fits every overload, and a tie leaves its
+            // call untyped, which a guess here would turn into a wrong type.
+            if (constantA || constantB)
+            {
+                var integerA = StoreSlotType(StorePosition.ArgumentPositional, mappedA);
+                var integerB = StoreSlotType(StorePosition.ArgumentPositional, mappedB);
+                if (IsSignedBeatsUnsigned(integerA, integerB))
+                    return -1;
+                if (IsSignedBeatsUnsigned(integerB, integerA))
+                    return 1;
+            }
         }
 
         return 0;
+
+        static bool IsByRefOrSpan(ClrFormal formal) => formal.ClrType.IsByRef || formal.ClrType.IsByRefLike;
     }
 
     /// <summary>Whether this seam has an honest word for the formal. <c>object</c> and a ref-struct

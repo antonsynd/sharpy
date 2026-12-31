@@ -85,6 +85,16 @@ internal static class IntegerConstantEvaluator
                         value = default;
                         return false;
                     }
+                    // C# takes the count modulo the width: `256 >> 32` is 256 in the emitted code and 0
+                    // here. Where the two differ there is no value to vouch for (#2595). The left shift
+                    // needs no such rule, its exact value is out of range and refused.
+                    var width = left >= int.MinValue && left <= int.MaxValue ? 32 : 64;
+                    if (binary.Operator == BinaryOperator.RightShift
+                        && left >> (int)(right % width) != left >> (int)right)
+                    {
+                        value = default;
+                        return false;
+                    }
                     value = binary.Operator == BinaryOperator.LeftShift
                         ? left << (int)right
                         : left >> (int)right;
