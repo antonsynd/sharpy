@@ -258,7 +258,7 @@ public partial class EmittedCodeIdentityTests
         /// <summary>The diagnostics are taken as reported: the bag's own list drops a repeated one, which a node visited twice makes.</summary>
         private void Capture(string digest, string? exception) => calls.Add(new EmitterCall(
             context.SourceFilePath, route, IsLogging(context), context.TargetsTestHost, context.EmitLineDirectives, context.IsEntryPoint, context.IsPackageInit,
-            context.ProjectNamespace ?? "", context.ProjectRootPath, context.Features.EnabledFeatures.ToList(), SeenIn(context, route),
+            context.ProjectNamespace ?? "", context.ProjectRootPath?.Tree, context.Features.EnabledFeatures.ToList(), SeenIn(context, route),
             log.Lines, context.Diagnostics.Reported, digest, exception));
     }
 

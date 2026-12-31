@@ -560,6 +560,8 @@ def main() -> None:
         ["VariableSymbol.HasPropertyGetter"] = "merged onto the symbol during name resolution of a "
             + "module-level `property get`; module-level properties are not an export shape",
         ["VariableSymbol.HasPropertySetter"] = "see VariableSymbol.HasPropertyGetter",
+        ["VariableSymbol.PropertySetterAccessLevel"] = "see VariableSymbol.HasPropertyGetter; the loader "
+            + "records it by the same function, NameResolver.RecordModulePropertyAccess",
         ["VariableSymbol.IsModuleProperty"] = "see VariableSymbol.HasPropertyGetter",
 
         // Derived — no independent value to drop.

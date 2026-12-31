@@ -7130,7 +7130,7 @@ rulings:
     laws: []
     law_cited: false
     confidence: medium
-  amended_by: [R-QX]
+  amended_by: [R-QX, R-VB]
   cases:
   - family: equality-without-eq
     coords:
@@ -8199,6 +8199,7 @@ rulings:
   undo_breaks: false
   supersedes: [R-ES]
   amends: [R-EH, R-EJ, R-EW]
+  amended_by: [R-VA]
   cases:
   - family: none-equality
     coords:
@@ -11593,6 +11594,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-VE]
 - id: R-SI
   date: '2026-12-02'
   issue: '#2806'
@@ -11612,6 +11614,7 @@ rulings:
   door: two-way
   breaks_running: false
   undo_breaks: false
+  amended_by: [R-VD]
 - id: R-SJ
   date: '2026-12-02'
   issue: '#2113'
@@ -14719,3 +14722,912 @@ rulings:
       python: |
         runs:7
       after: refused:code_not_ruled
+- id: R-UM
+  date: '2026-12-29'
+  issue: '#3009'
+  kind: language
+  rule: A returned `Self` means the receiver's type. `return Base()` and `return other` are refused in a method that returns
+    `Self`, except in a struct and a `@final` class. A `Self` parameter, field and nested use keep the declaring class.
+  note: How `self` is typed in the checker and the two fixtures that change are not ruled.
+  options:
+  - text: a returned `Self` is the receiver's type; a new instance of the declaring class is refused as its value
+    chosen: true
+    recommended: true
+  - text: '`Self` stays the declaring class in every position'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-29
+  owner_words:
+  - yes, rule it that way and file the issue
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  cases:
+  - family: self-return
+    coords:
+      returned: self
+      receiver: derived
+    verdict: run
+    evidence:
+      program: |
+        class Base:
+            name: str = ""
+
+            def named(self, n: str) -> Self:
+                self.name = n
+                return self
+
+        class Derived(Base):
+            size: int = 0
+
+            def sized(self, s: int) -> Self:
+                self.size = s
+                return self
+
+        def main() -> None:
+            d = Derived().named("x").sized(3)
+            print(d.size)
+      twin: |
+        from typing import Self
+
+        class Base:
+            name: str = ""
+
+            def named(self, n: str) -> Self:
+                self.name = n
+                return self
+
+        class Derived(Base):
+            size: int = 0
+
+            def sized(self, s: int) -> Self:
+                self.size = s
+                return self
+
+        def main() -> None:
+            d = Derived().named("x").sized(3)
+            print(d.size)
+
+        main()
+      sharpy: crashes:SPY0908
+      python: |
+        runs:3
+      after: |
+        runs:3
+  - family: self-return
+    coords:
+      returned: new-declaring-instance
+      receiver: declaring
+    verdict: refuse
+    evidence:
+      program: |
+        class Base:
+            v: int = 1
+
+            def fresh(self) -> Self:
+                return Base()
+
+        def main() -> None:
+            print(Base().fresh().v)
+      twin: |
+        from typing import Self
+
+        class Base:
+            v: int = 1
+
+            def fresh(self) -> Self:
+                return Base()
+
+        def main() -> None:
+            print(Base().fresh().v)
+
+        main()
+      sharpy: |
+        runs:1
+      python: |
+        runs:1
+      after: refused:code_not_ruled
+- id: R-UN
+  date: '2026-12-30'
+  issue: '#2909'
+  kind: process
+  rule: 'The two tar extraction escape cells of #2909 are fixed now as a no-plan lane with a generated member-kind by operation
+    test; an absolute member name or a `..` component stays refused with `ValueError`, where CPython strips it.'
+  options:
+  - text: a no-plan lane now, suspicious names stay refused
+    chosen: true
+    recommended: true
+  - text: wait for the Stdlib group
+  - text: strip the names for parity with CPython
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UO
+  date: '2026-12-30'
+  issue: '#2875'
+  kind: process
+  rule: '#2875 (`--x` emitted as a decrement) runs as a no-plan lane with a generated operator-pair differential; the owner''s
+    override of contract §12 (c) for a `CodeGen/` seam.'
+  options:
+  - text: a no-plan lane
+    chosen: true
+    recommended: true
+  - text: a full plan, or a unary site on P95
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UP
+  date: '2026-12-30'
+  issue: '#2897'
+  kind: process
+  rule: 'The Stdlib module value trackers are one group (P115): stage 0 is one python-twin call-table differential, then
+    one tranche per module on its own gate, the data-loss modules first.'
+  options:
+  - text: one group, one generator, a tranche per module
+    chosen: true
+    recommended: true
+  - text: one group per module
+  - text: hold the group behind P61
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UQ
+  date: '2026-12-30'
+  issue: '#2901'
+  kind: process
+  rule: For numpy and yaml only the wrong-data, hang and escaped-CLR-exception cells are promoted to COMPARED; every other
+    cell is a `docs/deviations.yaml` row. An unsupported yaml construct is refused with `YAMLParseError`. The fidelity-scope
+    table rows are owed before either group is planned.
+  options:
+  - text: promote only wrong data, hangs and escaped exceptions; record the rest
+    chosen: true
+    recommended: true
+  - text: promote both surfaces whole
+  - text: record everything as a deviation
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - c
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-UR
+  date: '2026-12-30'
+  issue: '#2876'
+  kind: diagnostic
+  rule: A chain too deep for the compiler is refused with SPY0119 at a bound the plan measures per phase, the language server
+    in scope; an iterative spine is later work.
+  note: 'No program that compiles today is refused if the bound is at or above the measured limits (a `+` chain passes at
+    2,439 terms, a member-call chain at 500; quoted from #2876 @ 43cb27bd).'
+  options:
+  - text: refuse at a measured bound first, an iterative spine later
+    chosen: true
+    recommended: true
+  - text: an iterative spine now
+  - text: refuse only
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-US
+  date: '2026-12-30'
+  issue: '#3021'
+  kind: library
+  rule: NaN in `max`, `min`, `sorted` and the generic comparison helpers follows .NET's total order; the divergence from
+    CPython is a `docs/deviations.yaml` row.
+  options:
+  - text: 'a deviation row: .NET''s total order is kept'
+    chosen: true
+    recommended: true
+  - text: follow Python
+  - text: split by surface
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: nan-ordering
+    coords:
+      surface: builtin-ordering
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            nan = float("nan")
+            print(max(nan, 1.0), max(1.0, nan), min(1.0, nan), sorted([2.0, nan, 1.0]))
+      twin: |
+        def main() -> None:
+            nan = float("nan")
+            print(max(nan, 1.0), max(1.0, nan), min(1.0, nan), sorted([2.0, nan, 1.0]))
+
+        main()
+      sharpy: |
+        runs:1.0 1.0 nan [nan, 1.0, 2.0]
+      python: |
+        runs:nan 1.0 1.0 [2.0, nan, 1.0]
+      after: |
+        runs:1.0 1.0 nan [nan, 1.0, 2.0]
+- id: R-UT
+  date: '2026-12-30'
+  issue: '#3013'
+  kind: language
+  rule: 'A collection literal is typed by its slot: in a slot of a CLR collection type it is emitted as that type. A variable,
+    a comprehension and a spread stay refused, and R-BH stands for values.'
+  note: Which slot types beyond `array[T]` is the lead's reading of "other collection literals", not ruled.
+  options:
+  - text: a collection literal is target-typed by its slot
+    chosen: true
+    recommended: true
+  - text: 'fold onto the parked #1966 under R-BH'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - b is fine. no hidden copy makes sense here. this would also apply to other collection literals i think
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: literal-slot
+    coords:
+      source: literal
+      slot: array
+    verdict: run
+    evidence:
+      program: |
+        class Mesh:
+            triangles: array[int] = array[int](0)
+
+        def main() -> None:
+            m = Mesh()
+            m.triangles = [0, 1, 2]
+            print(len(m.triangles))
+      sharpy: refused:SPY0220
+      python: no-twin
+      after: |
+        runs:3
+  - family: literal-slot
+    coords:
+      source: variable
+      slot: array
+    verdict: refuse
+    evidence:
+      program: |
+        class Mesh:
+            triangles: array[int] = array[int](0)
+
+        def main() -> None:
+            m = Mesh()
+            xs: list[int] = [0, 1, 2]
+            m.triangles = xs
+            print(len(m.triangles))
+      sharpy: refused:SPY0220
+      python: no-twin
+      after: refused:SPY0220
+- id: R-UU
+  date: '2026-12-30'
+  issue: '#3011'
+  kind: language
+  rule: An unsuffixed float literal as a binary operand takes the other operand's float type where the program is refused
+    today; nothing that compiles today changes. R-OH stands.
+  options:
+  - text: the literal takes the other operand's type only where refused today
+    chosen: true
+    recommended: true
+  - text: no change
+  - text: always narrow the literal
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: float-literal-operand
+    coords:
+      other: float32
+      site: binary
+    verdict: run
+    evidence:
+      program: |
+        def main() -> None:
+            n: float32 = 3.0f
+            n = n * 0.5
+            print(n)
+      sharpy: refused:SPY0220
+      python: no-twin
+      after: |
+        runs:1.5
+- id: R-UV
+  date: '2026-12-30'
+  issue: '#2957'
+  kind: library
+  rule: '`functools.partial` is refused and its name-keyed emitter rule is deleted. `_` partial application stays a lambda
+    that reads its fixed arguments at each call; the diagnostic says so, and that binding a value first gives early capture.'
+  options:
+  - text: refuse `functools.partial`; `_` stays a lambda
+    chosen: true
+    recommended: true
+  - text: change `_` to capture at creation
+  - text: keep the compiler rule and cure its capture
+  - text: fixed-arity Stdlib overloads
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - a1
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: partial-application
+    coords:
+      spelling: functools-partial
+    verdict: refuse
+    evidence:
+      program: |
+        import functools
+
+        def add(a: int, b: int) -> int:
+            return a + b
+
+        def main() -> None:
+            p = functools.partial(add, 5)
+            print(p(2))
+      twin: |
+        import functools
+
+        def add(a: int, b: int) -> int:
+            return a + b
+
+        def main() -> None:
+            p = functools.partial(add, 5)
+            print(p(2))
+
+        main()
+      sharpy: |
+        runs:7
+      python: |
+        runs:7
+      after: refused:code_not_ruled
+  - family: partial-application
+    coords:
+      spelling: underscore
+    verdict: run
+    evidence:
+      program: |
+        def add(a: int, b: int) -> int:
+            return a + b
+
+        def main() -> None:
+            n = 1
+            p = add(n, _)
+            n = 100
+            print(p(2))
+      sharpy: |
+        runs:102
+      python: no-twin
+      after: |
+        runs:102
+- id: R-UW
+  date: '2026-12-30'
+  issue: '#2943'
+  kind: language
+  rule: '`Self` as a type argument in a class''s base list is allowed and means the declaring class.'
+  options:
+  - text: allowed, the declaring class
+    chosen: true
+    recommended: true
+  - text: refused
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - seems fair, since C# does it, agree
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  cases:
+  - family: base-list-argument
+    coords:
+      argument: self-type
+    verdict: run
+    evidence:
+      program: |
+        interface ICopy[T]:
+            def copy(self) -> T: ...
+
+        class A(ICopy[Self]):
+            def copy(self) -> A:
+                return A()
+
+        def main() -> None:
+            print(isinstance(A().copy(), A))
+      sharpy: crashes:SPY0909
+      python: no-twin
+      after: |
+        runs:True
+- id: R-UX
+  date: '2026-12-30'
+  issue: '#2961'
+  kind: language
+  rule: 'Carriers are invariant: a `T?` or `T !E` of a different type inside is refused in the checker where C# has no conversion.
+    `B?` to `A?` is noted by the owner as worth considering later.'
+  options:
+  - text: invariant, refused in the checker
+    chosen: true
+    recommended: true
+  - text: emit a conversion
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure, though i think B? -> A? makes sense, worth considering for the future. i'm thinking of conversions in C++ of std::optional<Derived>
+    to std::optional<Base> which i think work, or at least the pointer variant thereof.
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: carrier-conversion
+    coords:
+      carrier: optional
+      relation: derived
+    verdict: refuse
+    evidence:
+      program: |
+        class A:
+            v: int = 1
+
+        class B(A):
+            pass
+
+        def f() -> B?:
+            return Some(B())
+
+        def main() -> None:
+            r: A? = f()
+            print(r.is_some)
+      sharpy: crashes:SPY0908
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-UY
+  date: '2026-12-30'
+  issue: '#2946'
+  kind: language
+  rule: A named tuple with one field is refused in the checker, and `named_tuples.md` says so.
+  options:
+  - text: refused in the checker
+    chosen: true
+    recommended: true
+  - text: implemented
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: named-tuple-arity
+    coords:
+      fields: one
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            t = (x=1.0,)
+            print(t.x)
+      sharpy: crashes:SPY0599
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-UZ
+  date: '2026-12-30'
+  issue: '#2963'
+  kind: language
+  rule: A `case` arm covers its union case only if its sub-pattern is total; coverage computed across arms is later work.
+  note: The measured program covers `Leaf` with `Leaf(True)` and `Leaf(False)` and runs today; under this ruling it is refused
+    until cross-arm coverage lands.
+  options:
+  - text: an arm with a refutable sub-pattern does not cover its case now; cross-arm coverage later
+    chosen: true
+    recommended: true
+  - text: cross-arm coverage now
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: true
+  undo_breaks: false
+  cases:
+  - family: pattern-coverage
+    coords:
+      subpatterns: refutable-literals-covering
+    verdict: refuse
+    evidence:
+      program: |
+        union Tree:
+            case Leaf(flag: bool)
+            case Node(n: int)
+
+        def show(t: Tree) -> str:
+            match t:
+                case Tree.Leaf(True):
+                    return "yes"
+                case Tree.Leaf(False):
+                    return "no"
+                case Tree.Node(n):
+                    return "node"
+
+        def main() -> None:
+            print(show(Tree.Leaf(True)))
+      sharpy: |
+        runs:yes
+      python: no-twin
+      after: refused:code_not_ruled
+- id: R-VA
+  date: '2026-12-30'
+  issue: '#2954'
+  kind: language
+  rule: '`a == b` calls the `__eq__` body when its parameter type admits `None`, for a `None` held in a variable and for
+    the literal. `None` on the left stays refused. It amends R-QV for a class whose `__eq__` admits `None`.'
+  note: 'The lead placed #2954 and #2791''s matching cells in their own group (P137), outside P94; the owner''s answer did
+    not name the placement.'
+  options:
+  - text: the body is called when the parameter admits `None`
+    chosen: true
+    recommended: true
+  - text: keep R-QV's refusal for the literal
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - a
+  door: one-way
+  breaks_running: true
+  undo_breaks: true
+  amends:
+  - R-QV
+  cases:
+  - family: eq-admits-none
+    coords:
+      right: none-variable
+    verdict: run
+    evidence:
+      program: |
+        class Node:
+            v: int = 0
+
+            def __eq__(self, other: Node | None) -> bool:
+                return other is None
+
+        def main() -> None:
+            a = Node()
+            b: Node | None = None
+            print(a == b)
+      twin: |
+        class Node:
+            v: int = 0
+
+            def __eq__(self, other: "Node | None") -> bool:
+                return other is None
+
+        def main() -> None:
+            a = Node()
+            b: Node | None = None
+            print(a == b)
+
+        main()
+      sharpy: |
+        runs:False
+      python: |
+        runs:True
+      after: |
+        runs:True
+  - family: eq-admits-none
+    coords:
+      right: none-literal
+    verdict: run
+    evidence:
+      program: |
+        class Node:
+            v: int = 0
+
+            def __eq__(self, other: Node | None) -> bool:
+                return other is None
+
+        def main() -> None:
+            a = Node()
+            print(a == None)
+      twin: |
+        class Node:
+            v: int = 0
+
+            def __eq__(self, other: "Node | None") -> bool:
+                return other is None
+
+        def main() -> None:
+            a = Node()
+            print(a == None)
+
+        main()
+      sharpy: |
+        runs:False
+      python: |
+        runs:True
+      after: |
+        runs:True
+- id: R-VB
+  date: '2026-12-30'
+  issue: '#2695'
+  kind: language
+  rule: 'A `union` value''s default `==` and `hash` are structural: the same case and equal payloads. A user `__eq__` wins;
+    a payload without equality is refused. An exception to R-PI, which keeps `==` refused on a type that declares no `__eq__`.'
+  options:
+  - text: structural
+    chosen: true
+    recommended: true
+  - text: identity
+  basis: choice
+  considered:
+  - id: R-PL
+    why: R-PL keeps .NET's value for a comparison Python answers differently; this is a type family that had no `==` at all
+  - id: R-QX
+    why: R-QX is the container search, which is identity-first and needs no `__eq__`; this is the operator on a union
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: one-way
+  breaks_running: false
+  undo_breaks: true
+  amends: [R-PI]
+  cases:
+  - family: equality-without-eq
+    coords:
+      site: operator
+      operand: union
+    verdict: run
+    evidence:
+      program: |
+        union Shape:
+            case Circle(r: int)
+            case Empty()
+
+        def main() -> None:
+            print(Shape.Circle(1) == Shape.Circle(1))
+      sharpy: refused:SPY0402
+      python: no-twin
+      after: |
+        runs:True
+- id: R-VC
+  date: '2026-12-30'
+  issue: '#2174'
+  kind: implementation
+  rule: '`assert a == b` in a `@test` function uses the one lowering `run` uses: the ordinary `==`, then an `AssertionError`
+    carrying both values. R-EE and R-EI stand for membership asserts.'
+  options:
+  - text: one lowering on both routes
+    chosen: true
+    recommended: true
+  - text: an `Assert.True` shape on the test route
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - agree
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-VD
+  date: '2026-12-30'
+  issue: '#2769'
+  kind: process
+  rule: '#2769 is promoted whole from its no-plan lane to a group (P138), full (c). A type-parameter default that names
+    its own declaration is to be refused at the default; R-RZ''s rule for aliases stands.'
+  note: '`class A[T = A]` overflows the compiler''s stack today (exit -6, measured); the evidence tool cannot record a process
+    death, so the refusal has no case here and the plan records it.'
+  options:
+  - text: promote to a group
+    chosen: true
+    recommended: true
+  - text: keep the lane and file the rest separately
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  amends: [R-SI]
+- id: R-VE
+  date: '2026-12-30'
+  issue: '#2114'
+  kind: process
+  rule: 'P28 is raised from light to full (b, c) and moves to the head of the compiler lane behind P112 and P113; P56 is
+    raised from light to full (b); P71 stays light. R-SH''s order now reads: P108 is first after P28.'
+  options:
+  - text: raise P28 and P56, keep P71
+    chosen: true
+    recommended: true
+  - text: leave all three as light
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  amends: [R-SH]
+- id: R-VF
+  date: '2026-12-30'
+  issue: '#2980'
+  kind: process
+  rule: '#2980 is a CLI chore; #3010 and #3012 are parked; #2999 is split into a Core chore and a P34 cell.'
+  options:
+  - text: as listed
+    chosen: true
+    recommended: true
+  - text: 'schedule #3010 and #3012 now'
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+- id: R-VG
+  date: '2026-12-30'
+  issue: '#2993'
+  kind: language
+  rule: 'A spread whose elements would need `int` to `float` (or `int` to `int64`) is refused, as `k: list[float] = xs`
+    is: literals convert, values do not. The `object` and `None`-target cells stay accepted.'
+  options:
+  - text: refuse the spread
+    chosen: true
+  - text: convert per element
+    recommended: true
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - to what extent are we opening the door to implicit conversions to being more commonplace (and maybe unexpected?)? i
+    would lean towards b personally.
+  - okay
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: spread-conversion
+    coords:
+      element: int-to-float
+      display: list
+    verdict: refuse
+    evidence:
+      program: |
+        def main() -> None:
+            xs: list[int] = [1, 2]
+            ys: list[float] = [*xs, 0.5]
+            print(ys)
+      twin: |
+        def main() -> None:
+            xs: list[int] = [1, 2]
+            ys: list[float] = [*xs, 0.5]
+            print(ys)
+
+        main()
+      sharpy: crashes:SPY0908
+      python: |
+        runs:[1, 2, 0.5]
+      after: refused:code_not_ruled
+- id: R-VH
+  date: '2026-12-30'
+  issue: '#2025'
+  kind: language
+  rule: '`ref`, `out` or `in` on a list, dict or array element is refused with SPY0389; arrays may follow with P59.'
+  options:
+  - text: refuse every element
+    chosen: true
+    recommended: true
+  - text: allow array elements
+  - text: a write-back lowering
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure
+  door: two-way
+  breaks_running: false
+  undo_breaks: false
+  cases:
+  - family: element-ref
+    coords:
+      container: list
+      modifier: ref
+    verdict: refuse
+    evidence:
+      program: |
+        def bump(x: ref int) -> None:
+            x = x + 1
+
+        def main() -> None:
+            xs: list[int] = [1, 2]
+            bump(ref xs[0])
+            print(xs[0])
+      sharpy: crashes:SPY0908
+      python: no-twin
+      after: refused:SPY0389
+- id: R-VI
+  date: '2026-12-30'
+  issue: '#2812'
+  kind: process
+  rule: 'The order of call 50: compiler lane P112, P113, P28, then the Unity-reported cells and groups, then P108 and the
+    rest with new silent-wrong groups ahead of new ICE groups and P133 alone and late; Core lane P34, P81, P114; Stdlib
+    lane P115''s tranches. Issues reported by the Unity project are prioritized.'
+  options:
+  - text: the proposed order with the Unity-reported issues moved forward
+    chosen: true
+  - text: the proposed order as written
+    recommended: true
+  basis: choice
+  considered: []
+  decided_by: owner
+  source: session 2026-12-30
+  owner_words:
+  - sure, but i also want to prioritize the ones that were reported by the game engine (nguhanh-unity) and maybe ones they
+    had to work around
+  door: two-way
+  breaks_running: false
+  undo_breaks: false

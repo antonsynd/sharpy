@@ -770,27 +770,14 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             {
                 case null:
                     continue;
-                case Assignment { Operator: AssignmentOperator.Assign } assignment:
-                    StoreLeaves(assignment.Target, stored);
-                    break;
-                case ForStatement loop:
-                    StoreLeaves(loop.Target, stored);
-                    break;
-                case ForClause clause:
-                    StoreLeaves(clause.Target, stored);
-                    break;
-                case WithStatement with:
-                    foreach (var item in with.Items)
-                    {
-                        if (item.Target != null)
-                            StoreLeaves(item.Target, stored);
-                    }
-                    break;
                 case WalrusExpression walrus when _context.SemanticInfo.GetWalrusSymbol(walrus) is { } bound && ModuleValueOf(bound) is { } walrusNode:
                     stored.Add(walrusNode);
                     break;
-                case ModifiedArgument { Modifier: ParameterModifier.Out } operand:
-                    StoreLeaves(operand.Argument, stored);
+                case Assignment { Operator: not AssignmentOperator.Assign }:
+                    break;
+                default:
+                    foreach (var target in StoreTargetsOf(node))
+                        StoreLeaves(target, stored);
                     break;
             }
 
@@ -814,6 +801,18 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
             stored.Add(member);
         }
     }
+
+    /// <summary>The targets a node stores to itself, not those of the nodes inside it. A walrus has only a name
+    /// for its target; an augmented assignment reads its target too.</summary>
+    internal static IEnumerable<Expression> StoreTargetsOf(Node node) => node switch
+    {
+        Assignment assignment => [assignment.Target],
+        ForStatement loop => [loop.Target],
+        ForClause clause => [clause.Target],
+        WithStatement with => with.Items.Select(item => item.Target).OfType<Expression>(),
+        ModifiedArgument { Modifier: ParameterModifier.Out } operand => [operand.Argument],
+        _ => [],
+    };
 
     /// <summary>The parts of a store target, in source order; null for a leaf. The parser canonicalizes every
     /// target but an <c>out</c> operand, so a list display and parentheses reach here.</summary>

@@ -6914,9 +6914,12 @@ internal partial class TypeChecker
             if (reflectionType.IsInterface)
                 declared = declared.Concat(reflectionType.GetInterfaces().SelectMany(i => i.GetMethods(flags)));
 
+            // A property's accessor is no candidate: C# refuses the call by name, and `set_parent` is
+            // also how Sharpy spells a method SetParent beside the property (#2991, #2195).
             candidates = declared
                 .Where(method => !method.IsGenericMethodDefinition
-                    && ClrMethodAnswersToName(method, memberName))
+                    && ClrMethodAnswersToName(method, memberName)
+                    && Discovery.ClrTypeHelper.IsCallableByName(method))
                 .ToArray();
 
             // A property or field of the same name means the call may be invoking a delegate stored

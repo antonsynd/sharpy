@@ -118,8 +118,8 @@ internal class FileCompilationPipeline
     /// The project's root namespace (<c>RootNamespace</c>; empty or null for none): the full name of
     /// the module's recorded namespace, compared with the .NET types it uses (#2039).
     /// </param>
-    /// <param name="sourceRootPath">
-    /// The project's source root, for the recorded module-as-namespace layout (#2039). Null when
+    /// <param name="moduleRoots">
+    /// The project's source root and the folders outside it, for the recorded module-as-namespace layout (#2039). Null when
     /// unknown: the module is then its own namespace.
     /// </param>
     public TypeCheckResult TypeCheck(
@@ -138,7 +138,7 @@ internal class FileCompilationPipeline
         Shared.FeatureFlags? features = null,
         Discovery.ReferenceClosure? referenceClosure = null,
         string? moduleIdentityFilePath = null,
-        string? sourceRootPath = null,
+        Shared.ModuleRoots? moduleRoots = null,
         string? rootNamespace = null)
     {
         var effectiveSemanticInfo = fileSemanticInfo ?? _semanticInfo;
@@ -152,8 +152,8 @@ internal class FileCompilationPipeline
             // What the file is CALLED, as distinct from whose symbols these are (#1433). Callers
             // that null `filePath` for the #1087 symbol contract still pass the real name here.
             ModuleIdentityFilePath = moduleIdentityFilePath ?? filePath,
-            // The project's source root: the recorded module layout's namespace segments (#2039).
-            SourceRootPath = sourceRootPath,
+            // The project's source root and the folders outside it: the recorded module layout's namespace segments (#2039).
+            ModuleRoots = moduleRoots,
             // The project's root namespace: the module namespace's full name (#2039).
             RootNamespace = rootNamespace,
             SemanticBinding = effectiveBinding,

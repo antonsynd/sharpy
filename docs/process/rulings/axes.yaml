@@ -5,7 +5,7 @@
 # The first five families are the ones the 2026-11-21 audit's verified conflicts needed; the rest were
 # added for the owner's rulings of 2026-11-24 (R-QS to R-RN), of 2026-11-25 (R-RO to R-RU) and of 2026-11-26
 # (R-RV), at call 47, 2026-12-02 (R-RX to R-SM), at call 48, 2026-12-04 (R-SN to R-TH), and for
-# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC) and of 2026-12-22 (R-UD, R-UI to R-UL): the last five families. All are listed by hand.
+# the owner's model rulings of 2026-12-11 to 2026-12-13 (R-TR to R-UC) and of 2026-12-22 (R-UD, R-UI to R-UL): five families, and at call 50, 2026-12-29 and 2026-12-30 (R-UM to R-VH): the last twelve. All are listed by hand.
 # Contract section 11 wants each axis to be the image of a compiler enumeration; #2486, #2487 and #2733
 # are where that is built, and these lists should be replaced by theirs as they land.
 families:
@@ -25,7 +25,7 @@ families:
     doc: An equality question about two values whose type declares no `__eq__`.
     axes:
       site: [operator, container-search]
-      operand: [reference-type, value-type]
+      operand: [reference-type, value-type, union]
   wrapper-str:
     doc: 'The text of a built-in wrapper value. `answer` is what is printed: the payload alone (`1`) or the constructor
       spelling (`Ok(1)`).'
@@ -230,3 +230,58 @@ families:
       use: [read, store]
       member: [static-field, const, static-method, static-property, nested-type]
       receiver: [type-name, self, another-instance, derived-type]
+  self-return:
+    doc: A method whose return type is `Self`, by what it returns and by the receiver it is called on.
+    axes:
+      returned: [self, new-declaring-instance]
+      receiver: [declaring, derived]
+  nan-ordering:
+    doc: A NaN among the arguments of an ordering builtin (`max`, `min`, `sorted`).
+    axes:
+      surface: [builtin-ordering]
+  literal-slot:
+    doc: A store to a slot of a CLR collection type, by what is stored.
+    axes:
+      source: [literal, variable]
+      slot: [array]
+  float-literal-operand:
+    doc: An unsuffixed float literal as an operand beside a value of another float type.
+    axes:
+      other: [float32]
+      site: [binary]
+  partial-application:
+    doc: A function with some arguments fixed, by how it is spelled.
+    axes:
+      spelling: [functools-partial, underscore]
+  base-list-argument:
+    doc: A type argument written in the base list of a class.
+    axes:
+      argument: [self-type]
+  carrier-conversion:
+    doc: A `T?` or `T !E` value stored where the carrier holds another type.
+    axes:
+      carrier: [optional]
+      relation: [derived]
+  named-tuple-arity:
+    doc: A tuple with named fields, by how many it has.
+    axes:
+      fields: [one]
+  pattern-coverage:
+    doc: Whether the arms of a `match` over a union cover a case, by the sub-patterns written for it.
+    axes:
+      subpatterns: [refutable-literals-covering]
+  eq-admits-none:
+    doc: '`a == b` where the class of `a` declares `__eq__` with a parameter type that admits `None`, by how the `None`
+      on the right is written.'
+    axes:
+      right: [none-variable, none-literal]
+  spread-conversion:
+    doc: A spread in a collection display whose elements are not of the display's element type.
+    axes:
+      element: [int-to-float]
+      display: [list]
+  element-ref:
+    doc: A `ref`, `out` or `in` argument that names an element of a collection.
+    axes:
+      container: [list]
+      modifier: [ref]

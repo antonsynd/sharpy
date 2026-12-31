@@ -25,6 +25,10 @@ public class CliStaticStateConformanceTests
                 "a rendering switch set from --verbose by every command handler from its own parse result " +
                 "before any rendering, so each command (and each compile-server request, which runs under " +
                 "the server's _compileLock) writes it before it reads it; it never carries a compile's answer (#2250)",
+            [("Sharpy.Cli.CliHelpers", "UseColor")] =
+                "whether output is coloured: fixed at start by this process's console, and in the compile server " +
+                "written from each request before it renders, and put back after it, under the server's _compileLock; " +
+                "ProjectServerE2ETests.Colour_IsTheClients sends requests that differ in it (sharpy-unity#24)",
         };
 
     [Fact]

@@ -115,8 +115,8 @@ internal partial class RoslynEmitter
 
     /// <summary>
     /// The host-less (module-level) rule: an explicit access decorator, else the module-level
-    /// underscore convention (<c>_name</c> → <c>internal</c> — a module class is static, and a static
-    /// class cannot hold a protected member, CS1057). A backtick-escaped name carries no convention
+    /// underscore convention (<c>_name</c> and <c>__name</c> → <c>internal</c> — a module class is static,
+    /// and a static class cannot hold a protected member, CS1057). A backtick-escaped name carries no convention
     /// (#2033).
     /// </summary>
     private static SyntaxKind HostlessAccessKeyword(

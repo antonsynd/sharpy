@@ -420,19 +420,17 @@ internal class ModuleLoader
                 // property (`property get` + `property set`) merges into the one export, as the two
                 // halves merge onto one symbol in the declaring module. For a module of this
                 // compilation the export is re-pointed at that declaration (ResolveOwnExportedSymbol).
-                var (propHasGetter, propHasSetter) = NameResolver.ModulePropertyAccessors(propDef);
                 var propType = ConvertTypeAnnotationToSemanticType(propDef.DeclaredTypeAnnotation());
                 if (moduleInfo.ExportedSymbols.TryGetValue(propDef.Name, out var existingExport)
                     && existingExport is VariableSymbol { IsModuleProperty: true } existingProp)
                 {
-                    existingProp.HasPropertyGetter |= propHasGetter;
-                    existingProp.HasPropertySetter |= propHasSetter;
+                    NameResolver.AddModulePropertyHalf(existingProp, propDef);
                     if (existingProp.Type is UnknownType)
                         existingProp.Type = propType;
                     break;
                 }
 
-                moduleInfo.ExportedSymbols.Add(propDef.Name, new VariableSymbol
+                var propSymbol = new VariableSymbol
                 {
                     Name = propDef.Name,
                     Kind = SymbolKind.Variable,
@@ -441,8 +439,6 @@ internal class ModuleLoader
                     // Module-level members are implicitly static (emitted on the static module class)
                     IsStatic = true,
                     IsModuleProperty = true,
-                    HasPropertyGetter = propHasGetter,
-                    HasPropertySetter = propHasSetter,
                     HasDefaultValue = propDef.DefaultValue != null,
                     AccessLevel = GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped),
                     DeclarationLine = propDef.LineStart,
@@ -452,7 +448,9 @@ internal class ModuleLoader
                     NameDeclarationColumnEnd = propDef.NameColumnEnd,
                     DeclarationSpan = propDef.Span,
                     DeclaringFilePath = CurrentModulePath
-                });
+                };
+                NameResolver.AddModulePropertyHalf(propSymbol, propDef);
+                moduleInfo.ExportedSymbols.Add(propDef.Name, propSymbol);
                 break;
 
             case TypeAlias typeAlias:

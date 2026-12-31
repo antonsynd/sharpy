@@ -869,7 +869,7 @@ internal partial class ProjectCompiler
         }
 
         var referenceClosure = BuildReferenceClosure(config);
-        var sourceRoot = ComputeSourceRootPath(config);
+        var moduleRoots = ComputeModuleRoots(config);
         foreach (var sourceFile in modulesToProcess)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -955,7 +955,7 @@ internal partial class ProjectCompiler
                     features: fileFeatures,
                     referenceClosure: referenceClosure,
                     moduleIdentityFilePath: unit.FilePath,
-                    sourceRootPath: sourceRoot,
+                    moduleRoots: moduleRoots,
                     rootNamespace: config.RootNamespace);
                 var typeChecker = typeCheckResult.TypeChecker;
 

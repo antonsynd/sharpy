@@ -9,7 +9,7 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// The AST-only emitter entry path: a test hand-builds a <see cref="Module"/> and emits it without
 /// running semantic analysis. The emitter reads the module layout ONLY from the fact semantic analysis
 /// records — it has no fallback (#2102, Rule 2) — so this path records that fact first, through the
-/// same authority <c>CodeGenInfoComputer</c> records with (<see cref="ModuleLayout.ForModule"/>), and
+/// same authority <c>CodeGenInfoComputer</c> records with (<see cref="ModuleLayout.ForModuleBelow"/>), and
 /// the names each explicit from-import bound (Phase 4's record), then emits. A test that calls <c>GenerateCompilationUnit</c> on an unanalyzed module instead gets the
 /// emitter's internal error, which is the guarded behaviour, not a test bug to paper over.
 /// </summary>
@@ -26,7 +26,7 @@ internal static class AstOnlyEmission
         context.SemanticInfo ??= new SemanticInfo();
         if (context.SemanticInfo.GetModuleLayout(module) == null)
             context.SemanticInfo.SetModuleLayout(
-                module, ModuleLayout.ForModule(module, context.ProjectRootPath, context.SourceFilePath));
+                module, ModuleLayout.ForModuleBelow(module, context.ProjectRootPath, context.SourceFilePath));
         foreach (var (import, layout) in importLayouts)
             context.SemanticInfo.SetModuleLayout(import, layout);
         // The names each explicit from-import BOUND (ProjectCompiler Phase 4's fact, #2385): with no analysis,
