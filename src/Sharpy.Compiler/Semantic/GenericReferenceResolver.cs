@@ -789,9 +789,8 @@ internal partial class TypeChecker
                 .Select(name => new Parser.Ast.TypeParameterDef { Name = name })
                 .ToList(),
             Parameters = parameters,
-            ReturnType = permissive ? SemanticType.Unknown : Discovery.ClrDeclaredNullability.Apply(
+            ReturnType = permissive ? SemanticType.Unknown :
                 _clrTypeBridge.Value.MapClrTypeToSemanticType(partial.ReturnType),
-                Discovery.ClrDeclaredNullability.DescribeReturn(partial.OpenMethod)),
             IsStatic = false
         };
     }
