@@ -1041,7 +1041,7 @@ internal class TypeResolver
     internal bool TryCompleteTypeArguments(
         IReadOnlyList<TypeParameterDef> typeParameters, List<SemanticType> typeArgs)
     {
-        for (int i = typeArgs.Count; i < typeParameters.Count && typeParameters[i].DefaultType != null; i++)
+        for (int i = typeArgs.Count; i < typeParameters.Count; i++)
             typeArgs.Add(ResolveTypeParameterDefault(typeParameters, i, typeArgs));
 
         return typeArgs.Count == typeParameters.Count;
