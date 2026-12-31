@@ -3274,7 +3274,7 @@ internal partial class TypeChecker
         {
             // Validate positional argument types. An argument at or after the variadic parameter
             // binds to it.
-            var variadicParamIndex = FunctionType.VariadicIndexOf(parameters);
+            int? variadicParamIndex = null;
             for (int i = 0; i < argTypes.Count; i++)
             {
                 var param = parameters[Math.Min(i, variadicParamIndex ?? i)];
