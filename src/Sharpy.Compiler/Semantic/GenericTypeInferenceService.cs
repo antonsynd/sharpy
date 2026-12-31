@@ -790,7 +790,7 @@ internal class GenericTypeInferenceService
             {
                 if (own is Parser.Ast.TypeConstraint ownConstraint
                     && ResolveConstraint(ownConstraint.Type, ownScope) is { } ownResolved
-                    && SymbolSatisfiesConstraint(TypeUtils.DeclarationOf(ownResolved), constraintSymbol))
+                    && SymbolSatisfiesConstraint((ownResolved as UserDefinedType)?.Symbol, constraintSymbol))
                 {
                     return true;
                 }
