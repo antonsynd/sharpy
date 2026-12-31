@@ -795,7 +795,7 @@ internal class TypeInferenceService
     internal static Dictionary<string, SemanticType>? ReceiverSubstitution(SemanticType? receiver)
         => receiver is GenericType { GenericDefinition.TypeParameters: { Count: > 0 } typeParameters } instantiation
             && typeParameters.Count == instantiation.TypeArguments.Count
-            ? TypeSubstitution.MapOf(typeParameters, instantiation.TypeArguments)
+            ? new Dictionary<string, SemanticType>()
             : null;
 
     /// <summary>
