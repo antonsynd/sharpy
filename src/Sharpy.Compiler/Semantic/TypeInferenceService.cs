@@ -1676,7 +1676,7 @@ internal class TypeInferenceService
         }
 
         // User-defined types with __getitem__
-        TypeSymbol? typeSymbol = TypeUtils.DeclarationOf(container);
+        TypeSymbol? typeSymbol = (container as UserDefinedType)?.Symbol;
 
         if (typeSymbol != null && OwnOverloads(typeSymbol, DunderNames.GetItem) is { } getItemMethods)
         {
