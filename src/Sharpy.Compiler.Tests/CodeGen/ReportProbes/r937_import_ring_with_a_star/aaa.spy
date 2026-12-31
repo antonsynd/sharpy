@@ -1,0 +1,12 @@
+from lib import *
+from lib import P as Again
+
+
+class Q:
+    y: int = 1
+
+    def other(self) -> list[P]:
+        return []
+
+    def again(self, a: Again) -> None:
+        pass

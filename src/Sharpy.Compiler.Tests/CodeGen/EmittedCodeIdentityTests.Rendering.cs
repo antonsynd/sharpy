@@ -100,7 +100,8 @@ public partial class EmittedCodeIdentityTests
         }.OfType<string>();
     }
 
-    private static IEnumerable<string> FutureImports(string? file) => file is null ? [] :
+    /// <remarks>A program compiled from memory has the compiler's own name for a file; none of the inputs' has a feature.</remarks>
+    private static IEnumerable<string> FutureImports(string? file) => file is null or "<source>" ? [] :
         File.ReadLines(file).Select(l => Regex.Match(l, @"^from __future__ import (?<names>[\w, ]+)")).Where(m => m.Success)
             .SelectMany(m => m.Groups["names"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
@@ -195,7 +196,8 @@ public partial class EmittedCodeIdentityTests
             text += $" | {key}={normalize(value)}";
         foreach (var related in diagnostic.RelatedLocations ?? [])
             text += $" | related {normalize(related.FilePath)} {related.Line}:{related.Column} span={related.Span} {normalize(related.Message)}";
-        return text;
+        // An empty list is not the same as none: the symbol cache writes the two apart.
+        return diagnostic.RelatedLocations is { Count: 0 } ? text + " | related none" : text;
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ using Sharpy.Compiler.Logging;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Project;
 using Sharpy.Compiler.Semantic.Registry;
+using Sharpy.Compiler.Semantic.Validation;
 
 namespace Sharpy.Compiler.Services;
 
@@ -539,28 +540,9 @@ public class ReplSession
     /// </summary>
     private static IEnumerable<string> TargetNames(Expression target)
     {
-        switch (target)
-        {
-            case Identifier id:
-                yield return id.Name;
-                break;
-            case TupleLiteral tuple:
-                foreach (var name in tuple.Elements.SelectMany(TargetNames))
-                    yield return name;
-                break;
-            case ListLiteral list:
-                foreach (var name in list.Elements.SelectMany(TargetNames))
-                    yield return name;
-                break;
-            case Parenthesized parenthesized:
-                foreach (var name in TargetNames(parenthesized.Expression))
-                    yield return name;
-                break;
-            case StarExpression star:
-                foreach (var name in TargetNames(star.Operand))
-                    yield return name;
-                break;
-        }
+        if (InitializerCycleValidator.StoreTargetParts(target) is { } parts)
+            return parts.SelectMany(TargetNames);
+        return target is Identifier id ? [id.Name] : [];
     }
 
     private static void AppendIndented(StringBuilder sb, string snippet, string indent)

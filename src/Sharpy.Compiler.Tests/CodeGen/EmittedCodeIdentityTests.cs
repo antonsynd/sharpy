@@ -19,13 +19,12 @@ namespace Sharpy.Compiler.Tests.CodeGen;
 /// <c>c</c>: the <c>@test</c> fixtures and the single-file probes as the REPL does (no test host, no <c>#line</c>);
 /// <c>d</c>: the <c>t1_</c> probes, whose configurations no fixture has; <c>probes</c>: every other program under
 /// <c>EmitIdentityProbes/</c> in the configuration it states; <c>wrong</c>: the programs under <c>ReportProbes/</c>,
-/// written for the reports and branches of <c>Semantic/Validation/</c> and of the type checker that no fixture draws, and
-/// for the ways its rules can go wrong; <c>limits</c>: the refused fixtures,
-/// those with warnings and the wrong programs, with an error limit of two and warnings as errors; <c>warm</c> and
+/// written for the reports and branches of <c>Semantic/</c> that no fixture draws, and for the ways its rules can go
+/// wrong; <c>limits</c>: the refused fixtures, those with warnings and the wrong programs, with an error limit of two and warnings as errors; <c>warm</c> and
 /// <c>edited</c>: a second <c>--incremental</c> build; <c>lsp</c>: the language server's answers, and the analysis
-/// entry points no other leg uses; <c>registry</c>: the builtins themselves; <c>variants</c>: valid fixtures broken by one
-/// edit (<see cref="ProgramVariants"/>); <c>crowded</c>: drawn programs that break several rules at one place
-/// (<see cref="CrowdedPrograms"/>), for the order of the reports; <c>shapes</c>: programs whose symbols are not compiled
+/// entry points no other leg uses; <c>registry</c>: the builtins themselves, and references that cannot be loaded;
+/// <c>variants</c>: valid fixtures broken by one edit (<see cref="ProgramVariants"/>); <c>crowded</c>: drawn programs
+/// that break several rules at one place (<see cref="CrowdedPrograms"/>), for the order of the reports; <c>shapes</c>: programs whose symbols are not compiled
 /// from the project's sources but restored from the incremental cache, read from a module outside the project or from a
 /// referenced assembly (<see cref="Shape"/>); <c>echo</c>: valid fixtures with one more read of a name that a statement
 /// narrows or binds, as the checker's narrowings and scopes are fields that no store holds.

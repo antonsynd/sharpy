@@ -143,10 +143,7 @@ internal partial class TypeChecker
     /// </summary>
     private void ReportAbsentMember(MemberAccess memberAccess, string owner, string? suggestion, string remedy = "")
     {
-        var message = $"{owner} has no member '{memberAccess.Member}'";
-        if (suggestion != null)
-            message += $". Did you mean '{suggestion}'?";
-        AddError(message + remedy,
+        AddError($"{owner} has no member '{memberAccess.Member}'" + Utilities.EditDistance.DidYouMean(suggestion) + remedy,
             memberAccess, code: DiagnosticCodes.Semantic.UndefinedMember, data: SuggestionData(suggestion));
     }
 
@@ -393,21 +390,12 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
-            // For .NET modules, try PascalCase conversion if the exact name isn't found
-            // (e.g., system.console -> System.Console)
-            if (!moduleSymbol.Exports.ContainsKey(memberName) && moduleSymbol.IsNetModule)
-            {
-                var pascalName = NameMangler.ToPascalCase(memberName);
-                if (moduleSymbol.Exports.ContainsKey(pascalName))
-                    memberName = pascalName;
-            }
-
             // The identity rule at the module-export seam (#1328, the cross-module half of #1325's
             // rule): a BARE spelling never binds an escape-DECLARED export, so `lib.zed` cannot
             // answer `` class `zed` `` — it falls through to the "no member" report below. The
             // converse direction is quoting and stands: an escaped spelling binding a bare-declared
             // export is how #713's CLR-namespace imports are written.
-            if (moduleSymbol.Exports.TryGetValue(memberName, out var exportedSymbol)
+            if (moduleSymbol.TryGetExport(memberName, out var exportedSymbol)
                 && !(exportedSymbol.IsNameBacktickEscaped && !memberAccess.IsMemberBacktickEscaped))
             {
                 var exportedType = exportedSymbol switch
@@ -442,8 +430,8 @@ internal partial class TypeChecker
                     _semanticInfo.MarkTypeReference(memberAccess);
                 // #2242 (D6): the ONE fact of which export this spelling bound — recorded after the
                 // #1328 identity check above (so it exists exactly when the checker accepted the
-                // spelling) and with `memberName` as rewritten by the .NET PascalCase fallback, so
-                // the editor never re-derives either rule. Navigation handlers read it.
+                // spelling) and with the export TryGetExport found, its .NET PascalCase fallback
+                // included, so the editor never re-derives either rule. Navigation handlers read it.
                 _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, exportedSymbol);
                 return exportedType;
             }
@@ -2669,8 +2657,8 @@ internal partial class TypeChecker
     {
         // A generic reference (callee[T, ...]) resolves, arity-checks, and lowers uniformly
         // through the GenericReferenceResolver regardless of callee kind — bare or module- or
-        // instance-qualified array/type/function (#1143). It records the GenericFunctionType/
-        // GenericType expression type and the node-keyed GenericReference fact, and declines
+        // instance-qualified array/type/function (#1143). It answers the GenericFunctionType/
+        // GenericType and records the node-keyed GenericReference fact, and declines
         // gracefully for ordinary value indexing so the value-indexing path below runs unchanged.
         if (TryResolveGenericReference(indexAccess, out var genericReferenceType))
             return genericReferenceType;
@@ -3283,12 +3271,7 @@ internal partial class TypeChecker
     /// </summary>
     private void RecordTypeArgumentIdentifierSymbol(Identifier typeId, SemanticType resolved)
     {
-        var named = resolved switch
-        {
-            UserDefinedType { Symbol: { } udtSymbol } => udtSymbol,
-            GenericType { GenericDefinition: { } definition } => definition,
-            _ => null,
-        };
+        var named = TypeUtils.DeclarationOf(resolved);
         if (named != null && ReferenceEquals(_symbolTable.Lookup(typeId.Name), named))
             _semanticInfo.SetIdentifierSymbol(typeId, named);
     }
@@ -3594,11 +3577,7 @@ internal partial class TypeChecker
                 // Add fields
                 foreach (var (fieldName, _, _, _, _) in subModuleFields)
                     if (ModuleRegistry.TryResolveNetType(subModuleName, fieldName) is { } fieldType)
-                    {
-                        var fieldSymbol = ModuleRegistry.CreateTypeSymbolFromClrType(fieldType);
-                        if (fieldSymbol != null)
-                            subModule.Exports.Add(fieldName, fieldSymbol);
-                    }
+                        subModule.Exports.Add(fieldName, ModuleRegistry.CreateTypeSymbolFromClrType(fieldType));
 
                 moduleSymbol.Exports.Add(memberAccess.Member, subModule);
                 _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, subModule); // #2242 (D6)
@@ -3638,16 +3617,13 @@ internal partial class TypeChecker
             if (clrType != null)
             {
                 var typeSymbol = ModuleRegistry.CreateTypeSymbolFromClrType(clrType);
-                if (typeSymbol != null)
-                {
-                    moduleSymbol.Exports.Add(memberAccess.Member, typeSymbol);
-                    _semanticInfo.MarkTypeReference(memberAccess);
-                    // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
-                    // reflected type (and registered as an export, so a later access hits the
-                    // Exports arm above and records the same symbol).
-                    _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, typeSymbol);
-                    return new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol };
-                }
+                moduleSymbol.Exports.Add(memberAccess.Member, typeSymbol);
+                _semanticInfo.MarkTypeReference(memberAccess);
+                // #2242 (D6): the CLR-type arm binds the TypeSymbol it just synthesized from the
+                // reflected type (and registered as an export, so a later access hits the
+                // Exports arm above and records the same symbol).
+                _semanticInfo.SetModuleMemberResolution(memberAccess, moduleSymbol, typeSymbol);
+                return new UserDefinedType { Name = typeSymbol.Name, Symbol = typeSymbol };
             }
         }
 

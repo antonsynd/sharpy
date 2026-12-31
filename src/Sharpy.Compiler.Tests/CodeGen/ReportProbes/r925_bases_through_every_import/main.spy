@@ -1,0 +1,19 @@
+import aaa
+import lib
+from aaa import Last, Sized
+from lib import Held, Own, Mid
+from zzz import Rank
+
+
+def told(m: lib.IStep) -> str:
+    return m.more()
+
+
+def main():
+    x = Last()
+    with x as y:
+        print(y.a, y.c, y.d)
+    print(told(x), told(Own()), Held().kept.a, Held().more(), len(Sized()), 1 in Sized(), aaa.Last().a, Rank().compare_to(Rank()))
+    s: str = x.a
+    n: int = Held().kept
+    print(x.missing, Held().kept.b, Own().steps(), Sized().e)

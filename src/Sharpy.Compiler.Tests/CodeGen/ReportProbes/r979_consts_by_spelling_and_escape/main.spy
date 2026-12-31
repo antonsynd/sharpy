@@ -1,0 +1,22 @@
+from lib import foo, DYN, NAME
+
+
+class Holder:
+    const A: int = 3
+    const S: str = "s"
+
+
+const y: int = `foo`
+const s: str = DYN
+const n: str = NAME
+const h: int = Holder.A
+const g: str = Holder.S
+const xs: list[int] = [1]
+
+
+def f(a: int = foo) -> int:
+    return a
+
+
+def main() -> None:
+    print(y, s, n, h, g, xs, f())

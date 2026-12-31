@@ -1,0 +1,9 @@
+property set q(v: int):
+    print(v)
+property get q() -> int:
+    return 1
+property set w(v: int):
+    print(v)
+property __q: int = 7
+def __p() -> int:
+    return 3

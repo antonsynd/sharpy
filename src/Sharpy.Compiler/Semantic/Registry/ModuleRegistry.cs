@@ -195,59 +195,30 @@ internal class ModuleRegistry
     /// Module name should match the assembly/namespace name.
     /// </summary>
     public List<FunctionSymbol> GetModuleFunctions(string moduleName)
-    {
-        try
-        {
-            var result = _discovery.GetModuleFunctions(moduleName);
-            if (result.Count > 0)
-                RecordModuleUsage(moduleName);
-            return result;
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<FunctionSymbol>();
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning($"Error getting functions for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<FunctionSymbol>();
-        }
-    }
+        => ExportsOf(moduleName, "functions", static (discovery, name) => discovery.GetModuleFunctions(name));
 
     /// <summary>
     /// Get types exported by a module (e.g., ArgumentParser from argparse).
     /// </summary>
     public List<TypeSymbol> GetModuleTypes(string moduleName)
-    {
-        try
-        {
-            var result = _discovery.GetModuleTypes(moduleName);
-            if (result.Count > 0)
-                RecordModuleUsage(moduleName);
-            return result;
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<TypeSymbol>();
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning($"Error getting types for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<TypeSymbol>();
-        }
-    }
+        => ExportsOf(moduleName, "types", static (discovery, name) => discovery.GetModuleTypes(name));
 
     /// <summary>
     /// Get fields exported by a module (e.g., string constants from the string module).
     /// Returns tuples of (Name, SemanticType, IsConst) for each field.
     /// </summary>
     public List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)> GetModuleFields(string moduleName)
+        => ExportsOf(moduleName, "fields", static (discovery, name) => discovery.GetModuleFields(name));
+
+    /// <summary>
+    /// What <paramref name="read"/> answers for a module, or nothing for a module it does not know;
+    /// a module that exports something is recorded as used.
+    /// </summary>
+    private List<T> ExportsOf<T>(string moduleName, string what, Func<CachedModuleDiscovery, string, List<T>> read)
     {
         try
         {
-            var result = _discovery.GetModuleFields(moduleName);
+            var result = read(_discovery, moduleName);
             if (result.Count > 0)
                 RecordModuleUsage(moduleName);
             return result;
@@ -255,12 +226,12 @@ internal class ModuleRegistry
         catch (KeyNotFoundException ex)
         {
             _logger.LogWarning($"Module '{moduleName}' not found: {ex.Message}", 0, 0);
-            return new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
+            return new List<T>();
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning($"Error getting fields for module '{moduleName}': {ex.Message}", 0, 0);
-            return new List<(string Name, SemanticType Type, bool IsConst, string? ClrName, string? RecordedPythonName)>();
+            _logger.LogWarning($"Error getting {what} for module '{moduleName}': {ex.Message}", 0, 0);
+            return new List<T>();
         }
     }
 
@@ -446,9 +417,6 @@ internal class ModuleRegistry
         foreach (var clrType in Visibility.TypesInNamespace(netNamespace))
         {
             var typeSymbol = CreateTypeSymbolFromClrType(clrType);
-            if (typeSymbol == null)
-                continue;
-
             if (!byName.TryGetValue(typeSymbol.Name, out var group))
             {
                 group = new SortedDictionary<int, TypeSymbol>();
@@ -480,19 +448,9 @@ internal class ModuleRegistry
     /// <summary>
     /// Create a TypeSymbol from a CLR type.
     /// </summary>
-    public TypeSymbol? CreateTypeSymbolFromClrType(Type clrType)
+    public TypeSymbol CreateTypeSymbolFromClrType(Type clrType)
     {
-        if (clrType == null)
-            return null;
-
-        var isDelegate = typeof(MulticastDelegate).IsAssignableFrom(clrType)
-            && clrType != typeof(Delegate) && clrType != typeof(MulticastDelegate);
-        var typeKind = clrType.IsInterface ? TypeKind.Interface
-                     : clrType.IsEnum ? TypeKind.Enum
-                     : clrType.IsValueType ? TypeKind.Struct
-                     : isDelegate ? TypeKind.Delegate
-                     : TypeKind.Class;
-
+        var typeKind = ClrTypeBridge.KindOf(clrType);
         var typeName = ClrNameHelper.StripArity(clrType.Name);
 
         // Build TypeParameterDefs from CLR generic arguments
@@ -517,15 +475,11 @@ internal class ModuleRegistry
         if (clrType.BaseType != null && clrType.BaseType != typeof(object))
         {
             baseTypeSymbol = CreateTypeSymbolFromClrType(clrType.BaseType);
-            if (baseTypeSymbol != null)
+            baseTypeRef = new BaseTypeReference
             {
-                var resolvedArgs = MapClrBaseTypeArguments(clrType.BaseType, typeParameters);
-                baseTypeRef = new BaseTypeReference
-                {
-                    Definition = baseTypeSymbol,
-                    ResolvedTypeArguments = resolvedArgs
-                };
-            }
+                Definition = baseTypeSymbol,
+                ResolvedTypeArguments = MapClrBaseTypeArguments(clrType.BaseType)
+            };
         }
 
         // Collect implemented interfaces (only directly implemented, not inherited)
@@ -535,11 +489,7 @@ internal class ModuleRegistry
             if (clrType.BaseType != null && clrType.BaseType.GetInterfaces().Contains(iface))
                 continue;
 
-            var ifaceSymbol = CreateTypeSymbolFromClrType(iface);
-            if (ifaceSymbol != null)
-            {
-                interfaces.Add(new InterfaceReference { Definition = ifaceSymbol });
-            }
+            interfaces.Add(new InterfaceReference { Definition = CreateTypeSymbolFromClrType(iface) });
         }
 
         // Collect constructors (as __init__ methods for Sharpy compatibility). Shared with
@@ -579,44 +529,26 @@ internal class ModuleRegistry
             Fields = enumFields
         };
 
-        if (isDelegate)
-        {
-            var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-            if (invoke != null)
-                typeSymbol.Methods.Add(invoke);
-        }
+        ClrTypeBridge.AddDelegateInvoke(typeSymbol);
 
         return typeSymbol;
     }
 
     /// <summary>
     /// Maps CLR base type generic arguments to SemanticType instances (#1287).
-    /// Type parameters of the declaring type become <see cref="TypeParameterType"/>;
-    /// concrete closed types are mapped through <see cref="ClrTypeBridge"/>.
     /// </summary>
-    private static ImmutableArray<SemanticType> MapClrBaseTypeArguments(
-        Type clrBaseType, List<TypeParameterDef> declaringTypeParams)
+    private static ImmutableArray<SemanticType> MapClrBaseTypeArguments(Type clrBaseType)
     {
         if (!clrBaseType.IsGenericType)
             return ImmutableArray<SemanticType>.Empty;
 
         var args = clrBaseType.GetGenericArguments();
-        if (args.Length == 0)
-            return ImmutableArray<SemanticType>.Empty;
-
         var bridge = new Discovery.ClrTypeBridge();
         var builder = ImmutableArray.CreateBuilder<SemanticType>(args.Length);
         foreach (var arg in args)
         {
-            if (arg.IsGenericParameter)
-            {
-                builder.Add(new TypeParameterType { Name = arg.Name });
-            }
-            else
-            {
-                var mapped = bridge.MapClrTypeToSemanticType(arg);
-                builder.Add(mapped ?? SemanticType.Unknown);
-            }
+            var mapped = bridge.MapClrTypeToSemanticType(arg);
+            builder.Add(mapped);
         }
         return builder.MoveToImmutable();
     }
@@ -635,28 +567,13 @@ internal class ModuleRegistry
         if (lower == "system")
             return "System";
 
-        if (lower.StartsWith("system."))
-        {
-            var segments = lower.Split('.');
-            var result = new string[segments.Length];
-            for (int i = 0; i < segments.Length; i++)
-            {
-                result[i] = NameMangler.ToModuleIdentifier(segments[i], AcronymPolicy.IoOnly);
-            }
-            return string.Join(".", result);
-        }
+        var netNamespace = string.Join(".", Array.ConvertAll(
+            lower.Split('.'), static segment => NameMangler.ToModuleIdentifier(segment, AcronymPolicy.IoOnly)));
 
-        // For non-system/sharpy prefixes (e.g., NuGet packages), try PascalCase conversion and
-        // verify a VISIBLE assembly declares the namespace — this compilation's references or the
-        // framework set, never another compilation's load (#2250).
-        var parts = lower.Split('.');
-        var candidate = new string[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            candidate[i] = NameMangler.ToModuleIdentifier(parts[i], AcronymPolicy.IoOnly);
-        }
-        var candidateNs = string.Join(".", candidate);
-        return Visibility.NamespaceExists(candidateNs) ? candidateNs : null;
+        // Any other prefix (e.g. a NuGet package) must name a namespace that a VISIBLE assembly
+        // declares — this compilation's references or the framework set, never another
+        // compilation's load (#2250).
+        return lower.StartsWith("system.") || Visibility.NamespaceExists(netNamespace) ? netNamespace : null;
     }
 
     /// <summary>

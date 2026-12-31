@@ -1,0 +1,9 @@
+from system.collections.generic import IEnumerable
+from collections import deque
+
+def g[T](b: T, a: IEnumerable[T]) -> int:
+    return 1
+
+def main() -> None:
+    q: deque[int] = deque([1])
+    print(g("a", q))

@@ -197,6 +197,15 @@ public partial class EmittedCodeIdentityTests
         Text(At("a", 1) with { Message = "\n" }).Should().NotBe(Text(At("a", 1) with { Message = "\\n" }));
     }
 
+    /// <summary>An empty list of related places is not the same as none, though neither has a place to write.</summary>
+    [Fact]
+    public void ADiagnosticWithAnEmptyListOfRelatedPlaces_IsWrittenOtherwise()
+    {
+        var plain = new CompilerDiagnostic("m", CompilerDiagnosticSeverity.Warning, Line: 1, Column: 1, FilePath: "a", Code: "SPY0453");
+
+        RenderDiagnostic(plain with { RelatedLocations = [] }, Unchanged).Should().NotBe(RenderDiagnostic(plain, Unchanged));
+    }
+
     /// <summary>
     /// What an outcome holds reaches the text: a channel that is dropped would make the comparison blind to it. Three
     /// fields do not, because another check reads them: <c>Logs</c> and <c>EntryPath</c> are held against the

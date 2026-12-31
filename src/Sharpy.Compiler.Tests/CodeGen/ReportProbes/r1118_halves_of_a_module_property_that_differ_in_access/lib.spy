@@ -1,0 +1,41 @@
+@public
+property get __read() -> int:
+    return 1
+property set __read(v: int):
+    print(v)
+property set __stored(v: int):
+    print(v)
+@public
+property get __stored() -> int:
+    return 2
+property get guarded() -> int:
+    return 3
+@private
+property set guarded(v: int):
+    print(v)
+@private
+property set held(v: int):
+    print(v)
+property get held() -> int:
+    return 4
+property before_get: int = 5
+@private
+property get before_get() -> int:
+    return 6
+@private
+property get after_get() -> int:
+    return 7
+property after_get: int = 8
+property before_set: int = 9
+@private
+property set before_set(v: int):
+    print(v)
+@private
+property set after_set(v: int):
+    print(v)
+property after_set: int = 10
+@private
+property alone: int = 11
+@private
+property set only(v: int):
+    print(v)

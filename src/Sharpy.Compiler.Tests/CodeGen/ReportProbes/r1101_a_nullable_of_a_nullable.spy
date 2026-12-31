@@ -1,0 +1,37 @@
+enum Tone:
+    A = 1
+enum Hue:
+    A = 1
+class V:
+    x: int = 1
+    def __lt__(self, o: V) -> bool:
+        return True
+    def __gt__(self, o: V) -> bool:
+        return True
+class R[K, T]:
+    v: T
+    def __init__(self, v: T):
+        self.v = v
+    def __getitem__(self, k: K) -> T:
+        return self.v
+    def __setitem__(self, k: K, x: T) -> None:
+        self.v = x
+type TN = Tone | None
+type VN = V | None
+type IN = int | None
+type RN = R[str, int] | None
+type DN = dict[str, int] | None
+type DNN = DN | None
+def f(t: TN | None, v: VN | None, i: IN | None, r: RN | None, d: DNN | None) -> None:
+    print(t == Hue.A, Hue.A == t, t == Tone.A)
+    print(v == v, v < v, v == V(), v == None)
+    print(i == 1, i < 2, i == i)
+    r["a"] = 1
+    r["a"] = "x"
+    r[2] = 1
+    a: str = r["a"]
+    for q in d:
+        s: int = q
+    print(sorted(d))
+def main():
+    f(None, None, None, None, None)

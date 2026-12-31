@@ -1,0 +1,49 @@
+from system import Environment, DateTime
+from system.collections.generic import List, Dictionary
+
+
+class Outer:
+    enum Color:
+        RED = 1
+
+    interface Face:
+        def f(self) -> int: ...
+
+    union U:
+        case A(n: int)
+        case B
+
+    delegate Change(n: int) -> str
+
+    type Names = list[str]
+
+    struct S:
+        a: int
+
+    class Inner:
+        type Deep = dict[str, int]
+
+        class Core:
+            x: int = 1
+
+
+def f(a: Outer.Color, b: Outer.Face, c: Outer.U, d: Outer.Change, e: Outer.Names, g: Outer.S, h: Outer.Inner.Core, i: Outer.Inner.Deep) -> None:
+    print(a, b.f(), d(1), e[0], g.a, h.x, i["a"])
+    match c:
+        case Outer.U.A(n):
+            print(n)
+        case Outer.U.B:
+            print(0)
+
+
+def g(a: Environment.SpecialFolder, b: Dictionary.Enumerator, c: List.Enumerator, d: Environment.Missing, e: DateTime.Kind) -> None:
+    print(a, b, c, d, e)
+
+
+def h(a: Outer.Nope, b: Outer.Inner.Nope, c: Outer.Names.Nope, d: Nope.Inner, e: Outer.Inner.Core.x) -> Outer.Colour:
+    return a
+
+
+def main():
+    x: Environment.SpecialFolder = Environment.SpecialFolder.desktop
+    print(x)

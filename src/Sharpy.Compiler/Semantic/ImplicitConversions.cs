@@ -14,7 +14,7 @@ internal static class ImplicitConversions
 {
     /// <summary>
     /// Whether <paramref name="value"/> is an integer constant expression whose folded value fits
-    /// in <paramref name="target"/>'s range. Renamed from <c>IsImplicitConstantConversion</c>.
+    /// in <paramref name="target"/>'s range.
     ///
     /// <para>An UNSUFFIXED integer literal converts by VALUE to every unsigned type (R-IC, #2344):
     /// <c>x: uint32 = 4294967295</c> and <c>m: uint32 = 0xFFFFFFFF</c> compile as C#'s

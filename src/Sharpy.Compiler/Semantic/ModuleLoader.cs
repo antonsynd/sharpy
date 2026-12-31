@@ -16,7 +16,7 @@ internal class ModuleLoader
     private readonly ICompilerLogger _logger;
     private readonly DiagnosticBag _diagnostics = new();
     private readonly ConcurrentDictionary<string, bool> _loadedModules = new();
-    private readonly Stack<ImportChainEntry> _importChain = new();
+    private readonly Stack<string> _importChain = new();
     private readonly object _importChainLock = new();
     private readonly ConcurrentDictionary<string, ModuleInfo> _moduleCache = new();
     private CancellationToken _cancellationToken;
@@ -101,12 +101,7 @@ internal class ModuleLoader
         // Push to import chain before loading
         lock (_importChainLock)
         {
-            _importChain.Push(new ImportChainEntry(
-                modulePath,
-                lineStart,
-                columnStart,
-                CurrentModulePath
-            ));
+            _importChain.Push(modulePath);
         }
 
         try
@@ -231,10 +226,6 @@ internal class ModuleLoader
     }
 
     /// <summary>
-    /// Extract exported symbols from a statement.
-    /// All top-level symbols are added to ExportedSymbols, but visibility is enforced during import.
-    /// </summary>
-    /// <summary>
     /// The const-reference hook for <see cref="ConstEligibility.IsExportedConstCompileTime"/>: a
     /// name in an exported const's initializer resolves iff it names another export of the SAME
     /// module that is itself a compile-time constant. Extraction is in declaration order, so a
@@ -262,75 +253,31 @@ internal class ModuleLoader
         return new TrueDivisionRules.ConstantLookup(Const);
     }
 
+    /// <summary>
+    /// Extract exported symbols from a statement.
+    /// All top-level symbols are added to ExportedSymbols, but visibility is enforced during import.
+    /// </summary>
     internal void ExtractExportedSymbol(Statement statement, ModuleInfo moduleInfo)
     {
         switch (statement)
         {
             case FunctionDef functionDef:
-                var accessLevel = GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped);
                 // Names of this function's own type parameters (T, U in identity[T]/pair[T, U]) so
                 // annotations naming them convert to TypeParameterType, enabling cross-module
-                // generic inference to unify them like a bare same-file call (#1142).
-                ISet<string>? funcTypeParamNames = functionDef.TypeParameters.Length > 0
-                    ? new HashSet<string>(functionDef.TypeParameters.Select(tp => tp.Name), StringComparer.Ordinal)
-                    : null;
-                var parameters = functionDef.Parameters.Select(p => new ParameterSymbol
-                {
-                    Name = p.Name,
-                    IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-                    Type = ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames),
-                    HasDefault = p.DefaultValue != null,
-                    DefaultValue = p.DefaultValue,
-                    IsVariadic = p.IsVariadic,
-                    IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-                    IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-                    Modifier = p.Modifier
-                }).ToList();
+                // generic inference to unify them like a bare same-file call (#1142). The symbol's own
+                // TypeParameters list does not do that: with the list alone, `key: K` still converts to
+                // a UserDefinedType (#1208).
+                var funcTypeParamNames = CollectTypeParameterNames(default, functionDef.TypeParameters);
+                var parameters = functionDef.Parameters
+                    .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, funcTypeParamNames)))
+                    .ToList();
 
-                var funcSymbol = new FunctionSymbol
-                {
-                    Name = functionDef.Name,
-                    Kind = SymbolKind.Function,
-                    IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
-                    Parameters = parameters,
-                    ReturnType = functionDef.ReturnType != null
+                var funcSymbol = NameResolver.DeclaredFunction(functionDef, parameters,
+                    functionDef.ReturnType != null
                         ? ConvertTypeAnnotationToSemanticType(functionDef.ReturnType, funcTypeParamNames)
                         : SemanticType.Void,
-                    // Module-level generic functions must export their type parameters, exactly as
-                    // ExtractMethodSymbol and the class/struct/interface extractions do. Without
-                    // this a cross-module generic export reports IsGeneric == false, defeating
-                    // explicit-type-args resolution and inference (#1142). Note this is the SYMBOL's
-                    // TypeParameters list, which is a different thing from the type-parameter NAMES
-                    // threaded into ConvertTypeAnnotationToSemanticType just above — a symbol can
-                    // carry the first and still convert `key: K` to a UserDefinedType without the
-                    // second, which is precisely what #1208 was.
-                    TypeParameters = functionDef.TypeParameters.ToList(),
-                    AccessLevel = accessLevel,
-                    DeclaringFilePath = CurrentModulePath,
-                    DeclarationSpan = functionDef.Span,
-                    DeclarationLine = functionDef.LineStart,
-                    DeclarationColumn = functionDef.ColumnStart,
-                    NameDeclarationLine = functionDef.NameLineStart,
-                    NameDeclarationColumn = functionDef.NameColumnStart,
-                    NameDeclarationColumnEnd = functionDef.NameColumnEnd,
-                    // #1365 — the facts NameResolver stamps on the same declaration. An imported
-                    // symbol that lacks them is not the same symbol: overload dedup compares
-                    // SignatureKey, hover reads Documentation, SPY0466 reads DeprecationMessage and
-                    // SPY0480 reads IsMustUse. SignatureKey CALLS NameResolver's formula rather
-                    // than restating it, so the two can never disagree about one signature.
-                    SignatureKey = NameResolver.GetMethodSignatureKey(functionDef),
-                    Documentation = functionDef.DocString,
-                    DeprecationMessage = NameResolver.GetDeprecationMessage(functionDef.Decorators),
-                    IsMustUse = NameResolver.HasMustUse(functionDef.Decorators)
-                };
-                moduleInfo.ExportedSymbols.Add(functionDef.Name, funcSymbol);
-
-                if (!moduleInfo.FunctionOverloads.TryGetValue(functionDef.Name, out var overloadList))
-                {
-                    overloadList = new List<FunctionSymbol>();
-                    moduleInfo.FunctionOverloads[functionDef.Name] = overloadList;
-                }
-                overloadList.Add(funcSymbol);
+                    GetAccessLevel(functionDef.Name, functionDef.IsNameBacktickEscaped), CurrentModulePath);
+                moduleInfo.AddFunction(funcSymbol);
                 break;
 
             case ClassDef classDef:
@@ -430,25 +377,8 @@ internal class ModuleLoader
                     break;
                 }
 
-                var propSymbol = new VariableSymbol
-                {
-                    Name = propDef.Name,
-                    Kind = SymbolKind.Variable,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    Type = propType,
-                    // Module-level members are implicitly static (emitted on the static module class)
-                    IsStatic = true,
-                    IsModuleProperty = true,
-                    HasDefaultValue = propDef.DefaultValue != null,
-                    AccessLevel = GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped),
-                    DeclarationLine = propDef.LineStart,
-                    DeclarationColumn = propDef.ColumnStart,
-                    NameDeclarationLine = propDef.NameLineStart,
-                    NameDeclarationColumn = propDef.NameColumnStart,
-                    NameDeclarationColumnEnd = propDef.NameColumnEnd,
-                    DeclarationSpan = propDef.Span,
-                    DeclaringFilePath = CurrentModulePath
-                };
+                var propSymbol = NameResolver.DeclaredModuleProperty(
+                    propDef, propType, GetAccessLevel(propDef.Name, propDef.IsNameBacktickEscaped), CurrentModulePath);
                 NameResolver.AddModulePropertyHalf(propSymbol, propDef);
                 moduleInfo.ExportedSymbols.Add(propDef.Name, propSymbol);
                 break;
@@ -458,11 +388,8 @@ internal class ModuleLoader
                 // `from lib import Handle` reported SPY0202 for a name the module plainly declares
                 // (#1363). Built by the same factory NameResolver and the TypeChecker use, so the
                 // imported alias and the same-file one are the same construction.
-                //
-                // Note the qualified spelling `lib.Handle` still does NOT resolve: ModuleSymbol's
-                // ResolveQualifiedType requires a TypeSymbol for the final segment and an alias is
-                // not one (Shared/ModuleSymbolExtensions.cs:88-97). That is tracked separately
-                // (#1436); the export itself is the prerequisite for either spelling.
+                // The qualified spelling `lib.Handle` reads the same export
+                // (ModuleSymbolExtensions.ResolveQualifiedAlias, #1436).
                 moduleInfo.ExportedSymbols.Add(typeAlias.Name, TypeAliasSymbol.CreateFrom(typeAlias, CurrentModulePath));
                 break;
 
@@ -492,21 +419,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(classDef.Body, TypeKind.Class);
 
-        var methods = new List<FunctionSymbol>();
-        var ctors = new List<FunctionSymbol>();
-        foreach (var stmt in classDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, classDef.TypeParameters,
-                    ownerKind: TypeKind.Class, ownerIsAbstract: isAbstract,
-                    ownerTypeName: classDef.Name);
-
-                methods.Add(methodSymbol);
-                if (method.Name == DunderNames.Init)
-                    ctors.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(classDef.Body, classDef.TypeParameters, TypeKind.Class, ownerIsAbstract: isAbstract, classDef.Name);
 
         // Extract properties and events so imported types carry them — without this,
         // TypeChecker.Utilities resolves event/property access by walking TypeSymbol.Events
@@ -541,7 +454,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = unresolvedInterfaces,
             Fields = fields,
             Methods = methods,
-            Constructors = ctors,
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
@@ -589,20 +502,7 @@ internal class ModuleLoader
 
         var fields = ExtractFields(structDef.Body, TypeKind.Struct);
 
-        var methods = new List<FunctionSymbol>();
-        var ctors = new List<FunctionSymbol>();
-        foreach (var stmt in structDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, structDef.TypeParameters,
-                    ownerKind: TypeKind.Struct, ownerIsAbstract: false,
-                    ownerTypeName: structDef.Name);
-                methods.Add(methodSymbol);
-                if (method.Name == DunderNames.Init)
-                    ctors.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(structDef.Body, structDef.TypeParameters, TypeKind.Struct, ownerIsAbstract: false, structDef.Name);
 
         var properties = ExtractProperties(structDef.Body, TypeKind.Struct, false);
         var events = ExtractEvents(structDef.Body, TypeKind.Struct, false);
@@ -628,7 +528,7 @@ internal class ModuleLoader
             UnresolvedInterfaces = structDef.BaseClasses.ToList(),
             Fields = fields,
             Methods = methods,
-            Constructors = ctors,
+            Constructors = methods.FindAll(m => m.Name == DunderNames.Init),
             Properties = properties,
             Events = events,
             NestedTypes = nestedTypes,
@@ -650,17 +550,7 @@ internal class ModuleLoader
     {
         var accessLevel = GetAccessLevel(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped);
 
-        var methods = new List<FunctionSymbol>();
-        foreach (var stmt in interfaceDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                var methodSymbol = ExtractMethodSymbol(method, interfaceDef.TypeParameters,
-                    ownerKind: TypeKind.Interface, ownerIsAbstract: true,
-                    ownerTypeName: interfaceDef.Name);
-                methods.Add(methodSymbol);
-            }
-        }
+        var methods = ExtractMethods(interfaceDef.Body, interfaceDef.TypeParameters, TypeKind.Interface, ownerIsAbstract: true, interfaceDef.Name);
 
         var properties = ExtractProperties(interfaceDef.Body, TypeKind.Interface, true);
         var events = ExtractEvents(interfaceDef.Body, TypeKind.Interface, true);
@@ -714,41 +604,16 @@ internal class ModuleLoader
         var fields = new List<VariableSymbol>();
         foreach (var stmt in body)
         {
-            if (stmt is not VariableDeclaration varDecl)
-                continue;
-
-            // Classified by the declaring pass's own authority rather than by a restated formula
-            // (#1441): the local `Any(@static)`/`Any(@final)`/name-convention triple this replaces
-            // had no notion of @private, so an explicitly-private imported field read as public and
-            // the decorator that said so was not recorded at all.
-            var classification = Shared.MemberClassification.ClassifyField(varDecl, ownerKind);
-
-            fields.Add(new VariableSymbol
-            {
-                Name = varDecl.Name,
-                Kind = SymbolKind.Variable,
-                IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
-                Type = ConvertTypeAnnotationToSemanticType(varDecl.Type),
-                IsConstant = varDecl.IsConst,
-                IsStatic = classification.IsStatic,
-                IsFinal = classification.IsFinal,
-                HasDefaultValue = varDecl.InitialValue != null,
-                AccessLevel = classification.Access,
-                ExplicitAccessLevel = classification.ExplicitAccess,
-                DeclaringFilePath = CurrentModulePath,
-                DeclarationSpan = varDecl.Span,
-                DeclarationLine = varDecl.LineStart,
-                DeclarationColumn = varDecl.ColumnStart,
-                NameDeclarationLine = varDecl.NameLineStart,
-                NameDeclarationColumn = varDecl.NameColumnStart,
-                NameDeclarationColumnEnd = varDecl.NameColumnEnd
-            });
+            if (stmt is VariableDeclaration varDecl)
+                fields.Add(NameResolver.DeclaredField(
+                    varDecl, ownerKind, ConvertTypeAnnotationToSemanticType(varDecl.Type), CurrentModulePath));
         }
         return fields;
     }
 
     /// <summary>
-    /// Extracts nested type declarations (class/struct/interface/enum inside a type body) into
+    /// Extracts the type declarations inside a type body (class, struct, interface, enum, union,
+    /// delegate; an alias goes into <see cref="TypeSymbol.NestedTypeAliases"/>) into
     /// <see cref="TypeSymbol.NestedTypes"/>, the same destination
     /// <c>NameResolver.ResolveNestedTypeDeclaration</c> fills for a same-file declaration (#1363).
     /// Without it an imported <c>Outer</c> arrived childless, so <c>Outer.Inner</c> — which
@@ -759,8 +624,8 @@ internal class ModuleLoader
     private (List<TypeSymbol> Types, List<TypeAliasSymbol> Aliases) ExtractNestedTypes(
         ImmutableArray<Statement> body, string definingModulePath)
     {
-        List<TypeSymbol>? nested = null;
-        List<TypeAliasSymbol>? aliases = null;
+        var nested = new List<TypeSymbol>();
+        var aliases = new List<TypeAliasSymbol>();
         foreach (var stmt in body)
         {
             // Mirrors NameResolver.ResolveNestedTypeDeclaration over the same seven kinds so an
@@ -770,31 +635,25 @@ internal class ModuleLoader
             switch (stmt)
             {
                 case ClassDef classDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullClassSymbol(classDef, definingModulePath));
+                    nested.Add(ExtractFullClassSymbol(classDef, definingModulePath));
                     break;
                 case StructDef structDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullStructSymbol(structDef, definingModulePath));
+                    nested.Add(ExtractFullStructSymbol(structDef, definingModulePath));
                     break;
                 case InterfaceDef interfaceDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullInterfaceSymbol(interfaceDef, definingModulePath));
+                    nested.Add(ExtractFullInterfaceSymbol(interfaceDef, definingModulePath));
                     break;
                 case EnumDef enumDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullEnumSymbol(enumDef, definingModulePath));
+                    nested.Add(ExtractFullEnumSymbol(enumDef, definingModulePath));
                     break;
                 case UnionDef unionDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullUnionSymbol(unionDef, definingModulePath));
+                    nested.Add(ExtractFullUnionSymbol(unionDef, definingModulePath));
                     break;
                 case DelegateDef delegateDef:
-                    (nested ??= new List<TypeSymbol>()).Add(
-                        ExtractFullDelegateSymbol(delegateDef, definingModulePath));
+                    nested.Add(ExtractFullDelegateSymbol(delegateDef, definingModulePath));
                     break;
                 case TypeAlias typeAlias:
-                    (aliases ??= new List<TypeAliasSymbol>()).Add(
+                    aliases.Add(
                         // CurrentModulePath is the FILE; definingModulePath is the module NAME (the
                         // sibling extractors above put it in DefiningModule, never DeclaringFilePath).
                         TypeAliasSymbol.CreateFrom(typeAlias, CurrentModulePath));
@@ -802,7 +661,7 @@ internal class ModuleLoader
             }
         }
 
-        return (nested ?? new List<TypeSymbol>(), aliases ?? new List<TypeAliasSymbol>());
+        return (nested, aliases);
     }
 
     /// <summary>
@@ -851,23 +710,7 @@ internal class ModuleLoader
 
         // Register enum members as static fields for pattern matching resolution
         foreach (var member in enumDef.Members)
-        {
-            enumSymbol.Fields.Add(new VariableSymbol
-            {
-                Name = member.Name,
-                IsNameBacktickEscaped = member.IsNameBacktickEscaped,
-                Kind = SymbolKind.Variable,
-                IsStatic = true,
-                IsConstant = true,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = member.LineStart,
-                DeclarationColumn = member.ColumnStart,
-                NameDeclarationLine = member.LineStart,
-                NameDeclarationColumn = member.NameColumnStart,
-                NameDeclarationColumnEnd = member.NameColumnEnd,
-                DeclarationSpan = member.Span
-            });
-        }
+            enumSymbol.Fields.Add(NameResolver.EnumMemberField(member));
 
         return enumSymbol;
     }
@@ -910,10 +753,10 @@ internal class ModuleLoader
 
         foreach (var caseDef in unionDef.Cases)
         {
-            var caseFields = new List<VariableSymbol>();
+            var caseSymbol = NameResolver.DeclaredUnionCase(caseDef, unionDef, unionSymbol, CurrentModulePath, definingModulePath);
             foreach (var field in caseDef.Fields)
             {
-                caseFields.Add(new VariableSymbol
+                caseSymbol.Fields.Add(new VariableSymbol
                 {
                     Name = field.Name,
                     Kind = SymbolKind.Variable,
@@ -926,40 +769,11 @@ internal class ModuleLoader
                 });
             }
 
-            var caseSymbol = new TypeSymbol
-            {
-                Name = caseDef.Name,
-                Kind = SymbolKind.Type,
-                TypeKind = TypeKind.Class,
-                IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
-                BaseType = unionSymbol,
-                TypeParameters = unionDef.TypeParameters.ToList(),
-                Fields = caseFields,
-                DeclaringFilePath = CurrentModulePath,
-                DefiningFilePath = CurrentModulePath,
-                DefiningModule = definingModulePath,
-                DeclarationSpan = caseDef.Span,
-                DeclarationLine = caseDef.LineStart,
-                DeclarationColumn = caseDef.ColumnStart,
-                NameDeclarationLine = caseDef.NameLineStart,
-                NameDeclarationColumn = caseDef.NameColumnStart,
-                NameDeclarationColumnEnd = caseDef.NameColumnEnd
-            };
-
             unionSymbol.UnionCases.Add(caseSymbol);
         }
 
-        foreach (var stmt in unionDef.Body)
-        {
-            if (stmt is FunctionDef method)
-            {
-                unionSymbol.Methods.Add(ExtractMethodSymbol(
-                    method, unionDef.TypeParameters,
-                    ownerKind: TypeKind.Union, ownerIsAbstract: true,
-                    ownerTypeName: unionDef.Name));
-            }
-        }
+        unionSymbol.Methods.AddRange(
+            ExtractMethods(unionDef.Body, unionDef.TypeParameters, TypeKind.Union, ownerIsAbstract: true, unionDef.Name));
 
         return unionSymbol;
     }
@@ -996,37 +810,15 @@ internal class ModuleLoader
             Documentation = delegateDef.DocString
         };
 
-        var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
-        }).ToList();
+        var parameters = delegateDef.Parameters
+            .Select(p => ParameterSymbol.CreateFrom(p, ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames)))
+            .ToList();
 
-        delegateSymbol.Methods.Add(new FunctionSymbol
-        {
-            Name = "Invoke",
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            ReturnType = delegateDef.ReturnType != null
+        delegateSymbol.Methods.Add(NameResolver.DelegateInvoke(delegateDef, parameters,
+            delegateDef.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(delegateDef.ReturnType, typeParamNames)
                 : SemanticType.Void,
-            IsAbstract = true,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = delegateDef.Span,
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd
-        });
+            CurrentModulePath));
 
         return delegateSymbol;
     }
@@ -1060,6 +852,19 @@ internal class ModuleLoader
         return names;
     }
 
+    /// <summary>The methods of a type body, in its order.</summary>
+    private List<FunctionSymbol> ExtractMethods(ImmutableArray<Statement> body,
+        ImmutableArray<TypeParameterDef> typeParameters, TypeKind ownerKind, bool ownerIsAbstract, string ownerTypeName)
+    {
+        var methods = new List<FunctionSymbol>();
+        foreach (var stmt in body)
+        {
+            if (stmt is FunctionDef method)
+                methods.Add(ExtractMethodSymbol(method, typeParameters, ownerKind, ownerIsAbstract, ownerTypeName));
+        }
+        return methods;
+    }
+
     /// <summary>
     /// Extract method symbol with parameter and return type information.
     /// </summary>
@@ -1068,14 +873,14 @@ internal class ModuleLoader
     /// pass types it <c>UserDefinedType { Name = _currentClass.Name }</c> when it checks the body
     /// (<c>TypeChecker.Definitions</c>); the extraction left it <c>Unknown</c>, which is the whole
     /// of the <c>FunctionSymbol.Parameters</c> divergence the mirror reported for every method role
-    /// (#1441). Null only where no owner exists.
+    /// (#1441).
     /// </param>
     internal FunctionSymbol ExtractMethodSymbol(
         FunctionDef method,
-        ImmutableArray<TypeParameterDef> enclosingTypeParameters = default,
-        TypeKind ownerKind = TypeKind.Class,
-        bool ownerIsAbstract = false,
-        string? ownerTypeName = null)
+        ImmutableArray<TypeParameterDef> enclosingTypeParameters,
+        TypeKind ownerKind,
+        bool ownerIsAbstract,
+        string ownerTypeName)
     {
         var classification = Shared.MemberClassification.Classify(method, ownerKind, ownerIsAbstract);
 
@@ -1084,70 +889,24 @@ internal class ModuleLoader
         // ConvertTypeAnnotationToSemanticType turns `key: K` into a UserDefinedType named "K"
         // rather than a TypeParameterType, so cross-module inference has nothing to unify and
         // `genlib.Slot(1, "a")` reports SPY0237 where the from-import spelling infers (#1208).
-        // Module-level functions have threaded their own names since #1142 (:233); methods
-        // threaded NEITHER set until now.
+        // ExtractExportedSymbol does the same for a module-level function's own names (#1142).
         var typeParamNames = CollectTypeParameterNames(enclosingTypeParameters, method.TypeParameters);
 
-        var parameters = method.Parameters.Select((p, index) => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            // `self` denotes the declaring type, which the extractor knows because it is extracting
-            // that type's body. Same rule and same shape as TypeChecker.Definitions' body check
-            // (#1441); leaving it Unknown made every imported method's parameter vector differ from
-            // the declaration's in its first slot.
-            Type = index == 0 && p.Name == PythonNames.Self && ownerTypeName != null
+        // `self` denotes the declaring type, which the extractor knows because it is extracting
+        // that type's body. Same rule and same shape as TypeChecker.Definitions' body check
+        // (#1441); leaving it Unknown made every imported method's parameter vector differ from
+        // the declaration's in its first slot.
+        var parameters = method.Parameters.Select((p, index) => ParameterSymbol.CreateFrom(p,
+            index == 0 && p.Name == PythonNames.Self
                 ? new UserDefinedType { Name = ownerTypeName }
-                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames),
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == Parser.Ast.ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == Parser.Ast.ParameterKind.KeywordOnly,
-            Modifier = p.Modifier
-        }).ToList();
+                : ConvertTypeAnnotationToSemanticType(p.Type, typeParamNames))).ToList();
 
-        return new FunctionSymbol
-        {
-            Name = method.Name,
-            Kind = SymbolKind.Function,
-            // The escape is part of what the name denotes (#1325/#1328): a `def `class`` method
-            // arriving unescaped emits the mangled spelling and the program is CS0103.
-            IsNameBacktickEscaped = method.IsNameBacktickEscaped,
-            Parameters = parameters,
-            ReturnType = method.ReturnType != null
+        return NameResolver.DeclaredFunction(method, parameters,
+            method.ReturnType != null
                 ? ConvertTypeAnnotationToSemanticType(method.ReturnType, typeParamNames)
                 : SemanticType.Void,
-            IsStatic = classification.IsStatic,
-            IsAbstract = classification.IsAbstract,
-            IsVirtual = classification.IsVirtual,
-            IsOverride = classification.IsOverride,
-            TypeParameters = method.TypeParameters.ToList(),
-            AccessLevel = classification.Access,
-            // Classify already computed it; only the copy onto the symbol was missing, which left a
-            // @private method indistinguishable from a convention-private one (#1441).
-            ExplicitAccessLevel = classification.ExplicitAccess,
-            DeclaringFilePath = CurrentModulePath,
-            DeclarationSpan = method.Span,
-            DeclarationLine = method.LineStart,
-            DeclarationColumn = method.ColumnStart,
-            NameDeclarationLine = method.NameLineStart,
-            NameDeclarationColumn = method.NameColumnStart,
-            NameDeclarationColumnEnd = method.NameColumnEnd,
-            // #1365 — see the module-level function arm; SignatureKey is what overload dedup
-            // compares, so an imported overload set without it cannot tell two signatures apart.
-            SignatureKey = NameResolver.GetMethodSignatureKey(method),
-            Documentation = method.DocString,
-            DeprecationMessage = NameResolver.GetDeprecationMessage(method.Decorators),
-            IsMustUse = NameResolver.HasMustUse(method.Decorators)
-        };
+            classification.Access, CurrentModulePath, classification);
     }
-
-    /// <summary>
-    /// Convert a type annotation to a semantic type.
-    /// </summary>
-    internal SemanticType ConvertTypeAnnotationToSemanticType(TypeAnnotation? typeAnnotation)
-        => ConvertTypeAnnotationToSemanticType(typeAnnotation, typeParameterNames: null);
 
     /// <summary>
     /// Convert a type annotation to a semantic type, resolving bare names that match one of
@@ -1159,13 +918,13 @@ internal class ModuleLoader
     /// <c>UserDefinedType T</c>, not a type parameter — and reports SPY0237 (#1142).
     /// </summary>
     internal SemanticType ConvertTypeAnnotationToSemanticType(
-        TypeAnnotation? typeAnnotation, ISet<string>? typeParameterNames)
+        TypeAnnotation? typeAnnotation, ISet<string>? typeParameterNames = null)
     {
         if (typeAnnotation == null)
             return SemanticType.Unknown;
 
-        // A module qualifier is a lookup instruction, not part of the type's name — the rule
-        // TypeResolver.ResolveGenericType states at TypeResolver.cs:716-721, applied here so the
+        // A module qualifier is a lookup instruction, not part of the type's name — the rule that
+        // TypeResolver.ResolveGenericType applies (isModuleQualified), applied here so the
         // extraction reaches the same representation. Before it, an annotation written INSIDE an
         // extracted module kept its qualifier (`inner.Box[int]` where the resolver produces
         // `Box[int]`), and the two spellings of one program named two different types (#1448).
@@ -1332,51 +1091,16 @@ internal class ModuleLoader
             if (stmt is not PropertyDef propDef)
                 continue;
 
-            // The one access rule with the host axis, as NameResolver.ResolvePropertyDeclaration (#1937).
-            var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-                propDef.Name, propDef.Decorators, ownerKind, propDef.IsNameBacktickEscaped);
-
-            // The SAME authority NameResolver consumes, not a mirror of it (#1374). This site and
-            // NameResolver.ResolvePropertyDeclaration used to hold copies of one rule, which is how
-            // #1258/#1266/#1368 happened; a copy cannot drift if it does not exist.
-            bool isAbstract = Shared.MemberClassification.IsAbstract(propDef, ownerKind, ownerIsAbstract);
-            bool hasGetter = propDef.Accessor == PropertyAccessor.Get || propDef.Accessor == PropertyAccessor.None;
-            bool hasSetter = propDef.Accessor == PropertyAccessor.Set;
-            bool hasInit = propDef.Accessor == PropertyAccessor.Init;
-
+            // Only the decorator, where NameResolver.ResolvePropertyDeclaration also reads a missing `self`.
+            var isStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static);
             if (indexByKey.TryGetValue(propDef.MemberKey(), out var existingIndex))
             {
-                var existing = properties[existingIndex];
-                var merged = existing with
-                {
-                    HasGetter = existing.HasGetter || hasGetter,
-                    HasSetter = existing.HasSetter || hasSetter,
-                    HasInit = existing.HasInit || hasInit,
-                    GetterAccess = hasGetter && !existing.HasGetter ? accessLevel : existing.GetterAccess,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : existing.SetterAccess,
-                };
-                properties[existingIndex] = merged;
+                properties[existingIndex] = PropertySymbol.OfHalf(propDef, properties[existingIndex], ownerKind, ownerIsAbstract, isStatic);
             }
             else
             {
                 indexByKey[propDef.MemberKey()] = properties.Count;
-                properties.Add(new PropertySymbol
-                {
-                    Name = propDef.Name,
-                    IsNameBacktickEscaped = propDef.IsNameBacktickEscaped,
-                    HasGetter = hasGetter,
-                    HasSetter = hasSetter,
-                    HasInit = hasInit,
-                    IsStatic = propDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = propDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = propDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = propDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    GetterAccess = hasGetter ? accessLevel : AccessLevel.Public,
-                    SetterAccess = hasSetter || hasInit ? accessLevel : AccessLevel.Public,
-                    ExplicitInterface = propDef.ExplicitInterface,
-                    Observers = propDef.Observers,
-                });
+                properties.Add(PropertySymbol.OfHalf(propDef, null, ownerKind, ownerIsAbstract, isStatic));
             }
         }
         return properties;
@@ -1395,51 +1119,13 @@ internal class ModuleLoader
             if (stmt is not EventDef eventDef)
                 continue;
 
-            // The one access rule with the host axis, as NameResolver.ResolveEventDeclaration (#1937).
-            var (accessLevel, _) = Shared.MemberClassification.ClassifyAccess(
-                eventDef.Name, eventDef.Decorators, ownerKind, eventDef.IsNameBacktickEscaped);
-
-            // Same authority as NameResolver.ResolveEventDeclaration (#1374) — see the property
-            // extractor above for why this is a call and not a copy.
-            bool isAbstract = Shared.MemberClassification.IsAbstract(eventDef, ownerKind, ownerIsAbstract);
-            bool hasAdd = eventDef.Accessor == EventAccessor.Add;
-            bool hasRemove = eventDef.Accessor == EventAccessor.Remove;
-            if (!eventDef.IsFunctionStyle)
-            {
-                hasAdd = true;
-                hasRemove = true;
-            }
-
             var existing = events.FirstOrDefault(e => e.Name == eventDef.Name);
+            var eventSymbol = EventSymbol.OfHalf(eventDef, existing, ownerKind, ownerIsAbstract,
+                isStatic: eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static));
             if (existing != null)
-            {
-                var merged = existing with
-                {
-                    HasAdd = existing.HasAdd || hasAdd,
-                    HasRemove = existing.HasRemove || hasRemove,
-                    AddAccessLevel = hasAdd ? accessLevel : existing.AddAccessLevel,
-                    RemoveAccessLevel = hasRemove ? accessLevel : existing.RemoveAccessLevel,
-                };
-                events[events.IndexOf(existing)] = merged;
-            }
+                events[events.IndexOf(existing)] = eventSymbol;
             else
-            {
-                events.Add(new EventSymbol
-                {
-                    Name = eventDef.Name,
-                    IsNameBacktickEscaped = eventDef.IsNameBacktickEscaped,
-                    HasAdd = hasAdd,
-                    HasRemove = hasRemove,
-                    IsStatic = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Static),
-                    IsVirtual = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Virtual),
-                    IsAbstract = isAbstract,
-                    IsOverride = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Override),
-                    IsFinal = eventDef.Decorators.Any(d => d.Name == DecoratorNames.Final),
-                    AccessLevel = accessLevel,
-                    AddAccessLevel = hasAdd ? accessLevel : AccessLevel.Public,
-                    RemoveAccessLevel = hasRemove ? accessLevel : AccessLevel.Public,
-                });
-            }
+                events.Add(eventSymbol);
         }
         return events;
     }
@@ -1447,46 +1133,7 @@ internal class ModuleLoader
     /// <summary>
     /// Compute the canonical (fully-qualified) module name from a file path.
     /// </summary>
-    internal string ComputeCanonicalModuleName(string filePath)
-    {
-        var fullPath = Path.GetFullPath(filePath);
-        var fullPathDir = Path.GetDirectoryName(fullPath);
-        var fileName = Path.GetFileNameWithoutExtension(fullPath);
-
-        if (fullPathDir == null)
-            return fileName;
-
-        var packageParts = new List<string>();
-        var currentDir = fullPathDir;
-
-        while (currentDir != null)
-        {
-            var dirName = Path.GetFileName(currentDir);
-            var initFile = Path.Combine(currentDir, "__init__.spy");
-
-            if (File.Exists(initFile))
-            {
-                packageParts.Insert(0, dirName);
-                currentDir = Path.GetDirectoryName(currentDir);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (fileName != DunderNames.Init)
-        {
-            packageParts.Add(fileName);
-        }
-
-        if (packageParts.Count == 0)
-        {
-            return fileName;
-        }
-
-        return string.Join(".", packageParts);
-    }
+    internal string ComputeCanonicalModuleName(string filePath) => ModuleResolver.ComputeCanonicalModuleName(filePath);
 
     /// <summary>
     /// Modules that were loaded as stubs due to circular import deferral.
@@ -1501,7 +1148,7 @@ internal class ModuleLoader
         _deferredCycleModules.Keys.ToHashSet();
 
     /// <summary>
-    /// Create a stub ModuleInfo containing only type declarations (class/struct/interface/enum).
+    /// Create a stub ModuleInfo containing only type declarations, of every kind but an alias.
     /// Used when a circular import is detected — the stub provides enough information for
     /// type annotation resolution while deferring full module loading.
     /// </summary>
@@ -1522,48 +1169,18 @@ internal class ModuleLoader
             Module = module,
             ExportedSymbols = new ModuleExports(),
             CanonicalModuleName = canonicalModuleName,
-            IsStub = true,
-            StubSourcePath = CurrentModulePath
+            IsStub = true
         };
 
         foreach (var statement in module.Body)
         {
             switch (statement)
             {
-                case ClassDef classDef:
-                    var classSymbol = ExtractFullClassSymbol(classDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(classDef.Name, classSymbol);
+                // Types only: a union or a delegate as well (#1674, #1906, P5.1), so that a cycle through one resolves
+                // its annotations. A function, a variable and a `type` alias are NOT part of the stub.
+                case ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef:
+                    ExtractExportedSymbol(statement, moduleInfo);
                     break;
-                case StructDef structDef:
-                    var structSymbol = ExtractFullStructSymbol(structDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(structDef.Name, structSymbol);
-                    break;
-                case InterfaceDef interfaceDef:
-                    var interfaceSymbol = ExtractFullInterfaceSymbol(interfaceDef, canonicalModuleName);
-                    moduleInfo.ExportedSymbols.Add(interfaceDef.Name, interfaceSymbol);
-                    break;
-                case EnumDef enumDef:
-                    moduleInfo.ExportedSymbols.Add(
-                        enumDef.Name, ExtractFullEnumSymbol(enumDef, canonicalModuleName));
-                    break;
-                case UnionDef unionDef:
-                    // Joins the full-export switch's UnionDef arm (#1674, #1906, P5.1): the stub is
-                    // used for type-annotation resolution during a circular import, and a module
-                    // exporting only a union needs the same TypeSymbol here that the non-circular
-                    // path builds, or a self-referencing import cycle through a union type reports
-                    // SPY0202 for a type the module plainly declares.
-                    moduleInfo.ExportedSymbols.Add(
-                        unionDef.Name, ExtractFullUnionSymbol(unionDef, canonicalModuleName));
-                    break;
-                case DelegateDef delegateDef:
-                    // Same join as UnionDef above (#1674, #1906, P5.1).
-                    moduleInfo.ExportedSymbols.Add(
-                        delegateDef.Name, ExtractFullDelegateSymbol(delegateDef, canonicalModuleName));
-                    break;
-                    // Module-level alias exports are NOT part of this stub (pre-existing: TypeAlias
-                    // was never a stub arm even before #1729/#1674) — a TypeAliasSymbol is not a
-                    // TypeSymbol, so it cannot be added to this ModuleInfo the same way, and no
-                    // circular-import cell in this plan's scope exercises it. Out of scope here.
             }
         }
 
@@ -1576,7 +1193,7 @@ internal class ModuleLoader
     {
         lock (_importChainLock)
         {
-            return _importChain.Any(e => e.ModulePath == modulePath);
+            return _importChain.Contains(modulePath);
         }
     }
 
@@ -1588,12 +1205,11 @@ internal class ModuleLoader
             chain.AppendLine("Circular import detected:");
 
             var entries = _importChain.Reverse().ToList();
-            var cycleStartIndex = entries.FindIndex(e => e.ModulePath == cycleStartModule);
+            var cycleStartIndex = entries.IndexOf(cycleStartModule);
 
             for (int i = cycleStartIndex; i < entries.Count; i++)
             {
-                var entry = entries[i];
-                chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(entry.ModulePath)}");
+                chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(entries[i])}");
             }
 
             chain.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  -> {Path.GetFileName(cycleStartModule)} (cycle)");

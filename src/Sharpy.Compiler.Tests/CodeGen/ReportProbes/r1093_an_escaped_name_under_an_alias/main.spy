@@ -1,0 +1,3 @@
+from lib import `zed` as z, `Level` as level
+def main() -> None:
+    print(z(1) + level)

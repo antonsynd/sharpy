@@ -1,0 +1,11 @@
+def main():
+    s: str = "a,b"
+    print(s.split(",", maxsplitt=1))
+    print("{:d}".format("x"))
+    print("a b".split(sep=" "))
+    print("x".encode(foo=1))
+    print("{0:zz}".format(1))
+    print("abc".splitlines(keepends=1))
+    print("%s".format("a", b=1))
+    print("a".replace("a", "b", count=1, zz=2))
+    print("ab".expandtabs(tabsize="3"))

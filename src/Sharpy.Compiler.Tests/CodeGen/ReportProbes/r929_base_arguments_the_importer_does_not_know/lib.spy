@@ -1,0 +1,15 @@
+from zzz import Box, Gives
+
+
+class Mid:
+    c: int = 3
+
+
+class Held(Box[Mid]):
+    def __init__(self):
+        super().__init__(Mid())
+
+
+class Given(Gives[Mid]):
+    def give(self) -> Mid:
+        return Mid()

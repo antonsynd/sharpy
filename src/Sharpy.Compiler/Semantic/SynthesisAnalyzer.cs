@@ -122,10 +122,10 @@ internal static class SynthesisAnalyzer
     /// which interfaces should be synthesized, BEFORE type checking runs. Returns tuples of
     /// (InterfaceName, Namespace, TypeArgAnnotations, TriggeringDunder).
     /// </summary>
-    internal static List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder, int Line, int Column)>
+    internal static List<(string InterfaceName, string Namespace, ImmutableArray<TypeAnnotation> TypeArgAnnotations, string TriggeringDunder)>
         ClassifyDundersFromAst(IReadOnlyList<Statement> body)
     {
-        var result = new List<(string, string, ImmutableArray<TypeAnnotation>, string, int, int)>();
+        var result = new List<(string, string, ImmutableArray<TypeAnnotation>, string)>();
 
         var dunders = new Dictionary<string, FunctionDef>();
         foreach (var stmt in body)
@@ -141,13 +141,12 @@ internal static class SynthesisAnalyzer
         // snapshot-pinned, so the roster is ordered).
         foreach (var dunderName in _coreProtocolDunders)
         {
-            if (!dunders.TryGetValue(dunderName, out var protocolFunc))
+            if (!dunders.ContainsKey(dunderName))
                 continue;
             var interfaceName = ProtocolRegistry.GetProtocol(dunderName)?.SharpyCoreInterface;
             if (interfaceName == null)
                 continue;
-            result.Add((interfaceName, "Sharpy", ImmutableArray<TypeAnnotation>.Empty,
-                dunderName, protocolFunc.LineStart, protocolFunc.ColumnStart));
+            result.Add((interfaceName, "Sharpy", ImmutableArray<TypeAnnotation>.Empty, dunderName));
         }
 
         // __reversed__ → IReverseEnumerable<T>. A generator's annotation IS the element; a
@@ -155,37 +154,26 @@ internal static class SynthesisAnalyzer
         // unpeeled (#1832) — before this, a non-generator __reversed__ synthesized
         // IReverseEnumerable[Iterator[T]] (double-wrapped, c02). A non-generator, non-yield
         // __reversed__ returning something else (e.g. a bare `int`) is a plain method, not an
-        // iteration producer, and must stay a no-row shape — the SAME gate the __iter__ arm below
-        // already applies (isGenerator || isRecognizedProducer). Without it, `-> int: return
+        // iteration producer, and must stay a no-row shape — AddProducerRow's gate, the same for the
+        // __iter__ arm below. Without it, `-> int: return
         // self.items[0]` synthesized `IReverseEnumerable<int>` with `GetReverseEnumerator()`
         // returning an `int` where an `IEnumerator<int>` was declared (CS0029 behind SPY0908) the
         // moment ANY consumer (a slot, an explicit interface reference) named the interface, rather
         // than the clean SPY0220 "not that interface" refusal the Iter side gets for the identical
         // shape (sibling cell of #1832, found writing this matrix — not a separate mechanism).
-        if (dunders.TryGetValue(DunderNames.Reversed, out var reversedFunc))
-        {
-            var isGenerator = StatementWalker.Any(reversedFunc.Body, stmt => stmt is YieldStatement);
-            var annotation = reversedFunc.ReturnType ?? new TypeAnnotation { Name = "object" };
-            var isRecognizedProducer = Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0;
-            if (isGenerator || isRecognizedProducer)
-            {
-                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
-                result.Add(("IReverseEnumerable", "Sharpy",
-                    ImmutableArray.Create(typeArg), DunderNames.Reversed, reversedFunc.LineStart, reversedFunc.ColumnStart));
-            }
-        }
+        AddProducerRow(DunderNames.Reversed, "IReverseEnumerable", "Sharpy");
 
         // __next__ → IEnumerator<T>; __next__ + __iter__ → IEnumerable<T>
         if (dunders.TryGetValue(DunderNames.Next, out var nextFunc))
         {
             var typeArg = nextFunc.ReturnType ?? new TypeAnnotation { Name = "object" };
             result.Add(("IEnumerator", "System.Collections.Generic",
-                ImmutableArray.Create(typeArg), DunderNames.Next, nextFunc.LineStart, nextFunc.ColumnStart));
+                ImmutableArray.Create(typeArg), DunderNames.Next));
 
-            if (dunders.TryGetValue(DunderNames.Iter, out var iterForNext))
+            if (dunders.ContainsKey(DunderNames.Iter))
             {
                 result.Add(("IEnumerable", "System.Collections.Generic",
-                    ImmutableArray.Create(typeArg), DunderNames.Iter, iterForNext.LineStart, iterForNext.ColumnStart));
+                    ImmutableArray.Create(typeArg), DunderNames.Iter));
             }
         }
 
@@ -198,27 +186,15 @@ internal static class SynthesisAnalyzer
         // before. Before this fix, only the generator body synthesized anything — a non-generator
         // `__iter__` naming a real producer (c03: `-> Iterator[int]: return iter(self.items)`) was
         // never recognized as IEnumerable[T].
-        if (!dunders.ContainsKey(DunderNames.Next)
-            && dunders.TryGetValue(DunderNames.Iter, out var iterFunc))
-        {
-            var isGenerator = StatementWalker.Any(iterFunc.Body, stmt => stmt is YieldStatement);
-            var annotation = iterFunc.ReturnType ?? new TypeAnnotation { Name = "object" };
-            var isRecognizedProducer = Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0;
-            if (isGenerator || isRecognizedProducer)
-            {
-                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
-                result.Add(("IEnumerable", "System.Collections.Generic",
-                    ImmutableArray.Create(typeArg), DunderNames.Iter, iterFunc.LineStart, iterFunc.ColumnStart));
-            }
-        }
+        if (!dunders.ContainsKey(DunderNames.Next))
+            AddProducerRow(DunderNames.Iter, "IEnumerable", "System.Collections.Generic");
 
         // __format__ → System.IFormattable (#2009, R-CB). Not a _coreProtocolDunders row: that loop
         // names the Sharpy namespace, and this interface is the BCL's. Its CLR identity is the
         // ClrDefinitionFor arm — without it the hoist drops the row silently.
-        if (dunders.TryGetValue(DunderNames.Format, out var formatFunc))
+        if (dunders.ContainsKey(DunderNames.Format))
         {
-            result.Add(("IFormattable", "System", ImmutableArray<TypeAnnotation>.Empty,
-                DunderNames.Format, formatFunc.LineStart, formatFunc.ColumnStart));
+            result.Add(("IFormattable", "System", ImmutableArray<TypeAnnotation>.Empty, DunderNames.Format));
         }
 
         // __eq__ → IEquatable<T>
@@ -229,10 +205,25 @@ internal static class SynthesisAnalyzer
             if (otherParam?.Type != null && otherParam.Type.Name != "object")
             {
                 result.Add(("IEquatable", "System",
-                    ImmutableArray.Create(otherParam.Type), DunderNames.Eq, eqFunc.LineStart, eqFunc.ColumnStart));
+                    ImmutableArray.Create(otherParam.Type), DunderNames.Eq));
             }
         }
 
         return result;
+
+        // The row of a dunder that produces an iterator: a generator, or a method whose annotation
+        // names a producer.
+        void AddProducerRow(string dunder, string interfaceName, string interfaceNamespace)
+        {
+            if (!dunders.TryGetValue(dunder, out var func))
+                return;
+            var isGenerator = StatementWalker.Any(func.Body, stmt => stmt is YieldStatement);
+            var annotation = func.ReturnType ?? new TypeAnnotation { Name = "object" };
+            if (isGenerator || Array.IndexOf(IterableElementDecider.ProducerElementRoster, annotation.Name) >= 0)
+            {
+                var typeArg = IterableElementDecider.UnpeelProducerAnnotation(annotation, isGenerator);
+                result.Add((interfaceName, interfaceNamespace, ImmutableArray.Create(typeArg), dunder));
+            }
+        }
     }
 }

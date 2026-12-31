@@ -367,9 +367,7 @@ internal sealed partial class LoweringPass
     {
         if (symbol is not VariableSymbol variable)
             return null;
-        var root = semanticInfo.GetRootBinding(variable);
-        var bound = state.SemanticBinding.GetVariableType(root);
-        return bound != SemanticType.Unknown ? bound : root.Type;
+        return TypeUtils.VariableTypeOrOwn(state.SemanticBinding, semanticInfo.GetRootBinding(variable));
     }
 
     /// <summary>

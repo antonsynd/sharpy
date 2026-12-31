@@ -11,7 +11,7 @@ namespace Sharpy.Compiler.Semantic;
 /// <summary>
 /// Resolves imports and loads symbols from imported modules (both .spy files and .NET assemblies).
 /// Delegates module loading/caching/symbol-extraction to <see cref="ModuleLoader"/>.
-/// Sub-partials: ModuleLoading, Symbols, Helpers
+/// Sub-partials: ModuleLoading, Symbols, Requirements, Helpers
 /// </summary>
 internal partial class ImportResolver
 {
@@ -211,8 +211,7 @@ internal partial class ImportResolver
 
         _diagnostics.AddError(
             $"Module '{moduleName}' resolves to '{resolvedPath}', which is not a source of this project; "
-            + "list it as a <SpyFile> in the .spyproj, or remove the import"
-            + (_currentModulePath != null ? $" (in {Path.GetFileName(_currentModulePath)})" : ""),
+            + "list it as a <SpyFile> in the .spyproj, or remove the import" + InCurrentFile,
             span, line, column, _currentModulePath,
             DiagnosticCodes.Semantic.ImportOutsideCompilation, CompilerPhase.ImportResolution);
     }
@@ -223,21 +222,12 @@ internal partial class ImportResolver
     private string? _currentModulePath = null;
 
     public ImportResolver(ICompilerLogger? logger = null, ModuleRegistry? moduleRegistry = null,
-        ModuleResolver? moduleResolver = null,
-        SemanticBinding? semanticBinding = null, IDependencyRecorder? dependencyRecorder = null)
-        : this(new ModuleLoader(logger), logger, moduleRegistry, moduleResolver,
-            semanticBinding, dependencyRecorder)
-    {
-    }
-
-    public ImportResolver(ModuleLoader moduleLoader, ICompilerLogger? logger = null,
-        ModuleRegistry? moduleRegistry = null, ModuleResolver? moduleResolver = null,
         SemanticBinding? semanticBinding = null, IDependencyRecorder? dependencyRecorder = null)
     {
-        _moduleLoader = moduleLoader;
+        _moduleLoader = new ModuleLoader(logger);
         _logger = logger ?? NullLogger.Instance;
         _moduleRegistry = moduleRegistry;
-        _moduleResolver = moduleResolver ?? new ModuleResolver(logger);
+        _moduleResolver = new ModuleResolver(logger);
         if (semanticBinding != null)
             _semanticBinding = semanticBinding;
         _dependencyRecorder = dependencyRecorder;
@@ -263,20 +253,18 @@ internal partial class ImportResolver
         _moduleResolver.SetCurrentModulePath(modulePath);
     }
 
-    private void AddWarning(string message, int? line, int? column, string? code = null,
-        Text.TextSpan? span = null)
-    {
-        _diagnostics.AddWarning(message, span, line, column, _currentModulePath,
-            phase: CompilerPhase.ImportResolution, code: code);
-    }
+    /// <summary>" (in file)" of the module being resolved, or nothing.</summary>
+    private string InCurrentFile => _currentModulePath != null ? $" (in {Path.GetFileName(_currentModulePath)})" : "";
+
+    /// <summary>Marks the module's name as a root cause too, which suppresses the errors that follow from it.</summary>
+    private void ReportModuleNotFound(string moduleName, int line, int column)
+        => _diagnostics.AddRootCauseError(moduleName, $"Cannot find module '{moduleName}'" + InCurrentFile,
+            line, column, _currentModulePath, DiagnosticCodes.Semantic.ModuleNotFound, CompilerPhase.ImportResolution);
 
     private void AddError(string message, int? line, int? column, string? code = null,
         Text.TextSpan? span = null)
     {
-        var errorMessage = _currentModulePath != null
-            ? $"{message} (in {Path.GetFileName(_currentModulePath)})"
-            : message;
-        _diagnostics.AddPhaseError(errorMessage, CompilerPhase.ImportResolution,
+        _diagnostics.AddPhaseError(message + InCurrentFile, CompilerPhase.ImportResolution,
             span: span, line: line, column: column, filePath: _currentModulePath, code: code);
     }
 }

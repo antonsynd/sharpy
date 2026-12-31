@@ -27,7 +27,10 @@ internal static class SynthesizedInterfaceReader
             if (iface.SynthesizedVia == null)
                 continue;
 
-            var typeArgs = ResolveArguments(symbol, iface, resolver);
+            // The walker's one converter: the declaring type's own parameters stay open
+            // (IReverseEnumerable<T> on Box[T]), modifiers are kept, everything else resolves.
+            var typeArgs = GenericInstantiationWalker.ResolveArguments(
+                iface.ResolvedTypeArguments, iface.TypeArgAnnotations, symbol, resolver)?.ToArray();
             if (typeArgs == null)
                 continue;
 
@@ -47,26 +50,4 @@ internal static class SynthesizedInterfaceReader
     /// </summary>
     internal static string NamespaceOf(TypeSymbol definition)
         => definition.ClrType?.Namespace ?? "Sharpy";
-
-    private static SemanticType[]? ResolveArguments(
-        TypeSymbol declaringSymbol, InterfaceReference iface, TypeResolver? resolver)
-    {
-        if (!iface.ResolvedTypeArguments.IsDefaultOrEmpty)
-            return iface.ResolvedTypeArguments.ToArray();
-        if (iface.TypeArgAnnotations.IsDefaultOrEmpty)
-            return Array.Empty<SemanticType>();
-
-        var args = new SemanticType[iface.TypeArgAnnotations.Length];
-        for (int i = 0; i < args.Length; i++)
-        {
-            // The walker's converter: the declaring type's own parameters stay open
-            // (IReverseEnumerable<T> on Box[T]), modifiers are kept, everything else resolves.
-            var converted = GenericInstantiationWalker.ConvertInterfaceArgument(
-                iface.TypeArgAnnotations[i], declaringSymbol, resolver);
-            if (converted == null)
-                return null;
-            args[i] = converted;
-        }
-        return args;
-    }
 }

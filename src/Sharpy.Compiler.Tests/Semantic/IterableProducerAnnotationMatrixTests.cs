@@ -38,8 +38,8 @@ namespace Sharpy.Compiler.Tests.Semantic;
 ///
 /// <para><b>A sibling cell this matrix found and fixed (not filed):</b> before this commit,
 /// <c>SynthesisAnalyzer</c>'s <c>__reversed__</c> arm synthesized <c>IReverseEnumerable[T]</c>
-/// UNCONDITIONALLY — no gate mirroring the <c>__iter__</c> arm's own
-/// <c>isGenerator || isRecognizedProducer</c> check (added earlier in this same phase, #1832). A
+/// UNCONDITIONALLY — not behind the <c>__iter__</c> arm's own check, a generator or an annotation
+/// that names a producer (added earlier in this same phase, #1832). A
 /// <c>nonprod-plain</c> <c>__reversed__</c> (<c>-&gt; int: return self.items[0]</c>) synthesized
 /// <c>IReverseEnumerable&lt;int&gt;</c> anyway, and <c>GetReverseEnumerator()</c> returned an
 /// <c>int</c> where an <c>IEnumerator&lt;int&gt;</c> was declared — an ICE (CS0029) the moment ANY

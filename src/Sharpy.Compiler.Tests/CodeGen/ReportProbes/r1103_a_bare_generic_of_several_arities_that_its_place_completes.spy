@@ -1,0 +1,38 @@
+from system import Lazy, Tuple, Func
+
+
+def a(x: object) -> bool:
+    return isinstance(x, Lazy)
+
+
+def b(x: object) -> bool:
+    return isinstance(x, Tuple)
+
+
+def c(x: Lazy[int]) -> bool:
+    return isinstance(x, Lazy)
+
+
+def d(x: object) -> int:
+    match x:
+        case Lazy():
+            return 1
+        case Func():
+            return 2
+        case _:
+            return 3
+
+
+def main() -> None:
+    f: Func = lambda: 1
+    y: Lazy = Lazy[int](lambda: 1)
+    z = list[Lazy]()
+    w = Lazy[Func](lambda: 1)
+    try:
+        pass
+    except* Lazy:
+        pass
+    try:
+        pass
+    except Lazy as e:
+        pass

@@ -262,25 +262,13 @@ internal partial class TypeChecker
     /// <summary>
     /// A substitution closing a candidate operator's open type parameters at
     /// <paramref name="receiver"/>'s type arguments (<c>owner.TypeParameters → receiver.TypeArguments</c>),
-    /// or null when the receiver is not a closed generic instantiation. Mirrors
-    /// <c>TypeInferenceService.CloseOverReceiver</c>, the single-candidate path's substitution, so the
-    /// two paths agree (#1395).
+    /// or null when the receiver is not a closed generic instantiation: the substitution of
+    /// <c>TypeInferenceService.CloseOverReceiver</c>, the single-candidate path (#1395).
     /// </summary>
     private static Func<SemanticType, SemanticType>? BuildReceiverSubstitution(SemanticType? receiver)
-    {
-        if (receiver is not GenericType { GenericDefinition: { } definition } instantiation)
-            return null;
-
-        var typeParameters = definition.TypeParameters;
-        if (typeParameters.Count == 0 || typeParameters.Count != instantiation.TypeArguments.Count)
-            return null;
-
-        var substitutions = new Dictionary<string, SemanticType>(typeParameters.Count, StringComparer.Ordinal);
-        for (int i = 0; i < typeParameters.Count; i++)
-            substitutions[typeParameters[i].Name] = instantiation.TypeArguments[i];
-
-        return t => TypeSubstitution.Apply(t, substitutions);
-    }
+        => TypeInferenceService.ReceiverSubstitution(receiver) is { } substitutions
+            ? t => TypeSubstitution.Apply(t, substitutions)
+            : null;
 
     /// <summary>
     /// How many leading parameters of <paramref name="o"/> the receiver occupies, for a call described
@@ -443,9 +431,7 @@ internal partial class TypeChecker
                     inferenceResult.ErrorMessage ?? "Type inference failed");
             }
 
-            var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < candidate.TypeParameters.Count && i < inferenceResult.InferredTypes.Count; i++)
-                substitution[candidate.TypeParameters[i].Name] = inferenceResult.InferredTypes[i];
+            var substitution = TypeSubstitution.MapOf(candidate.TypeParameters, inferenceResult.InferredTypes);
 
             var closedArguments = new List<BoundArgument>(arguments.Count);
             foreach (var bound in arguments)

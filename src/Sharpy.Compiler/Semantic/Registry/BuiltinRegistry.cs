@@ -25,21 +25,11 @@ internal class BuiltinRegistry
     /// <summary>
     /// Cache of minimal interface TypeSymbols keyed by the open-generic (or non-generic) CLR
     /// interface definition, so all builtin types implementing the same interface share one
-    /// definition symbol. Filled by <see cref="ConcurrentDictionary{TKey,TValue}.GetOrAdd(TKey, Func{TKey,TValue})"/>
+    /// definition symbol. Filled by <c>ConcurrentDictionary.GetOrAdd</c>
     /// with a value that is a function of the key alone, so a fill after construction — none
     /// happens today — could neither race nor depend on which analysis asked first (#2250).
     /// </summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, TypeSymbol> _interfaceSymbols = new();
-
-    /// <summary>
-    /// Names excluded from primitive registration because they are registered separately
-    /// with additional wiring (object, None/void). The ConversionFunction field on
-    /// PrimitiveInfo drives registration for all other primitives.
-    /// </summary>
-    private static readonly HashSet<Type> SeparatelyRegisteredClrTypes = new()
-    {
-        typeof(void), typeof(object)
-    };
 
     /// <summary>
     /// The canonical Sharpy name for each CLR type that has multiple catalog entries.
@@ -172,8 +162,8 @@ internal class BuiltinRegistry
         // definitions resolve to registered symbols (#827). The work list lives in this method and
         // is drained before it returns: no registration work survives construction (#2250).
         var pendingInterfacePopulation = new List<(TypeSymbol Symbol, TypeParameterType[] TypeParams)>();
-        void Register(string sharpyName, Type clrType, TypeKind kind, bool isGeneric = false, int typeParamCount = 0)
-            => RegisterType(sharpyName, clrType, kind, pendingInterfacePopulation, isGeneric, typeParamCount);
+        void Register(string sharpyName, Type clrType, bool isGeneric = false)
+            => RegisterType(sharpyName, clrType, pendingInterfacePopulation, isGeneric);
 
         // Load Sharpy.Core assembly first so discovery data is available for RegisterType
         var sharpyCoreAssembly = typeof(SharpyRT::Sharpy.Builtins).Assembly;
@@ -196,8 +186,6 @@ internal class BuiltinRegistry
         {
             if (info.ConversionFunction == null)
                 continue;
-            if (SeparatelyRegisteredClrTypes.Contains(info.ClrType))
-                continue;
 
             if (registeredClrTypes.TryGetValue(info.ClrType, out var existingName))
             {
@@ -205,37 +193,36 @@ internal class BuiltinRegistry
                 continue;
             }
 
-            var kind = info.ClrType.IsValueType ? TypeKind.Struct : TypeKind.Class;
-            Register(info.SharpyName, info.ClrType, kind);
+            Register(info.SharpyName, info.ClrType);
             registeredClrTypes[info.ClrType] = info.SharpyName;
         }
 
         // Collections (generic) - use Sharpy.Core wrapper types
-        Register("list", typeof(SharpyRT::Sharpy.List<>), TypeKind.Class, isGeneric: true, typeParamCount: 1);
+        Register("list", typeof(SharpyRT::Sharpy.List<>), isGeneric: true);
         // dict was left on System.Collections.Generic.Dictionary<,> when 616a07c9b moved its
         // siblings to the wrappers. The CLR type recorded here is what operator resolution
         // reflects over, and Dictionary declares no operators, so every `dict op dict` had to be
         // served by the single-candidate shortcut in TypeInferenceService.FindBestOverload; a
         // second `|` overload took that shortcut away and `dict | dict` stopped resolving (#1361).
-        Register("dict", typeof(SharpyRT::Sharpy.Dict<,>), TypeKind.Class, isGeneric: true, typeParamCount: 2);
-        Register("set", typeof(SharpyRT::Sharpy.Set<>), TypeKind.Class, isGeneric: true, typeParamCount: 1);
-        Register(BuiltinNames.FrozenDict, typeof(SharpyRT::Sharpy.FrozenDict<,>), TypeKind.Class, isGeneric: true, typeParamCount: 2);
-        Register(BuiltinNames.FrozenSet, typeof(SharpyRT::Sharpy.FrozenSet<>), TypeKind.Class, isGeneric: true, typeParamCount: 1);
+        Register("dict", typeof(SharpyRT::Sharpy.Dict<,>), isGeneric: true);
+        Register("set", typeof(SharpyRT::Sharpy.Set<>), isGeneric: true);
+        Register(BuiltinNames.FrozenDict, typeof(SharpyRT::Sharpy.FrozenDict<,>), isGeneric: true);
+        Register(BuiltinNames.FrozenSet, typeof(SharpyRT::Sharpy.FrozenSet<>), isGeneric: true);
 
         // Bytes (non-generic) - immutable byte sequence
-        Register("bytes", typeof(SharpyRT::Sharpy.Bytes), TypeKind.Struct);
+        Register("bytes", typeof(SharpyRT::Sharpy.Bytes));
 
         // Slice — the Python `slice` type used in `__getitem__(self, s: slice)` (#1610).
-        Register("slice", typeof(SharpyRT::Sharpy.Slice), TypeKind.Struct);
+        Register("slice", typeof(SharpyRT::Sharpy.Slice));
 
         // complex: the Python spelling. `Complex` already resolved through the Sharpy-namespace
         // discovery rule — this is not a rename, it registers the lowercase name a Python reader
         // actually writes, and both spellings resolve afterwards (#1362). Every other builtin is
         // lowercase; Complex was the outlier.
-        Register(BuiltinNames.Complex, typeof(SharpyRT::Sharpy.Complex), TypeKind.Struct);
+        Register(BuiltinNames.Complex, typeof(SharpyRT::Sharpy.Complex));
 
         // Tuple: registered for OperatorValidator/ProtocolValidator metadata lookup.
-        // typeParamCount=1 is nominal — real tuple arity is tracked by TupleType.ElementTypes,
+        // Its one type parameter is nominal — real tuple arity is tracked by TupleType.ElementTypes,
         // not by this TypeSymbol's TypeParameters. CLR type is System.ValueTuple (non-generic sentinel).
         // Deliberately NOT an open generic definition, unlike IEnumerable/IEnumerator below:
         // System.ValueTuple has one definition PER ARITY (`1 .. `8), so no single Type can stand for
@@ -243,47 +230,46 @@ internal class BuiltinRegistry
         // ClrTypeBridge.SpecialCases (-> "System.ValueTuple") and a written tuple annotation is
         // emitted from TupleType through MapSemanticType's per-arity ValueTuple arm — so the
         // sentinel never reaches the global::-qualification arm in TypeSyntaxMapper (#1765).
-        Register(BuiltinNames.Tuple, typeof(System.ValueTuple), TypeKind.Struct, isGeneric: true, typeParamCount: 1);
+        Register(BuiltinNames.Tuple, typeof(System.ValueTuple), isGeneric: true);
 
         // Dict view types (returned by dict.items(), .keys(), .values()).
         // These named their real CLR types only after #1346: they were registered against
         // typeof(object) placeholders, which PopulateClrInterfaces skips, so none of them carried a
         // CLR interface list. Naming the real type is what gives them one.
-        Register(BuiltinNames.DictItemsView, typeof(SharpyRT::Sharpy.DictItemsView<,>), TypeKind.Class, isGeneric: true, typeParamCount: 2);
-        Register(BuiltinNames.DictKeyView, typeof(SharpyRT::Sharpy.DictKeyView<,>), TypeKind.Class, isGeneric: true, typeParamCount: 2);
-        Register(BuiltinNames.DictValuesView, typeof(SharpyRT::Sharpy.DictValuesView<,>), TypeKind.Class, isGeneric: true, typeParamCount: 2);
+        Register(BuiltinNames.DictItemsView, typeof(SharpyRT::Sharpy.DictItemsView<,>), isGeneric: true);
+        Register(BuiltinNames.DictKeyView, typeof(SharpyRT::Sharpy.DictKeyView<,>), isGeneric: true);
+        Register(BuiltinNames.DictValuesView, typeof(SharpyRT::Sharpy.DictValuesView<,>), isGeneric: true);
 
         // Iterator/iterable types (used by generators and reversed()). Sharpy.Iterator<T> is
         // ABSTRACT, which is the fact that makes a reference to it non-constructible (#1346) —
         // recorded here rather than asserted in prose, so NonConstructibleTypeNameOf reads it.
-        Register(BuiltinNames.Iterator, typeof(SharpyRT::Sharpy.Iterator<>), TypeKind.Class, isGeneric: true, typeParamCount: 1);
+        Register(BuiltinNames.Iterator, typeof(SharpyRT::Sharpy.Iterator<>), isGeneric: true);
         // The registered ClrType is the GENERIC definition Sharpy actually maps these names to.
         // They carried the non-generic System.Collections.IEnumerable/IEnumerator until #1765:
         // a symbol declaring one type parameter whose ClrType had none made every consumer that
         // names the type from reflection emit `System.Collections.IEnumerable<T>` (CS0308), which
         // 311252e33 papered over by exempting ALL generic types from global:: qualification.
-        // Naming the definition here removes the need for both the exemption and the separate
-        // varianceSource argument (ApplyClrVariance now reads the variance off the ClrType).
-        Register(BuiltinNames.IEnumerable, typeof(IEnumerable<>), TypeKind.Interface, isGeneric: true, typeParamCount: 1);
-        Register(BuiltinNames.IEnumerator, typeof(IEnumerator<>), TypeKind.Interface, isGeneric: true, typeParamCount: 1);
+        // Naming the definition here removes the need for the exemption, and RegisterType reads the
+        // variance off the ClrType.
+        Register(BuiltinNames.IEnumerable, typeof(IEnumerable<>), isGeneric: true);
+        Register(BuiltinNames.IEnumerator, typeof(IEnumerator<>), isGeneric: true);
 
         // Result and Optional (for semantic-time method/property resolution)
-        Register("Result", typeof(SharpyRT::Sharpy.Result<,>), TypeKind.Struct, isGeneric: true, typeParamCount: 2);
-        Register("Optional", typeof(SharpyRT::Sharpy.Optional<>), TypeKind.Struct, isGeneric: true, typeParamCount: 1);
+        Register("Result", typeof(SharpyRT::Sharpy.Result<,>), isGeneric: true);
+        Register("Optional", typeof(SharpyRT::Sharpy.Optional<>), isGeneric: true);
 
         // Template (PEP 750) — t"..." literal type
-        Register(BuiltinNames.Template, typeof(SharpyRT::Sharpy.Template), TypeKind.Class);
+        Register(BuiltinNames.Template, typeof(SharpyRT::Sharpy.Template));
 
         // Special
-        Register("object", typeof(object), TypeKind.Class);
-        Register("None", typeof(void), TypeKind.Struct); // void for return type
+        Register("object", typeof(object));
+        Register("None", typeof(void)); // void for return type
 
         // Load builtin functions using reflection-based discovery
         LoadBuiltinFunctions();
 
-        // Generic builtins (reversed, sorted, min, max) are now auto-discovered via
-        // reflection instead of manual RegisterGenericBuiltin() calls. Type inference
-        // for their return types is handled by TypeChecker special cases.
+        // The generic builtins (reversed, sorted, min, max) are among them;
+        // BuiltinReturnTypeInference types their results.
 
         // Auto-discover and register public types from Sharpy.Core (exceptions, etc.)
         LoadBuiltinTypes();
@@ -291,7 +277,7 @@ internal class BuiltinRegistry
         // Register System.Exception as a base type for catch clauses
         if (!_types.ContainsKey("Exception"))
         {
-            Register("Exception", typeof(System.Exception), TypeKind.Class);
+            Register("Exception", typeof(System.Exception));
         }
 
         // Wire up BaseType for discovered exception types whose CLR base is outside the
@@ -373,7 +359,7 @@ internal class BuiltinRegistry
             // Skip generic functions whose name collides with a registered type constructor.
             // This specifically prevents CLR-discovered generic overloads like Builtins.List<T>(),
             // Builtins.Bool<T>(), Builtins.Int<T>() from shadowing the type constructors
-            // registered by RegisterTypeConstructor(). User-defined types cannot collide here
+            // registered by Register(). User-defined types cannot collide here
             // because _types only contains compiler-registered builtin type names.
             if (function.IsGeneric && _types.ContainsKey(function.Name))
                 continue;
@@ -432,38 +418,22 @@ internal class BuiltinRegistry
     private void RegisterType(
         string sharpyName,
         Type clrType,
-        TypeKind kind,
         List<(TypeSymbol Symbol, TypeParameterType[] TypeParams)> pendingInterfacePopulation,
-        bool isGeneric = false,
-        int typeParamCount = 0)
+        bool isGeneric)
     {
-        // Build shared TypeParameterType instances for generic types so all methods
-        // reference the same objects (required for consistent name-based substitution).
-        var sharedTypeParams = isGeneric
-            ? Enumerable.Range(0, typeParamCount)
-                .Select(i => new TypeParameterType { Name = $"T{i}" })
-                .ToArray()
-            : Array.Empty<TypeParameterType>();
+        // The type parameters (T0, T1, ...) with the variance the CLR definition declares (#827). Only `tuple`
+        // is generic without a generic definition, so only its row needs isGeneric here;
+        // test_generate_stdlib_docs.py reads the flag on every row.
+        var typeParams = ClrTypeBridge.ClrTypeParameterDefs(clrType);
+        if (isGeneric && typeParams.Count == 0)
+            typeParams.Add(new TypeParameterDef { Name = "T0" });
+
+        // Shared TypeParameterType instances, so all methods reference the same objects (required
+        // for consistent name-based substitution).
+        var sharedTypeParams = typeParams.Select(p => new TypeParameterType { Name = p.Name }).ToArray();
 
         // Discover methods, operators, and protocols from Sharpy.Core via CLR reflection.
         var discovered = _discovery.GetTypeByName(sharpyName, sharedTypeParams);
-
-        // Reuse TypeParameters from the discovered skeleton when available, so the
-        // TypeParameterDef instances on the final TypeSymbol originate from discovery
-        // rather than being created redundantly here.
-        var typeParams = discovered is { IsGeneric: true }
-            ? discovered.TypeParameters
-            : (isGeneric
-                ? Enumerable.Range(0, typeParamCount)
-                    .Select(i => new TypeParameterDef { Name = $"T{i}" })
-                    .ToList()
-                : new List<TypeParameterDef>());
-
-        // Apply CLR-declared variance (out/in) from the registered CLR type (#827). Every generic
-        // builtin registers its open GENERIC definition, so the variance is always readable from
-        // the registered type itself; the former `varianceSource` escape hatch existed only for
-        // IEnumerable/IEnumerator, whose entries named non-generic placeholders until #1765.
-        typeParams = ApplyClrVariance(typeParams, clrType);
 
         // No override here: `list[T]` and `set[T]` take the variance their CLR types declare, which
         // is NONE. `Sharpy.List<T>`/`Sharpy.Set<T>` are invariant classes in C#, and
@@ -486,13 +456,13 @@ internal class BuiltinRegistry
         var properties = discovered?.Properties ?? new SymbolMemberList<PropertySymbol>();
 
         // For types not discoverable from Sharpy.Core, provide inline definitions.
-        ApplyNonDiscoverableDefinitions(sharpyName, ref methods, ref operatorMethods, ref protocolMethods);
+        ApplyNonDiscoverableDefinitions(sharpyName, methods, ref operatorMethods, ref protocolMethods);
 
         var typeSymbol = new TypeSymbol
         {
             Name = sharpyName,
             Kind = SymbolKind.Type,
-            TypeKind = kind,
+            TypeKind = ClrTypeBridge.KindOf(clrType),
             ClrType = clrType,
             TypeParameters = typeParams,
             AccessLevel = AccessLevel.Public,
@@ -541,28 +511,6 @@ internal class BuiltinRegistry
     }
 
     /// <summary>
-    /// Applies CLR-declared variance (out/in) to type parameter definitions by reading
-    /// <see cref="System.Reflection.GenericParameterAttributes"/> from the generic type
-    /// definition's parameters (#827). Non-generic sources leave the definitions unchanged.
-    /// </summary>
-    private static SymbolMemberList<TypeParameterDef> ApplyClrVariance(SymbolMemberList<TypeParameterDef> typeParams, Type? clrSource)
-    {
-        if (typeParams.Count == 0 || clrSource is not { IsGenericTypeDefinition: true })
-            return typeParams;
-
-        var clrArgs = clrSource.GetGenericArguments();
-        if (clrArgs.Length != typeParams.Count)
-            return typeParams;
-
-        var result = new List<TypeParameterDef>(typeParams.Count);
-        for (int i = 0; i < typeParams.Count; i++)
-        {
-            result.Add(typeParams[i] with { Variance = ClrTypeBridge.GetClrVariance(clrArgs[i]) });
-        }
-        return result;
-    }
-
-    /// <summary>
     /// Processes all deferred interface population work recorded by <see cref="RegisterType"/>.
     /// Populates <see cref="TypeSymbol.Interfaces"/> from CLR reflection so that
     /// TypeHierarchyService and generic inference can walk interface hierarchies of
@@ -590,25 +538,10 @@ internal class BuiltinRegistry
         if (typeSymbol.Interfaces.Count > 0)
             return;
 
-        var allInterfaces = clrType.GetInterfaces()
-            .Where(ClrTypeBridge.IsPublicInterface)
-            .ToList();
-
-        // When both generic and non-generic forms share a stripped name (IEnumerable vs
-        // IEnumerable<T>), keep only the generic form — the non-generic form carries no
-        // additional information and would create an ambiguous duplicate reference.
-        var genericNames = new HashSet<string>(
-            allInterfaces
-                .Where(i => i.IsGenericType)
-                .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
-
-        foreach (var iface in allInterfaces)
+        foreach (var iface in ClrTypeBridge.PublicInterfacesOf(clrType))
         {
             if (!iface.IsGenericType)
             {
-                if (genericNames.Contains(iface.Name))
-                    continue;
-
                 typeSymbol.Interfaces.Add(new InterfaceReference
                 {
                     Definition = GetOrCreateInterfaceSymbol(iface)
@@ -707,21 +640,13 @@ internal class BuiltinRegistry
     /// <summary>The minimal interface symbol for <paramref name="interfaceDef"/> — a function of the definition alone.</summary>
     private static TypeSymbol CreateInterfaceSymbol(Type interfaceDef)
     {
-        var name = ClrNameHelper.StripArity(interfaceDef.Name);
-        var clrArgs = interfaceDef.IsGenericTypeDefinition
-            ? interfaceDef.GetGenericArguments()
-            : Type.EmptyTypes;
-        var typeParams = clrArgs
-            .Select((arg, i) => new TypeParameterDef { Name = $"T{i}", Variance = ClrTypeBridge.GetClrVariance(arg) })
-            .ToList();
-
         return new TypeSymbol
         {
-            Name = name,
+            Name = ClrNameHelper.StripArity(interfaceDef.Name),
             Kind = SymbolKind.Type,
             TypeKind = TypeKind.Interface,
             ClrType = interfaceDef,
-            TypeParameters = typeParams,
+            TypeParameters = ClrTypeBridge.ClrTypeParameterDefs(interfaceDef),
             AccessLevel = AccessLevel.Public
         };
     }
@@ -742,8 +667,6 @@ internal class BuiltinRegistry
     }
 
     /// <summary>
-    /// Provides methods, operators, and protocols for types that cannot be discovered
-    /// <summary>
     /// Provides inline definitions for types whose methods, operators, or protocols cannot
     /// be discovered from Sharpy.Core via CLR reflection. Each case here is permanent by design:
     /// <list type="bullet">
@@ -762,9 +685,8 @@ internal class BuiltinRegistry
     /// <b>Iterator/IEnumerable/IEnumerator</b>: <c>Iterator</c> names its real CLR type
     /// (<c>Sharpy.Iterator&lt;T&gt;</c>) since #1346, so it carries a CLR interface list and its
     /// abstractness — the two things the old <c>typeof(object)</c> placeholder suppressed.
-    /// <c>IEnumerable</c>/<c>IEnumerator</c> are still registered against the NON-GENERIC
-    /// <c>System.Collections</c> forms with the generic ones supplied as a variance source, so
-    /// their type-parameter variance is read from the generic definition.
+    /// <c>IEnumerable</c>/<c>IEnumerator</c> name their generic definitions (#1765), and their
+    /// type-parameter variance is read from those.
     /// </description></item>
     /// <item><description>
     /// <b>int.parse / float.parse</b>: Live on separate utility classes (<c>IntParse</c>,
@@ -776,14 +698,14 @@ internal class BuiltinRegistry
     /// </summary>
     private void ApplyNonDiscoverableDefinitions(
         string typeName,
-        ref SymbolMemberList<FunctionSymbol> methods,
+        SymbolMemberList<FunctionSymbol> methods,
         ref SymbolOverloadTable operatorMethods,
         ref SymbolOverloadTable protocolMethods)
     {
         switch (typeName)
         {
             case BuiltinNames.Str:
-                DiscoverStringExtensionMethods(ref methods);
+                DiscoverStringExtensionMethods(methods);
                 operatorMethods = MakeDunderDict(DunderNames.Add, DunderNames.Mul, DunderNames.Eq, DunderNames.Ne);
                 protocolMethods = MakeDunderDict(DunderNames.Len, DunderNames.Iter, DunderNames.GetItem, DunderNames.Contains);
                 break;
@@ -809,17 +731,11 @@ internal class BuiltinRegistry
                 break;
 
             case BuiltinNames.Int:
-                if (methods.Count == 0)
-                    methods = new List<FunctionSymbol> { MakeParseMethod(SemanticType.Int) };
-                else
-                    methods.Add(MakeParseMethod(SemanticType.Int));
+                methods.Add(MakeParseMethod(SemanticType.Int));
                 break;
 
             case BuiltinNames.Float:
-                if (methods.Count == 0)
-                    methods = new List<FunctionSymbol> { MakeParseMethod(SemanticType.Float) };
-                else
-                    methods.Add(MakeParseMethod(SemanticType.Float));
+                methods.Add(MakeParseMethod(SemanticType.Float));
                 break;
 
             case BuiltinNames.Bytes:
@@ -839,7 +755,7 @@ internal class BuiltinRegistry
     /// and adds them as instance method FunctionSymbols. The <c>this string</c> first parameter
     /// is stripped since the TypeChecker sees these as instance methods on <c>str</c>.
     /// </summary>
-    private void DiscoverStringExtensionMethods(ref SymbolMemberList<FunctionSymbol> methods)
+    private void DiscoverStringExtensionMethods(SymbolMemberList<FunctionSymbol> methods)
     {
         var sharpyCoreAssembly = typeof(SharpyRT::Sharpy.Builtins).Assembly;
         var extensionType = sharpyCoreAssembly.GetType("Sharpy.StringExtensions");
@@ -856,9 +772,6 @@ internal class BuiltinRegistry
             })
             .ToList();
 
-        if (methods.Count == 0)
-            methods = new List<FunctionSymbol>();
-
         foreach (var method in extensionMethods)
         {
             try
@@ -872,7 +785,8 @@ internal class BuiltinRegistry
                 // unknown keyword (#1955).
                 var isFormatTemplateReceiver = HasCoreAttribute(
                     method.GetParameters()[0].CustomAttributes, "Sharpy.FormatTemplateAttribute");
-                var keywordSteer = GetKeywordSteer(method);
+                var keywordSteer = OverloadIndexBuilder.FirstStringArgument(
+                    method.CustomAttributes, "Sharpy.SharpyKeywordSteerAttribute");
                 foreach (var overloadSig in expanded)
                 {
                     methods.Add(_discovery.ConvertToFunctionSymbol(overloadSig, "str", sharedTypeParams: null) with
@@ -895,16 +809,6 @@ internal class BuiltinRegistry
     /// </summary>
     private static bool HasCoreAttribute(IEnumerable<CustomAttributeData> attributes, string fullName)
         => attributes.Any(a => a.AttributeType.FullName == fullName);
-
-    /// <summary>The steer recorded by <c>Sharpy.SharpyKeywordSteerAttribute</c> on <paramref name="method"/>, or null.</summary>
-    private static string? GetKeywordSteer(MethodInfo method)
-    {
-        var attr = method.CustomAttributes.FirstOrDefault(
-            a => a.AttributeType.FullName == "Sharpy.SharpyKeywordSteerAttribute");
-        if (attr == null || attr.ConstructorArguments.Count < 1)
-            return null;
-        return attr.ConstructorArguments[0].Value as string;
-    }
 
     /// <summary>
     /// Builds a <see cref="FunctionSignature"/> from a CLR extension method, stripping the
@@ -936,7 +840,7 @@ internal class BuiltinRegistry
                     CreateTypeSignatureFromClr(param.ParameterType, typeMapper),
                     Discovery.ClrDeclaredNullability.DescribeArgument(param)),
                 HasDefault = param.HasDefaultValue,
-                DefaultValue = param.HasDefaultValue ? ConvertDefaultValue(param.DefaultValue) : null,
+                DefaultValue = param.HasDefaultValue ? OverloadIndexBuilder.ConvertDefaultValue(param.DefaultValue) : null,
                 IsVariadic = param.GetCustomAttribute<ParamArrayAttribute>() != null,
                 FormatSpecOf = OverloadIndexBuilder.GetFormatSpecOf(param),
             });
@@ -1001,23 +905,6 @@ internal class BuiltinRegistry
         return signature;
     }
 
-    private static string? ConvertDefaultValue(object? value)
-    {
-        if (value == null || value == DBNull.Value)
-            return null;
-
-        return value switch
-        {
-            string s => $"\"{s}\"",
-            char c => $"'{c}'",
-            bool b => b.ToString().ToLowerInvariant(),
-            int or long or short or byte or sbyte or uint or ulong or ushort => value.ToString(),
-            float f => f.ToString("G9", System.Globalization.CultureInfo.InvariantCulture),
-            double d => d.ToString("G17", System.Globalization.CultureInfo.InvariantCulture),
-            _ => null
-        };
-    }
-
     private static readonly UserDefinedType ValueErrorType = new() { Name = "ValueError" };
 
     /// <summary>
@@ -1059,27 +946,8 @@ internal class BuiltinRegistry
         };
     }
 
-    /// <summary>
-    /// Creates a dictionary of dunder names, each with a single placeholder FunctionSymbol.
-    /// Used for operator and protocol stubs where validators only check key presence.
-    /// </summary>
     private static Dictionary<string, List<FunctionSymbol>> MakeDunderDict(params string[] dunderNames)
-    {
-        var dict = new Dictionary<string, List<FunctionSymbol>>();
-        foreach (var name in dunderNames)
-        {
-            dict[name] = new List<FunctionSymbol>
-            {
-                new FunctionSymbol
-                {
-                    Name = name,
-                    Kind = SymbolKind.Function,
-                    AccessLevel = AccessLevel.Public,
-                }
-            };
-        }
-        return dict;
-    }
+        => CachedModuleDiscovery.DunderStubs(dunderNames);
 
     public TypeSymbol? GetType(string name) => _types.GetValueOrDefault(name);
 
@@ -1157,7 +1025,7 @@ internal class BuiltinRegistry
     /// user symbol that merely spells the same name.
     /// </summary>
     /// <remarks>
-    /// Identity, not name — the same discipline <c>ConstructorReferenceOf</c> uses. Builtins are
+    /// Identity, not name. Builtins are
     /// seeded into the global scope, so <c>SymbolTable.Lookup("len")</c> answers with the registry's
     /// own <c>FunctionSymbol</c> when nothing shadows it and with the user's when something does.
     /// Only reference identity separates those two, and both the TypeChecker's callee classifier and
@@ -1176,6 +1044,19 @@ internal class BuiltinRegistry
 
         return _functions.TryGetValue(symbol.Name, out var overloads)
             && overloads.Any(f => ReferenceEquals(f, symbol));
+    }
+
+    /// <summary>
+    /// The escape decides which binding a spelling keeps (#1325), by identity: an escaped spelling never
+    /// binds the registry's own symbol (null), a bare one never an escape-DECLARED symbol (it falls back to
+    /// the registry's type). An escaped spelling of a bare-declared user or import symbol is quoting (#713).
+    /// </summary>
+    internal Symbol? BindingForSpelling(Symbol? bound, string name, bool escaped)
+    {
+        if (bound == null || (escaped && IsBuiltinSymbol(bound)))
+            return null;
+
+        return !escaped && bound.IsNameBacktickEscaped ? GetType(name) : bound;
     }
 
     #region CLR Type Fallback
@@ -1232,18 +1113,11 @@ internal class BuiltinRegistry
             if (clrType == null)
                 return null;
 
-            var isDelegate = typeof(MulticastDelegate).IsAssignableFrom(clrType)
-                && clrType != typeof(Delegate) && clrType != typeof(MulticastDelegate);
-            var kind = clrType.IsInterface ? TypeKind.Interface
-                : clrType.IsEnum ? TypeKind.Enum
-                : clrType.IsValueType ? TypeKind.Struct
-                : isDelegate ? TypeKind.Delegate
-                : TypeKind.Class;
             var sym = new TypeSymbol
             {
                 Name = n,
                 Kind = SymbolKind.Type,
-                TypeKind = kind,
+                TypeKind = ClrTypeBridge.KindOf(clrType),
                 ClrType = clrType,
                 AccessLevel = AccessLevel.Public,
                 IsAbstract = clrType.IsAbstract && !clrType.IsInterface
@@ -1258,12 +1132,7 @@ internal class BuiltinRegistry
                 }
             }
 
-            if (isDelegate)
-            {
-                var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-                if (invoke != null)
-                    sym.Methods.Add(invoke);
-            }
+            ClrTypeBridge.AddDelegateInvoke(sym);
 
             return sym;
         }, (registryOwnsName, _clrFallbackVisibility));

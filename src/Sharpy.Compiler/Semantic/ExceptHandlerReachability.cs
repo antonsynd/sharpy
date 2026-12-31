@@ -243,19 +243,14 @@ internal static class ExceptHandlerReachability
         return false;
     }
 
-    /// <summary>Whether CPython roots the type at <c>BaseException</c>: it, or a base, carries Core's marker.</summary>
     /// <summary>A catcher for a marked type itself (<c>except SystemExit:</c>), which catches every instance of it.</summary>
     private static bool IsPythonBaseExceptionRoot(SemanticType catcher)
         => catcher is UserDefinedType { Symbol.ClrType: { } clrType } && ClrTypeHelper.IsPythonBaseExceptionType(clrType);
 
+    /// <summary>Whether CPython roots the type at <c>BaseException</c>: it, or a base, carries Core's marker.</summary>
     private static bool IsPythonBaseExceptionType(SemanticType type)
     {
-        var symbol = type switch
-        {
-            UserDefinedType { Symbol: { } s } => s,
-            GenericType { GenericDefinition: { } d } => d,
-            _ => null,
-        };
+        var symbol = TypeUtils.DeclarationOf(type);
         var visited = new HashSet<TypeSymbol>(ReferenceEqualityComparer.Instance);
         for (var current = symbol; current != null && visited.Add(current); current = current.BaseType)
         {

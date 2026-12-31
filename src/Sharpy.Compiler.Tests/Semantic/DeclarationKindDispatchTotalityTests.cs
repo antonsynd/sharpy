@@ -211,27 +211,8 @@ public class DeclarationKindDispatchTotalityTests
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // NestedTypeDecorators — NameResolver (the access decorators ClassifyAccess reads, #1937)
-    // Same nested-type universe: only types that can be nested carry access decorators.
-    // ═══════════════════════════════════════════════════════════════════════
-
-    [Fact]
-    public void NestedTypeDecorators_Arms_MatchNestedTypeUniverse()
-    {
-        var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Semantic/NameResolver.Declarations.cs",
-            "NestedTypeDecorators");
-        Assert.NotEmpty(arms);
-        _output.WriteLine($"NestedTypeDecorators arms: {string.Join(", ", arms)}");
-        Assert.True(arms.SetEquals(NestedTypeUniverse),
-            $"Arms differ from nested-type universe.\n" +
-            $"  Extra: {string.Join(", ", arms.Except(NestedTypeUniverse))}\n" +
-            $"  Missing: {string.Join(", ", NestedTypeUniverse.Except(arms))}");
-    }
-
-    // ═══════════════════════════════════════════════════════════════════════
     // IsTypeDeclarationNameBacktickEscaped — MemberClassification (the escape input ClassifyAccess
-    // reads for a nested type, #2033). Same nested-type universe as the decorator reader beside it.
+    // reads for a nested type, #2033). Same nested-type universe as the classifier above.
     // ═══════════════════════════════════════════════════════════════════════
 
     [Fact]

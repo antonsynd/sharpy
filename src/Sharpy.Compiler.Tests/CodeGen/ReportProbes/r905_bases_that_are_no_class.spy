@@ -1,0 +1,93 @@
+type Alias = Real
+type Items[T] = list[T]
+
+
+class Real:
+    x: int = 1
+
+
+enum Color:
+    RED = 1
+
+
+delegate Change(n: int) -> str
+
+
+def func() -> int:
+    return 1
+
+
+value: int = 1
+
+
+class A(`int`):
+    pass
+
+
+class B(Alias):
+    pass
+
+
+class C(Items[int]):
+    pass
+
+
+class D(Color):
+    pass
+
+
+class E(Change):
+    pass
+
+
+class F(func):
+    pass
+
+
+class G(value):
+    pass
+
+
+class H(int):
+    pass
+
+
+class I(Missing):
+    pass
+
+
+class J(Real, Real):
+    pass
+
+
+class K(Real, Outer.Inner):
+    pass
+
+
+class L[T](T):
+    pass
+
+
+struct M(Real):
+    a: int
+
+
+interface N(Real):
+    def f(self) -> int: ...
+
+
+class Outer(Inner):
+    class Inner(Outer):
+        y: int = 1
+
+
+class P(Outer.Inner, Outer.Nothing):
+    pass
+
+
+class R(list[int], dict[str, int]):
+    pass
+
+
+def main():
+    print(B().x, J().x, P().y)

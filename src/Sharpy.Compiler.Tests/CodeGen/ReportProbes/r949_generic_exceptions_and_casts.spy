@@ -1,0 +1,93 @@
+from system import IComparable, Object
+from system.collections.generic import IEnumerable
+
+
+class Fault[T](Exception):
+    item: T
+
+    def __init__(self, item: T):
+        super().__init__("fault")
+        self.item = item
+
+
+class IntFault(Fault[int]):
+    def __init__(self):
+        super().__init__(1)
+
+
+class Pair[T](Fault[list[T]]):
+    def __init__(self, item: T):
+        super().__init__([item])
+
+
+class Box[T]:
+    item: T | None = None
+
+
+class Sub[T](Box[list[T]]):
+    pass
+
+
+class Own:
+    @static
+    def __explicit__(self: Own) -> str:
+        return "own"
+
+    @static
+    def __implicit__(self: Own) -> int:
+        return 1
+
+
+enum Color:
+    RED = 1
+
+
+union U:
+    case A(n: int)
+    case B
+
+
+struct S:
+    a: int
+
+
+def generic[T](x: T, y: object) -> None:
+    print(x as! int, y as! T, x as? T, y as? T, x is T, isinstance(x, int))
+
+
+def main():
+    try:
+        raise IntFault()
+    except Fault[int] as a:
+        print(a.item)
+    except IntFault as b:
+        print(b)
+    except Fault[str]:
+        print(1)
+    except Fault[str] as c:
+        print(c)
+    except Pair[int]:
+        print(2)
+    except Fault[list[int]]:
+        print(3)
+    except Pair[int]:
+        print(4)
+    except (Fault[int], Fault[str]):
+        print(5)
+    except Fault:
+        print(6)
+    except Exception:
+        print(7)
+    except Pair[str]:
+        print(8)
+    except KeyboardInterrupt:
+        print(9)
+    except (SystemExit, Pair[int]):
+        print(10)
+    b1 = Box[int]()
+    b2 = Sub[int]()
+    print(b1 as! Box[int], b1 as? Box[str], b2 as? Box[list[int]], b2 as! Box[int], b1 as? Sub[int], [1] as! list[int], [1] as? list[str], [1] as! IEnumerable[int], b1 as? IComparable)
+    print(Own() as! str, Own() as! int, Own() as? float, 1 as! Color, Color.RED as! int, Color.RED as! str, "a" as! int, 1 as! str, 1.5 as! int, 1 as! bool, None as! int, None as! str, S(1) as! object, S(1) as! IComparable)
+    print(U.A(1) as! U, U.A(1) as? U.B, (1, 2) as! tuple[int, int], (1, 2) as! tuple[int, str], main as! int, 1 as! Nope, b1 as! Object, Object() as! Box[int], 1 as! int?, 1 as? int | None, (lambda x: x) as! int)
+    generic(1, 2)
+    generic("s", None)

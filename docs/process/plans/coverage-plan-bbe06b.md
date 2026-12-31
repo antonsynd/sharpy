@@ -2423,7 +2423,7 @@ Tip against base, final chain (ci-105). 34 recursive methods have a smaller fram
 - Every cycle through an alias or a default passes `ResolveTypeAnnotationCore`, whose frame is 208 bytes smaller than the base's. One level costs less in every shape above.
 - `TargetNames` is larger, and a frame beside it is gone.
 
-The 13 new ones: `AddDelegateInvoke` 48 (H2), the enumerator of `EnumerateMemberNames` 32 (C3), `ClassifyInitializer` 48 and its lambda 8 (C7), `ApplyAll` 48 and two members of the iterator `Walk`, 32 and 8 (F8), `ResolveArguments` 80 (F7), `UnifyViaClrReflection` 176 (B3), `SameCanonicalKey` 32 (E6), `ReportTypeNotFound` 48 (F12), `ResolveAliasBody` 32 (F6), `TryCompleteTypeArguments` 48 (F4). No shape costs more per level by one of them.
+The 13 new ones: `AddDelegateInvoke` 48 (H2), the enumerator of `EnumerateMemberNames` 32 (C3), `ClassifyInitializer` 48 and its lambda 8 (C7), `ApplyAll` 48 and two members of the iterator `Walk`, 32 and 8 (F8), `ResolveArguments` 80 (F7), `UnifyViaClrReflection` 176 (B3), `SameCanonicalKey` 32 (E6), `ReportTypeNotFound` 48 (F12), `ResolveAliasBody` 32 (F6), `TryCompleteTypeArguments` 48 (F4). No shape of the runs costs more per level by one of them. Outside them two do: `AddDelegateInvoke` in a chain of over 1,200 distinct generic .NET delegates (#2876), and `ClassifyInitializer` in a chain of consts under the default tiered JIT, where its frame is 80 bytes and the two beside it shrink by 48 together ("Verified with the shipped JIT settings" below).
 
 ### Two commits cost a few bytes on the way
 
@@ -2557,6 +2557,52 @@ Trial 1 (ci-65): 327 shapes, 4,109 fixtures; H13, H15, F8, X8 and E5 had their e
 | R1 | - | - | -5,008 (up 34, down 7) | -4,692,496 |
 | K | - | - | -2,736 (up 3, down 34) | -4,695,232 |
 | K91 | - | - | +5,680 (up 5, down 1) | -4,689,552 |
+
+### Verified with the shipped JIT settings
+
+Added by /verify-implementation on 2026-12-31. The tables above were made with `DOTNET_TieredCompilation=0`. The released CLI is published with `-c Release` alone, so its methods run as unoptimised tier-0 code at first, where a small new helper is a frame of its own. The same 35 shapes with the CLI, Release, default settings, local, base 9f4ced597 and tip 0d4470769, levels accepted; a second pair is a repeat. 300 nested classes alone fill 512 KB, so `class@300` ran at 2 MB, and the `@900` shapes needed 2 or 8 MB:
+
+| Shape | Stack | Base | Tip | |
+|---|---|---|---|---|
+| `decl/equality-typeparam` | 512 KB | 174 | 259 | +48.9 % |
+| `chain/annotation-box` | 512 KB | 181 | 269 | +48.6 % |
+| `chain/annotation` | 512 KB | 184 | 271 | +47.3 % |
+| `class@300:annotation` | 2 MB | 666 | 980 | +47.1 % |
+| `chain/annotation-function` | 512 KB | 177 | 260 | +46.9 % |
+| `decl/equality-tuple` | 512 KB | 175 | 257 | +46.9 % |
+| `decl/default-deep` | 512 KB | 177 | 259 | +46.3 % |
+| `decl/equality-function` | 512 KB | 88 | 127 | +44.3 % |
+| `decl/default-chain-box` | 512 KB | 83 | 116 | +39.8 % |
+| `decl/alias-list` | 512 KB | 109 | 151 | +38.5 % |
+| `decl/alias-generic` | 512 KB | 104 | 142 | +36.5 % |
+| `decl/default-chain` | 512 KB | 160 | 212 | +32.5 % |
+| `decl/alias-default` | 512 KB | 102 | 131 | +28.4 % |
+| `decl/alias` | 512 KB | 282 | 357 | +26.6 % |
+| `decl/alias-generic-same` | 512 KB | 250 | 314 | +25.6 % |
+| `decl/alias-function` | 512 KB | 239 | 293 | +22.6 % |
+| `try@900:generic-method-explicit` | 8 MB | 1020 | 1192 | +16.9 % |
+| `try@900:member` | 8 MB | 1276 | 1409 | +10.4 % |
+| `chain/generic-method-explicit` | 512 KB | 84 | 89 | +6.0 % |
+| `if@900:member` | 2 MB | 38 | 40 | +5.3 % |
+| `try+while+if@900:store-chain` | 2 MB | 39 | 40 | +2.6 % |
+| `chain/store-chain` | 512 KB | 136 | 138 | +1.5 % |
+| `decl/modules-default` | 512 KB | 186 | 188 | +1.1 % |
+| `decl/nested-class-generic` | 512 KB | 293 | 296 | +1.0 % |
+| `block/try+while+if` | 512 KB | 216 | 218 | +0.9 % |
+| `chain/member` | 512 KB | 137 | 138 | +0.7 % |
+| `decl/pattern-union` | 512 KB | 144 | 145 | +0.7 % |
+| `chain/mixed-ops` | 512 KB | 144 | 144 | +0.0 % |
+| `chain/optional` | 512 KB | 134 | 134 | +0.0 % |
+| `decl/nested-class` | 512 KB | 296 | 296 | +0.0 % |
+| `try+while+if@900:plus` | 2 MB | 40 | 40 | +0.0 % |
+| `decl/staged` | 512 KB | 70 | 70 | +0.0 % |
+| `chain/plus` | 512 KB | 291 | 290 | -0.3 % |
+| `try+while+if@900:member` | 2 MB | 40, 39 | 39, 40 | -2.5 % |
+| `decl/const-chain-reverse` | 512 KB | 582, 583 | 561, 560 | -3.6 % |
+
+**One shape overflows earlier: a chain of consts.** C7 does it: `decl/const-chain-reverse` fits 581 and 579 levels at the commit before C7 and 561 and 556 at C7. A chain of `const S0: str = S1`, `const S1: str = S2`, ... in 1 MB fits 1,217 levels at the base and 1,178 at the tip, and 5,204 and 6,260 with tiering off. `try+while+if@900:member` has 39 or 40 levels on both sides, one step of the search. D10 states its setting, so its predicate holds; the cost is named here and on #2876.
+
+**The painted stack of the lane (run 52921428943)** counts a loss only where a phase is over 1 % and 600 bytes deeper. By that test none of the 528 shapes loses. Three inferred depths are lower all the same: `decl/type-list-union` 4.2 %, `outside/modules-union-nested` 3.4 % and `decl/struct-fields` 1.1 %. At the larger nesting the tip uses 192, 48 and -48 bytes more there, a leaf at one number of nesting.
 
 ## Allocations (D8)
 

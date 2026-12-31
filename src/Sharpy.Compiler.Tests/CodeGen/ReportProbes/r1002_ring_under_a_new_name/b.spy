@@ -1,0 +1,8 @@
+from a import A
+
+
+class B:
+    w: int = 2
+
+    def z(self, a: A) -> None:
+        pass

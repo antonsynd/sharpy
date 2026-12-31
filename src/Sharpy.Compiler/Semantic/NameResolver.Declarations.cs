@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
@@ -96,27 +97,57 @@ internal partial class NameResolver
         if (name is null)
             return;
 
-        if (BuiltinNameShadowing.Classify(_symbolTable, name, escaped, isTypeDeclaration: true)
+        RefuseReservedTypeName(name, escaped, line, column);
+    }
+
+    /// <summary>
+    /// Refuses a name that enters the type namespace and is reserved there (SPY0212). No span on purpose: a span
+    /// wins over line/column at every consumer, and the statement span would put the caret on <c>class</c> when the
+    /// offending token is the name after it.
+    /// </summary>
+    private void RefuseReservedTypeName(string name, bool escaped, int line, int column)
+    {
+        if (BuiltinNameShadowing.Classify(_symbolTable.BuiltinRegistry, name, escaped, isTypeDeclaration: true)
             == BuiltinShadowVerdict.Refused)
+            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column, code: BuiltinNameShadowing.RefusalCode);
+    }
+
+    /// <summary>Defines a type's own type parameters in its scope, so its member types and signatures resolve them.</summary>
+    private void DefineTypeParameters(ImmutableArray<TypeParameterDef> typeParameters, TypeSymbol declaringType)
+    {
+        foreach (var typeParam in typeParameters)
         {
-            // No span on purpose: a span wins over line/column at every consumer, and the statement
-            // span would put the caret on `class` when the offending token is the name after it.
-            AddError(BuiltinNameShadowing.RefusalMessage(name), line, column,
-                code: BuiltinNameShadowing.RefusalCode);
+            _symbolTable.Define(new TypeParameterSymbol
+            {
+                Name = typeParam.Name,
+                Kind = SymbolKind.TypeParameter,
+                DeclaringType = declaringType,
+                Constraints = typeParam.Constraints,
+                Variance = typeParam.Variance,
+                DeclarationLine = typeParam.LineStart,
+                DeclarationColumn = typeParam.ColumnStart,
+                NameDeclarationLine = typeParam.LineStart,
+                NameDeclarationColumn = typeParam.ColumnStart
+            });
         }
+    }
+
+    /// <summary>Refuses a declaration whose name this scope already holds (SPY0204). Returns whether it did.</summary>
+    private bool RefuseRedefinition(string kind, string name, Statement declaration)
+    {
+        if (_symbolTable.Lookup(name, searchParents: false) == null)
+            return false;
+
+        AddError($"{kind} '{name}' is already defined", declaration, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+        return true;
     }
 
     private void ResolveClassDeclaration(ClassDef classDef)
     {
         _logger.LogDebug($"Resolving class declaration: {classDef.Name}");
 
-        // Check for redefinition
-        if (_symbolTable.Lookup(classDef.Name, searchParents: false) != null)
-        {
-            AddError($"Class '{classDef.Name}' is already defined",
-                classDef.LineStart, classDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: classDef.Span);
+        if (RefuseRedefinition("Class", classDef.Name, classDef))
             return;
-        }
 
         // Check for @abstract decorator. Through the authority so `@[abstract]` — a CLR attribute
         // pass-through, not the decorator — cannot make the class symbol abstract (#1373).
@@ -156,23 +187,7 @@ internal partial class NameResolver
         // Enter class scope to resolve members
         _symbolTable.EnterScope($"class:{classDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in classDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(classDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher every type-body walk hands its statements to (P21g D2, #2360).
         foreach (var statement in classDef.Body)
@@ -185,12 +200,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving struct declaration: {structDef.Name}");
 
-        if (_symbolTable.Lookup(structDef.Name, searchParents: false) != null)
-        {
-            AddError($"Struct '{structDef.Name}' is already defined",
-                structDef.LineStart, structDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: structDef.Span);
+        if (RefuseRedefinition("Struct", structDef.Name, structDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -219,23 +230,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"struct:{structDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in field/method types
-        foreach (var typeParam in structDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(structDef.TypeParameters, typeSymbol);
 
         // See ResolveClassDeclaration — the one member dispatcher.
         foreach (var statement in structDef.Body)
@@ -248,12 +243,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving interface declaration: {interfaceDef.Name}");
 
-        if (_symbolTable.Lookup(interfaceDef.Name, searchParents: false) != null)
-        {
-            AddError($"Interface '{interfaceDef.Name}' is already defined",
-                interfaceDef.LineStart, interfaceDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: interfaceDef.Span);
+        if (RefuseRedefinition("Interface", interfaceDef.Name, interfaceDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -282,23 +273,7 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"interface:{interfaceDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved in method signatures
-        foreach (var typeParam in interfaceDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(interfaceDef.TypeParameters, typeSymbol);
 
         // The one member dispatcher (P21g D2, #2360). An interface's methods are validated there (no
         // implementation), and its non-const fields claim their names without becoming Fields — the
@@ -314,12 +289,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving delegate declaration: {delegateDef.Name}");
 
-        if (_symbolTable.Lookup(delegateDef.Name, searchParents: false) != null)
-        {
-            AddError($"Delegate '{delegateDef.Name}' is already defined",
-                delegateDef.LineStart, delegateDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: delegateDef.Span);
+        if (RefuseRedefinition("Delegate", delegateDef.Name, delegateDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -342,73 +313,42 @@ internal partial class NameResolver
 
         _symbolTable.EnterScope($"delegate:{delegateDef.Name}");
 
-        // Register type parameters in the scope so they can be resolved
-        foreach (var typeParam in delegateDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = typeSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(delegateDef.TypeParameters, typeSymbol);
 
         // Create a synthetic Invoke method with the delegate's parameters and return type
-        var parameters = delegateDef.Parameters.Select(p => new ParameterSymbol
-        {
-            Name = p.Name,
-            IsNameBacktickEscaped = p.IsNameBacktickEscaped,
-            Type = SemanticType.Unknown,  // Will be resolved during type checking
-            HasDefault = p.DefaultValue != null,
-            DefaultValue = p.DefaultValue,
-            IsVariadic = p.IsVariadic,
-            IsPositionalOnly = p.Kind == ParameterKind.PositionalOnly,
-            IsKeywordOnly = p.Kind == ParameterKind.KeywordOnly,
-            IsLateBound = p.IsLateBound,
-            Modifier = p.Modifier
-        }).ToList();
-
-        var invokeSymbol = new FunctionSymbol
-        {
-            Name = "Invoke",
-            Kind = SymbolKind.Function,
-            AccessLevel = AccessLevel.Public,
-            Parameters = parameters,
-            ReturnType = SemanticType.Unknown,  // Will be resolved during type checking
-            IsAbstract = true,
-            DeclaringFilePath = _currentFilePath,
-            DeclarationSpan = delegateDef.Span,
-            DeclarationLine = delegateDef.LineStart,
-            DeclarationColumn = delegateDef.ColumnStart,
-            NameDeclarationLine = delegateDef.NameLineStart,
-            NameDeclarationColumn = delegateDef.NameColumnStart,
-            NameDeclarationColumnEnd = delegateDef.NameColumnEnd
-        };
-
-        typeSymbol.Methods.Add(invokeSymbol);
+        typeSymbol.Methods.Add(DelegateInvoke(
+            delegateDef, DeclaredParameters(delegateDef.Parameters), SemanticType.Unknown, _currentFilePath));
 
         _symbolTable.ExitScope();
 
         _symbolTable.Define(typeSymbol);
     }
 
+    /// <summary>The synthetic Invoke method of a delegate declaration.</summary>
+    internal static FunctionSymbol DelegateInvoke(
+        DelegateDef def, List<ParameterSymbol> parameters, SemanticType returnType, string? filePath) => new()
+        {
+            Name = "Invoke",
+            Kind = SymbolKind.Function,
+            AccessLevel = AccessLevel.Public,
+            Parameters = parameters,
+            ReturnType = returnType,
+            IsAbstract = true,
+            DeclaringFilePath = filePath,
+            DeclarationSpan = def.Span,
+            DeclarationLine = def.LineStart,
+            DeclarationColumn = def.ColumnStart,
+            NameDeclarationLine = def.NameLineStart,
+            NameDeclarationColumn = def.NameColumnStart,
+            NameDeclarationColumnEnd = def.NameColumnEnd
+        };
+
     private void ResolveEnumDeclaration(EnumDef enumDef)
     {
         _logger.LogDebug($"Resolving enum declaration: {enumDef.Name}");
 
-        if (_symbolTable.Lookup(enumDef.Name, searchParents: false) != null)
-        {
-            AddError($"Enum '{enumDef.Name}' is already defined",
-                enumDef.LineStart, enumDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: enumDef.Span);
+        if (RefuseRedefinition("Enum", enumDef.Name, enumDef))
             return;
-        }
 
         var typeSymbol = new TypeSymbol
         {
@@ -449,21 +389,7 @@ internal partial class NameResolver
                 continue;
             }
 
-            typeSymbol.Fields.Add(new VariableSymbol
-            {
-                Name = member.Name,
-                IsNameBacktickEscaped = member.IsNameBacktickEscaped,
-                Kind = SymbolKind.Variable,
-                IsStatic = true,
-                IsConstant = true,
-                AccessLevel = AccessLevel.Public,
-                DeclarationLine = member.LineStart,
-                DeclarationColumn = member.ColumnStart,
-                NameDeclarationLine = member.LineStart,
-                NameDeclarationColumn = member.NameColumnStart,
-                NameDeclarationColumnEnd = member.NameColumnEnd,
-                DeclarationSpan = member.Span
-            });
+            typeSymbol.Fields.Add(EnumMemberField(member));
         }
 
         _symbolTable.Define(typeSymbol);
@@ -473,12 +399,8 @@ internal partial class NameResolver
     {
         _logger.LogDebug($"Resolving union declaration: {unionDef.Name}");
 
-        if (_symbolTable.Lookup(unionDef.Name, searchParents: false) != null)
-        {
-            AddError($"Union '{unionDef.Name}' is already defined",
-                unionDef.LineStart, unionDef.ColumnStart, code: DiagnosticCodes.Semantic.DuplicateDefinition, span: unionDef.Span);
+        if (RefuseRedefinition("Union", unionDef.Name, unionDef))
             return;
-        }
 
         var unionSymbol = new TypeSymbol
         {
@@ -509,58 +431,17 @@ internal partial class NameResolver
             // (Some/None/Ok/Err): the bare form means the builtin, so a user case that shadowed it
             // would make `case Some(v):` mean two things by position. The backtick escape is the
             // sanctioned way to keep the spelling and flows through untouched (#1856, R-S).
-            if (BuiltinNameShadowing.Classify(
-                    _symbolTable, caseDef.Name, caseDef.IsNameBacktickEscaped, isTypeDeclaration: true)
-                == BuiltinShadowVerdict.Refused)
-            {
-                AddError(BuiltinNameShadowing.RefusalMessage(caseDef.Name),
-                    caseDef.NameLineStart, caseDef.NameColumnStart,
-                    code: BuiltinNameShadowing.RefusalCode);
-            }
-
-            var caseSymbol = new TypeSymbol
-            {
-                Name = caseDef.Name,
-                Kind = SymbolKind.Type,
-                TypeKind = TypeKind.Class,
-                IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
-                AccessLevel = AccessLevel.Public,
-                BaseType = unionSymbol,
-                TypeParameters = unionDef.TypeParameters.ToList(),
-                DefiningFilePath = _currentFilePath,
-                DeclaringFilePath = _currentFilePath,
-                DeclarationSpan = caseDef.Span,
-                DeclarationLine = caseDef.LineStart,
-                DeclarationColumn = caseDef.ColumnStart,
-                NameDeclarationLine = caseDef.NameLineStart,
-                NameDeclarationColumn = caseDef.NameColumnStart,
-                NameDeclarationColumnEnd = caseDef.NameColumnEnd
-            };
+            RefuseReservedTypeName(caseDef.Name, caseDef.IsNameBacktickEscaped, caseDef.NameLineStart, caseDef.NameColumnStart);
 
             // Fields resolved during type checking phase
-            caseSymbols.Add((caseDef, caseSymbol));
+            caseSymbols.Add((caseDef, DeclaredUnionCase(caseDef, unionDef, unionSymbol, _currentFilePath)));
         }
 
         // Register union body methods as symbols on the union type. Enter a scope
         // so type parameters are resolvable in method signatures (mirrors classes).
         _symbolTable.EnterScope($"union:{unionDef.Name}");
 
-        foreach (var typeParam in unionDef.TypeParameters)
-        {
-            var typeParamSymbol = new TypeParameterSymbol
-            {
-                Name = typeParam.Name,
-                Kind = SymbolKind.TypeParameter,
-                DeclaringType = unionSymbol,
-                Constraints = typeParam.Constraints,
-                Variance = typeParam.Variance,
-                DeclarationLine = typeParam.LineStart,
-                DeclarationColumn = typeParam.ColumnStart,
-                NameDeclarationLine = typeParam.LineStart,
-                NameDeclarationColumn = typeParam.ColumnStart
-            };
-            _symbolTable.Define(typeParamSymbol);
-        }
+        DefineTypeParameters(unionDef.TypeParameters, unionSymbol);
 
         // A case claims its name in the union body through the member seam like every member
         // (P21h D6, R-JI): a method of the case's name is a second meaning (SPY0204 at the method,
@@ -586,6 +467,29 @@ internal partial class NameResolver
 
         _symbolTable.Define(unionSymbol);
     }
+
+    /// <summary>The type of a union case: a class whose base is the union. Its <c>Fields</c> are the caller's: this pass
+    /// leaves them to the type checker, <c>ModuleLoader</c> adds the converted ones.</summary>
+    internal static TypeSymbol DeclaredUnionCase(
+        UnionCaseDef caseDef, UnionDef unionDef, TypeSymbol unionSymbol, string? filePath, string? definingModule = null) => new()
+        {
+            Name = caseDef.Name,
+            Kind = SymbolKind.Type,
+            TypeKind = TypeKind.Class,
+            IsNameBacktickEscaped = caseDef.IsNameBacktickEscaped,
+            AccessLevel = AccessLevel.Public,
+            BaseType = unionSymbol,
+            TypeParameters = unionDef.TypeParameters.ToList(),
+            DefiningFilePath = filePath,
+            DeclaringFilePath = filePath,
+            DefiningModule = definingModule,
+            DeclarationSpan = caseDef.Span,
+            DeclarationLine = caseDef.LineStart,
+            DeclarationColumn = caseDef.ColumnStart,
+            NameDeclarationLine = caseDef.NameLineStart,
+            NameDeclarationColumn = caseDef.NameColumnStart,
+            NameDeclarationColumnEnd = caseDef.NameColumnEnd
+        };
 
     private void ResolveNestedTypeDeclaration(Statement statement, TypeSymbol enclosingType)
     {
@@ -658,7 +562,7 @@ internal partial class NameResolver
             // private, not protected (CS0666), and the explicit decorator is read by the same
             // last-wins helper every other member kind uses.
             var (access, explicitAccess) = Shared.MemberClassification.ClassifyAccess(
-                declaration.Name, NestedTypeDecorators(statement), enclosingType.TypeKind,
+                declaration.Name, declaration.Decorators, enclosingType.TypeKind,
                 Shared.MemberClassification.IsTypeDeclarationNameBacktickEscaped(statement));
             nestedSymbol.AccessLevel = access;
             if (explicitAccess != null)
@@ -666,23 +570,4 @@ internal partial class NameResolver
             enclosingType.NestedTypes.Add(nestedSymbol);
         }
     }
-
-    private static System.Collections.Immutable.ImmutableArray<Decorator> NestedTypeDecorators(Statement statement)
-    {
-        // The seven type-declaring kinds' decorator lists. Delegate and alias carry no decorators
-        // (neither DelegateDef nor TypeAlias has a Decorators property — the classifier reflects
-        // that with an empty array), so they can bear no access modifier.
-        return statement switch
-        {
-            ClassDef c => c.Decorators,
-            StructDef s => s.Decorators,
-            InterfaceDef i => i.Decorators,
-            EnumDef e => e.Decorators,
-            UnionDef u => u.Decorators,
-            DelegateDef _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty,
-            TypeAlias _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty,
-            _ => System.Collections.Immutable.ImmutableArray<Decorator>.Empty
-        };
-    }
-
 }

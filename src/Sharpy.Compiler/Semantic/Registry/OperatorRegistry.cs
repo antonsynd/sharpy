@@ -20,49 +20,32 @@ public enum OperatorKind
 /// </summary>
 public static class OperatorRegistry
 {
-    private static readonly ImmutableHashSet<string> BinaryArithmeticOps = new[]
-    {
-        DunderNames.Add, DunderNames.Sub, DunderNames.Mul, DunderNames.Div, DunderNames.Mod,
-        DunderNames.MatMul
-    }.ToImmutableHashSet();
-
-    private static readonly ImmutableHashSet<string> BinaryBitwiseOps = new[]
-    {
-        DunderNames.And, DunderNames.Or, DunderNames.Xor, DunderNames.LShift, DunderNames.RShift
-    }.ToImmutableHashSet();
-
-    private static readonly ImmutableHashSet<string> ComparisonOps = new[]
-    {
-        DunderNames.Eq, DunderNames.Ne, DunderNames.Lt, DunderNames.Le, DunderNames.Gt, DunderNames.Ge
-    }.ToImmutableHashSet();
-
-    private static readonly ImmutableHashSet<string> UnaryOps = new[]
-    {
-        DunderNames.Pos, DunderNames.Neg, DunderNames.Invert
-    }.ToImmutableHashSet();
-
-    private static readonly ImmutableHashSet<string> ConversionOps = new[]
-    {
-        DunderNames.Implicit, DunderNames.Explicit
-    }.ToImmutableHashSet();
-
-    private static readonly ImmutableDictionary<string, OperatorKind> AllOperatorDunders;
-
-    static OperatorRegistry()
-    {
-        var dict = new Dictionary<string, OperatorKind>();
-        foreach (var op in BinaryArithmeticOps)
-            dict[op] = OperatorKind.BinaryArithmetic;
-        foreach (var op in BinaryBitwiseOps)
-            dict[op] = OperatorKind.BinaryBitwise;
-        foreach (var op in ComparisonOps)
-            dict[op] = OperatorKind.Comparison;
-        foreach (var op in UnaryOps)
-            dict[op] = OperatorKind.Unary;
-        foreach (var op in ConversionOps)
-            dict[op] = OperatorKind.Conversion;
-        AllOperatorDunders = dict.ToImmutableDictionary();
-    }
+    private static readonly ImmutableDictionary<string, OperatorKind> AllOperatorDunders =
+        new Dictionary<string, OperatorKind>
+        {
+            [DunderNames.Add] = OperatorKind.BinaryArithmetic,
+            [DunderNames.Sub] = OperatorKind.BinaryArithmetic,
+            [DunderNames.Mul] = OperatorKind.BinaryArithmetic,
+            [DunderNames.Div] = OperatorKind.BinaryArithmetic,
+            [DunderNames.Mod] = OperatorKind.BinaryArithmetic,
+            [DunderNames.MatMul] = OperatorKind.BinaryArithmetic,
+            [DunderNames.And] = OperatorKind.BinaryBitwise,
+            [DunderNames.Or] = OperatorKind.BinaryBitwise,
+            [DunderNames.Xor] = OperatorKind.BinaryBitwise,
+            [DunderNames.LShift] = OperatorKind.BinaryBitwise,
+            [DunderNames.RShift] = OperatorKind.BinaryBitwise,
+            [DunderNames.Eq] = OperatorKind.Comparison,
+            [DunderNames.Ne] = OperatorKind.Comparison,
+            [DunderNames.Lt] = OperatorKind.Comparison,
+            [DunderNames.Le] = OperatorKind.Comparison,
+            [DunderNames.Gt] = OperatorKind.Comparison,
+            [DunderNames.Ge] = OperatorKind.Comparison,
+            [DunderNames.Pos] = OperatorKind.Unary,
+            [DunderNames.Neg] = OperatorKind.Unary,
+            [DunderNames.Invert] = OperatorKind.Unary,
+            [DunderNames.Implicit] = OperatorKind.Conversion,
+            [DunderNames.Explicit] = OperatorKind.Conversion,
+        }.ToImmutableDictionary();
 
     /// <summary>
     /// Checks if a method name is a recognized operator dunder method.
@@ -80,13 +63,13 @@ public static class OperatorRegistry
     /// Checks if the operator is unary (takes only self).
     /// </summary>
     public static bool IsUnaryOperator(string methodName)
-        => UnaryOps.Contains(methodName);
+        => methodName is not null && GetOperatorKind(methodName) == OperatorKind.Unary;
 
     /// <summary>
     /// Checks if the operator is a comparison operator (must return bool).
     /// </summary>
     public static bool IsComparisonOperator(string methodName)
-        => ComparisonOps.Contains(methodName);
+        => methodName is not null && GetOperatorKind(methodName) == OperatorKind.Comparison;
 
     /// <summary>
     /// Gets the expected parameter count for an operator dunder.
@@ -109,7 +92,7 @@ public static class OperatorRegistry
     /// Checks if the operator is a conversion operator (__implicit__/__explicit__).
     /// </summary>
     public static bool IsConversionOperator(string methodName)
-        => ConversionOps.Contains(methodName);
+        => methodName is not null && GetOperatorKind(methodName) == OperatorKind.Conversion;
 
     /// <summary>
     /// Returns all registered operator dunder names.

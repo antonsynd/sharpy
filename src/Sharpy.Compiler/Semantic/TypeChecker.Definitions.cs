@@ -182,7 +182,7 @@ internal partial class TypeChecker
                     Kind = SymbolKind.Function,
                     IsNameBacktickEscaped = functionDef.IsNameBacktickEscaped,
                     AccessLevel = AccessLevel.Private,
-                    Parameters = functionDef.Parameters.Select(p => DeclaredParameter(p, SemanticType.Unknown)).ToList(),
+                    Parameters = functionDef.Parameters.Select(p => ParameterSymbol.CreateFrom(p, SemanticType.Unknown)).ToList(),
                     TypeParameters = functionDef.TypeParameters.ToList(),
                     DeclarationSpan = functionDef.Span,
                     DeclarationLine = functionDef.LineStart,
@@ -412,12 +412,12 @@ internal partial class TypeChecker
             : LookupFunctionSymbol(functionDef);
 
     /// <summary>
-    /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="functionDef"/>
-    /// in this compilation — the one a signature write may target. Both declaring sites
-    /// (<c>NameResolver.ResolveFunctionDeclaration</c> and <see cref="CheckFunction"/>'s local
-    /// declaration) stamp the definition's span; a builtin, an imported symbol or an enclosing
-    /// definition of the same name carries another span or none (#2250). A definition built without
-    /// a span (a synthesized AST) is matched by its start position, which both sites also stamp.
+    /// True when <paramref name="symbol"/> is the symbol declared for <paramref name="definition"/>, a
+    /// function or a type, in this compilation — the one the checker may write onto. Every declaring
+    /// site (<c>NameResolver</c>'s, and <see cref="CheckFunction"/>'s local declaration) stamps the
+    /// definition's span; a builtin, an imported symbol or an enclosing definition of the same name
+    /// carries another span or none (#2250). A definition built without a span (a synthesized AST) is
+    /// matched by its start position, which every site also stamps.
     /// </summary>
     private bool IsDeclaredBy(Symbol symbol, Statement definition)
         => !_symbolTable.BuiltinRegistry.IsBuiltinSymbol(symbol) && symbol.IsDeclaredAt(definition);
@@ -1211,9 +1211,7 @@ internal partial class TypeChecker
             var interfaceType = InstantiatedTypeOf(iface);
 
             // interface type-parameter name -> the argument the base clause composed for it.
-            var typeParamMap = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < interfaceDef.TypeParameters.Count && i < iface.TypeArguments.Count; i++)
-                typeParamMap[interfaceDef.TypeParameters[i].Name] = iface.TypeArguments[i];
+            var typeParamMap = TypeSubstitution.MapOf(interfaceDef.TypeParameters, iface.TypeArguments);
 
             SemanticType ResolveBridgeType(SemanticType t) =>
                 t is SelfType ? interfaceType : TypeSubstitution.Apply(t, typeParamMap);
@@ -1613,25 +1611,11 @@ internal partial class TypeChecker
                     span: param.Span);
             }
 
-            resolved.Add(DeclaredParameter(param, paramType));
+            resolved.Add(ParameterSymbol.CreateFrom(param, paramType));
         }
 
         return resolved;
     }
-
-    /// <summary>The symbol of a declared parameter, with its type.</summary>
-    private static ParameterSymbol DeclaredParameter(Parameter param, SemanticType type) => new()
-    {
-        Name = param.Name,
-        IsNameBacktickEscaped = param.IsNameBacktickEscaped,
-        Type = type,
-        HasDefault = param.DefaultValue != null,
-        DefaultValue = param.DefaultValue,
-        IsVariadic = param.IsVariadic,
-        IsPositionalOnly = param.Kind == ParameterKind.PositionalOnly,
-        IsKeywordOnly = param.Kind == ParameterKind.KeywordOnly,
-        Modifier = param.Modifier
-    };
 
     /// <summary>
     /// Resolves event types from their type annotations in the AST.

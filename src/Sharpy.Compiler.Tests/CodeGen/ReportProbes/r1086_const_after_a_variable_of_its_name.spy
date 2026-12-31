@@ -1,0 +1,10 @@
+# The local const is refused (a function has the name) and has no symbol. The module's variable of its name is not it.
+limit: int = 1
+
+
+def main():
+    def limit() -> int:
+        return 2
+
+    const limit: int = 3
+    print(limit)

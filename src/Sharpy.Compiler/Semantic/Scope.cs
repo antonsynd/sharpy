@@ -105,29 +105,14 @@ public class Scope
 
     public void Define(Symbol symbol)
     {
-        if (_symbols.TryGetValue(symbol.Name, out var existingSymbol))
+        if (_symbols.TryGetValue(symbol.Name, out var existing))
         {
-            // Allow redefinition for non-const variables
-            // This enables Python-like behavior where variables can be reassigned to different types
-            if (existingSymbol is VariableSymbol existingVar && !existingVar.IsConstant &&
-                symbol is VariableSymbol newVar && !newVar.IsConstant)
-            {
-                // Replace the existing symbol with the new one (redefinition)
-                _symbols[symbol.Name] = symbol;
-                return;
-            }
-
-            // Allow shadowing builtins (which have no source location)
-            // This matches Python behavior where user code can shadow builtins like print, len, etc.
-            bool isBuiltin = existingSymbol.DeclarationLine == null;
-            if (isBuiltin)
-            {
-                _symbols[symbol.Name] = symbol;
-                return;
-            }
-
-            // For all other cases (constants, functions, types, etc.), redefinition is an error
-            throw new InvalidOperationException($"Symbol '{symbol.Name}' is already defined in this scope");
+            // As in Python, a non-constant variable can be reassigned to a different type, and user code can shadow
+            // a builtin like print or len (a builtin has no source location). Nothing else is redefined.
+            bool reassigns = existing is VariableSymbol { IsConstant: false } && symbol is VariableSymbol { IsConstant: false };
+            bool shadowsBuiltin = existing.DeclarationLine == null;
+            if (!reassigns && !shadowsBuiltin)
+                throw new InvalidOperationException($"Symbol '{symbol.Name}' is already defined in this scope");
         }
 
         _symbols[symbol.Name] = symbol;

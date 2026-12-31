@@ -4,7 +4,6 @@ namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
 /// Shared utility for converting TypeAnnotation to string representation.
-/// Used by SignatureValidator for dunder signature validation.
 /// </summary>
 internal static class TypeAnnotationHelper
 {

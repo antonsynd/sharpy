@@ -1,0 +1,5 @@
+def order(s: str) -> None:
+    print(s < None)
+
+def main() -> None:
+    print(None == None)

@@ -1,0 +1,4 @@
+from lib import P, R
+def main() -> None:
+    print(P(1), P(1) == P(1), P(1, y=3))
+    print(R(1).a)

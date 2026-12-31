@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Collections.Frozen;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Shared;
 using Sharpy.Compiler.Parser.Ast;
@@ -7,11 +6,8 @@ using Sharpy.Compiler.Parser.Ast;
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
-/// Computes CodeGenInfo for all symbols in a module.
-/// This class runs after type checking to populate CodeGenInfo on symbols.
-///
-/// The computation mirrors what RoslynEmitter currently does at emission time,
-/// but does it once during semantic analysis instead of dynamically during emission.
+/// Computes the <see cref="CodeGenInfo"/> of a module's symbols, once, after type checking; the
+/// emitter reads the result.
 /// </summary>
 internal class CodeGenInfoComputer
 {
@@ -19,7 +15,6 @@ internal class CodeGenInfoComputer
     private readonly SemanticBinding _semanticBinding;
     private readonly SemanticInfo? _semanticInfo;
     private readonly DiagnosticBag _diagnostics;
-    private readonly HashSet<string> _processedModuleLevelVars = new();
     private HashSet<string> _variablesWithExecutionOrderIssues = new();
     private string? _sourceFilePath;
     private ModuleRoots? _moduleRoots;
@@ -33,13 +28,9 @@ internal class CodeGenInfoComputer
     private bool _isEntryPoint;
     private IReadOnlySet<string>? _deferredCycleFiles;
 
-    // The module's own HasSweep inputs (plan-775c50 D2): a Guarded value declared in any host, and an
-    // import of a module that has a sweep. Combined (either one) once, at the end of ComputeForModule.
-    private bool _declaresGuardedValue;
-    private bool _anyImportHasSweep;
-
-    // Module-level const analysis is now in ConstEligibility (#1791); this class reads the fact
-    // from SemanticBinding.GetCompileTimeConstant in ProcessModuleLevelConstant.
+    // The module's own HasSweep (plan-775c50 D2): a Guarded value declared in any host, or an import of
+    // a module that has a sweep. Recorded once, at the end of ComputeForModule.
+    private bool _hasSweep;
 
     public CodeGenInfoComputer(SymbolTable symbolTable, SemanticBinding? semanticBinding = null,
         DiagnosticBag? diagnostics = null, SemanticInfo? semanticInfo = null)
@@ -101,8 +92,7 @@ internal class CodeGenInfoComputer
         IReadOnlySet<string>? deferredCycleFiles = null)
     {
         _deferredCycleFiles = deferredCycleFiles;
-        _declaresGuardedValue = false;
-        _anyImportHasSweep = false;
+        _hasSweep = false;
         _rootNamespace = rootNamespace;
         _sourceFilePath = sourceFilePath;
         _moduleRoots = moduleRoots;
@@ -122,13 +112,17 @@ internal class CodeGenInfoComputer
             switch (stmt)
             {
                 case ClassDef classDef:
-                    ProcessClassDef(classDef);
+                    ProcessTypeDef(classDef.Name, NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
+                        classDef.Body);
                     break;
                 case StructDef structDef:
-                    ProcessStructDef(structDef);
+                    ProcessTypeDef(structDef.Name, NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
+                        structDef.Body);
                     break;
                 case InterfaceDef interfaceDef:
-                    ProcessInterfaceDef(interfaceDef);
+                    ProcessTypeDef(interfaceDef.Name,
+                        NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
+                        interfaceDef.Body, isInterface: true);
                     break;
                 case EnumDef enumDef:
                     ProcessEnumDef(enumDef);
@@ -137,7 +131,7 @@ internal class CodeGenInfoComputer
                     DetectUnionEnclosingTypeCollisions(unionDef);
                     break;
                 case FunctionDef funcDef:
-                    ProcessFunctionDef(funcDef, isModuleLevel: true);
+                    ProcessFunctionDef(funcDef);
                     break;
             }
         }
@@ -161,7 +155,7 @@ internal class CodeGenInfoComputer
         // (plan-775c50 D2): every importer reads it through ImportedStaticFacts.ImportedSweep. A module with
         // no file identity (the LSP single-document analysis) is never imported and records nothing.
         if (!string.IsNullOrEmpty(_sourceFilePath))
-            ImportFacts.SetModuleHasSweep(_sourceFilePath, _declaresGuardedValue || _anyImportHasSweep);
+            ImportFacts.SetModuleHasSweep(_sourceFilePath, _hasSweep);
 
         // Fourth pass: name every local of every function-like scope. Runs last so that a chain
         // whose head is a module-level variable (write-through from a function) inherits the
@@ -174,9 +168,8 @@ internal class CodeGenInfoComputer
     /// <summary>
     /// Marks every top-level type of the module as a namespace sibling of its members class and
     /// records the namespace it lives in (#2039, Decision 28 (a)) — the fact a cross-file reference
-    /// spells the type from. Only a type that already carries a <see cref="CodeGenInfo"/> is marked —
-    /// class, struct, interface and enum; union and delegate type symbols carry none until the
-    /// python-name channel (#2006, Decision 22) materializes one.
+    /// spells the type from. Only a type that already carries a <see cref="CodeGenInfo"/> is marked;
+    /// <see cref="SetDeclaredTypeNames"/>, which runs first, gives one to every kind the switch below names (#2006).
     /// </summary>
     private void MarkNamespaceSiblings(Module module, ModuleLayout? layout)
     {
@@ -310,7 +303,7 @@ internal class CodeGenInfoComputer
     private StaticStorage? NoteStorage(StaticStorage? storage)
     {
         if (storage == StaticStorage.Guarded)
-            _declaresGuardedValue = true;
+            _hasSweep = true;
         return storage;
     }
 
@@ -347,7 +340,6 @@ internal class CodeGenInfoComputer
                     ? null
                     : NoteStorage(StaticStorageFacts.Classify(varDecl.InitialValue != null, isCSharpConst: false)),
             });
-            _processedModuleLevelVars.Add(varDecl.Name);
         }
     }
 
@@ -382,13 +374,10 @@ internal class CodeGenInfoComputer
     private bool NoteImportedSweep(string? importedFilePath)
     {
         var hasSweep = ImportedStaticFacts.ImportedSweep(ImportFacts, importedFilePath, _deferredCycleFiles);
-        if (hasSweep)
-            _anyImportHasSweep = true;
+        _hasSweep |= hasSweep;
         return hasSweep;
     }
 
-    // Phase 1 moved const-eligibility analysis to ConstEligibility.cs.
-    // The ConstantPositionValidator calls ConstEligibility.LowersToConstantExpression directly.
     private void ProcessImport(ImportStatement import)
     {
         RecordImportRequirements(import);
@@ -442,16 +431,15 @@ internal class CodeGenInfoComputer
             // A Sharpy module imported by reference (D10): its discovered load entry's CLR class and flag.
             if (requirement.LoadEntry is { } entry)
             {
-                if (entry.HasSweep)
-                    _anyImportHasSweep = true;
+                _hasSweep |= entry.HasSweep;
                 requirements.Add(ModuleLayout.ByReference(entry.MembersClassFullName, entry.HasSweep));
                 continue;
             }
-            if (ImportedModuleLayout(requirement.FilePath, null, null, isNetModule: false) is not { } layout)
+            if (requirement.FilePath is not { } path
+                || ImportedModuleLayout(path, null, null, isNetModule: false) is not { } layout)
                 continue;
-            var hasSweep = ImportedStaticFacts.RequiredSweep(facts, requirement, _deferredCycleFiles);
-            if (hasSweep)
-                _anyImportHasSweep = true;
+            var hasSweep = ImportedStaticFacts.RequiredSweep(facts, path, requirement.IsImported, _deferredCycleFiles);
+            _hasSweep |= hasSweep;
             requirements.Add(layout with { HasSweep = hasSweep });
         }
         _semanticInfo.SetImportRequirements(statement, requirements);
@@ -520,7 +508,7 @@ internal class CodeGenInfoComputer
                 ? existing with { StaticStorage = storage, IsOnGenericHost = isOnGenericHost }
                 : new CodeGenInfo
                 {
-                    CSharpName = DetermineCSharpNameForFromImport(name, export, isNetModule: false),
+                    CSharpName = DetermineCSharpNameForFromImport(name, export),
                     OriginalName = name,
                     StaticStorage = storage,
                     IsOnGenericHost = isOnGenericHost,
@@ -531,7 +519,6 @@ internal class CodeGenInfoComputer
     private void ProcessFromImport(FromImportStatement fromImport)
     {
         RecordImportRequirements(fromImport);
-        var isNetModule = _semanticBinding.IsNetModule(fromImport.Module);
 
         // The source module's layout, on the import node (a from-import names no ModuleSymbol, #2039).
         // Read from the binding import resolution wrote to: in a project build `_semanticBinding` is
@@ -574,8 +561,7 @@ internal class CodeGenInfoComputer
         if (fromImport.ImportAll)
         {
             foreach (var binding in kept)
-                RecordFromImportedName(binding.Name, aliasName: null, binding.Symbol, isNetModule,
-                    sourceIsNetModule, sourceLayout);
+                RecordFromImportedName(binding.Name, aliasName: null, binding.Symbol, sourceIsNetModule, sourceLayout);
             return;
         }
 
@@ -583,8 +569,7 @@ internal class CodeGenInfoComputer
         {
             var effectiveName = imported.AsName ?? imported.Name;
             if (kept.Find(binding => binding.Name == effectiveName) is { } binding)
-                RecordFromImportedName(imported.Name, imported.AsName, binding.Symbol, isNetModule,
-                    sourceIsNetModule, sourceLayout);
+                RecordFromImportedName(imported.Name, imported.AsName, binding.Symbol, sourceIsNetModule, sourceLayout);
         }
     }
 
@@ -594,11 +579,11 @@ internal class CodeGenInfoComputer
     /// identically for an explicit from-import and for each name a star import bound (#2385): its C#
     /// spelling, its import kind, and an imported type's namespace-sibling layout.
     /// </summary>
-    private void RecordFromImportedName(string name, string? aliasName, Symbol symbol, bool isNetModule,
+    private void RecordFromImportedName(string name, string? aliasName, Symbol symbol,
         bool sourceIsNetModule, ModuleLayout? sourceLayout)
     {
         var effectiveName = aliasName ?? name;
-        var csharpName = DetermineCSharpNameForFromImport(name, symbol, isNetModule);
+        var csharpName = DetermineCSharpNameForFromImport(name, symbol);
         IReadOnlyList<string>? siblingSegments = symbol is TypeSymbol { ClrType: null, DeclaringType: null } importedType
             && !sourceIsNetModule
                 ? (!string.IsNullOrEmpty(importedType.DefiningFilePath)
@@ -641,7 +626,7 @@ internal class CodeGenInfoComputer
         => type.IsGeneric
            || (type.ClrArityGroup is { } group && group.Keys.Any(arity => arity > 0));
 
-    private string DetermineCSharpNameForFromImport(string name, Symbol symbol, bool isNetModule)
+    private string DetermineCSharpNameForFromImport(string name, Symbol symbol)
     {
         // A from-imported member of a Sharpy module — function, variable, const or property — is
         // spelled by its DECLARATION's materialized name: one identifier authority for every
@@ -664,23 +649,10 @@ internal class CodeGenInfoComputer
         // the member it names was declared (and emitted) with the origin's escape.
         var escaped = DeclarationEscape(symbol);
 
-        // For .NET module variable fields, SCREAMING_SNAKE_CASE names match C# verbatim
-        // (e.g., csv.QUOTE_ALL). Other names need PascalCase conversion to match the
-        // generated C# field names (e.g., string.digits → Digits, math.pi → Pi).
-        if (isNetModule && symbol is VariableSymbol)
-        {
-            if (NameFormDetector.IsConstantCaseName(name))
-                return name;
-            return NameCasing.ResolveMethod(name, escaped);
-        }
-
-        // Use the same logic as RoslynEmitter for from-imports:
-        // - ALL_CAPS names (constants) use ToConstantCase (preserves SCREAMING_SNAKE_CASE)
-        // - Other names become PascalCase
+        // An ALL_CAPS name keeps its spelling, a .NET module's constant (csv.QUOTE_ALL) included; any
+        // other name becomes PascalCase, the generated C# field's (string.digits → Digits, math.pi → Pi).
         if (NameFormDetector.IsConstantCaseName(name))
-        {
             return NameCasing.ResolveConstant(name, escaped);
-        }
         return NameCasing.ResolveMethod(name, escaped);
     }
 
@@ -738,62 +710,20 @@ internal class CodeGenInfoComputer
             : existing with { CSharpName = csharpName, OriginalName = originalName });
     }
 
-    private void ProcessClassDef(ClassDef classDef)
+    private void ProcessTypeDef(string name, string csharpName, ImmutableArray<Statement> body, bool isInterface = false)
     {
-        var typeSymbol = _symbolTable.Lookup(classDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped),
-                OriginalName = classDef.Name
-            });
+        if (_symbolTable.Lookup(name) is not TypeSymbol typeSymbol)
+            return;
 
-            ComputeSynthesizedInterfaces(typeSymbol, classDef.Body);
+        SetCodeGenInfo(typeSymbol, new CodeGenInfo { CSharpName = csharpName, OriginalName = name });
 
-            // Process class members
-            ProcessTypeMembers(typeSymbol, classDef.Body);
-            DetectMemberCollisions(typeSymbol, classDef.Body,
-                enclosingCSharpName: NameCasing.ResolveType(classDef.Name, classDef.IsNameBacktickEscaped));
-        }
-    }
+        if (!isInterface)
+            ComputeSynthesizedInterfaces(typeSymbol, body);
 
-    private void ProcessStructDef(StructDef structDef)
-    {
-        var typeSymbol = _symbolTable.Lookup(structDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped),
-                OriginalName = structDef.Name
-            });
-
-            ComputeSynthesizedInterfaces(typeSymbol, structDef.Body);
-
-            ProcessTypeMembers(typeSymbol, structDef.Body);
-            DetectMemberCollisions(typeSymbol, structDef.Body,
-                enclosingCSharpName: NameCasing.ResolveType(structDef.Name, structDef.IsNameBacktickEscaped));
-        }
-    }
-
-    private void ProcessInterfaceDef(InterfaceDef interfaceDef)
-    {
-        var typeSymbol = _symbolTable.Lookup(interfaceDef.Name) as TypeSymbol;
-        if (typeSymbol != null)
-        {
-            // Interfaces preserve their exact name (which should already have I prefix)
-            SetCodeGenInfo(typeSymbol, new CodeGenInfo
-            {
-                CSharpName = NameCasing.ResolveInterface(interfaceDef.Name, interfaceDef.IsNameBacktickEscaped),
-                OriginalName = interfaceDef.Name
-            });
-
-            ProcessTypeMembers(typeSymbol, interfaceDef.Body);
-            // No enclosing-type seed: CS0542 is a class/struct rule, an interface member may share
-            // its interface's name.
-            DetectMemberCollisions(typeSymbol, interfaceDef.Body, enclosingCSharpName: null);
-        }
+        ProcessTypeMembers(typeSymbol, body);
+        // No enclosing-type seed for an interface: CS0542 is a class/struct rule, an interface member
+        // may share its interface's name.
+        DetectMemberCollisions(typeSymbol, body, enclosingCSharpName: isInterface ? null : csharpName);
     }
 
     private void ProcessEnumDef(EnumDef enumDef)
@@ -1015,18 +945,6 @@ internal class CodeGenInfoComputer
             or Validation.EmittableConstantKind.Comprehension;
     }
 
-    /// <summary>
-    /// The six comparison dunders whose C# operator carries a parameter-shape decision. Immutable
-    /// (<see cref="FrozenSet{T}"/>, the <c>KnownPythonCollectionVerbs</c> precedent) because a
-    /// mutable static in the compiler assembly is per-process state a warm build can carry across
-    /// compilations — <c>StaticStateConformanceTests</c> enumerates every static field and a
-    /// <c>HashSet</c> here is a listed failure, never an allowlist entry (#1719).
-    /// </summary>
-    private static readonly FrozenSet<string> ComparisonDunders = new HashSet<string>(StringComparer.Ordinal)
-    {
-        DunderNames.Eq, DunderNames.Ne, DunderNames.Lt, DunderNames.Le, DunderNames.Gt, DunderNames.Ge
-    }.ToFrozenSet(StringComparer.Ordinal);
-
     private void ProcessMethodDef(TypeSymbol typeSymbol, FunctionDef funcDef)
     {
         var methodSymbol = typeSymbol.Methods.FirstOrDefault(m => m.Name == funcDef.Name);
@@ -1034,8 +952,7 @@ internal class CodeGenInfoComputer
         {
             SetCodeGenInfo(methodSymbol, new CodeGenInfo
             {
-                CSharpName = DunderNameMapping.ResolveCSharpName(funcDef.Name)
-                    ?? NameCasing.ResolveMethod(funcDef.Name, funcDef.IsNameBacktickEscaped),
+                CSharpName = FunctionCSharpName(funcDef),
                 OriginalName = funcDef.Name,
                 IsModuleLevel = false,
                 StripsOverrideKeyword = ShouldStripOverrideKeyword(typeSymbol, funcDef.Name),
@@ -1047,7 +964,7 @@ internal class CodeGenInfoComputer
 
     private static EqualityParameterShape? ComputeOperatorParameterShape(FunctionSymbol method)
     {
-        if (!ComparisonDunders.Contains(method.Name))
+        if (!Registry.OperatorRegistry.IsComparisonOperator(method.Name))
             return null;
 
         var otherParam = method.Parameters
@@ -1157,13 +1074,17 @@ internal class CodeGenInfoComputer
     /// emitter used to apply this rename at the declaration only, while every reference read
     /// <c>Main</c> from here (CS0117 behind SPY0908, #2065).
     /// </summary>
-    private string ModuleLevelFunctionCSharpName(FunctionDef funcDef, bool isModuleLevel)
-        => isModuleLevel && !_isEntryPoint && ModuleIdentifiers.IsEntryMain(funcDef)
+    private string ModuleLevelFunctionCSharpName(FunctionDef funcDef)
+        => !_isEntryPoint && ModuleIdentifiers.IsEntryMain(funcDef)
             ? "MainFunc"
-            : DunderNameMapping.ResolveCSharpName(funcDef.Name)
-                ?? NameCasing.ResolveMethod(funcDef.Name, funcDef.IsNameBacktickEscaped);
+            : FunctionCSharpName(funcDef);
 
-    private void ProcessFunctionDef(FunctionDef funcDef, bool isModuleLevel)
+    /// <summary>A dunder's mapped C# name, else the method speller's.</summary>
+    private static string FunctionCSharpName(FunctionDef funcDef)
+        => DunderNameMapping.ResolveCSharpName(funcDef.Name)
+            ?? NameCasing.ResolveMethod(funcDef.Name, funcDef.IsNameBacktickEscaped);
+
+    private void ProcessFunctionDef(FunctionDef funcDef)
     {
         // For overloaded module-level functions, the symbol table only holds the
         // first overload, so resolve the specific symbol by declaration line.
@@ -1175,9 +1096,9 @@ internal class CodeGenInfoComputer
         {
             SetCodeGenInfo(funcSymbol, new CodeGenInfo
             {
-                CSharpName = ModuleLevelFunctionCSharpName(funcDef, isModuleLevel),
+                CSharpName = ModuleLevelFunctionCSharpName(funcDef),
                 OriginalName = funcDef.Name,
-                IsModuleLevel = isModuleLevel
+                IsModuleLevel = true
             });
         }
     }
@@ -1226,33 +1147,36 @@ internal class CodeGenInfoComputer
             "bool protocol"),
     };
 
-    /// <summary>
-    /// The <c>(line N)</c> the collision messages append for the FIRST of the two declarations.
-    ///
-    /// <para>Kept alongside the structured related location rather than replaced by it: an editor
-    /// reads <see cref="CompilerDiagnostic.RelatedLocations"/>, but <c>DiagnosticRenderer</c> and
-    /// the <c>.error</c> fixture sidecars have no channel for a second position, and dropping the
-    /// prose would lose it for them entirely (#1388).</para>
-    /// </summary>
-    private static string FirstDeclarationProse(DeclarationPosition? position)
-        => position.HasValue ? $" (line {position.Value.Line})" : "";
+    /// <summary>Reports a collision at <paramref name="position"/>, or with no position when it is unknown.</summary>
+    private void ReportCollision(string message, string code, DeclarationPosition? position,
+        IReadOnlyList<DiagnosticRelatedLocation>? relatedLocations = null)
+        => _diagnostics.AddErrorWithRelatedLocations(message, relatedLocations,
+            line: position?.Line, column: position?.Column, code: code, phase: CompilerPhase.CodeGeneration);
 
     /// <summary>
-    /// The structured form of the same fact — what an editor turns into a clickable
-    /// "first declared here" beside the primary squiggle.
+    /// SPY0522 for two declarations that compile to one C# name, reported at the second.
+    ///
+    /// <para>The <c>(line N)</c> of the FIRST is kept alongside the structured related location (what an
+    /// editor turns into a clickable "first declared here" beside the primary squiggle) rather than
+    /// replaced by it: an editor reads <see cref="CompilerDiagnostic.RelatedLocations"/>, but
+    /// <c>DiagnosticRenderer</c> and the <c>.error</c> fixture sidecars have no channel for a second
+    /// position, and dropping the prose would lose it for them entirely (#1388).</para>
     /// </summary>
-    private IReadOnlyList<DiagnosticRelatedLocation>? FirstDeclarationRelatedLocations(
-        string originalName, DeclarationPosition? position)
-        => position.HasValue
-            ? new[]
-            {
-                new DiagnosticRelatedLocation(
-                    $"'{originalName}' is first declared here",
-                    position.Value.Line,
-                    position.Value.Column,
-                    _sourceFilePath)
-            }
-            : null;
+    private void ReportNameCollision(string pair, string csharpName,
+        (string originalName, DeclarationPosition? position) first, string steer, DeclarationPosition? position)
+    {
+        var prose = first.position is { } at ? $" (line {at.Line})" : "";
+        ReportCollision(
+            $"Name collision: {pair}{prose} both compile to '{csharpName}'. {steer}",
+            DiagnosticCodes.CodeGen.MemberNameCollision, position,
+            first.position is { } p
+                ? new[]
+                {
+                    new DiagnosticRelatedLocation(
+                        $"'{first.originalName}' is first declared here", p.Line, p.Column, _sourceFilePath)
+                }
+                : null);
+    }
 
     /// <summary>
     /// Every member a type contributes to the generated C# type's single member namespace, paired
@@ -1384,15 +1308,9 @@ internal class CodeGenInfoComputer
                 if (string.Equals(originalName, existing.originalName, StringComparison.Ordinal))
                     continue;
 
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: '{originalName}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to " +
-                    $"'{csharpName}'. Rename one, or backtick-escape the name you need to keep.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"'{originalName}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one, or backtick-escape the name you need to keep.", position);
             }
             else
             {
@@ -1424,14 +1342,11 @@ internal class CodeGenInfoComputer
                     && reported.Add(originalName))
                 {
                     var position = FindMemberPosition(body, originalName);
-                    _diagnostics.AddError(
+                    ReportCollision(
                         $"Name collision: '{originalName}' compiles to '{csharpName}', " +
                         $"which conflicts with a synthesized {surface.Description} member. " +
                         $"Rename the member to avoid the collision.",
-                        line: position?.Line,
-                        column: position?.Column,
-                        code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                        phase: CompilerPhase.CodeGeneration);
+                        DiagnosticCodes.CodeGen.MemberNameCollision, position);
                 }
             }
         }
@@ -1465,15 +1380,12 @@ internal class CodeGenInfoComputer
                 continue;
 
             var position = FindMemberPosition(body, originalName);
-            _diagnostics.AddError(
+            ReportCollision(
                 $"Name collision: '{originalName}' compiles to '{csharpName}', which conflicts with the " +
                 $"System.IFormattable member '{DunderNames.Format}' synthesizes " +
                 "(ToString(string? format, IFormatProvider? formatProvider)). Keep one spelling of the " +
                 "format protocol: remove the member, or remove __format__.",
-                line: position?.Line,
-                column: position?.Column,
-                code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                phase: CompilerPhase.CodeGeneration);
+                DiagnosticCodes.CodeGen.MemberNameCollision, position);
         }
     }
 
@@ -1507,18 +1419,16 @@ internal class CodeGenInfoComputer
             _ => ("Member", $"Rename the member, or backtick-escape the declaration AND every use (`{originalName}`, " +
                             $"v.`{originalName}`) to keep the Python spelling."),
         };
-        _diagnostics.AddError(
+        ReportCollision(
             $"{noun} '{originalName}' would be emitted as '{csharpName}', the same name as its enclosing " +
             $"type '{enclosingOriginalName}' (C# forbids this, CS0542). {steer}",
-            line: position?.Line,
-            column: position?.Column,
-            code: DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision,
-            phase: CompilerPhase.CodeGeneration);
+            DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
     }
 
     /// <summary>
     /// Which kind of member a SPY0525 names when it is not an ordinary class/struct member — a union
-    /// case, a union case field, or a string-enum member; none of the three has an escape hatch.
+    /// case, a union case field, or a string-enum member. Only for the last does an escape change
+    /// the emitted name.
     /// </summary>
     private enum EnclosingCollisionMemberKind { None, Case, CaseField, EnumMember }
 
@@ -1545,14 +1455,23 @@ internal class CodeGenInfoComputer
         if (nestedSymbol == null)
             return;
 
+        ReportMembersNamedLikeTheirType(
+            EnumerateMemberNames(nestedSymbol, nested.Body), hostName, nested.Name, nested.Body);
+    }
+
+    /// <summary>Reports SPY0525 once for each member whose emitted name is its host's, <paramref name="hostCSharpName"/>.</summary>
+    private void ReportMembersNamedLikeTheirType(
+        IEnumerable<(string OriginalName, string CSharpName)> members,
+        string hostCSharpName, string hostName, ImmutableArray<Statement> body)
+    {
         var reported = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (originalName, csharpName) in EnumerateMemberNames(nestedSymbol, nested.Body))
+        foreach (var (originalName, csharpName) in members)
         {
-            if (csharpName == hostName && reported.Add(originalName))
+            if (csharpName == hostCSharpName && reported.Add(originalName))
             {
                 ReportMemberEnclosingTypeCollision(
-                    originalName, csharpName, nested.Name,
-                    FindMemberPosition(nested.Body, originalName), EnclosingCollisionMemberKind.None);
+                    originalName, csharpName, hostName,
+                    FindMemberPosition(body, originalName), EnclosingCollisionMemberKind.None);
             }
         }
     }
@@ -1571,16 +1490,11 @@ internal class CodeGenInfoComputer
 
         // The union's OWN members (audit R4): the body is emitted into the abstract base class by
         // GenerateClassMembers, so `union Shape: … def shape(self)` is CS0542 like any class member.
-        var reportedOwn = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (originalName, csharpName) in UnionBodyMemberNames(unionDef.Body))
-        {
-            if (csharpName == unionName && reportedOwn.Add(originalName))
-            {
-                ReportMemberEnclosingTypeCollision(
-                    originalName, csharpName, unionDef.Name,
-                    FindMemberPosition(unionDef.Body, originalName), EnclosingCollisionMemberKind.None);
-            }
-        }
+        // Methods only: the grammar admits nothing else beside the cases. Their names are spelled from
+        // the tree, because the members of a module-level union carry no CodeGenInfo.
+        ReportMembersNamedLikeTheirType(
+            unionDef.Body.OfType<FunctionDef>().Select(f => (f.Name, FunctionCSharpName(f))),
+            unionName, unionDef.Name, unionDef.Body);
         foreach (var caseDef in unionDef.Cases)
         {
             var caseName = NameMangler.Transform(caseDef.Name, NameContext.Type);
@@ -1602,7 +1516,7 @@ internal class CodeGenInfoComputer
                 {
                     ReportMemberEnclosingTypeCollision(
                         field.Name, fieldName, caseDef.Name,
-                        DeclarationPosition.From(field.LineStart, field.ColumnStart, field.LineStart, field.ColumnStart),
+                        DeclarationPosition.From(field.LineStart, field.ColumnStart),
                         EnclosingCollisionMemberKind.CaseField);
                 }
             }
@@ -1641,60 +1555,13 @@ internal class CodeGenInfoComputer
 
         if (StringEnumShape.SynthesizedMembers.Contains(className, StringComparer.Ordinal))
         {
-            var position = DeclarationPosition.From(
-                enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.LineStart, enumDef.ColumnStart);
-            _diagnostics.AddError(
+            var position = DeclarationPosition.Of(enumDef);
+            ReportCollision(
                 $"String enum '{enumDef.Name}' would be emitted as the class '{className}', which declares the " +
                 $"synthesized member '{className}' — the same name as its enclosing type (C# forbids this, " +
                 $"CS0542). Rename the enum (a string enum's class synthesizes the members " +
                 $"{string.Join(", ", StringEnumShape.SynthesizedMembers)}).",
-                line: position?.Line,
-                column: position?.Column,
-                code: DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision,
-                phase: CompilerPhase.CodeGeneration);
-        }
-    }
-
-    /// <summary>
-    /// The emitted names of a union body's members, spelled as the emitter spells them for a type
-    /// whose members carry no <c>CodeGenInfo</c> (a module-level union's body is emitted through
-    /// <c>GenerateClassMembers</c> from the AST): a method through <c>DunderNameMapping</c> else
-    /// <c>ResolveMethod</c>, a field/const through <c>ResolveField</c>, a property/event through
-    /// <c>ResolveMethod</c>, a nested type through <c>ResolveType</c>/<c>ResolveInterface</c>.
-    /// </summary>
-    private static IEnumerable<(string OriginalName, string CSharpName)> UnionBodyMemberNames(
-        IEnumerable<Statement> body)
-    {
-        foreach (var stmt in body)
-        {
-            switch (stmt.UnwrapDecorated())
-            {
-                case FunctionDef f:
-                    yield return (f.Name, DunderNameMapping.ResolveCSharpName(f.Name)
-                        ?? NameCasing.ResolveMethod(f.Name, f.IsNameBacktickEscaped));
-                    break;
-                case VariableDeclaration v:
-                    yield return (v.Name, NameCasing.ResolveField(v.Name, v.IsNameBacktickEscaped));
-                    break;
-                case PropertyDef p:
-                    yield return (p.Name, NameCasing.ResolveMethod(p.Name, p.IsNameBacktickEscaped));
-                    break;
-                case EventDef e:
-                    yield return (e.Name, NameCasing.ResolveMethod(e.Name, e.IsNameBacktickEscaped));
-                    break;
-                case ClassDef c:
-                    yield return (c.Name, NameCasing.ResolveType(c.Name, c.IsNameBacktickEscaped));
-                    break;
-                case StructDef st:
-                    yield return (st.Name, NameCasing.ResolveType(st.Name, st.IsNameBacktickEscaped));
-                    break;
-                case EnumDef en:
-                    yield return (en.Name, NameCasing.ResolveType(en.Name, en.IsNameBacktickEscaped));
-                    break;
-                case InterfaceDef i:
-                    yield return (i.Name, NameCasing.ResolveInterface(i.Name, i.IsNameBacktickEscaped));
-                    break;
-            }
+                DiagnosticCodes.CodeGen.MemberEnclosingTypeCollision, position);
         }
     }
 
@@ -1718,16 +1585,13 @@ internal class CodeGenInfoComputer
             if (isStringEnum && StringEnumShape.SynthesizedMembers.Contains(csharpName, StringComparer.Ordinal))
             {
                 var escapeHelps = NameCasing.ResolveEnumMember(member.Name, isStringEnum: true, isBacktickEscaped: true) != csharpName;
-                _diagnostics.AddError(
+                ReportCollision(
                     $"Name collision: enum member '{member.Name}' compiles to '{csharpName}', which conflicts " +
                     $"with the member its string enum's class synthesizes. " +
                     (escapeHelps
                         ? $"Rename the member, or backtick-escape its declaration (`{member.Name}`) to keep the Python spelling."
                         : "Rename the member."),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
                 continue;
             }
 
@@ -1740,14 +1604,9 @@ internal class CodeGenInfoComputer
 
                 // The escape is the other fix: an escaped member compiles verbatim, and every
                 // reference follows the declaration (#2037).
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: enum members '{member.Name}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to '{csharpName}'. Rename one.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"enum members '{member.Name}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one.", position);
             }
             else
             {
@@ -1780,72 +1639,31 @@ internal class CodeGenInfoComputer
 
         foreach (var stmt in module.Body)
         {
-            string? symbolName = null;
-            DeclarationPosition? stmtPos = null;
-
-            switch (stmt)
+            // The module-level kinds this switch enumerates are the kinds the module EXPORTS
+            // (ModuleLoader.ExtractExportedSymbol's arms; a `type` alias emits no C# member and is
+            // the one exclusion) — CodeGenInfoComputerTotalityTests derives them from that roster,
+            // so a kind the module exports cannot be missing here. A module property is a member of
+            // <X>, a union a namespace-sibling type; without the arms of these two kinds, `property CAP_P`
+            // beside `property cap_p` (or `def cap_p`, or `cap_q: int` beside `property CAP_Q`) and
+            // `union Shape` beside `class shape` reached C# as CS0102 / CS0101 behind SPY0908
+            // (P21i P6.5).
+            var symbolName = stmt switch
             {
-                case FunctionDef funcDef:
-                    symbolName = funcDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        funcDef.NameLineStart, funcDef.NameColumnStart, funcDef.LineStart, funcDef.ColumnStart);
-                    break;
-                case VariableDeclaration varDecl:
-                    symbolName = varDecl.Name;
-                    stmtPos = DeclarationPosition.From(
-                        varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.LineStart, varDecl.ColumnStart);
-                    break;
-                case ClassDef classDef:
-                    symbolName = classDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        classDef.NameLineStart, classDef.NameColumnStart, classDef.LineStart, classDef.ColumnStart);
-                    break;
-                case StructDef structDef:
-                    symbolName = structDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        structDef.NameLineStart, structDef.NameColumnStart, structDef.LineStart, structDef.ColumnStart);
-                    break;
-                case InterfaceDef interfaceDef:
-                    symbolName = interfaceDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        interfaceDef.NameLineStart, interfaceDef.NameColumnStart,
-                        interfaceDef.LineStart, interfaceDef.ColumnStart);
-                    break;
-                case EnumDef enumDef:
-                    symbolName = enumDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        enumDef.NameLineStart, enumDef.NameColumnStart, enumDef.LineStart, enumDef.ColumnStart);
-                    break;
-                case DelegateDef delegateDef:
-                    symbolName = delegateDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        delegateDef.NameLineStart, delegateDef.NameColumnStart,
-                        delegateDef.LineStart, delegateDef.ColumnStart);
-                    break;
-                // The module-level kinds this switch enumerates are the kinds the module EXPORTS
-                // (ModuleLoader.ExtractExportedSymbol's arms; a `type` alias emits no C# member and is
-                // the one exclusion) — CodeGenInfoComputerTotalityTests derives them from that roster,
-                // so a kind the module exports cannot be missing here. A module property is a member of
-                // <X>, a union a namespace-sibling type; without these two arms `property CAP_P` beside
-                // `property cap_p` (or `def cap_p`, or `cap_q: int` beside `property CAP_Q`) and
-                // `union Shape` beside `class shape` reached C# as CS0102 / CS0101 behind SPY0908
-                // (P21i P6.5).
-                case PropertyDef propertyDef:
-                    symbolName = propertyDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        propertyDef.NameLineStart, propertyDef.NameColumnStart,
-                        propertyDef.LineStart, propertyDef.ColumnStart);
-                    break;
-                case UnionDef unionDef:
-                    symbolName = unionDef.Name;
-                    stmtPos = DeclarationPosition.From(
-                        unionDef.NameLineStart, unionDef.NameColumnStart, unionDef.LineStart, unionDef.ColumnStart);
-                    break;
-            }
-
+                FunctionDef f => f.Name,
+                VariableDeclaration v => v.Name,
+                ClassDef c => c.Name,
+                StructDef st => st.Name,
+                InterfaceDef i => i.Name,
+                EnumDef e => e.Name,
+                DelegateDef d => d.Name,
+                PropertyDef p => p.Name,
+                UnionDef u => u.Name,
+                _ => null,
+            };
             if (symbolName == null)
                 continue;
 
+            var stmtPos = DeclarationPosition.Of(stmt);
             var symbol = _symbolTable.Lookup(symbolName);
             if (symbol == null)
                 continue;
@@ -1867,15 +1685,9 @@ internal class CodeGenInfoComputer
                 if (symbolName == existing.originalName)
                     continue;
 
-                _diagnostics.AddErrorWithRelatedLocations(
-                    $"Name collision: '{symbolName}' and '{existing.originalName}'" +
-                    $"{FirstDeclarationProse(existing.position)} both compile to " +
-                    $"'{csharpName}'. Rename one, or backtick-escape the name you need to keep.",
-                    FirstDeclarationRelatedLocations(existing.originalName, existing.position),
-                    line: stmtPos?.Line,
-                    column: stmtPos?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                ReportNameCollision(
+                    $"'{symbolName}' and '{existing.originalName}'", csharpName, existing,
+                    "Rename one, or backtick-escape the name you need to keep.", stmtPos);
             }
             else
             {
@@ -1978,17 +1790,17 @@ internal class CodeGenInfoComputer
         foreach (var stmt in module.Body)
         {
             var decl = stmt.UnwrapDecorated();
-            var (name, isType, position) = decl switch
+            var (name, isType) = decl switch
             {
-                FunctionDef f => (f.Name, false, DeclarationPosition.From(f.NameLineStart, f.NameColumnStart, f.LineStart, f.ColumnStart)),
-                VariableDeclaration v => (v.Name, false, DeclarationPosition.From(v.NameLineStart, v.NameColumnStart, v.LineStart, v.ColumnStart)),
-                ClassDef c => (c.Name, true, DeclarationPosition.From(c.NameLineStart, c.NameColumnStart, c.LineStart, c.ColumnStart)),
-                StructDef st => (st.Name, true, DeclarationPosition.From(st.NameLineStart, st.NameColumnStart, st.LineStart, st.ColumnStart)),
-                InterfaceDef i => (i.Name, true, DeclarationPosition.From(i.NameLineStart, i.NameColumnStart, i.LineStart, i.ColumnStart)),
-                EnumDef e => (e.Name, true, DeclarationPosition.From(e.NameLineStart, e.NameColumnStart, e.LineStart, e.ColumnStart)),
-                UnionDef u => (u.Name, true, DeclarationPosition.From(u.NameLineStart, u.NameColumnStart, u.LineStart, u.ColumnStart)),
-                DelegateDef d => (d.Name, true, DeclarationPosition.From(d.NameLineStart, d.NameColumnStart, d.LineStart, d.ColumnStart)),
-                _ => (null, false, (DeclarationPosition?)null),
+                FunctionDef f => (f.Name, false),
+                VariableDeclaration v => (v.Name, false),
+                ClassDef c => (c.Name, true),
+                StructDef st => (st.Name, true),
+                InterfaceDef i => (i.Name, true),
+                EnumDef e => (e.Name, true),
+                UnionDef u => (u.Name, true),
+                DelegateDef d => (d.Name, true),
+                _ => ((string?)null, false),
             };
             if (name == null || _symbolTable.Lookup(name) is not { } symbol)
                 continue;
@@ -1998,26 +1810,21 @@ internal class CodeGenInfoComputer
             if (csharpName == null)
                 continue;
 
+            var position = DeclarationPosition.Of(decl);
             if (csharpName == layout.MembersClassName)
             {
-                _diagnostics.AddError(
+                ReportCollision(
                     $"'{name}' compiles to '{csharpName}', which is this module's members class — the class " +
                     $"its functions, variables and constants are emitted into ('{layout.MembersClassName}'). " +
                     "Rename it.",
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.FunctionModuleClassCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.FunctionModuleClassCollision, position);
             }
             else if (isType && classSeeds.TryGetValue(csharpName, out var seed))
             {
-                _diagnostics.AddError(
+                ReportCollision(
                     $"Name collision: '{name}' compiles to '{csharpName}', which is {seed} this module emits " +
                     "in the same namespace. Rename it.",
-                    line: position?.Line,
-                    column: position?.Column,
-                    code: DiagnosticCodes.CodeGen.MemberNameCollision,
-                    phase: CompilerPhase.CodeGeneration);
+                    DiagnosticCodes.CodeGen.MemberNameCollision, position);
             }
         }
     }
@@ -2036,32 +1843,21 @@ internal class CodeGenInfoComputer
     {
         foreach (var stmt in body)
         {
-            switch (stmt.UnwrapDecorated())
+            var member = stmt.UnwrapDecorated();
+            switch (member)
             {
                 case VariableDeclaration v when v.Name == memberName:
-                    return DeclarationPosition.From(v.NameLineStart, v.NameColumnStart, v.LineStart, v.ColumnStart);
                 case FunctionDef f when f.Name == memberName:
-                    return DeclarationPosition.From(f.NameLineStart, f.NameColumnStart, f.LineStart, f.ColumnStart);
                 // An explicit implementation of the same name is not the member (#2399).
                 case PropertyDef p when p.Name == memberName && p.ExplicitInterface == null:
-                    return DeclarationPosition.From(p.NameLineStart, p.NameColumnStart, p.LineStart, p.ColumnStart);
                 case EventDef e when e.Name == memberName:
-                    return DeclarationPosition.From(e.NameLineStart, e.NameColumnStart, e.LineStart, e.ColumnStart);
                 case ClassDef c when c.Name == memberName:
-                    return DeclarationPosition.From(c.NameLineStart, c.NameColumnStart, c.LineStart, c.ColumnStart);
                 case StructDef s when s.Name == memberName:
-                    return DeclarationPosition.From(s.NameLineStart, s.NameColumnStart, s.LineStart, s.ColumnStart);
                 case EnumDef en when en.Name == memberName:
-                    return DeclarationPosition.From(en.NameLineStart, en.NameColumnStart, en.LineStart, en.ColumnStart);
                 case InterfaceDef i when i.Name == memberName:
-                    return DeclarationPosition.From(i.NameLineStart, i.NameColumnStart, i.LineStart, i.ColumnStart);
+                    return DeclarationPosition.Of(member);
             }
         }
         return null;
     }
-
-    // Note: HasExecutionOrderIssues and ContainsRuntimeExpression methods were removed.
-    // The ExecutionOrderAnalyzer class now handles execution order detection
-    // (assignment-before-declaration, a repeated declaration, an assignment-only variable);
-    // what an initializer reads is not one of them (plan-775c50 D1, #2420).
 }

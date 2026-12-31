@@ -767,18 +767,7 @@ public class SymbolTable : IGlobalSymbolTable
     /// Collects all visible symbol names by walking the scope chain from the current scope
     /// up through all parent scopes. Used for "did you mean?" suggestions.
     /// </summary>
-    public IEnumerable<string> GetVisibleSymbolNames()
-    {
-        var names = new HashSet<string>();
-        var scope = CurrentScope;
-        while (scope != null)
-        {
-            foreach (var symbol in scope.GetAllSymbols())
-                names.Add(symbol.Name);
-            scope = scope.Parent;
-        }
-        return names;
-    }
+    public IEnumerable<string> GetVisibleSymbolNames() => GetVisibleSymbols().Select(s => s.Name).ToList();
 
     /// <summary>
     /// Collects all visible symbols by walking the scope chain from the current scope
@@ -816,7 +805,6 @@ public class SymbolTable : IGlobalSymbolTable
 
     /// <summary>
     /// Removes a symbol from the scope chain.
-    /// Used during incremental compilation to invalidate stale cached symbols.
     /// </summary>
     public bool Remove(string name)
     {

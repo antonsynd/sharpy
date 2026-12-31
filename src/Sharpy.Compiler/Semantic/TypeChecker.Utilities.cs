@@ -15,22 +15,6 @@ namespace Sharpy.Compiler.Semantic;
 internal partial class TypeChecker
 {
     /// <summary>
-    /// Returns the index of the first variadic parameter in the sequence, or null if none.
-    /// Every positional argument at or after it binds to that parameter.
-    /// </summary>
-    internal static int? GetVariadicIndex(IEnumerable<ParameterSymbol> parameters)
-    {
-        int i = 0;
-        foreach (var p in parameters)
-        {
-            if (p.IsVariadic)
-                return i;
-            i++;
-        }
-        return null;
-    }
-
-    /// <summary>
     /// #1766: a LiteralString is a str at every VALUE-USE route — operators, protocols,
     /// truthiness, indexing, iteration, method dispatch. The store seam is untouched
     /// (LiteralString is already assignable to str).
@@ -465,14 +449,8 @@ internal partial class TypeChecker
         }
 
         var resolution = _symbolTable.Resolve(annotation.Name);
-        var operandSymbol = resolution.Bound;
-        if (operandSymbol != null)
-        {
-            if (annotation.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
-                operandSymbol = null;
-            else if (!annotation.IsNameBacktickEscaped && operandSymbol.IsNameBacktickEscaped)
-                operandSymbol = _symbolTable.BuiltinRegistry.GetType(annotation.Name);
-        }
+        var operandSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(
+            resolution.Bound, annotation.Name, annotation.IsNameBacktickEscaped);
 
         // A dotted spelling — module-qualified (`mod.Box`) or nested (`Outer.Holder`) — is one
         // string containing dots, which the flat scope lookup above can never answer. Left there,
@@ -2030,12 +2008,7 @@ internal partial class TypeChecker
         // For generic delegates, substitute type parameters in the Invoke signature
         if (typeArgs != null && delegateSymbol.TypeParameters.Count == typeArgs.Count)
         {
-            var substitutions = new Dictionary<string, SemanticType>();
-            for (int i = 0; i < delegateSymbol.TypeParameters.Count; i++)
-            {
-                substitutions[delegateSymbol.TypeParameters[i].Name] = typeArgs[i];
-            }
-
+            var substitutions = TypeSubstitution.MapOf(delegateSymbol.TypeParameters, typeArgs);
             var substitutedParams = invoke.Parameters.Select(p => p with
             {
                 Type = TypeSubstitution.Apply(p.Type, substitutions)
@@ -2121,16 +2094,9 @@ internal partial class TypeChecker
         IReadOnlyList<SemanticType> typeArgs,
         bool substituteNamedUserTypes = false)
     {
-        if (typeParams.Count != typeArgs.Count)
-            return type;
-
-        var substitutions = new Dictionary<string, SemanticType>();
-        for (int i = 0; i < typeParams.Count; i++)
-        {
-            substitutions[typeParams[i].Name] = typeArgs[i];
-        }
-
-        return TypeSubstitution.Apply(type, substitutions, substituteNamedUserTypes);
+        return typeParams.Count == typeArgs.Count
+            ? TypeSubstitution.Apply(type, TypeSubstitution.MapOf(typeParams, typeArgs), substituteNamedUserTypes)
+            : type;
     }
 
     /// <summary>
@@ -2779,10 +2745,6 @@ internal partial class TypeChecker
                     code: DiagnosticCodes.Infrastructure.TooManyErrors,
                     phase: CompilerPhase.TypeChecking);
                 _logger.LogError("Maximum error count reached, stopping type checking", 0, 0);
-            }
-            if (!ContinueAfterError)
-            {
-                throw new SemanticAnalysisException("Type checking failed with too many errors");
             }
             return;
         }

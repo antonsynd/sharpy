@@ -173,36 +173,27 @@ internal class InheritanceResolver
 
             foreach (var type in allTypes)
             {
-                // Check unresolved base class name
-                if (!string.IsNullOrEmpty(type.UnresolvedBaseName) && LookupTypeInModuleScopes(type.UnresolvedBaseName) == null)
-                {
-                    var found = importResolver.FindTypeInLoadedModules(type.UnresolvedBaseName);
-                    if (found != null && _symbolTable.TryDefine(found))
-                    {
-                        _logger.LogDebug($"Auto-imported transitive base type: {found.Name} (needed by {type.Name})");
-                        addedNew = true;
-                    }
-                }
-
-                // Check unresolved interface names
+                if (!string.IsNullOrEmpty(type.UnresolvedBaseName))
+                    addedNew |= TryAutoImport(importResolver, type.UnresolvedBaseName, "base", type);
                 foreach (var ifaceAnnotation in type.UnresolvedInterfaces)
-                {
-                    var ifaceName = ifaceAnnotation.Name;
-                    if (LookupTypeInModuleScopes(ifaceName) == null)
-                    {
-                        var found = importResolver.FindTypeInLoadedModules(ifaceName);
-                        if (found != null && _symbolTable.TryDefine(found))
-                        {
-                            _logger.LogDebug($"Auto-imported transitive interface type: {found.Name} (needed by {type.Name})");
-                            addedNew = true;
-                        }
-                    }
-                }
+                    addedNew |= TryAutoImport(importResolver, ifaceAnnotation.Name, "interface", type);
             }
 
             if (!addedNew)
                 break;
         }
+    }
+
+    /// <summary>Defines the loaded module type an imported type names and no scope holds. Returns whether it did.</summary>
+    private bool TryAutoImport(ImportResolver importResolver, string name, string role, TypeSymbol neededBy)
+    {
+        if (LookupTypeInModuleScopes(name) != null
+            || importResolver.FindTypeInLoadedModules(name) is not { } found
+            || !_symbolTable.TryDefine(found))
+            return false;
+
+        _logger.LogDebug($"Auto-imported transitive {role} type: {found.Name} (needed by {neededBy.Name})");
+        return true;
     }
 
     /// <summary>
@@ -219,12 +210,8 @@ internal class InheritanceResolver
         // symbols' inheritance resolved alongside `from lib import`-imported ones.
         // ModuleSymbols may appear in the global scope, in module scopes, or both.
         var seen = new HashSet<string>();
-        foreach (var mod in _symbolTable.GlobalScope.GetAllSymbols().OfType<ModuleSymbol>())
-        {
-            if (seen.Add(mod.Name))
-                types.AddRange(mod.Exports.Values.OfType<TypeSymbol>());
-        }
-        foreach (var mod in _symbolTable.GetAllModuleScopeSymbols().OfType<ModuleSymbol>())
+        foreach (var mod in _symbolTable.GlobalScope.GetAllSymbols()
+                     .Concat(_symbolTable.GetAllModuleScopeSymbols()).OfType<ModuleSymbol>())
         {
             if (seen.Add(mod.Name))
                 types.AddRange(mod.Exports.Values.OfType<TypeSymbol>());

@@ -830,9 +830,9 @@ internal partial class TypeChecker
     /// <summary>
     /// Classifies a bare type NAME operand (<c>isinstance(x, Dog)</c>, <c>isinstance(x, list)</c>,
     /// <c>isinstance(x, Box)</c>). Three outcomes: a primitive or non-generic type is a closed test;
-    /// an unparameterized builtin collection is a type-erased test against its protocol interface
-    /// (#912); a generic type name gets its vector filled from the subject's own static type, and is
-    /// rejected (SPY0345) when nothing determines it.
+    /// a generic type name, a builtin collection's included, gets its vector filled from the subject's
+    /// own static type; and it is rejected (SPY0345) when nothing determines it. No outcome erases
+    /// the type arguments (#1619, #1708).
     /// </summary>
     private void ClassifyBareTypeNameOperand(
         FunctionCall call, Expression operandNode, Identifier typeId, SemanticType? subjectType)
@@ -849,14 +849,8 @@ internal partial class TypeChecker
         }
 
         var resolution = _symbolTable.Resolve(typeId.Name);
-        var operandSymbol = resolution.Bound;
-        if (operandSymbol != null)
-        {
-            if (typeId.IsNameBacktickEscaped && _symbolTable.BuiltinRegistry.IsBuiltinSymbol(operandSymbol))
-                operandSymbol = null;
-            else if (!typeId.IsNameBacktickEscaped && operandSymbol.IsNameBacktickEscaped)
-                operandSymbol = _symbolTable.BuiltinRegistry.GetType(typeId.Name);
-        }
+        var operandSymbol = _symbolTable.BuiltinRegistry.BindingForSpelling(
+            resolution.Bound, typeId.Name, typeId.IsNameBacktickEscaped);
 
         if (operandSymbol is not TypeSymbol typeSymbol)
             return;
@@ -2371,16 +2365,7 @@ internal partial class TypeChecker
             return builtinsQualifiedType;
         }
 
-        // For .NET modules, try PascalCase conversion if the exact name isn't found
-        // (mirrors the module branch in CheckMemberAccess / CheckIndexAccess).
-        if (!moduleSymbol.Exports.ContainsKey(memberName) && moduleSymbol.IsNetModule)
-        {
-            var pascalName = NameMangler.ToPascalCase(memberName);
-            if (moduleSymbol.Exports.ContainsKey(pascalName))
-                memberName = pascalName;
-        }
-
-        if (moduleSymbol.Exports.TryGetValue(memberName, out var exportedSymbol))
+        if (moduleSymbol.TryGetExport(memberName, out var exportedSymbol))
         {
             if (exportedSymbol is TypeSymbol typeSymbol)
                 return typeSymbol;
@@ -2642,7 +2627,7 @@ internal partial class TypeChecker
     /// <summary>
     /// Closes a call of the generic <paramref name="callee"/> over the type arguments inference bound, on
     /// both routes that run it (a single candidate and a selected overload), and returns the closed
-    /// return type, finalized for the call. Three steps, in this order:
+    /// return type, finalized for the call (<see cref="FinalizeCallReturnType"/>). Before that, in this order:
     ///
     /// <para>The type arguments are recorded for codegen.</para>
     ///
@@ -2746,9 +2731,7 @@ internal partial class TypeChecker
                 // (at least partial) bindings, so re-enter overload selection with the concrete
                 // expected type. Any additional bindings (e.g. U = bytes from a selected
                 // bytes(str) -> bytes overload) are folded back into the inferred types.
-                var inferredBindings = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-                for (int tpi = 0; tpi < funcSymbol.TypeParameters.Count && tpi < inferenceResult.InferredTypes.Count; tpi++)
-                    inferredBindings[funcSymbol.TypeParameters[tpi].Name] = inferenceResult.InferredTypes[tpi];
+                var inferredBindings = TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferenceResult.InferredTypes);
                 var additionalBindings = ResolvePendingOverloadSelections(inferredBindings, argTypes: null);
                 if (additionalBindings != null)
                 {
@@ -3291,7 +3274,7 @@ internal partial class TypeChecker
         {
             // Validate positional argument types. An argument at or after the variadic parameter
             // binds to it.
-            var variadicParamIndex = GetVariadicIndex(parameters);
+            var variadicParamIndex = FunctionType.VariadicIndexOf(parameters);
             for (int i = 0; i < argTypes.Count; i++)
             {
                 var param = parameters[Math.Min(i, variadicParamIndex ?? i)];
@@ -3481,9 +3464,7 @@ internal partial class TypeChecker
         KeywordArgument kwarg, IEnumerable<string> candidateSpellings, string? steer = null)
     {
         var suggestion = EditDistance.FindClosestMatch(kwarg.Name, candidateSpellings);
-        var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'";
-        if (suggestion != null)
-            unknownMessage += $". Did you mean '{suggestion}'?";
+        var unknownMessage = $"Unknown keyword argument '{kwarg.Name}'" + EditDistance.DidYouMean(suggestion);
         // The callee's own steer (R-BE, #1955) — appended after any did-you-mean.
         if (steer != null)
             unknownMessage += (suggestion != null ? " " : ". ") + steer;
@@ -3771,13 +3752,9 @@ internal partial class TypeChecker
         if (typeParams.Count == 0 || typeParams.Count != typeArgs.Count)
             return UnwrittenTypeParameterBinding(typeSymbol);
 
-        var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < typeParams.Count; i++)
-            substitution[typeParams[i].Name] = typeArgs[i];
-
         var origin = $"{typeSymbol.Name}[{string.Join(", ", typeArgs.Select(a => a.GetDisplayName()))}]";
         return new TypeParameterBinding(
-            substitution,
+            TypeSubstitution.MapOf(typeParams, typeArgs),
             new HashSet<string>(typeParams.Select(tp => tp.Name), StringComparer.Ordinal),
             origin);
     }
@@ -3808,12 +3785,8 @@ internal partial class TypeChecker
     private static TypeParameterBinding InferredTypeParameterBinding(
         FunctionSymbol funcSymbol, IReadOnlyList<SemanticType> inferredTypes)
     {
-        var substitution = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-        for (int i = 0; i < funcSymbol.TypeParameters.Count && i < inferredTypes.Count; i++)
-            substitution[funcSymbol.TypeParameters[i].Name] = inferredTypes[i];
-
         return new TypeParameterBinding(
-            substitution,
+            TypeSubstitution.MapOf(funcSymbol.TypeParameters, inferredTypes),
             new HashSet<string>(funcSymbol.TypeParameters.Select(tp => tp.Name), StringComparer.Ordinal),
             Origin: null);
     }
@@ -4209,15 +4182,9 @@ internal partial class TypeChecker
 
         private static Dictionary<string, SemanticType>? WrittenBinding(
             IReadOnlyList<TypeParameterDef>? typeParameters, IReadOnlyList<SemanticType> typeArguments)
-        {
-            if (typeParameters == null || typeParameters.Count == 0 || typeParameters.Count != typeArguments.Count)
-                return null;
-
-            var binding = new Dictionary<string, SemanticType>(StringComparer.Ordinal);
-            for (int i = 0; i < typeParameters.Count; i++)
-                binding[typeParameters[i].Name] = typeArguments[i];
-            return binding;
-        }
+            => typeParameters is { Count: > 0 } && typeParameters.Count == typeArguments.Count
+                ? TypeSubstitution.MapOf(typeParameters, typeArguments)
+                : null;
 
         /// <summary>The closed formal at a positional index, or null when the source has none there.</summary>
         public SemanticType? Positional(int argIdx)

@@ -16,7 +16,7 @@ namespace Sharpy.Compiler.Semantic;
 /// Runs after import resolution (Pass 1.5) and before type resolution, so the flag set it
 /// checks against is the union of the compilation-wide features and this file's per-file
 /// <c>from __future__ import</c> features — matching the union computed for the type checker
-/// (see <c>ImportResolver.GetFileFutureFeatures</c> and <c>Compiler.cs</c>). Parser-scoped
+/// (see <c>ImportResolver.GetEffectiveFeatures</c>). Parser-scoped
 /// gated constructs (which cannot be unlocked by a future import, by design) are validated
 /// here too: only the compilation-wide portion of the union will ever enable them, which is
 /// exactly the correct behavior.

@@ -511,6 +511,8 @@ public class PrimitiveCatalogTests
     [InlineData("int", "short", true)]
     [InlineData("char", "int", true)]        // char to integer
     [InlineData("int", "char", true)]        // integer to char
+    [InlineData("char", "uint", true)]       // char to unsigned integer
+    [InlineData("uint", "char", true)]       // unsigned integer to char
     public void CanExplicitlyConvert_ReturnsExpectedResult(string from, string to, bool expected)
     {
         var fromInfo = PrimitiveCatalog.GetByName(from)!;

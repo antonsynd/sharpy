@@ -1,0 +1,36 @@
+type Maybe[T] = T | None
+type Both[A, B] = tuple[A, B]
+type Fn[T] = (T) -> T
+type Loop = Loop
+type Gone = Missing
+type Never = Loop
+
+
+class Box[T]:
+    item: T
+
+
+a: Maybe = 1
+b: Both[int] = (1, 2)
+c: Fn[int, str] = lambda x: x
+d: array[int, str] = array[int](1)
+e: array = array[int](1)
+g: Gone = 1
+h: Box = Box[int]()
+i: Box[int, str] = Box[int]()
+j: list[int, int] = [1]
+k: dict[int] = {1: 1}
+l: int[str] = 1
+m: tuple = (1, 2)
+n: Optional[int, int] = 1
+o: Result[int] = 1
+p: `int` = 1
+q: `Box`[int] = Box[int]()
+r: `list`[int] = [1]
+s: Maybe[int]? = 1
+t: Both[int, str]? = (1, "s")
+u: Fn[int] | None = None
+
+
+def main():
+    print(1)

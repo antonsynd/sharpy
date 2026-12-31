@@ -1,0 +1,6 @@
+from reex import _hidden
+from reex import *
+
+
+def main() -> None:
+    print(shown(), kept, _hidden())

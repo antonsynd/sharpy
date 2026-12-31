@@ -1,0 +1,7 @@
+from lib import *
+
+
+def main() -> None:
+    print(shown())
+    print(_hidden())
+    print(_count)

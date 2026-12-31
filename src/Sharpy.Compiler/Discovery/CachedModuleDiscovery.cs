@@ -298,12 +298,7 @@ internal class CachedModuleDiscovery
             DefiningModule = definingModule
         };
 
-        if (typeKind == TypeKind.Delegate && clrType != null)
-        {
-            var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(clrType);
-            if (invoke != null)
-                sym.Methods.Add(invoke);
-        }
+        ClrTypeBridge.AddDelegateInvoke(sym);
 
         return sym;
     }
@@ -358,7 +353,7 @@ internal class CachedModuleDiscovery
         }
 
         // Convert protocol methods from discovery as marker-only stubs (same rationale).
-        foreach (var kvp in NormalizeToDunderStubs(typeInfo.ProtocolMethods))
+        foreach (var kvp in DunderStubs(typeInfo.ProtocolMethods.Keys))
         {
             typeSymbol.ProtocolMethods[kvp.Key] = kvp.Value;
         }
@@ -662,16 +657,15 @@ internal class CachedModuleDiscovery
     }
 
     /// <summary>
-    /// Converts discovered dunder methods (operators or protocols) to marker-only stubs.
+    /// A marker-only stub for each dunder method (operator or protocol).
     /// Each stub retains only Name, Kind, and AccessLevel — Parameters, ReturnType, and
     /// TypeParameters are left at their defaults (empty/null). Validators only check
     /// for key presence, not the actual method signatures.
     /// </summary>
-    private static Dictionary<string, List<FunctionSymbol>> NormalizeToDunderStubs(
-        Dictionary<string, List<FunctionSignature>> discovered)
+    internal static Dictionary<string, List<FunctionSymbol>> DunderStubs(IEnumerable<string> dunderNames)
     {
         var result = new Dictionary<string, List<FunctionSymbol>>();
-        foreach (var (dunderName, _) in discovered)
+        foreach (var dunderName in dunderNames)
         {
             result[dunderName] = new List<FunctionSymbol>
             {

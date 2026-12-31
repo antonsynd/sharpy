@@ -129,12 +129,12 @@ public partial class EmittedCodeIdentityTests
         document.Text.Split('\n').SelectMany((l, n) => l.TrimStart().StartsWith('#') ? []
             : l.Select((c, i) => (c, i)).Where(c => c.c == mark).Select(c => new Position(n, c.i + 1))).Take(4);
 
-    /// <summary>At most a dozen names, spread evenly over the text.</summary>
-    private static List<Position> NamesIn(string text)
+    /// <summary>At most a dozen names, spread evenly over the text, or all of them.</summary>
+    private static List<Position> NamesIn(string text, bool all = false)
     {
         var names = text.Split('\n').SelectMany((l, n) => l.TrimStart().StartsWith('#') ? []
             : Regex.Matches(l, @"(?<![\w""'])[A-Za-z_]\w*").Select(m => new Position(n, m.Index))).ToList();
-        var step = Math.Max(1, (names.Count + 11) / 12);
+        var step = all ? 1 : Math.Max(1, (names.Count + 11) / 12);
         return names.Where((_, i) => i % step == step / 2).ToList();
     }
 
@@ -186,8 +186,16 @@ public partial class EmittedCodeIdentityTests
         return task.GetType().GetProperty("Result")?.GetValue(task);
     }
 
+    /// <summary>
+    /// Programs of <c>ReportProbes/</c> that hold an answer of the server which no fixture's dozen names ask for: a cursor
+    /// on the name of a declaration that nothing reads, and what is published with the report of an absent member. The
+    /// server is asked at every name of them.
+    /// </summary>
+    private static readonly string[] AskedProbes = ["r957_declared_and_never_named", "r1034_names_after_a_member_that_is_absent"];
+
     private static IEnumerable<Input> LspInputs(IReadOnlyList<TestFixtureInfo> fixtures) => fixtures
         .Where(f => f.IsMultiFile || ProgramVariants.Fnv(f.TestName) % 4 == 0)
+        .Concat(AskedProbes.Select(p => new TestFixtureInfo { TestName = p, SpyFilePath = Path.Combine(WrongProbeDirectory, p + ".spy") }))
         .Select(f =>
         {
             var asked = Configuration.Default with { Features = f.Features };
@@ -290,7 +298,7 @@ public partial class EmittedCodeIdentityTests
         published.ForEach(p => Write(Json(p)));
 
         var twice = DeclaredTwice(analysis.SemanticInfo);
-        var document = new Document(uri, text, NamesIn(text), published[0].Diagnostics.ToList());
+        var document = new Document(uri, text, NamesIn(text, all: AskedProbes.Contains(fixture.TestName, StringComparer.Ordinal)), published[0].Diagnostics.ToList());
         var items = new Dictionary<Type, List<object>>();
         var handlers = Handlers().ToList();
         foreach (var (handler, request, handle) in handlers.Where(h => Questions.ContainsKey(h.Request)))

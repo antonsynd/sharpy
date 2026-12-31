@@ -1,0 +1,55 @@
+class Outer:
+    interface C:
+        def f(self) -> int: ...
+
+    interface Deep(Outer.C):
+        pass
+
+
+struct C(Outer.C):
+    a: int
+
+    def f(self) -> int:
+        return self.a
+
+
+struct Deep(Outer.Deep):
+    a: int
+
+    def f(self) -> int:
+        return self.a
+
+
+class K(Outer.C):
+    interface K(Outer.C):
+        pass
+
+    def f(self) -> int:
+        return 1
+
+
+class L(K.K):
+    interface M(Outer.Deep):
+        pass
+
+    def f(self) -> int:
+        return 1
+
+
+class M(L.M):
+    def f(self) -> int:
+        return 1
+
+
+interface Self1(Self1):
+    pass
+
+
+struct Self2(Self2):
+    a: int
+
+
+
+
+def main():
+    print(C(1).f(), Deep(1).f(), K().f(), L().f(), M().f(), Self2(1).a)

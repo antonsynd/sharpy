@@ -1,0 +1,22 @@
+class A:
+    y: int = 1
+
+
+class print:
+    y: int = 1
+
+
+def once() -> str:
+    return "s"
+
+
+def twice(b: bool) -> bool:
+    return b
+
+
+def twice(n: int) -> int:
+    return n
+
+
+kept: str = "s"
+taken: str = "t"

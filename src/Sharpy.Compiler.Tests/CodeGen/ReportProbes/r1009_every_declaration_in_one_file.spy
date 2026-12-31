@@ -1,0 +1,171 @@
+import system
+@must_use
+def mk(a: int, /, b: int = 2, *, c: str = "z") -> int:
+    """doc"""
+    return a + b + len(c)
+def late(a: int, b: int => a * 10) -> int:
+    return a + b
+def var_(*xs: int) -> int:
+    return len(xs)
+def idt[T](x: T) -> T:
+    return x
+@deprecated("old")
+def oldf() -> int:
+    return 1
+def over(a: int) -> int:
+    return a
+def over(a: str) -> str:
+    return a
+def `class`(`if`: int) -> int:
+    return `if`
+def nor(a: int):
+    print(a)
+delegate Op(a: int, b: int) -> int
+delegate Pick[T](x: T) -> T
+delegate Act(x: int)
+enum Color:
+    RED = 1
+    GREEN = 2
+    `blue` = 3
+enum Nam:
+    A = "a"
+    B = "b"
+union Shape[T]:
+    case Circle(r: T)
+    case Pair(a: T, b: int)
+    case Empty()
+    def area(self) -> int:
+        return 7
+    def zero(self, k: int = 2) -> int:
+        return k
+interface IBox[out T]:
+    def get(self) -> T: ...
+    property get size(self) -> int: ...
+    def twice(self, n: int) -> int: ...
+@abstract
+class Base:
+    _p: int = 1
+    @private
+    q: int = 2
+    @final
+    f: int = 3
+    @static
+    s: int = 4
+    const K: int = 5
+    def __init__(self, a: int = 0) -> None:
+        self._p = a
+    def __init__(self, a: str) -> None:
+        self._p = len(a)
+    @abstract
+    def ab(self) -> int: ...
+    @virtual
+    def vi(self, x: int => 3) -> int:
+        return x
+    @private
+    def pr(self) -> int:
+        return 1
+    def _pm(self) -> int:
+        return 2
+    @static
+    def st(a: int) -> int:
+        return a
+    def __str__(self) -> str:
+        return "base"
+    def __add__(self, o: int) -> int:
+        return self._p + o
+class Der(Base):
+    def __init__(self) -> None:
+        super().__init__(1)
+    @override
+    def ab(self) -> int:
+        return 9
+struct Pt:
+    x: int
+    _y: int
+    @final
+    z: int
+    def __init__(self, x: int) -> None:
+        self.x = x
+        self._y = x
+        self.z = x
+    def _h(self) -> int:
+        return self._y
+    property get _dbl(self) -> int:
+        return self.x * 2
+    property get dbl(self) -> int:
+        return self.x * 2
+class Props:
+    property a: int = 1
+    property get b: int = 2
+    @private
+    property set b: int
+    property get c(self) -> int:
+        return 3
+    property set c(self, v: int):
+        print(v)
+    property init d: int = 4
+    @static
+    property e: int = 5
+    property get size() -> int:
+        return 6
+    @virtual
+    property get w(self) -> int:
+        return 8
+    event ev: Act
+    event add ev2(self, h: Act):
+        print("add")
+    event remove ev2(self, h: Act):
+        print("rem")
+    class Inner[U]:
+        v: U
+        def __init__(self, v: U) -> None:
+            self.v = v
+        enum Deep:
+            X = 1
+        class In2:
+            n: int = 3
+property lev: int = 3
+property get calc() -> int:
+    return 12
+property set calc(v: int):
+    print(v)
+const N: int = 4
+n2: int = 5
+type Al = int
+
+def use(o: Op) -> int:
+    return o(1, 2)
+def add(a: int, b: int) -> int:
+    return a + b
+def area(s: Shape[int]) -> int:
+    match s:
+        case Shape.Circle(r):
+            return r
+        case Shape.Pair(a, b):
+            return a + b
+        case _:
+            return s.area()
+def col(c: Color) -> str:
+    match c:
+        case Color.RED:
+            return "r"
+        case Color.GREEN:
+            return "g"
+        case _:
+            return "o"
+def main() -> None:
+    print(mk(1), mk(1, 3), mk(1, c="abcd"))
+    print(late(2), late(2, 3), late(2, b=4))
+    print(var_(1, 2, 3), idt(4), over(1), over("s"))
+    print(`class`(3), `class`(`if`=4))
+    print(use(add), area(Shape.Circle(3)), area(Shape.Pair(1, 2)), Shape.Pair(1, 2).zero())
+    print(col(Color.RED), col(Color.`blue`), Nam.A.value)
+    d = Der()
+    print(d.vi(), d.ab(), d + 4, d)
+    p = Pt(3)
+    print(p.x, p.dbl, p.z)
+    q = Props()
+    print(q.a, q.b, q.c, Props.e, Props.size, q.w)
+    q.c = 5
+    i = Props.Inner[int](4)
+    print(i.v, lev, calc, N, n2)

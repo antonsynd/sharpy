@@ -1,0 +1,41 @@
+from system.collections.generic import List, Dictionary, HashSet, Queue
+from functools import partial, reduce, lru_cache, cache
+import functools
+import functools as ft
+
+
+def add(a: int, b: int, *more: int, c: int = 1) -> int:
+    return a + b
+
+
+class Host:
+    def go(self, a: int, b: str) -> str:
+        return b
+
+
+def main():
+    xs = [1, 2]
+    d = {"a": 1}
+    s = {1}
+    t = "abc"
+    print(xs.Count, xs.count, xs.length, xs.Add(1), xs.add(1), xs.Insert(0, 1), xs.Remove(1), xs.Clear(), xs.Contains(1), xs.contains(1), xs.IndexOf(1), xs.Sort(), xs.Reverse(), xs.size)
+    print(d.Count, d.Keys, d.Values, d.keys, d.ContainsKey("a"), d.contains_key("a"), d.TryGetValue("a"), d.Remove("a"), d.length, d.Add("b", 1), d.has_key("a"))
+    print(s.Count, s.Add(1), s.UnionWith(s), s.union_with(s), s.IntersectWith(s), s.IsSubsetOf(s), s.Contains(1), s.length)
+    print(t.Length, t.length, t.ToUpper(), t.to_upper(), t.Substring(1), t.substring(1), t.Trim(), t.Split(","), t.Contains("a"), t.contains("a"), t.StartsWith("a"), t.IndexOf("a"), t.Chars)
+    print((1, 2).Item1, (1, 2).length, (1, 2).count, b"a".Length, range(3).Count, 1.ToString(), 1.5.to_string(), True.ToString())
+    n = List[int]()
+    m = Dictionary[str, int]()
+    print(n.Count, n.count, n.add(1), n.append(1), len(n), n[0], n[0:1], m.keys, m.keys(), m.count, m.get("a"), HashSet[int]().count, Queue[int]().enqueue(1))
+    p = partial(add, 1)
+    q = functools.partial(add, 1, 2)
+    r = ft.partial(add)
+    u = functools.partial(add, "s")
+    v = functools.partial(add, 1, 2, 3, c=2)
+    w = functools.partial(add, d=1)
+    x = functools.partial(Host().go, 1)
+    y = functools.partial(lambda a, b: a, 1)
+    z = functools.partial()
+    print(p(2), q(), r(1, 2), u(2), v(), w(1, 2), x("s"), y(2), z)
+    print(functools.partial(1, 2), functools.partial(Host, 1), functools.partial(print, 1)(2), (functools.partial)(add, 1)(2), functools.partial(add, 1, a=2)(1))
+    print(functools.partial(*[add, 1])(2), functools.partial(func=add)(1, 2), functools.partial(add, *[1, 2])(), functools.nothing, functools.reduce(add, [1, 2]))
+    print(",".join(iterable=["a"]), ",".join(), ",".join(1), ",".join([1]), ",".join("a", "b"), ",".join(other=["a"]), ",".join(str(i) for i in xs), ",".join([]))

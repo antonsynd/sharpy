@@ -698,7 +698,7 @@ internal static class ClrTypeHelper
     /// A type's own supertype closure: the type itself, its base chain, then every interface it
     /// implements (including inherited ones — <see cref="Type.GetInterfaces"/> flattens). This is the
     /// ONE enumeration of "what a CLR type can be seen as": <see cref="FindGenericDefinitionInClosure"/>
-    /// walks it for assignability, and <c>GenericTypeInferenceService.TryUnifyViaClrReflection</c> walks
+    /// walks it for assignability, and <c>GenericTypeInferenceService.UnifyViaClrReflection</c> walks
     /// it (over an open definition) to bind type arguments through a provenance-carrying formal. Keeping
     /// both consumers on this method is the #1145 discipline — a second hand-rolled walk is how the two
     /// answers drift apart.

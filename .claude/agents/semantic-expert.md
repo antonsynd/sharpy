@@ -133,7 +133,7 @@ Pluggable validators run after `TypeChecker.CheckModule()` via `ValidationPipeli
 
 Source of truth for primitive types:
 - NumericKind enum for type categorization
-- Promotion priority system (0-100 scale)
+- Widening order (`WideningRank`), for the promoted type and the conversion cost
 - CanImplicitlyConvert/CanExplicitlyConvert methods
 - IsNumeric/IsInteger/IsFloatingPoint helpers
 

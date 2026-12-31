@@ -1,0 +1,5 @@
+from lib import Held, Given
+
+
+def main():
+    print(Held().kept.c, Given().give().c)

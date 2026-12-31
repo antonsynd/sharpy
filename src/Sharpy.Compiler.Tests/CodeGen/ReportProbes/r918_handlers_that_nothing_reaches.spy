@@ -1,0 +1,87 @@
+from system import Exception as NetError, ArgumentException, InvalidOperationException, OperationCanceledException
+from system.collections.generic import KeyNotFoundException
+
+
+class Own(ValueError):
+    pass
+
+
+class Carries[T](Exception):
+    item: T
+
+    def __init__(self, item: T):
+        super().__init__("m")
+        self.item = item
+
+
+class Deep(Carries[int]):
+    def __init__(self):
+        super().__init__(1)
+
+
+class Loose(Carries[str]):
+    def __init__(self):
+        super().__init__("s")
+
+
+def go(n: int) -> None:
+    try:
+        print(n)
+    except ValueError:
+        print(1)
+    except Own as e:
+        print(e)
+    except (Own, KeyError):
+        print(2)
+    except (Own, ValueError) as e:
+        print(e)
+    except Carries[int] as c:
+        print(c.item)
+    except Deep:
+        print(3)
+    except Loose:
+        print(4)
+    except Carries[str]:
+        print(5)
+    except Carries:
+        print(5)
+    except (KeyboardInterrupt, SystemExit):
+        print(6)
+    except GeneratorExit:
+        print(6)
+    except BaseException:
+        print(7)
+    except NetError:
+        print(8)
+    except OperationCanceledException:
+        print(9)
+    except:
+        print(10)
+    try:
+        print(n)
+    except NetError:
+        print(1)
+    except Exception:
+        print(2)
+    except ArgumentException:
+        print(3)
+    except KeyNotFoundException:
+        print(4)
+    except int:
+        print(5)
+    except Missing:
+        print(6)
+    except (ValueError, str, Gone) as e:
+        print(e)
+    try:
+        print(n)
+    except* ValueError:
+        print(1)
+    except* Own:
+        print(2)
+    except* Exception:
+        print(3)
+
+
+def main():
+    go(1)

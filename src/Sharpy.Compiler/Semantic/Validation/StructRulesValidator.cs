@@ -119,10 +119,8 @@ internal class StructRulesValidator : ValidatingAstWalker
             case UserDefinedType { Symbol: { TypeKind: TypeKind.Struct } symbol }:
                 return StructHolds(symbol, new Dictionary<string, SemanticType>(), origin, visited, chain);
             case GenericType { GenericDefinition: { TypeKind: TypeKind.Struct } definition } generic:
-                var substitution = new Dictionary<string, SemanticType>();
-                for (int i = 0; i < definition.TypeParameters.Count && i < generic.TypeArguments.Count; i++)
-                    substitution[definition.TypeParameters[i].Name] = generic.TypeArguments[i];
-                return StructHolds(definition, substitution, origin, visited, chain);
+                return StructHolds(
+                    definition, TypeSubstitution.MapOf(definition.TypeParameters, generic.TypeArguments), origin, visited, chain);
             default:
                 return false;
         }

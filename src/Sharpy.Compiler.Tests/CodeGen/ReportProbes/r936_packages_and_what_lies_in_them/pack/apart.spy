@@ -1,0 +1,9 @@
+from . import Deep, VERSION, nothing
+from .. import far
+from ..pack import hello
+from ..pack.close import Near
+
+
+def near() -> Near:
+    print(hello(), VERSION)
+    return Deep()

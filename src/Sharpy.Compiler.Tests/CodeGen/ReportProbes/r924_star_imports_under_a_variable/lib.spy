@@ -1,0 +1,10 @@
+total: int = 1
+limit: int = 2
+
+
+def f() -> int:
+    return 1
+
+
+class P:
+    x: int = 1

@@ -1,0 +1,6 @@
+import lib
+
+def main():
+    w = lib.widget()
+    v: lib.widget = lib.Widget()
+    print(isinstance(v, lib.widget))

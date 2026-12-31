@@ -41,10 +41,10 @@ public sealed record CodeGenInfo
 
     /// <summary>
     /// True when a const variable's initializer can be emitted as a C# <c>const</c> field rather
-    /// than <c>static readonly</c>. Set at <c>MaterializeCodeGenInfo</c> from
-    /// <see cref="VariableSymbol.ConstantValue"/> and const-eligible type (#1460). The emitter reads
-    /// this in the module-level path instead of inspecting the AST via <c>IsCompileTimeLiteral</c>,
-    /// so expressions like <c>100 + 100</c> emit as <c>const</c> — C# folds them.
+    /// than <c>static readonly</c>. Copied from the binding's compile-time mark
+    /// (<see cref="SemanticBinding.GetCompileTimeConstant"/>), which <see cref="ConstEligibility"/>
+    /// decides (#1460, #1791). The emitter reads this instead of inspecting the AST, so expressions
+    /// like <c>100 + 100</c> emit as <c>const</c> — C# folds them.
     /// <para>
     /// SAME-FILE-ONLY, deliberately not serialized: CodeGenInfo that drives a symbol's own
     /// declaration emission is always freshly computed by <c>CodeGenInfoComputer</c> for the file

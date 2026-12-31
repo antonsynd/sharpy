@@ -335,19 +335,16 @@ internal class ClrTypeBridge
         // Non-generic CLR class/struct/delegate: map to UserDefinedType with CLR type info
         if (clrType.IsClass || clrType.IsValueType)
         {
-            var isDelegate = IsClrDelegateType(clrType);
             var symbol = new TypeSymbol
             {
                 Name = clrType.Name,
                 Kind = SymbolKind.Type,
-                TypeKind = isDelegate ? TypeKind.Delegate
-                    : clrType.IsValueType ? TypeKind.Struct
-                    : TypeKind.Class,
+                TypeKind = KindOf(clrType),
                 ClrType = clrType,
                 Interfaces = BuildInterfaceList(clrType)
             };
 
-            if (isDelegate)
+            if (symbol.TypeKind == TypeKind.Delegate)
             {
                 var invoke = SynthesizeDelegateInvoke(clrType);
                 if (invoke != null)
@@ -768,11 +765,25 @@ internal class ClrTypeBridge
            && clrType != typeof(Delegate)
            && clrType != typeof(MulticastDelegate);
 
+    /// <summary>The <see cref="TypeKind"/> of a CLR type.</summary>
+    internal static TypeKind KindOf(Type clrType)
+        => IsClrDelegateType(clrType) ? TypeKind.Delegate
+            : clrType.IsInterface ? TypeKind.Interface
+            : clrType.IsEnum ? TypeKind.Enum
+            : clrType.IsValueType ? TypeKind.Struct
+            : TypeKind.Class;
+
+    /// <summary>Gives the symbol of a CLR delegate its <c>Invoke</c>; does nothing to any other symbol.</summary>
+    internal static void AddDelegateInvoke(TypeSymbol symbol)
+    {
+        if (symbol is { TypeKind: TypeKind.Delegate, ClrType: { } clrType }
+            && new ClrTypeBridge().SynthesizeDelegateInvoke(clrType) is { } invoke)
+            symbol.Methods.Add(invoke);
+    }
+
     /// <summary>
     /// The single synthesis site for a CLR delegate's <c>Invoke</c> <see cref="FunctionSymbol"/>
-    /// (#1512). Every kind ladder that marks a symbol <see cref="TypeKind.Delegate"/> must obtain
-    /// its Invoke here — hand-rolled copies drift (parameter/return mapping fixes would need to
-    /// land in five places).
+    /// (#1512): every symbol marked <see cref="TypeKind.Delegate"/> obtains its Invoke here.
     /// </summary>
     internal FunctionSymbol? SynthesizeDelegateInvoke(Type clrType)
     {
@@ -820,25 +831,10 @@ internal class ClrTypeBridge
 
         try
         {
-            var allInterfaces = clrType.GetInterfaces()
-                .Where(IsPublicInterface)
-                .ToList();
-
-            // When both generic and non-generic forms share a stripped name (IEnumerable vs
-            // IEnumerable<T>), keep only the generic form — the non-generic form carries no
-            // additional information and would create an ambiguous duplicate reference.
-            var genericNames = new HashSet<string>(
-                allInterfaces
-                    .Where(i => i.IsGenericType)
-                    .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
-
-            foreach (var iface in allInterfaces)
+            foreach (var iface in PublicInterfacesOf(clrType))
             {
                 if (!iface.IsGenericType)
                 {
-                    if (genericNames.Contains(iface.Name))
-                        continue;
-
                     result.Add(new InterfaceReference
                     {
                         Definition = GetOrCreateClrDefinitionSymbol(iface)
@@ -892,27 +888,17 @@ internal class ClrTypeBridge
         {
             var typeParams = ClrTypeParameterDefs(def);
 
-            var isDelegate = IsClrDelegateType(def);
             var sym = new TypeSymbol
             {
                 Name = ClrNameHelper.StripArity(def.Name),
                 Kind = SymbolKind.Type,
-                TypeKind = isDelegate ? TypeKind.Delegate
-                    : def.IsInterface ? TypeKind.Interface
-                    : def.IsEnum ? TypeKind.Enum
-                    : def.IsValueType ? TypeKind.Struct
-                    : TypeKind.Class,
+                TypeKind = KindOf(def),
                 ClrType = def,
                 TypeParameters = typeParams,
                 AccessLevel = AccessLevel.Public
             };
 
-            if (isDelegate)
-            {
-                var invoke = new ClrTypeBridge().SynthesizeDelegateInvoke(def);
-                if (invoke != null)
-                    sym.Methods.Add(invoke);
-            }
+            AddDelegateInvoke(sym);
 
             // A nested definition records its declaring chain so the denoted type carries the
             // enclosing type (`Environment.SpecialFolder` knows `Environment`). Emission still reads
@@ -928,10 +914,26 @@ internal class ClrTypeBridge
     /// <summary>
     /// Returns true when the interface (or its generic definition) is publicly visible.
     /// </summary>
-    internal static bool IsPublicInterface(Type iface)
+    private static bool IsPublicInterface(Type iface)
     {
         var def = iface.IsGenericType ? iface.GetGenericTypeDefinition() : iface;
         return def.IsVisible;
+    }
+
+    /// <summary>
+    /// The public interfaces of a CLR type. When both generic and non-generic forms share a stripped
+    /// name (IEnumerable vs IEnumerable&lt;T&gt;), only the generic form — the non-generic form
+    /// carries no additional information and would create an ambiguous duplicate reference.
+    /// </summary>
+    internal static List<Type> PublicInterfacesOf(Type clrType)
+    {
+        var interfaces = clrType.GetInterfaces().Where(IsPublicInterface).ToList();
+        var genericNames = new HashSet<string>(
+            interfaces
+                .Where(i => i.IsGenericType)
+                .Select(i => ClrNameHelper.StripArity(i.GetGenericTypeDefinition().Name)));
+        interfaces.RemoveAll(i => !i.IsGenericType && genericNames.Contains(i.Name));
+        return interfaces;
     }
 
     /// <summary>

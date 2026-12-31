@@ -1,0 +1,17 @@
+interface IA:
+    def hi(self) -> int:
+        return 1
+
+
+interface IB(IA):
+    def hi(self) -> int:
+        return 2
+
+
+class C(IB):
+    pass
+
+
+def main():
+    b: IB = C()
+    print(b.hi())

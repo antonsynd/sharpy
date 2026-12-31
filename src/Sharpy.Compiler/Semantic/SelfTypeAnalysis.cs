@@ -16,16 +16,8 @@ internal static class SelfTypeAnalysis
     /// element, nullable/optional/result payload, or function-type position) rather than as the type
     /// itself.
     /// </summary>
-    public static bool ContainsNestedSelf(SemanticType? type) => type switch
-    {
-        GenericType g => g.TypeArguments.Any(ContainsSelfAnywhere),
-        TupleType t => t.ElementTypes.Any(ContainsSelfAnywhere),
-        NullableType n => ContainsSelfAnywhere(n.UnderlyingType),
-        OptionalType o => ContainsSelfAnywhere(o.UnderlyingType),
-        ResultType r => ContainsSelfAnywhere(r.OkType) || ContainsSelfAnywhere(r.ErrorType),
-        FunctionType f => f.ParameterTypes.Any(ContainsSelfAnywhere) || ContainsSelfAnywhere(f.ReturnType),
-        _ => false
-    };
+    public static bool ContainsNestedSelf(SemanticType? type)
+        => type is not SelfType && ContainsSelfAnywhere(type);
 
     /// <summary>True when a <c>Self</c> appears anywhere in the type, including as the type itself.</summary>
     public static bool ContainsSelfAnywhere(SemanticType? type) => type switch

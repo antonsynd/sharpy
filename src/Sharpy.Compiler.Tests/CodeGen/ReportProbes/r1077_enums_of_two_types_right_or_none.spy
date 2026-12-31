@@ -1,0 +1,15 @@
+# Two int enums, the right one possibly none: C# has no == for them, so the lowering is object.Equals.
+enum Color:
+    RED = 1
+
+
+enum Shape:
+    ROUND = 1
+
+
+def same(s: Shape | None) -> bool:
+    return Color.RED == s
+
+
+def main():
+    print(same(Shape.ROUND), same(None))

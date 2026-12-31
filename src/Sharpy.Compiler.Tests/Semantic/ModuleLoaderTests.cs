@@ -747,6 +747,110 @@ interface Ranked(Comparable[float]):
         Assert.Equal(new[] { "float" }, rankedComparable.TypeArguments.Select(a => a.Name));
     }
 
+    /// <summary>
+    /// Where the names of an imported module's declarations stand, as numbers. The mirror test compares the loader's symbol
+    /// with the declaring file's, so it says nothing once one helper makes both.
+    /// </summary>
+    [Fact]
+    public void LoadModule_RecordsWhereEveryNameStands()
+    {
+        var path = CreateModule("lib.spy", """
+            def alpha(x: int) -> int:
+                return x
+
+            class Box:
+                width: int = 1
+
+                def beta(self) -> int:
+                    return 1
+
+            enum Hue:
+                Dark = 1
+                Light = 2
+
+            """.ReplaceLineEndings("\n"));
+
+        var exports = _loader.LoadModule(path, 1, 1)!.ExportedSymbols;
+
+        var box = Assert.IsType<TypeSymbol>(exports["Box"]);
+        Assert.Equal((1, 5, 10), NameOf(exports["alpha"]));
+        Assert.Equal((5, 5, 10), NameOf(Assert.Single(box.Fields)));
+        Assert.Equal((7, 9, 13), NameOf(Assert.Single(box.Methods)));
+        Assert.Equal((12, 5, 10), NameOf(Assert.IsType<TypeSymbol>(exports["Hue"]).Fields.Single(f => f.Name == "Light")));
+    }
+
+    /// <summary>A cycle whose first file is gone when it closes is told in the order of the imports.</summary>
+    [Fact]
+    public void LoadModule_ACycleWhoseFileIsGone_NamesTheFilesInTheOrderOfTheImports()
+    {
+        var a = CreateModule("a.spy", "import b\n");
+        var b = CreateModule("b.spy", "import c\n");
+        var c = CreateModule("c.spy", "import a\n");
+
+        _loader.LoadModule(a, 1, 1, (_, _, _) => _loader.LoadModule(b, 1, 1, (_, _, _) => _loader.LoadModule(c, 1, 1, (_, _, _) =>
+        {
+            File.Delete(a);
+            _loader.LoadModule(a, 1, 1);
+        })));
+
+        Assert.Equal(["Circular import detected:\n  -> a.spy\n  -> b.spy\n  -> c.spy\n  -> a.spy (cycle)"],
+            _loader.Diagnostics.GetErrors().Select(d => d.Message.ReplaceLineEndings("\n")));
+    }
+
+    /// <summary>
+    /// How the declarations of an imported module are written: escaped or not, with which access decorator, in which file and
+    /// over which text; and that an enum member is a static constant. As above: one helper makes the loader's symbol and the
+    /// declaring file's, so the mirror test cannot see that it drops one of these.
+    /// </summary>
+    [Fact]
+    public void LoadModule_RecordsHowEveryNameIsWritten()
+    {
+        var source = """
+            delegate Notify() -> None
+
+            def `alpha`(`x`: int) -> int:
+                return x
+
+            class Box:
+                @private
+                `width`: int = 1
+
+                property get `depth`: int = 0
+
+                event `moved`: Notify
+
+                @private
+                def `beta`(self) -> int:
+                    return 1
+
+            enum Hue:
+                `Dark` = 1
+
+            """.ReplaceLineEndings("\n");
+        var path = CreateModule("lib.spy", source);
+        _loader.CurrentModulePath = path;
+        var exports = _loader.LoadModule(path, 1, 1)!.ExportedSymbols;
+
+        (bool, AccessLevel?, string?, string) Written(Symbol symbol) => (symbol.IsNameBacktickEscaped,
+            symbol.ExplicitAccessLevel, symbol.DeclaringFilePath,
+            source.Substring(symbol.DeclarationSpan!.Value.Start, symbol.DeclarationSpan.Value.Length).Split('\n')[0]);
+
+        var alpha = Assert.IsType<FunctionSymbol>(exports["alpha"]);
+        var box = Assert.IsType<TypeSymbol>(exports["Box"]);
+        Assert.Equal((true, null, path, "def `alpha`(`x`: int) -> int:"), Written(alpha));
+        Assert.Equal((true, AccessLevel.Private, path, "`width`: int = 1"), Written(Assert.Single(box.Fields)));
+        Assert.Equal((true, AccessLevel.Private, path, "def `beta`(self) -> int:"), Written(Assert.Single(box.Methods)));
+        var dark = Assert.Single(Assert.IsType<TypeSymbol>(exports["Hue"]).Fields);
+        Assert.Equal((true, null, null, "`Dark` = 1"), Written(dark));
+        Assert.True(dark is { IsStatic: true, IsConstant: true });
+        Assert.True(Assert.Single(alpha.Parameters).IsNameBacktickEscaped);
+        Assert.True(Assert.Single(box.Properties).IsNameBacktickEscaped);
+        Assert.True(Assert.Single(box.Events).IsNameBacktickEscaped);
+    }
+
+    private static (int?, int?, int?) NameOf(Symbol symbol) =>
+        (symbol.NameDeclarationLine, symbol.NameDeclarationColumn, symbol.NameDeclarationColumnEnd);
+
     private static TypeSymbol NestedNamed(TypeSymbol owner, string name)
         => owner.NestedTypes.Single(n => n.Name == name);
 }

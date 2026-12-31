@@ -82,8 +82,8 @@ internal static class CoercionPossibility
         // and must fall through to the type-argument-matching arm below.
         if (source is not GenericType && target is not GenericType)
         {
-            var sSym = TypeSymbolOf(source);
-            var tSym = TypeSymbolOf(target);
+            var sSym = TypeUtils.DeclarationOf(source);
+            var tSym = TypeUtils.DeclarationOf(target);
             if (sSym != null && tSym != null && TypeHierarchyService.IsSameType(sSym, tSym))
                 return Verdict.Identity;
         }
@@ -123,8 +123,8 @@ internal static class CoercionPossibility
         // symbol as inheriting from itself, which would wrongly admit two instantiations of ONE
         // definition (list[int] as? list[str]). Same-definition pairs fall through to the arm below,
         // which requires matching type arguments.
-        var sourceSymbol = TypeSymbolOf(source);
-        var targetSymbol = TypeSymbolOf(target);
+        var sourceSymbol = TypeUtils.DeclarationOf(source);
+        var targetSymbol = TypeUtils.DeclarationOf(target);
         if (sourceSymbol != null && targetSymbol != null
             && !TypeHierarchyService.IsSameType(sourceSymbol, targetSymbol)
             && (TypeHierarchyService.InheritsFrom(sourceSymbol, targetSymbol, binding)
@@ -150,17 +150,10 @@ internal static class CoercionPossibility
         _ => type,
     };
 
-    private static TypeSymbol? TypeSymbolOf(SemanticType type) => type switch
-    {
-        UserDefinedType udt => udt.Symbol,
-        GenericType gt => gt.GenericDefinition,
-        _ => null,
-    };
-
     // Identity read: delegate to the canonical SemanticType.IsObjectLike (the #1718 path that
     // replaced the emitter's string comparison), never a `BuiltinType { Name: ... }` spelling match
     // — a Name-string test inverts silently when a canonical spelling changes (#1304/#1356).
-    // BuiltinType `object` and UnmappedClrType both return true there.
+    // The UserDefinedType `object` and UnmappedClrType return true there.
     private static bool IsObjectLike(SemanticType type) => type.IsObjectLike;
 
     private static bool IsInterface(SemanticType type)

@@ -271,7 +271,7 @@ internal partial class TypeChecker
         // natural-type path, which the builtin operator table answers first anyway.
         var dunder = TypeInferenceService.BinaryOperatorToDunder(op);
         if (dunder == null
-            || TypeInferenceService.OperatorReceiverSymbol(leftType) is not { ClrType: null } receiver)
+            || TypeUtils.DeclarationOf(leftType) is not { ClrType: null } receiver)
             return none;
 
         var candidates = TypeInferenceService.CollectOperatorOverloads(receiver, dunder);
@@ -330,9 +330,7 @@ internal partial class TypeChecker
             BuiltinType builtin => builtin.ClrType is { IsValueType: false },
             // `object` is a symbol-less UserDefinedType singleton: System.Object, a reference.
             UserDefinedType when type == SemanticType.Object => true,
-            UserDefinedType udt => udt.ClrType is { } clr
-                ? !clr.IsValueType
-                : udt.Symbol?.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Delegate,
+            UserDefinedType udt => TypeInferenceService.IsReferenceUserType(udt),
             GenericType generic => generic.GenericDefinition is { } definition
                 && (definition.ClrType is { } clrDefinition
                     ? !clrDefinition.IsValueType
@@ -588,26 +586,6 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Refuses a constant integer <c>+</c>/<c>-</c>/<c>*</c> whose exact value does not fit
-    /// <paramref name="resultType"/> (SPY0348, #1234). Does nothing when the expression is not a
-    /// constant integer, or when its result type is neither <c>int</c> nor <c>long</c> — every
-    /// other integer width keeps whatever behavior it has today.
-    /// <para>
-    /// <b>No widening</b>, deliberately, and unlike constant <c>**</c> (which widens int→long
-    /// before reporting SPY0328). A constant must type exactly as the same expression would with
-    /// variables in place of its literals: runtime <c>int * int</c> is <c>int</c>, so constant
-    /// <c>int * int</c> is <c>int</c> too. The user-visible consequence is that
-    /// <c>x: long = 3794 * 1973 * 948</c> is refused even though the value fits <c>long</c> —
-    /// annotating one operand (<c>3794L * 1973 * 948</c>) types the whole expression <c>long</c>
-    /// and compiles. Documented in arithmetic_operators.md.
-    /// </para>
-    /// <para>
-    /// Constant-vs-runtime asymmetry is intentional too: the same overflow with variable operands
-    /// wraps silently under .NET's unchecked default. That is C#'s own documented behavior
-    /// (CS0220 is an error while the runtime wraps), so Axiom 1 settles it.
-    /// </para>
-    /// </summary>
-    /// <summary>
     /// Refuses a shift whose count is a negative constant (#1315).
     /// </summary>
     /// <remarks>
@@ -639,6 +617,26 @@ internal partial class TypeChecker
             binOp.Right, code: DiagnosticCodes.Semantic.NegativeConstantShiftCount);
     }
 
+    /// <summary>
+    /// Refuses a constant integer <c>+</c>/<c>-</c>/<c>*</c>/<c>&lt;&lt;</c>/<c>&gt;&gt;</c> whose exact value does not fit
+    /// <paramref name="resultType"/> (SPY0348, #1234). Does nothing when the expression is not a
+    /// constant integer, or when its result type is neither <c>int</c> nor <c>long</c> — every
+    /// other integer width keeps whatever behavior it has today.
+    /// <para>
+    /// <b>No widening</b>, deliberately, and unlike constant <c>**</c> (which widens int→long
+    /// before reporting SPY0328). A constant must type exactly as the same expression would with
+    /// variables in place of its literals: runtime <c>int * int</c> is <c>int</c>, so constant
+    /// <c>int * int</c> is <c>int</c> too. The user-visible consequence is that
+    /// <c>x: long = 3794 * 1973 * 948</c> is refused even though the value fits <c>long</c> —
+    /// annotating one operand (<c>3794L * 1973 * 948</c>) types the whole expression <c>long</c>
+    /// and compiles. Documented in arithmetic_operators.md.
+    /// </para>
+    /// <para>
+    /// Constant-vs-runtime asymmetry is intentional too: the same overflow with variable operands
+    /// wraps silently under .NET's unchecked default. That is C#'s own documented behavior
+    /// (CS0220 is an error while the runtime wraps), so Axiom 1 settles it.
+    /// </para>
+    /// </summary>
     private void CheckConstantIntegerOverflow(BinaryOp binOp, SemanticType resultType)
     {
         // With literal typing correct (#1314, #1320), the expression's result type IS the
@@ -925,7 +923,7 @@ internal partial class TypeChecker
                 }
 
                 // Validate positional argument types (piped value + call.Arguments)
-                var variadicParamIndex = GetVariadicIndex(funcSymbol.Parameters);
+                var variadicParamIndex = FunctionType.VariadicIndexOf(funcSymbol.Parameters);
                 for (int i = 0; i < allArgTypes.Count; i++)
                 {
                     var param = funcSymbol.Parameters[Math.Min(i, variadicParamIndex ?? i)];
@@ -2537,18 +2535,14 @@ internal partial class TypeChecker
     /// <summary>
     /// The int-backed enum an <c>is</c> operand's static type names — through <c>E | None</c>, and
     /// through the symbol-less <see cref="UserDefinedType"/> a cross-module field type carries (the
-    /// fallback <c>TypeInferenceService.IsEnumType</c> uses) — or null for every other operand. A
+    /// look-up of <see cref="TypeInferenceService.EnumSymbolOf"/>) — or null for every other operand. A
     /// string-backed enum is a reference singleton whose <c>is</c> already answers by reference.
     /// </summary>
     private TypeSymbol? IntBackedEnumOf(SemanticType type)
     {
         if (type is NullableType nullable)
             type = nullable.UnderlyingType;
-        if (OperandView(type) is not UserDefinedType udt)
-            return null;
-
-        var symbol = udt.Symbol ?? (udt.Name != null ? _symbolTable.Lookup(udt.Name) as TypeSymbol : null);
-        return symbol is { TypeKind: TypeKind.Enum, IsStringEnum: false } ? symbol : null;
+        return TypeInferenceService.EnumSymbolOf(type, _symbolTable) is { IsStringEnum: false } symbol ? symbol : null;
     }
 
     /// <summary>
@@ -2801,12 +2795,7 @@ internal partial class TypeChecker
     /// </summary>
     internal static bool IsExceptionSubtype(SemanticType type, TypeSymbol exceptionSymbol)
     {
-        var symbol = type switch
-        {
-            UserDefinedType { Symbol: { } udtSymbol } => udtSymbol,
-            GenericType { GenericDefinition: { } definition } => definition,
-            _ => null
-        };
+        var symbol = TypeUtils.DeclarationOf(type);
 
         return symbol != null
             && (TypeHierarchyService.IsSameType(symbol, exceptionSymbol)

@@ -205,9 +205,10 @@ public partial class EmittedCodeIdentityTests
         };
     }
 
-    private static ProjectConfig ProjectOf(string directory, string entry, List<string> sources, Configuration passed, Workspace workspace) => new()
+    private static ProjectConfig ProjectOf(string directory, string entry, List<string> sources, Configuration passed, Workspace workspace, string? sourceRoot = null) => new()
     {
         ProjectDirectory = directory,
+        SourceRoot = sourceRoot,
         ProjectFilePath = Path.Combine(directory, "test.spyproj"),
         RootNamespace = passed.Namespace,
         OutputType = passed.Output,

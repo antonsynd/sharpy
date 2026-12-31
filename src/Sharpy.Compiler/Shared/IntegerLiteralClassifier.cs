@@ -107,13 +107,17 @@ internal static class IntegerLiteralClassifier
     private static bool FitsUInt(BigInteger v) => v >= 0 && v <= uint.MaxValue;
     private static bool FitsULong(BigInteger v) => v >= 0 && v <= ulong.MaxValue;
 
-    /// <summary>Parses literal text; false when <see cref="BigInteger"/> rejects its digits.</summary>
-    private static bool TryParseMagnitude(string value, out BigInteger magnitude)
+    /// <summary>
+    /// Parses literal text; false when <see cref="BigInteger"/> rejects its digits. A 0b or 0o digit outside
+    /// the radix is not checked: the lexer has refused it.
+    /// </summary>
+    internal static bool TryParseMagnitude(string value, out BigInteger magnitude)
     {
         var cleaned = value.Replace("_", "", StringComparison.Ordinal);
 
         try
         {
+            // The "0" keeps a hex literal non-negative: BigInteger reads a leading digit >= 8 as a sign.
             if (cleaned.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
                 magnitude = BigInteger.Parse("0" + cleaned[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             else if (cleaned.StartsWith("0o", StringComparison.OrdinalIgnoreCase))

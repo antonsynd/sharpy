@@ -1,0 +1,29 @@
+interface First(Third):
+    def one(self) -> int: ...
+
+
+interface Second(First):
+    def two(self) -> int: ...
+
+
+interface Third(Second):
+    def three(self) -> int: ...
+
+
+interface Self1(Self1):
+    def own(self) -> int: ...
+
+
+class Host(Second):
+    def one(self) -> int:
+        return 1
+
+
+def f(a: First, b: Self1) -> int:
+    a.four()
+    b.other()
+    return a.two() + b.own()
+
+
+def main():
+    print(Host().one())

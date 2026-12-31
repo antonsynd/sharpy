@@ -1,0 +1,43 @@
+import lib
+from lib import Pairs
+
+class Near:
+    class Inner:
+        class Deep:
+            depth: int = 5
+
+    interface Named:
+        def name(self) -> str: ...
+
+interface Whole(lib.Shape, Near.Named):
+    def all(self) -> int: ...
+
+struct Ones(Pairs[int]):
+    value: int
+
+    def first(self) -> int:
+        return self.value
+
+struct Square(Whole):
+    side: int
+
+    def area(self) -> int:
+        return self.side * self.side
+
+    def name(self) -> str:
+        return "square"
+
+    def all(self) -> int:
+        return 1
+
+class Far(lib.Outer.Inner.Deep):
+    pass
+
+class Close(Near.Inner.Deep):
+    pass
+
+def main():
+    p: Pairs[int, int] = Ones(3)
+    w: Whole = Square(4)
+    print(p.first(), w.area(), w.name(), w.all())
+    print(Far().depth, Close().depth)
