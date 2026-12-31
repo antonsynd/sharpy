@@ -249,13 +249,20 @@ Lane `claude/simplify-semantic`, cut from `origin/dev` @ ec726f3e3 on 2026-12-31
 
 - [x] T1, T2.1 to T2.10, T3, T4: 138 commits picked, no conflict, 138 equal patch ids — lead
 - [x] T8, the agent's line — lead
-- [ ] T1 gate: `/ci-gate` @ 9f4ced597 (`ci/control-9f4ced597`) — lead
-- [ ] Each of the 115 commits recorded and scanned, the tip too, `claude/sxd-ci-109`, `-110` — lead
-- [ ] Each of the 115 commits built, `claude/sxd-ci-111` — lead
-- [ ] Frames and allocation `-112`, depth `-113`, depth by the CLI `-114` — lead
-- [ ] The mutants of the thirteen moved commits, 120, `claude/sxd-ci-115` — lead
-- [ ] The fifteen moved commits, second read — reader
+- [x] T1 gate: 90091/0/10 @ 9f4ced597 (measured, run 52921534722) — lead
+- [x] Each of the 115 commits recorded and scanned, the tip too, `claude/sxd-ci-109`, `-110`: 0/0/0/7, R1 and the tip with the seven rows of R1 — lead
+- [x] Each of the 115 commits built, `claude/sxd-ci-111`: no warning — lead
+- [x] Frames and allocation `-112`, depth `-113`, depth by the CLI `-114`: none of 127 allocates more, no shape of 528 loses over 1 %, no shape of 35 loses beyond the 0.3 % step — lead
+- [x] The mutants of the thirteen moved commits, 120, `claude/sxd-ci-115`: 105 seen, 14 missed as listed, F11.c seen by its unit test — lead
+- [x] The fifteen moved commits, second read: no difference found — reader
 - [x] T5, both regeneration checks clean at the tip — lead
-- [ ] T7: the diff read — reader; the plants `-116` and the mirror's facts `-117` — lead
-- [ ] T6: `origin/dev` merged if it moved, `/ci-gate` at the tip — lead; blocked by all above
+- [x] T7: the diff read, no defect found — reader; the plants `-116`, all `bad 0`; the mirror's facts `-117`, 79 dropped, 21 silent at base and tip alike — lead
+- [x] T6: `origin/dev` had not moved; 90090/0/10 @ b8b82d612 (measured, run 52929359741) — lead
 - [ ] Pull request, independent review, Codex — lead; blocked by T6
+
+Differences from the plan, found on the lane:
+
+- Mutant E5-1 does not apply since the repair of E5; its recorded successor `E5-countsSelf` ran in its place.
+- The mirror's comparison sees `function.DeclarationLine` beside the five facts of D4.
+- H2 costs a chain of over 1,200 distinct generic .NET delegates 34 bytes a level (1,262 levels to 1,213 in 1 MB). D10 does not name that frame. Left as it is, stated in the pull request, recorded on #2876.
+- The tip gate was red once on the flake of #2458; that job was run again once.
