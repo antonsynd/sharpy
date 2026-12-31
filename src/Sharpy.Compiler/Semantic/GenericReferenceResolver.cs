@@ -443,7 +443,7 @@ internal partial class TypeChecker
         {
             Kind = kind,
             TargetSymbol = function,
-            ReceiverType = receiverType,
+            ReceiverType = null,
             TypeArgs = typeArgs,
             SelectedOverload = function,
         });
