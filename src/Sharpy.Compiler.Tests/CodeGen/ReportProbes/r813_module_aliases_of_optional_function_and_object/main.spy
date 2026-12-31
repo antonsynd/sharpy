@@ -1,6 +1,0 @@
-import lib
-def main():
-    a = lib.N
-    b = lib.F
-    print(lib.O)
-    print(lib.L([1]))

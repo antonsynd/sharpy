@@ -1,0 +1,219 @@
+# Throwaway: records single commits with EmittedCodeIdentityTests side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD recorder
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  base:
+    name: base record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "9f4ced5972149233797cedbcf9abf5d3f3c90807", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - name: Record
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/base
+      run: |
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_"  --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || { tail -60 "$RUNNER_TEMP/test.log"; exit 1; }
+        grep -a "^recorded" "$RUNNER_TEMP/test.log"; cat "$RUNNER_TEMP/base/summary.txt"; du -sh "$RUNNER_TEMP/base"
+         grep -q 'problems=0' "$RUNNER_TEMP/base/summary.txt"
+        tar -C "$RUNNER_TEMP" -cf - base | zstd -T0 -3 -q -c > "$RUNNER_TEMP/base.tar.zst"; ls -l "$RUNNER_TEMP/base.tar.zst"
+    - uses: actions/upload-artifact@v7
+      with: { name: base-record, path: "${{ runner.temp }}/base.tar.zst", retention-days: 3, compression-level: 0, if-no-files-found: error }
+  step:
+    name: ${{ matrix.key }} ${{ matrix.sha }}
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include:
+        - { key: "AA@9f4ced597", sha: "9f4ced5972149233797cedbcf9abf5d3f3c90807", red: false, r1: false }
+        - { key: "F8-firstLost@71e392904", sha: "71e392904d7f117cde8f996d8fcd028b5d20df1a", red: true, r1: false }
+        - { key: "TIP@be0a408ab", sha: "be0a408ab768b61aea4ab0394947109e88d4720b", red: false, r1: true }
+        - { key: "C10@c1f16753f", sha: "c1f16753fdc765af9480c202992181ce05d8e789", red: false, r1: false }
+        - { key: "R1@173876d76", sha: "173876d764d64d0703d9ccf2da8c17d04de2a5ce", red: false, r1: true }
+        - { key: "A1@0df13e8cd", sha: "0df13e8cdd3da749251a4570c4c71852335c44fc", red: false, r1: false }
+        - { key: "A4@e83145609", sha: "e83145609426ad15f4fe60ab4cb9319df7925ad9", red: false, r1: false }
+        - { key: "A6@b61afebcb", sha: "b61afebcb534fbb77a5971c05547547a2fb62571", red: false, r1: false }
+        - { key: "A2@971d3720f", sha: "971d3720f4a9ca6222bec272977525193dd2e4af", red: false, r1: false }
+        - { key: "A3@2d8eb8274", sha: "2d8eb827407821821643475fe065476b67cce255", red: false, r1: false }
+        - { key: "A5@16662cb02", sha: "16662cb020311976fbbdde31bdfd568c45b8d50f", red: false, r1: false }
+        - { key: "A7@a0a8c49eb", sha: "a0a8c49eba93fc6c8629bca1c31bf27d730a1b27", red: false, r1: false }
+        - { key: "C1@931165899", sha: "931165899ec896e3d0e07371462625e6feb42186", red: false, r1: false }
+        - { key: "C2@fe158bf81", sha: "fe158bf815f29f96fc6caafcaafa7a88b0ce4ccc", red: false, r1: false }
+        - { key: "C3@a1fed2160", sha: "a1fed216026fdcde4f6073dcb92aedf65f963d34", red: false, r1: false }
+        - { key: "I1@dbcd8d034", sha: "dbcd8d034bdca937d5b5522b5242aae2fe3553cf", red: false, r1: false }
+        - { key: "C5@dcb674482", sha: "dcb67448295b5b4d2af2294fb13b759fbe24556d", red: false, r1: false }
+        - { key: "Z1.3@2091f4363", sha: "2091f43634fdd47c7a2b92cc53a6625a581f91eb", red: false, r1: false }
+        - { key: "C6@4c7191f6e", sha: "4c7191f6ea3f728731d0e293ab43f6ac0f136e3b", red: false, r1: false }
+        - { key: "C7@539851e0d", sha: "539851e0da2362f9132989e63df687eed1300d7d", red: false, r1: false }
+        - { key: "C8@50e9dad6e", sha: "50e9dad6e302c5b735c00f05a264c76a2ee95632", red: false, r1: false }
+        - { key: "C9@478181118", sha: "4781811185c31a10369595b6ee444c8295e1ee88", red: false, r1: false }
+        - { key: "C11@887fcd10d", sha: "887fcd10d94a63d624d53514722a4da8bf175f40", red: false, r1: false }
+        - { key: "C12@e203773de", sha: "e203773dec19376e7f32ebd04faf5755fed0f09a", red: false, r1: false }
+        - { key: "X12@d30008632", sha: "d3000863251f2e23eea08751be69ea6a2c53e1c1", red: false, r1: false }
+        - { key: "I2@0a6697508", sha: "0a6697508bc122bf30e9dae17d826b420414ae4d", red: false, r1: false }
+        - { key: "I3@61640fcef", sha: "61640fcefe2c9c32336e4f056ba0c93de410fdc4", red: false, r1: false }
+        - { key: "B5@63861c706", sha: "63861c7063567545e19aa3e29d689833f8813b88", red: false, r1: false }
+        - { key: "B6@c06f43b7a", sha: "c06f43b7a7deaf716b4cf3440643cda9dd42a9b9", red: false, r1: false }
+        - { key: "B8@7e758aa8e", sha: "7e758aa8e69ecb1864dce6fd78a93a7a7ee98fdf", red: false, r1: false }
+        - { key: "B9@cf8057bda", sha: "cf8057bda204a40516ad95325e7ac5e52c94ec4c", red: false, r1: false }
+        - { key: "B11@e6d6e130e", sha: "e6d6e130e0284e63965e3b4d3c078981e7aaddff", red: false, r1: false }
+        - { key: "B12@59668072b", sha: "59668072b60381062bb63042593df42f5bfdf8e8", red: false, r1: false }
+        - { key: "B10@4a648d10a", sha: "4a648d10a969b3377afe317c062eee8401cb174f", red: false, r1: false }
+        - { key: "B2@1b41120d8", sha: "1b41120d87c06ddd862d38433bb0cb39ffa4f59b", red: false, r1: false }
+        - { key: "B13@00c989899", sha: "00c989899c3c2ba1f2be315c0ceec495f84b090b", red: false, r1: false }
+        - { key: "B15@0b148db95", sha: "0b148db959fa7970e4382495f5f9fca1ac082275", red: false, r1: false }
+        - { key: "B16@1b435ede7", sha: "1b435ede7fbd7b594ab26fbfb935f70ff43518a2", red: false, r1: false }
+        - { key: "Z1.6@4cc453870", sha: "4cc453870d665560aa4543c93cba2a2f8810bd5e", red: false, r1: false }
+        - { key: "B3@e22a70b34", sha: "e22a70b349be9d12a68c0dbbdd8e641188849116", red: false, r1: false }
+        - { key: "E3@1734ff5f0", sha: "1734ff5f07354d43acffa25a5907834e1d38593e", red: false, r1: false }
+        - { key: "E4@2e9d3bebf", sha: "2e9d3bebf7a25e0f5fb9500ff774d6bea89f0529", red: false, r1: false }
+        - { key: "E5@8ed2cab20", sha: "8ed2cab20f84d52cfbad7f65c03521a340e72d70", red: false, r1: false }
+        - { key: "E6@a82914cd5", sha: "a82914cd569a2407268d35ee42ae655f5852802e", red: false, r1: false }
+        - { key: "E7@fb813fbef", sha: "fb813fbef50e4cfc05a226570b92e09ee1a6c754", red: false, r1: false }
+        - { key: "E9@3d9dcfd5c", sha: "3d9dcfd5c56dfd036447c716c6f17f4e914358a6", red: false, r1: false }
+        - { key: "E12@feea1a5d3", sha: "feea1a5d384d9688bdc77a2931a4992da0446781", red: false, r1: false }
+        - { key: "E13@fd780e2f2", sha: "fd780e2f2bc9a0888a9db2f9c8f916b9d2aac019", red: false, r1: false }
+        - { key: "B4@b4bc6278d", sha: "b4bc6278dd114dd4ad129e42d3ec03d479f03821", red: false, r1: false }
+        - { key: "D1@9cc08bea3", sha: "9cc08bea33d2a2075d4a1099363824c7f439fefb", red: false, r1: false }
+        - { key: "D2@de54c1b2b", sha: "de54c1b2bc6652366b47d6a4d287838bc166fc94", red: false, r1: false }
+        - { key: "D4@1d380fc03", sha: "1d380fc03f161de91400ef727c856b391a709507", red: false, r1: false }
+        - { key: "D5@39c1f0f5d", sha: "39c1f0f5dc6ab474192317260439f62cdf81d61a", red: false, r1: false }
+        - { key: "D6@898af5cd5", sha: "898af5cd5a688ba60292bb1973a8063522f4cf70", red: false, r1: false }
+        - { key: "D8@5ffe00c21", sha: "5ffe00c21dfe6aab9d1f5303957aea6d72c86cc2", red: false, r1: false }
+        - { key: "D9@19273a9f3", sha: "19273a9f36a13b581bb976817cd4bab36e7887f1", red: false, r1: false }
+        - { key: "D13@e15b75315", sha: "e15b75315130903df476f01ad59d2e4c17b5a5e1", red: false, r1: false }
+        - { key: "D14@abc7cab74", sha: "abc7cab741eeef99716b14f2b1510f989c602552", red: false, r1: false }
+        - { key: "Z2@a2c9c2ba2", sha: "a2c9c2ba2e67182b9b0f13ed7cbdadfa79ebd08b", red: false, r1: false }
+        - { key: "E1@4e46f7dc6", sha: "4e46f7dc6aca2019e772b6a4a2fa9ff204ac1cca", red: false, r1: false }
+        - { key: "E2@ba7f9b09f", sha: "ba7f9b09f2a5f19658cdc22f0aaf9318afd42e93", red: false, r1: false }
+        - { key: "X2@21d77a1ae", sha: "21d77a1aef1567b0eecfae88b34f8f26cb57b0c0", red: false, r1: false }
+        - { key: "X3@d6209785a", sha: "d6209785ab281df396bd5759ba078b31f412a13f", red: false, r1: false }
+        - { key: "X4@80d143a74", sha: "80d143a744be60d2dbbefd2e82901764353823c0", red: false, r1: false }
+        - { key: "D16@e83844462", sha: "e838444626e796e5d720fb8a75443e4b4d4a156a", red: false, r1: false }
+        - { key: "X6@d420f68d1", sha: "d420f68d1985d4bb0552e53278646189e62a00aa", red: false, r1: false }
+        - { key: "D15@7994e39aa", sha: "7994e39aab271037b75005e56d692a5a6d99d594", red: false, r1: false }
+        - { key: "X8@54d5baef4", sha: "54d5baef4025077feef0f5ae24ce6152cd3ad64c", red: false, r1: false }
+        - { key: "D12@5ec79ecf3", sha: "5ec79ecf3c2de577e61f3feb73730bb5d1ce949e", red: false, r1: false }
+        - { key: "G14@a63835484", sha: "a63835484656931c172b421bb7339c96f6141a4f", red: false, r1: false }
+        - { key: "H1@3d87b7e45", sha: "3d87b7e45a35a133087afb6bb8c713c0847450c4", red: false, r1: false }
+        - { key: "B14@bc6c17131", sha: "bc6c17131f7c0e9d2fd6fb701208e6ed075151af", red: false, r1: false }
+        - { key: "F14a@ea853a2b3", sha: "ea853a2b31c25db20c832e8820b139569ac4e6b2", red: false, r1: false }
+        - { key: "H5@3b80c3bd3", sha: "3b80c3bd397dffbcaf8d20ce700641382ae9516a", red: false, r1: false }
+        - { key: "H2@2861e0fe4", sha: "2861e0fe4873aa24db052d41cc6b67f19a0a6b51", red: false, r1: false }
+        - { key: "H3@871610939", sha: "871610939be60cc2471dfa9083da65f6cf02092a", red: false, r1: false }
+        - { key: "H4@dda230370", sha: "dda230370fe7e5ad8d0e2abf9063ec3d566b8075", red: false, r1: false }
+        - { key: "H6@bb532bd14", sha: "bb532bd142782d2c8d4dc4cb75b972067f2fd0ac", red: false, r1: false }
+        - { key: "H7@bbdf0406d", sha: "bbdf0406dd6316c583c747d78130da9c0882183b", red: false, r1: false }
+        - { key: "H8@4e2d5e565", sha: "4e2d5e5653ec1eb9e159c0651075228f1ee3082d", red: false, r1: false }
+        - { key: "H9@fab22a37a", sha: "fab22a37a7db914c315e21be48fe45bc6ec7ea69", red: false, r1: false }
+        - { key: "H10@4eb14a875", sha: "4eb14a875bcbab3beda32aaccd51b88f91c05f42", red: false, r1: false }
+        - { key: "H12@d75f4e5a2", sha: "d75f4e5a2f8429c7ffc63fed2368653d037ef125", red: false, r1: false }
+        - { key: "H13@5320f4ca2", sha: "5320f4ca2d21851bd03c761c252d2e881f3dbf0d", red: false, r1: false }
+        - { key: "H14@fa43df160", sha: "fa43df1601e1bd0f69af6ae0bdc2ca8786bb0caa", red: false, r1: false }
+        - { key: "H15@f3bf1c482", sha: "f3bf1c482a011caa75a47dcfc06e8659e93e4ac9", red: false, r1: false }
+        - { key: "F9@7f13e28f9", sha: "7f13e28f9856eea70c601f32e496b50157e299df", red: false, r1: false }
+        - { key: "F15@3090d8e13", sha: "3090d8e138c5b85bb5f620f172a17ab601208665", red: false, r1: false }
+        - { key: "F7@662bdb722", sha: "662bdb722de2b66b7cf09fb8ce842868ade5faa5", red: false, r1: false }
+        - { key: "F8@1eea8dac4", sha: "1eea8dac4b80cb64dc30e330e7706d18612081f0", red: false, r1: false }
+        - { key: "F2@5e7ac91ad", sha: "5e7ac91ad26eb6da2b98d97e54825731f2b49f66", red: false, r1: false }
+        - { key: "D17@9fabe0037", sha: "9fabe0037c83ca300e395643c307756fa76eb40d", red: false, r1: false }
+        - { key: "F3@7a346a25b", sha: "7a346a25bf7e8dd208e44443b30e594fa3bce289", red: false, r1: false }
+        - { key: "F1@37406d6a6", sha: "37406d6a62a4ef85568733d5ecb54e57288724ca", red: false, r1: false }
+        - { key: "F4@fd84057d8", sha: "fd84057d8332449fe2c01465ea8a50dc516f43c0", red: false, r1: false }
+        - { key: "F10@2e15a5692", sha: "2e15a569285d8ad501451c4042cb8716bfd3cadd", red: false, r1: false }
+        - { key: "F11@df15970f0", sha: "df15970f0c24a9575afa9b526c1bdee90d14505e", red: false, r1: false }
+        - { key: "F12@e5c7ff6c9", sha: "e5c7ff6c97cb873bf586c9b55ba7db18ebcef820", red: false, r1: false }
+        - { key: "F5@87da3dbe7", sha: "87da3dbe77e35d95b09d15cdfd26b17fd106c15a", red: false, r1: false }
+        - { key: "F6@a2b965d8d", sha: "a2b965d8d8ae1380f79dc89ed471c78dda1a3bc7", red: false, r1: false }
+        - { key: "F13a@1831e62e6", sha: "1831e62e6ac890ec5646d2fcc6e30ce7f9045058", red: false, r1: false }
+        - { key: "F13b@dd6995645", sha: "dd6995645779a8fa1c38d9b508b22755b0adf55e", red: false, r1: false }
+        - { key: "F16@d2f7dadd7", sha: "d2f7dadd793739afaae8440b3dbe27f9a451cb7f", red: false, r1: false }
+        - { key: "F18@8860ab3a1", sha: "8860ab3a1c144a6f11007167352506de2635625e", red: false, r1: false }
+        - { key: "G1@c4a6ae887", sha: "c4a6ae887cdbae3f653b75d65ab86b61c9f75c82", red: false, r1: false }
+        - { key: "G2@bc08a227e", sha: "bc08a227e2321b35d4ad27d90759da9b5032d02a", red: false, r1: false }
+        - { key: "G5@0b478a1ea", sha: "0b478a1eaabb0611891bc75b595da5e3df34a7c6", red: false, r1: false }
+        - { key: "G6@ea1b33640", sha: "ea1b33640ffd9a87e0e301c303902581c1b6f84b", red: false, r1: false }
+        - { key: "G7@1d71b3c59", sha: "1d71b3c5965c45b6e4f8d0d5653e9c3c7054851f", red: false, r1: false }
+        - { key: "G8@55c604abf", sha: "55c604abfddcfea8810cb42d09ce20802697a805", red: false, r1: false }
+        - { key: "G10@af36949df", sha: "af36949df942e131ebcd223d56c87cceea0a6c1c", red: false, r1: false }
+        - { key: "G11@4b3b809aa", sha: "4b3b809aaeb2eb08039f28addef914253f17f4ce", red: false, r1: false }
+        - { key: "G12@25d527861", sha: "25d5278614e5e6809fdeac69f847fcbb1a5b0793", red: false, r1: false }
+        - { key: "G13@936db9bf2", sha: "936db9bf2d3948289963ea48a2b49d7d8b6ed6cd", red: false, r1: false }
+        - { key: "G15@5785fdca7", sha: "5785fdca76dbb96b78d0963c4a47985899c9287d", red: false, r1: false }
+        - { key: "G17@481c8a209", sha: "481c8a2090e38c7f60873110f2f69c5ce32c8002", red: false, r1: false }
+    steps:
+    - uses: actions/checkout@v7
+      with: { ref: "${{ matrix.sha }}", persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/setup-python@v7
+      with: { python-version-file: .python-version }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - run: dotnet build src/Sharpy.Compiler.Tests --nologo -v q
+    - uses: actions/download-artifact@v8
+      with: { name: base-record, path: "${{ runner.temp }}" }
+    - name: Record and compare
+      env:
+        SHARPY_EMIT_IDENTITY_OUT: ${{ runner.temp }}/new
+        SHARPY_EMIT_IDENTITY_BASE: ${{ runner.temp }}/base
+      run: |
+        zstd -dc "$RUNNER_TEMP/base.tar.zst" | tar -C "$RUNNER_TEMP" -xf -
+        rc=0
+        [ "${{ matrix.sha }}" != "9f4ced5972149233797cedbcf9abf5d3f3c90807" ] || export SHARPY_EMIT_IDENTITY_AA=1
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "FullyQualifiedName~.EmittedCodeIdentityTests.Record_" --logger "console;verbosity=normal" > "$RUNNER_TEMP/test.log" 2>&1 || rc=$?
+        id="$(cat "$RUNNER_TEMP/new/summary.txt" 2>/dev/null | head -1)"
+        grep -a "^recorded" "$RUNNER_TEMP/test.log" || tail -60 "$RUNNER_TEMP/test.log"
+        echo "::notice title=SXD-GATE ${{ matrix.key }}::rc=$rc $id"
+        [ $rc = 0 ] || echo "::error title=SXD-DIFF ${{ matrix.key }}::$(head -c 6000 "$RUNNER_TEMP/new/compare.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        echo "SXD-GATE key=${{ matrix.key }} sha=${{ matrix.sha }} rc=$rc $id"
+        head -c 60000 "$RUNNER_TEMP/new/compare.txt" || true
+        if [ "${{ matrix.red }}" = true ]; then
+          echo "$id" | grep -qE ' differing=[1-9]' && { echo "RED MUTANT SEEN"; exit 0; }
+          echo "::error title=SXD-RED ${{ matrix.key }}::the planted mutant is NOT seen: this run proves nothing"; exit 1
+        fi
+        printf '%s\n' name-ring-field/edited name-timer-ring/edited outside-import-ring/cold outside-ring-field/cold outside-ring-init/cold outside-ring-suggest/cold outside-self-base/cold | sed 's|^|unanswered shapes/|' > "$RUNNER_TEMP/hangs"
+        grep -a '^unanswered' "$RUNNER_TEMP/new/compare.txt" | sort | diff "$RUNNER_TEMP/hangs" - || { echo "::error title=SXD-HANGS ${{ matrix.key }}::the unanswered are not the seven"; exit 1; }
+        if [ "${{ matrix.r1 }}" = true ]; then
+          P='problem public surface: lost Sharpy.Compiler.Semantic'
+          sed -n '/^problem\|^missing\|^differs/p' "$RUNNER_TEMP/new/compare.txt" | sed -E 's/^(problem public surface: lost Sharpy.Compiler.Semantic\.Semantic(Binding|Info): (property)?).*[ .]([A-Za-z_]+)(\(.*)?$/\1 \4/' | tr -s ' ' | sort > "$RUNNER_TEMP/rows"; cat "$RUNNER_TEMP/rows"
+          printf '%s\n' "$P.SemanticBinding: OverridesClrBaseMember" "$P.SemanticBinding: GetForwardingConstructors" "$P.SemanticBinding: GetSelfInterfaceBridges" "$P.SemanticBinding: GetSynthesizedInterfaces" "$P.SemanticInfo: property IdentifierSymbolCount" "$P.SemanticInfo: get_IdentifierSymbolCount" "$P.SemanticInfo: GetBracketAttributeResolvedNamespace" | sort | diff - "$RUNNER_TEMP/rows" || exit 1
+          echo "$id" | grep -q 'differing=0 missing=0 problems=7 unanswered=7' && echo "R1: THE SEVEN ROWS AND NOTHING ELSE" && exit 0; exit 1
+        fi
+        [ $rc = 0 ] && echo "$id" | grep -q 'differing=0 missing=0 problems=0 unanswered=7'
+    - name: Source-scanning tests
+      if: "always() && !matrix.red"
+      run: |
+        rc=0
+        dotnet test src/Sharpy.Compiler.Tests --no-build --filter "(FullyQualifiedName~.TruthinessConformanceTests|FullyQualifiedName~.AstConstructionCensusTests|FullyQualifiedName~.BestCommonTypeMatrixTests|FullyQualifiedName~.BuiltinTypeNameComparisonScanTests|FullyQualifiedName~.CallTargetSeamConformanceTests|FullyQualifiedName~.ClrMemberFidelityMatrixTests|FullyQualifiedName~.ClrNullabilityConsumerTotalityTests|FullyQualifiedName~.CompilerOptionsSeamConformanceTests|FullyQualifiedName~.ComprehensionClauseDispatchTotalityTests|FullyQualifiedName~.DeclarationKindDispatchTotalityTests|FullyQualifiedName~.DeclarationStatementDispatchTests|FullyQualifiedName~.DecoratorCoverageTests|FullyQualifiedName~.DeliberatelyPermissiveRatchetTests|FullyQualifiedName~.DiagnosticCodeEmissionSiteTests|FullyQualifiedName~.DiagnosticInterpolationScanTests|FullyQualifiedName~.DispatchSiteInventoryTests|FullyQualifiedName~.DispatchSiteScanTests|FullyQualifiedName~.DotnetLaunchSiteTotalityTests|FullyQualifiedName~.EllipsisStubAuthorityConformanceTests|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.EmitterCarrierOnlyConformanceTests|FullyQualifiedName~.ExceptHandlerReachabilityTests|FullyQualifiedName~.ExplicitInterfaceKeyCensusTests|FullyQualifiedName~.FreshBindingSeamMatrixTests|FullyQualifiedName~.GlobalQualifiedNameConformanceTests|FullyQualifiedName~.ImportBindingSeamCensusTests|FullyQualifiedName~.InitializerDependencyDifferentialTests|FullyQualifiedName~.IrTotalityTests|FullyQualifiedName~.IrWrappedElementLookThroughTests|FullyQualifiedName~.LetPositionRefusalTests|FullyQualifiedName~.LiteralValueClassifierTests|FullyQualifiedName~.MasterRegistryImmutabilityTests|FullyQualifiedName~.MemberKindValidatorTotalityTests|FullyQualifiedName~.ModuleExportsMirrorConformanceTests|FullyQualifiedName~.N6StoreSeamInventoryTests|FullyQualifiedName~.NameResolutionDifferentialTests|FullyQualifiedName~.OperatorLoweringCorpusCensusTests|FullyQualifiedName~.ParameterDefaultConstantMatrixTests|FullyQualifiedName~.ProcessWideResolutionScanTests|FullyQualifiedName~.QualifiedBareSpellingConformanceTests|FullyQualifiedName~.ScopeKindRosterTests|FullyQualifiedName~.ScopeMeaningDifferentialTests|FullyQualifiedName~.SemanticDisplayKeyScanTests|FullyQualifiedName~.SourceGlobConformanceTests|FullyQualifiedName~.StaticInitializerOrderMatrixTests|FullyQualifiedName~.StoreSeamConformanceTests|FullyQualifiedName~.TypeDefinitionOwnSymbolMatrixTests|FullyQualifiedName~.ValidationPipelineTests|FullyQualifiedName~.ValidatorOrderUniquenessTests|FullyQualifiedName~.ValidatorOrderingPropertyTests|FullyQualifiedName~.WithItemReaderConformanceTests|FullyQualifiedName~.WrapperNodeUnwrapConformanceTests|FullyQualifiedName~.Compiler.Tests.Semantic.TypeChecker|FullyQualifiedName~.EmittedCodeIdentityTests|FullyQualifiedName~.LogicalResultSteerMatrixTests|FullyQualifiedName~.AssignmentTargetDispatchTotalityTests|FullyQualifiedName~.DeferBodyControlFlowTotalityTests|FullyQualifiedName~.NarrowingFlowAnalysisTotalityTests|FullyQualifiedName~.StaticStateConformanceTests|FullyQualifiedName~.NameResolverDeclarationsTotalityTests|FullyQualifiedName~.TypeAnnotationModifierMatrixTests|FullyQualifiedName~.IterableProducerAnnotationMatrixTests|FullyQualifiedName~.SymbolFactMirrorConformanceTests|FullyQualifiedName~.TypeResolverModifierTailScanTests|FullyQualifiedName~.TypeNameMessageSourceScanTests|FullyQualifiedName~.ConstEligibleTypeTotalityTests|FullyQualifiedName~.CodeGenInfoComputerTotalityTests|FullyQualifiedName~.ModuleExportTotalityTests|FullyQualifiedName~.ModuleLoaderTotalityTests|FullyQualifiedName~.CheckPatternTotalityTests|FullyQualifiedName~.CheckStatementCoreTotalityTests|FullyQualifiedName~.CorpusPinInventoryTests|FullyQualifiedName~.SourceGlobConformanceTests)&FullyQualifiedName!~.ScopeMeaningDifferentialTests&FullyQualifiedName!~.InitializerDependencyDifferentialTests" --logger "console;verbosity=normal" > "$RUNNER_TEMP/scans.log" 2>&1 || rc=$?
+        sum="$(grep -aE '^ *(Total tests|Passed|Failed|Skipped):' "$RUNNER_TEMP/scans.log" | tr -s ' \n' ' ')"
+        echo "::notice title=SXD-SCANS ${{ matrix.key }}::rc=$rc $sum"
+        if [ $rc != 0 ]; then
+          grep -a -A12 '\[FAIL\]\|^  Failed ' "$RUNNER_TEMP/scans.log" | head -c 20000
+          echo "::error title=SXD-SCANS ${{ matrix.key }}::$(grep -a '^  Failed ' "$RUNNER_TEMP/scans.log" | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+        fi
+        exit $rc
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: { name: "compare-${{ matrix.key }}", path: "${{ runner.temp }}/new/compare.txt", retention-days: 3 }

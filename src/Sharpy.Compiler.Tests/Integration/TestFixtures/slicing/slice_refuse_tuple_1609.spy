@@ -1,4 +1,0 @@
-# #1609: constant-bound tuple slicing now works (was refused by #1608).
-def main():
-    t: tuple[int, str, float] = (1, "a", 2.0)
-    print(t[0:2])

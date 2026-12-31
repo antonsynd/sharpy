@@ -1,8 +1,0 @@
-class C:
-    @static
-    s: str = "a"
-
-
-def main():
-    y = C?.s
-    print(y)

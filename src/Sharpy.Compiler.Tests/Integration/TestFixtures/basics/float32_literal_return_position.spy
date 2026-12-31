@@ -1,8 +1,0 @@
-# Decision 6 A (#1688): float32 literal narrowing at every store position, including return.
-# Supersedes #1301's "signature positions" exclusion.
-
-def ret() -> float32:
-    return 0.1
-
-def main() -> None:
-    print(ret())

@@ -1,8 +1,0 @@
-"""Package doc."""
-
-@[system.component_model.description("package interface")]
-interface Area[out T]:
-    """Interface doc."""
-    def area(self) -> T:
-        """Interface method doc."""
-        ...

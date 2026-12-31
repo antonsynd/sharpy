@@ -1,6 +1,0 @@
-type C = char
-def main():
-    print(C)
-    print("a" |> C)
-    x: C = "q"
-    print(x)

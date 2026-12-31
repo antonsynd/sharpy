@@ -1,3 +1,0 @@
-'IEquatable[int32]'
-'IEquatable[str]'
-one generic interface cannot have conflicting type arguments

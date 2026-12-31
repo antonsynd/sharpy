@@ -1,8 +1,0 @@
-class P:
-    property get j(self) -> int:
-        return 1
-    property set j(self, v: int):
-        print(v)
-    @private
-    property set j(self, v: int):
-        print(v)

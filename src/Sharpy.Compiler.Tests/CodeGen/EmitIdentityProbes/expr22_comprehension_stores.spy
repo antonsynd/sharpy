@@ -1,8 +1,0 @@
-# The statement a comprehension runs per item: add an element, extend by a spread, store an entry,
-# update from a `**` spread.
-def main():
-    xs = [3, 1, 2]
-    rows = [[1, 2], [3]]
-    print([n * 2 for n in xs], [*row for row in rows])
-    print({n % 2 for n in xs}, {*row for row in rows})
-    print({n: str(n) for n in xs}, {**{str(n): n} for n in xs})

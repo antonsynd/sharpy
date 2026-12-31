@@ -1,4 +1,0 @@
-# Warm-build diagnostic fidelity allowlist (#1553).
-# Each entry is a fixture name where the warm build's diagnostics diverge from cold.
-# Every entry must cite a tracking issue. Drain-on-fix: an entry that no longer
-# diverges fails the test. Expected to drain to empty as #1553 matures.
