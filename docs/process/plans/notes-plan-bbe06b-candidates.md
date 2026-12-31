@@ -74,11 +74,11 @@ On GitHub, on a throwaway branch `claude/sxd-ci-<n>`, never merged; its only fil
 
 Green is all of: `differing=0 missing=0 problems=0` over the full input set, the scans `rc=0`, and the coverage row of the commit accounted for. A partial comparison gates nothing.
 
-**A red mutant in every recording run.** Each run also records one tree with a planted defect. The job must see the difference; if it does not, the run is red. So a run that compares nothing cannot pass for a green one. The mutants of the last runs are a lost first interface in F8 and a wrong left shift in H15.
+**A red mutant in every recording run.** Each run also records one tree with a planted defect. The job must see the difference; if it does not, the run is red. The test in the workflow (`claude/sxd-ci-100` and `-101`) is looser than that: it passes any summary but `differing=0 missing=0`, so a lost input counts as the mutant seen. The mutants of those runs differed in 367 and 10 inputs; the lane asks for `differing` above 0. So a run that compares nothing cannot pass for a green one. The mutants of the last runs are a lost first interface in F8 and a wrong left shift in H15.
 
-**The scans.** The filter names 55 patterns of test classes, the same as slice 3's gate and `TruthinessConformanceTests`: the censuses and rosters of `Conformance/`, the scans of `Semantic/`, `Diagnostics/`, `Infrastructure/` and `Discovery/`, and the `TypeChecker*` classes. 2,074 tests; 2,073 from G17 on, which deletes one fact. It leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`, which take most of the time; the whole-solution run holds them.
+**The scans.** The filter has 56 patterns of test classes, 54 of them different, the same as slice 3's gate and `TruthinessConformanceTests`: the censuses and rosters of `Conformance/`, the scans of `Semantic/`, `Diagnostics/`, `Infrastructure/` and `Discovery/`, and the `TypeChecker*` classes. 2,074 tests; 2,073 from G17 on, which deletes one fact. It leaves out `ScopeMeaningDifferentialTests` and `InitializerDependencyDifferentialTests`, which take most of the time; the whole-solution run holds them.
 
-**What the filter lacks.** Slice 3's notes ask a new gate to add five classes. Only `TruthinessConformanceTests` is in. `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests` are not, and five classes that this slice touches or leans on are not either: `StaticStateConformanceTests` (H5 edits it), `NameResolverDeclarationsTotalityTests` (G15), `TypeAnnotationModifierMatrixTests` (F6), `IterableProducerAnnotationMatrixTests` (K) and `SymbolFactMirrorConformanceTests` (the mirror). They ran in the whole-solution runs of the two tips and, for the commits that edit them, in the builder's local runs; no run holds them for each of the 115 commits. The implementation adds the nine to its filter.
+**What the filter lacks.** Slice 3's notes ask a new gate to add five classes. Only `TruthinessConformanceTests` is in. `LogicalResultSteerMatrixTests`, `AssignmentTargetDispatchTotalityTests`, `DeferBodyControlFlowTotalityTests` and `NarrowingFlowAnalysisTotalityTests` are not, and five classes that this slice touches or leans on are not either: `StaticStateConformanceTests` (H5 edits it), `NameResolverDeclarationsTotalityTests` (G15), `TypeAnnotationModifierMatrixTests` (F6), `IterableProducerAnnotationMatrixTests` (K) and `SymbolFactMirrorConformanceTests` (the mirror). They ran in the whole-solution runs of the two tips and, for the commits that edit them, in the builder's local runs; no run holds them for each of the 115 commits. Two scans of source text are missing as well: `TypeResolverModifierTailScanTests`, which counts the returns that F12 and F18 must not add to, and `TypeNameMessageSourceScanTests`, which reads every file of the compiler. The implementation adds the eleven to its filter; together they are 207 tests, green @ be62c5a9e.
 
 **R1 is the one commit with a difference, and then the base.** The recorder writes the public surface of the compiler's assembly. R1 takes six queries away, which are seven rows (a property has two), so its job says `differing=0 missing=0 problems=7` and is red by rule. Its rule is stricter than a count: the whole list of the comparison holds nothing but the seven rows `public surface: lost` (`SemanticBinding.OverridesClrBaseMember`, `.GetForwardingConstructors`, `.GetSelfInterfaceBridges`, `.GetSynthesizedInterfaces`; `SemanticInfo.IdentifierSymbolCount`, its getter, and `.GetBracketAttributeResolvedNamespace`), and no row `gained`. K and K91 are compared with a record of R1, in a run of their own, and read 0/0/0. This is why the runs that hold R1 are shown as failed on GitHub.
 
@@ -233,7 +233,7 @@ Predicate, with `BASE` the merge base with `origin/dev`:
 git diff --name-status --no-renames "$BASE"...HEAD -- . ':!src/Sharpy.Compiler/*.cs' ':!docs/process/plans'
 ```
 
-prints `M` on the 13 files of this table and the lines of the recorder, which share no file with it:
+prints `M` on the 13 files of this table, `M` on `.claude/agents/semantic-expert.md` (the plan's T8, ruled 2026-12-31), and the lines of the recorder, which share no file with them:
 
 - `M` on `CodeGen/EmittedCodeIdentityTests.cs`, on its parts `Cases`, `FactCases`, `Inputs`, `Lsp`, `Rendering`, `Routes`, `ShapePrograms` and `Shapes`, and on `CodeGen/SemanticFacts.cs`;
 - `A` on its parts `ModuleShapes` and `References`, and on 385 files below `CodeGen/ReportProbes/`;
@@ -276,7 +276,15 @@ A look-up or a binder written in the old form is still red at the tip, in the he
    - B6 (the look-up by name inside the helper) and G10 (both calls): by no test; the recorder sees each ("What cannot be seen").
 4. **D2: accepted.** `ImportRedirectTests` is red when any one of the three reports is lost.
 
-"No other scan may go silent on this ruling." None does, as far as it was measured:
+"No other scan may go silent on this ruling." **Three more pairs do,** and no ruling names them. Planted at e8885c4ac and be62c5a9e, one lost use each:
+
+| Scan | Commit | Planted | Base | Tip | What is red at the tip |
+|---|---|---|---|---|---|
+| the look-up census | F10 | the arm for a tuple reference lost | red, `GenericReferenceResolver.cs` 3 for 4 | green | fixtures (`basics/tuple_parameterized_construction` and two more), `ParameterizedTupleConversionTests`, `ExpressionTypeArgumentZeroArityTupleTests` |
+| the same | G8 | the arm for a nested type in a base list lost | red, `NameResolver.cs` 3 for 4 | green | the fixture `nested_types/nested_interface`, 60 cells of `InterfaceMemberNameMatrixTests`; the recorder: G8.2, and G8.3 for a module |
+| the binder roster, three facts | G14 | a builtin is not taken over | red | green | no test of `NameResolverTests`; the recorder: G14-4, 3 inputs |
+
+One look-up, or one binder, serves two uses there, so a use that is lost takes no site with it. These are all the commits that lower a count of the two scans and were not named: the census is edited by seven commits and the roster's count by three. The question is in the plan, "Owner decisions". The others, as far as it was measured:
 
 | Commit | Scan | Measured (trial 1) |
 |---|---|---|
@@ -286,7 +294,7 @@ A look-up or a binder written in the old form is still red at the tip, in the he
 | C10 | `EmitterCarrierOnlyConformanceTests` | the helper used in the emitter is red at the tip: the scan sees more |
 | E6 | `SemanticDisplayKeyScanTests` | a display name in the helper is red at the tip |
 | H4 | the Python test of the rendered type roster | the flag dropped row by row, 14 rows: the same colours at base and tip |
-| F12, H2, H8, F10, G8, G14, E13 | several | read only: the scan asks that a code stands somewhere, or leaves the file out at the base too, or there is no helper |
+| F12, H2, H8, E13 | several | read only: the scan asks that a code stands somewhere, or leaves the file out at the base too, or there is no helper |
 
 The mirror had blind spots at the base that this slice leaves as they are: all facts of a module property, a union case and a delegate's `Invoke`, some of the halves of properties and events, and four of a parameter. Its specimens do not show them.
 
@@ -346,7 +354,7 @@ K55 and K90 are true at the base and stale since C6. The others were false, misp
 
 **Stale texts that no item holds.**
 
-- **Made false by this slice:** `.claude/agents/semantic-expert.md:136`, "Promotion priority system (0-100 scale)". H1 removed the priorities. It is no comment in a test or a fixture, so the owner's words do not cover it; it is for the implementation to ask or to file.
+- **Made false by this slice:** `.claude/agents/semantic-expert.md:136`, "Promotion priority system (0-100 scale)". H1 removed the priorities. The owner ruled on 2026-12-31: "correct it in the lane" (https://github.com/antonsynd/sharpy/pull/3004#issuecomment-8240757517). It is the plan's T8: this one line, in a commit of its own behind K91; no file below `src/` and no other file outside the slice.
 - False at the base, in a file of the slice: `ConstEligibility.cs:373` says that a field const "reaches no such arm" of the checker, and `TypeChecker.Statements.cs:1026` at the tip folds it. Found after K was written; K does not hold it, and the implementation may add it.
 - False at the base, in tests: `QualifiedBareSpellingConformanceTests.cs:62`, `:96`, `:375` and `:945`, `ModuleLoaderTests.cs:81`, and two that name a member wrongly. `NestedClrTypeSymbolIdentityTests.cs:21` names `TypeHierarchyService.SameTypeSymbol` (it is `IsSameType`; K59 corrects the same slip in the product), and `SymbolFactMirrorConformanceTests.cs:564` names `NameResolver.RecordModulePropertyAccess` (it is `AddModulePropertyHalf`). Not made stale by this slice, so not covered.
 
@@ -1483,7 +1491,7 @@ Trial `1124573b9` · **Net:** 50 · **Sites:** `Registry/PrimitiveCatalog.cs`:18
 - **Differs:** the numbers only. The priorities told `int32` from `uint32`; the rank gives integers of one size one level. That is never asked: two integers return above, by the rule of C#, and `None` and a decimal with a float return null above. For the pairs that are left (`1 + 1.5`, `decimal(2) + 1`) both orders agree.
 - **Trap:** `>=`, not `>`: a tie answers the left side, and the overload over `PrimitiveInfo` is public and hands out that row itself, where `float`, `double` and `float64` are rows of one CLR type (read). A rank that puts `float32` over `float64`, or `decimal` under the integers, changes `a + b` for `float32` and `float64`, or `d + l` for `decimal` and `int64`.
 - **Dead (D7):** the arms for integers, for void and for null, in both tables. The method is a function of two rows of a static table, so the answer is one for a cold build, for one restored from the cache, for a module outside the project, for a circular base, for a referenced assembly, and for the language server and the tests. No string names the private method.
-- **Unseen:** nothing. The registry calls `TypeResolver` now, one static method; that class has no static field, so no order of initialisation arises (read). `.claude/agents/semantic-expert.md:136` still names the priority scale; it is left.
+- **Unseen:** nothing. The registry calls `TypeResolver` now, one static method; that class has no static field, so no order of initialisation arises (read). `.claude/agents/semantic-expert.md:136` still names the priority scale; the plan's T8 corrects it.
 - **Reach:** r1059.
 
 ### H5 — The set `SeparatelyRegisteredClrTypes` is dead
@@ -1873,7 +1881,7 @@ This is the last slice, so nothing here has a next one. "Checked": the code was 
 **Comments that stay false or stand on the wrong member.** Read in the work order for comments and looked up again by its old text at be62c5a9e. But for the first two, all are in `TypeChecker` files or in `Shared/`, outside the 103 files. The three that slice 3 left by name were taken.
 
 - Checked: `ConstEligibility.cs:373` says that a field const "reaches no such arm" of the checker. It does: `TypeChecker.Statements.cs:1026` at the tip folds it, and the comment there says so. What is left for `EnsureFolded` is a read of a later const. This one is inside the 103 files; it was seen while the mutants were measured, after K was written.
-- Checked: `.claude/agents/semantic-expert.md:136` still names a "Promotion priority system (0-100 scale)". `GetPromotionPriority` went with H1 (1124573b9); the order is `WideningRank`.
+- Checked: `.claude/agents/semantic-expert.md:136` still names a "Promotion priority system (0-100 scale)". `GetPromotionPriority` went with H1 (1124573b9); the order is `WideningRank`. Corrected by the plan's T8.
 - False or stale: `TypeChecker.cs:172` ("No consumer yet"), `:289` ("Names" of symbols), `:497` (a `<para>` never closed); `TypeChecker.Definitions.cs:1779` and `Access.Calls.cs:923`, `:5729` and `TypeChecker.Statements.Patterns.cs:901` (line numbers that moved); `Access.Calls.cs:362` (names `ConstructorReferenceOf`, which does not exist); `Access.Calls.cs:1087`, `:2343`, `:2443` and `Access.cs:880` (`CheckCall` for `CheckFunctionCall`); `Operators.cs:3012` ("this helper has no caller yet"); `Shared/BuiltinNames.cs:115` (the erasure of a bare collection).
 - On the wrong member, or beside a second summary: `Access.Calls.cs:2801`, `:3540`, `:3938`; `Access.cs:2336`; `Access.Calls.Construction.cs:380`; `Access.Calls.Overloads.cs:1034`, `:1598`, `:2433`, `:2923`; `TypeChecker.Statements.Patterns.cs:1426`, `:1430`, `:1649`; `TypeChecker.Utilities.cs:722`, `:872`; `Shared/NameCasing.cs:57`.
 - XML that does not parse: `TypeChecker.Utilities.cs:1444`, `:1454`.
@@ -1914,7 +1922,7 @@ Every lead of `notes-plan-273798-candidates.md`, section "Seen for slice 4 and t
 | `TypeUtils.UnwrapAllNullable` and `TypeInferenceService.UnwrapNullable` | E4 (5876bda88) |
 | `SemanticType.cs:815`, the loop of `GetVariadicIndex` | E5 (f2fb1639d), `FunctionType.VariadicIndexOf` |
 | the three refusals of a type alias, and `RegisterScopedTypeAlias` | refused by the finder: another order, and the second reports only where the first does not. The first of the three texts in `NameResolver` comes from G6 (39c7c31b6) now |
-| the parts of a store target, `FunctionBlockBindings.cs:151`, `Services/ReplSession.cs:540` | G11 (215b2abec) |
+| the parts of a store target, `FunctionBlockBindings.cs:151`, `Services/ReplSession.cs:540` | G11 (215b2abec). Left, lines @ be62c5a9e: `IsElementOf` in `AsyncGuardedUseAnalyzer.cs:279`, the same four kinds, inside this slice; `DeclareTarget` in `Validation/LocalNameCollisionValidator.cs:189`, `TargetBindsName` in `TypeChecker.Statements.cs:1566` and `FirstInvalidAssignmentTarget` in `TypeChecker.Utilities.cs:2199`, a tuple and a star only, outside it. No output differs: the parser turns a list and a parenthesis into a tuple or the name |
 | `EnumSymbolOf` and `IntBackedEnumOf` | B6 (c99042c63), with `IsEnumType` |
 | the synthetic module of a .NET namespace, `TypeChecker.Expressions.cs:1521`, `Access.cs:3564` | left: 5 lines, other names and paths, both in `TypeChecker` files |
 | "Did you mean", eight places | D17 (fd444eb90), and F2 (dad67d1e8) for the two in `GenericReferenceResolver.cs`. Left: the import of a name (a recursive frame) and the keyword spelled as in .NET |

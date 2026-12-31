@@ -2331,17 +2331,19 @@ One helper now makes the symbol for the loader and for the declaring file, so th
 | other tests that were there | 18: thirteen of a function, four of a field, the escape of a property |
 | `ModuleLoaderTests.LoadModule_RecordsHowEveryNameIsWritten`, new in 5e2ebdebd | 6: the escape of a parameter and of an event, the file of a field, the span, static and constant of an enum member |
 
-**No pair.** C9 (an arm of the switch lost is green at the base already), F11, C10, E6 and H4: the scan has the same colour at base and tip, or sees more at the tip. D17: the same defect does not compile at the tip. F12, H2, H8, F10, G8, G14 and E13 were only read against their scans.
+**No pair.** C9 (an arm of the switch lost is green at the base already), F11, C10, E6 and H4: the scan has the same colour at base and tip, or sees more at the tip. D17: the same defect does not compile at the tip. F12, H2, H8 and E13 were only read against their scans.
+
+**Three pairs were missed.** F10 and G8 against N6LookupCensus and G14 against BinderSiteRoster: red at e8885c4ac, green at be62c5a9e when one of the two uses that now share a look-up or a binder is lost (local, by the verifier of the plan). The rows are in the notes, "Scans: old place, new place". `claude/sxd-ci-72` has no patch for them.
 
 ## Stack depth (D10)
 
-**Method.** Optimised Release, `DOTNET_TieredCompilation=0`, the SDK of `global.json`, x64. The stack of the compiling thread is painted, and the deepest changed word is read after each phase, at two numbers of nesting; the bytes per level give the depth. A row counts as deeper when it exceeds the highest value of the base by more than 1 % and 600 bytes, in one of the phases names, imports, inherit, check, emit. Frames are read from the JIT, with static constructors run and not run. The search with the CLI finds the largest nesting that `emit diagnostics` accepts in 2 MB; it stops within 0.3 %.
+**Method.** Optimised Release, `DOTNET_TieredCompilation=0`, the SDK of `global.json`, x64. The stack of the compiling thread is painted, and the deepest changed word is read after each phase, at two numbers of nesting; the bytes per level give the depth. A row counts as deeper when it exceeds the highest value of the base by more than 1 % and 600 bytes, in one of the phases names, imports, inherit, check, emit. Frames are read from the JIT, with static constructors run and not run. The search with the CLI finds the largest nesting at which `emit diagnostics` in 2 MB neither overflows nor hangs; a program that is refused counts as answered. It stops within 0.3 %.
 
 **Shapes.** 528 at the tip: chains of expressions and annotations, declarations that refer to one another, modules, the same block 20 to 900 deep, and mixed ones: a chain inside hundreds of `try`, `if`, `while`, `for`, `class` or `def`, alone and inside one another (`try+while+if@900:member` is a member chain in 900 blocks of three kinds). At each commit of trial 1 327 of them, with blocks of 300.
 
 **No shape overflows earlier at the tip than at the base.**
 
-- **Painted stack**, final chain (ci-104), two measurements of the base: no row deeper, no program with another answer. 75 shapes are more than 5 % deeper, up to +54.64 %.
+- **Painted stack**, final chain (ci-104), two measurements of the base: no row deeper, no program with another answer. 37 of the 528 shapes are refused programs or gave no answer, the same ones on both sides. 75 shapes are more than 5 % deeper, up to +54.64 %.
 - Two inferred depths are lower, and both are a leaf at one number of nesting. `decl/base-generic-growing` 9060 -> 7689: at 20 levels the tip used 7,000 bytes once in 60 local repeats and else 6,600 to 6,776, the base 6,680 to 6,856. `decl/type-infer-call` 9400 -> 8796: six repeats, and no value of the tip is above the highest of the base.
 - **The tool sees a loss.** One larger frame on the base: 45 losses, down to -29.71 % (ci-104); with the CLI seven of seven shapes red, -20.94 to -28.49 % (ci-69, trial 1).
 
