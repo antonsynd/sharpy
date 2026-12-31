@@ -103,5 +103,5 @@ public static class OperatorRegistry
     /// <summary>
     /// Gets the count of registered operator dunders.
     /// </summary>
-    public static int Count => AllOperatorDunders.Count;
+    private static int _planted; public static int Count => AllOperatorDunders.Count;
 }
