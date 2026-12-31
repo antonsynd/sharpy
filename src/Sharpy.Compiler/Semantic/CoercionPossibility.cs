@@ -123,7 +123,7 @@ internal static class CoercionPossibility
         // symbol as inheriting from itself, which would wrongly admit two instantiations of ONE
         // definition (list[int] as? list[str]). Same-definition pairs fall through to the arm below,
         // which requires matching type arguments.
-        var sourceSymbol = TypeUtils.DeclarationOf(source);
+        var sourceSymbol = (source as UserDefinedType)?.Symbol;
         var targetSymbol = TypeUtils.DeclarationOf(target);
         if (sourceSymbol != null && targetSymbol != null
             && !TypeHierarchyService.IsSameType(sourceSymbol, targetSymbol)
