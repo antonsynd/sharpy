@@ -1,0 +1,50 @@
+# Throwaway: measures commits of plan SXD side by side. Lives only on claude/sxd-ci-* branches.
+name: SXD measure
+on:
+  push:
+    branches: [ "claude/sxd-ci-*" ]
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: ${{ matrix.key }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+        - { key: "AA", trees: "base=9f4ced5972149233797cedbcf9abf5d3f3c90807 again=9f4ced5972149233797cedbcf9abf5d3f3c90807" }
+        - { key: "H13..ALLOC", trees: "base=9f4ced5972149233797cedbcf9abf5d3f3c90807 H13=5320f4ca2d21851bd03c761c252d2e881f3dbf0d tip=be0a408ab768b61aea4ab0394947109e88d4720b ALLOC=d8fb84f32959d344c7dbca1be96a212ca212f1f7" }
+    steps:
+    - uses: actions/checkout@v7
+      with: { path: ctl, persist-credentials: false }
+    - uses: actions/checkout@v7
+      with: { ref: "9f4ced5972149233797cedbcf9abf5d3f3c90807", path: base, persist-credentials: false }
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 10.0.x }
+    - uses: actions/cache/restore@v6
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('base/**/*.csproj', 'base/**/*.props', 'base/**/*.targets') }}
+        restore-keys: nuget-${{ runner.os }}-
+    - name: Trees
+      run: |
+        cp base/global.json .   # the repository's SDK, not the newest of the image: the tool is built from here, above the trees
+        lscpu | grep 'Model name'; dotnet --version; cd base
+        for kv in ${{ matrix.trees }}; do git fetch -q --depth 1 origin "${kv#*=}"; git worktree add -q --detach "../t/${kv%%=*}" "${kv#*=}"; done
+    - name: Build
+      run: |
+        dotnet build base/src/Sharpy.Stdlib -c Release -f net10.0 --nologo -v q -p:CopyLocalLockFileAssemblies=true
+        python3 -I ctl/measure/run.py build $(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}=t/${kv%%=*}"; done) --work w --configs Release --stdlib base/src/Sharpy.Stdlib/bin/Release/net10.0
+    - name: Frames Release
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py frames $KEYS -j 4 --work w --configs Release
+    - name: Allocation Release
+      if: "!cancelled()"
+      run: |
+        KEYS=$(for kv in ${{ matrix.trees }}; do echo "${kv%%=*}"; done)
+        python3 -I ctl/measure/run.py alloc $KEYS -j 4 --work w --configs Release --fixtures base --take 0/1 --occ

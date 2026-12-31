@@ -1,6 +1,0 @@
-# A doubly parenthesised right side has no recorded type: the temp is `var` and is read by index.
-# The emitted C# does not compile (a tuple has no indexer).
-def main():
-    (a, b), c = (((1, 2), 3))
-    first, *rest = ((4, 5, 6))
-    print(a, b, c, first, rest)

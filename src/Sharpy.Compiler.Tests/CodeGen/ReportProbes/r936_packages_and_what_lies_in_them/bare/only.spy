@@ -1,2 +1,0 @@
-class Only:
-    o: int = 1

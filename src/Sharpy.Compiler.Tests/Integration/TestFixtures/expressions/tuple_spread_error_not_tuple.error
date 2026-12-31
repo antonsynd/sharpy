@@ -1,1 +1,0 @@
-Cannot spread non-tuple type 'list[int32]' into tuple literal

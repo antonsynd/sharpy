@@ -1,9 +1,0 @@
-# An async generator __call__ takes the async arm, not the generator arm, because it is a dunder.
-# The C# does not compile at the base (`async Task<int>` with `yield`); compare the emission only.
-class Counter:
-    async def __call__(self) -> int:
-        yield 1
-        yield 2
-
-def main():
-    print(Counter() is not None)

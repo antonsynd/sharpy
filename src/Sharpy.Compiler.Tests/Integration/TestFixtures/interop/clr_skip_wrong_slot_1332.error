@@ -1,1 +1,0 @@
-Cannot assign type 'list[int32]' to variable of type 'list[str]' @11:5

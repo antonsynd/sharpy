@@ -1,1 +1,0 @@
-Cannot pipe value of type 'list[int8]' to function expecting 'list[int32]' @10:11

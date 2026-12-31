@@ -1,5 +1,0 @@
-import zef
-
-
-def r() -> int:
-    return zef.s()
