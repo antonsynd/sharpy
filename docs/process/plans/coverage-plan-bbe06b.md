@@ -2423,7 +2423,7 @@ Tip against base, final chain (ci-105). 34 recursive methods have a smaller fram
 - Every cycle through an alias or a default passes `ResolveTypeAnnotationCore`, whose frame is 208 bytes smaller than the base's. One level costs less in every shape above.
 - `TargetNames` is larger, and a frame beside it is gone.
 
-The 13 new ones: `AddDelegateInvoke` 48 (H2), the enumerator of `EnumerateMemberNames` 32 (C3), `ClassifyInitializer` 48 and its lambda 8 (C7), `ApplyAll` 48 and two members of the iterator `Walk`, 32 and 8 (F8), `ResolveArguments` 80 (F7), `UnifyViaClrReflection` 176 (B3), `SameCanonicalKey` 32 (E6), `ReportTypeNotFound` 48 (F12), `ResolveAliasBody` 32 (F6), `TryCompleteTypeArguments` 48 (F4). No shape of the runs costs more per level by one of them. Outside them two do: `AddDelegateInvoke` in a chain of over 1,200 distinct generic .NET delegates (#2876), and `ClassifyInitializer` in a chain of consts under the default tiered JIT, where it is not inlined ("Verified with the shipped JIT settings" below).
+The 13 new ones: `AddDelegateInvoke` 48 (H2), the enumerator of `EnumerateMemberNames` 32 (C3), `ClassifyInitializer` 48 and its lambda 8 (C7), `ApplyAll` 48 and two members of the iterator `Walk`, 32 and 8 (F8), `ResolveArguments` 80 (F7), `UnifyViaClrReflection` 176 (B3), `SameCanonicalKey` 32 (E6), `ReportTypeNotFound` 48 (F12), `ResolveAliasBody` 32 (F6), `TryCompleteTypeArguments` 48 (F4). No shape of the runs costs more per level by one of them. Outside them two do: `AddDelegateInvoke` in a chain of over 1,200 distinct generic .NET delegates (#2876), and `ClassifyInitializer` in a chain of consts under the default tiered JIT, where its frame is 80 bytes and the two beside it shrink by 48 together ("Verified with the shipped JIT settings" below).
 
 ### Two commits cost a few bytes on the way
 
@@ -2560,7 +2560,7 @@ Trial 1 (ci-65): 327 shapes, 4,109 fixtures; H13, H15, F8, X8 and E5 had their e
 
 ### Verified with the shipped JIT settings
 
-Added by /verify-implementation on 2026-12-31. The tables above were made with `DOTNET_TieredCompilation=0`. The released CLI is published with `-c Release` alone, so its methods run as unoptimised tier-0 code at first, where a small new helper is a frame of its own. The same 35 shapes with the CLI, Release, default settings, local, base 9f4ced597 and tip 0d4470769, levels accepted; a second pair is a repeat:
+Added by /verify-implementation on 2026-12-31. The tables above were made with `DOTNET_TieredCompilation=0`. The released CLI is published with `-c Release` alone, so its methods run as unoptimised tier-0 code at first, where a small new helper is a frame of its own. The same 35 shapes with the CLI, Release, default settings, local, base 9f4ced597 and tip 0d4470769, levels accepted; a second pair is a repeat. 300 nested classes alone fill 512 KB, so `class@300` ran at 2 MB, and the `@900` shapes needed 2 or 8 MB:
 
 | Shape | Stack | Base | Tip | |
 |---|---|---|---|---|

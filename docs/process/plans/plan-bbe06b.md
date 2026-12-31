@@ -265,4 +265,5 @@ Differences from the plan, found on the lane:
 - Mutant E5-1 does not apply since the repair of E5; its recorded successor `E5-countsSelf` ran in its place.
 - The mirror's comparison sees `function.DeclarationLine` beside the five facts of D4.
 - H2 costs a chain of over 1,200 distinct generic .NET delegates 34 bytes a level (1,262 levels to 1,213 in 1 MB). D10 does not name that frame. Left as it is, stated in the pull request, recorded on #2876.
+- C7 costs a chain of consts 3 to 4 % of its levels under the default JIT settings (1,217 levels to 1,178 in 1 MB). D10 is measured with tiering off, where the chain gains 20 %. Left as it is, recorded on #2876.
 - The tip gate was red once on the flake of #2458; that job was run again once.
