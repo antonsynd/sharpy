@@ -12,15 +12,14 @@ import re
 from collections import Counter
 from dataclasses import replace
 
-from build_tools.semantic_model import measure_pieces, overloads, overloads_today
+from build_tools.semantic_model import measure_pieces, overloads
 from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.overloads import BASE, CLAIMS, CRITERIA, ROUTES, judge, no_csharp, predict, render, shapes
-from build_tools.semantic_model.overloads_today import DEFECTS, RIGHT, today
-from build_tools.semantic_model.overloads_today import did as recorded
-from build_tools.semantic_model.typemodel import ty
+from build_tools.semantic_model.overloads_today import DEFECTS, RIGHT, picks, today
+from build_tools.semantic_model.pieces import did as recorded
 
-from .semantic_model_support import LIVE_EVERY, names_of
+from .semantic_model_support import LIVE_EVERY, allows, names_of
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -44,13 +43,12 @@ def done(s) -> str:
     return today(s)
 
 
-def kind(seen: str) -> str:
+def outcome(seen: str) -> str:
     return "runs" if seen.startswith("runs:") else "crashes" if "SPY0908" in seen else "refused"
 
 
 def agrees(s) -> bool:
-    """It runs the candidate the model picks, or each code it reports is one the model allows."""
-    return did(s) in said(s) if kind(did(s)) == "runs" else {f"refused:{c}" for c in did(s).split(",")} <= set(said(s))
+    return allows(said(s), did(s))
 
 
 def moved(model) -> list:
@@ -59,10 +57,10 @@ def moved(model) -> list:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 7414
+    assert len(ALL) == len(BY_KEY) == 8758
     assert Counter(s.route for s in ALL) == {
-        "function": 5999, **dict.fromkeys(("nested", "method", "self", "inherited", "static", "interface", "call"), 110),
-        **dict.fromkeys(("constructor", "struct", "self-init", "super-init"), 102), "split": 109, "add": 64, "getitem": 64,
+        "function": 6925, **dict.fromkeys(("nested", "method", "self", "inherited", "static", "interface", "call"), 142),
+        **dict.fromkeys(("constructor", "struct", "self-init", "super-init"), 134), "split": 139, "add": 82, "getitem": 82,
     }  # fmt: skip
 
 
@@ -94,8 +92,8 @@ def test_a_program_is_its_shape_written_out():
 def test_every_claim_decides_a_shape():
     for stage in STAGES:  # no ruling changes a call yet: the stages are one
         assert Counter(c.id for s in ALL for c, _ in judge(s, stage).fired) == {
-            "best-candidate": 5807, "ambiguous": 254, "keyword-nobody-binds": 569, "argument-nobody-takes": 475,
-            "candidates-disagree": 184, "one-name-in-a-function": 110, "one-signature": 13, "one-clr-signature": 2,
+            "best-candidate": 6177, "ambiguous": 262, "keyword-nobody-binds": 835, "argument-nobody-takes": 879,
+            "candidates-disagree": 426, "one-name-in-a-function": 142, "one-signature": 13, "one-clr-signature": 24,
         }  # fmt: skip
 
 
@@ -114,51 +112,38 @@ def test_no_claim_and_no_criterion_names_a_row():
 def test_every_criterion_is_needed():
     without = {k: len(moved(replace(BASE, criteria={a: b for a, b in CRITERIA.items() if a != k}))) for k in CRITERIA}
     assert without == {
-        "identity": 4, "better-target": 506, "signed-target": 30, "not-variadic-of-another-size": 40, "no-default": 36,
-        "not-generic": 4, "not-variadic": 60, "longer-variadic": 24, "declared-shape": 10,
+        "identity": 4, "better-target": 506, "signed-target": 30, "not-variadic-of-another-size": 46, "no-default": 54,
+        "not-generic": 4, "not-variadic": 94, "longer-variadic": 38, "declared-shape": 10,
     }  # fmt: skip
 
 
 def test_the_order_of_the_criteria():
-    """Each two neighbours changed. Three pairs never meet: no two candidates differ by both."""
+    """Each two neighbours changed. Three pairs never meet: the first is asked at one argument and the second of the whole
+    call; the second has one default and the other two sizes; and of two candidates one or both have a `*rest`."""
     names, free = list(CRITERIA), []
     for i, (a, b) in enumerate(zip(names, names[1:])):
         order = [*names[:i], b, a, *names[i + 2 :]]
         if not moved(replace(BASE, criteria={k: CRITERIA[k] for k in order})):
             free.append((a, b))
-    assert free == [("signed-target", "not-variadic-of-another-size"), ("not-variadic", "longer-variadic"),
-                    ("longer-variadic", "declared-shape")]  # fmt: skip
+    assert free == [("signed-target", "not-variadic-of-another-size"), ("no-default", "not-generic"),
+                    ("not-variadic", "longer-variadic")]  # fmt: skip
 
 
 def test_which_criteria_want_equal_types():
-    """The page's "gated on sequence equivalence", turned for each row that compares whole candidates."""
-    for k, row in CRITERIA.items():
-        if not row["at"]:
-            assert moved(replace(BASE, criteria={**CRITERIA, k: {**row, "even": not row["even"]}})), k
-
-
-def test_where_the_page_is_not_csharp():
-    """overload_resolution.md's eight criteria as they are written, against C#, which the page says to match: a declared
-    shape is compared at each argument before a default is asked for, a `*rest` counts as one parameter, and nothing
-    ranks two of them."""
-
-    def shaped(f, x, y):
-        return x.type == y.type and overloads._narrower(ty(x.param.type), ty(y.param.type))
-
-    at = {"identity": CRITERIA["identity"], "better-target": CRITERIA["better-target"],
-          "declared-shape": {"at": True, "even": False, "better": shaped}, "signed-target": CRITERIA["signed-target"]}  # fmt: skip
-    whole = {"no-default": {"at": False, "even": False, "better": overloads_today._declared},
-             "not-generic": CRITERIA["not-generic"], "not-variadic": CRITERIA["not-variadic"]}  # fmt: skip
-    differ = moved(replace(BASE, criteria={**at, **whole}))
-    assert len(differ) == 30
-    generic = [k for k in differ if "T" in k]
-    assert len(generic) == 4 and all("b: int=" in k for k in generic) and all("*rest" in k for k in set(differ) - set(generic))
-    # with C#'s place for the shape, and C#'s count, only the missing rule for two `*rest` is left
-    left = moved(replace(BASE, criteria={k: v for k, v in CRITERIA.items() if k != "longer-variadic"}))
-    assert all(k.count("*rest") == 2 for k in left) and len(left) == 24
+    """The page's "gated on sequence equivalence", and on as many parameters for the call, turned for each row that compares
+    whole candidates. Where the sizes differ, `not-variadic-of-another-size` has said what `not-variadic` would."""
+    idle = [
+        (k, gate) for k, row in CRITERIA.items() for gate in ("even", "counts")
+        if not row["at"] and not moved(replace(BASE, criteria={**CRITERIA, k: {**row, gate: not row[gate]}}))
+    ]  # fmt: skip
+    assert idle == [("not-variadic", "counts")]
 
 
 # ---- the model against C# ------------------------------------------------------------------------
+# a call no candidate takes, an ambiguous one, and two methods with one signature: no other error is an answer
+REFUSALS = {"CS1503", "CS1501", "CS7036", "CS1739", "CS1744", "CS0411", "CS0121", "CS0111"}
+
+
 def test_roslyn_picks_what_the_model_picks():
     """Axiom 1: the same candidate runs, and what C# refuses as ambiguous (CS0121) or as one signature (CS0111) the model
     refuses as that."""
@@ -169,11 +154,12 @@ def test_roslyn_picks_what_the_model_picks():
             if twin.startswith("runs:"):
                 assert twin == first, s.key()
             else:
+                assert set(re.findall(r"CS\d{4}", twin)) <= REFUSALS, s.key()
                 assert first.startswith("refused:"), s.key()
                 assert ("CS0111" in twin) == (first == "refused:SPY0355"), s.key()
                 assert "CS0111" in twin or ("CS0121" in twin) == (first == "refused:SPY0353"), s.key()
             answers[twin.split(":")[0]] += 1
-    assert answers == {"runs": 4427, "refused": 899}
+    assert answers == {"runs": 4639, "refused": 1251}
 
 
 # ---- the model against the compiler --------------------------------------------------------------
@@ -183,7 +169,19 @@ def test_the_compiler_is_the_model_with_its_defects():
     assert [(s.key(), done(s)) for s in ALL if done(s) != did(s)] == []
     for s in ALL:
         right = today(s, ())
-        assert right == said(s)[0] or {f"refused:{c}" for c in right.split(",")} <= set(said(s)), s.key()
+        assert allows(said(s), right), s.key()
+
+
+def test_the_checker_picks_what_it_is_said_to():
+    """C# picks again, so what runs does not show what the checker picked and typed the call as. The cache has its answer for
+    each call that runs and whose count fits two candidates."""
+    asked = [s for s in ALL if "picked" in SEEN[s.key()]]
+    assert [s.key() for s in asked if picks(s) != SEEN[s.key()]["picked"]] == []
+    right = [s for s in asked if said(s)[0].startswith("runs:")]
+    assert [s.key() for s in right if picks(s, ()) != str(overloads.facts(s).best)] == []
+    # C# mends these: the program runs the right overload, though the checker picked and typed the other
+    other = [s for s in right if agrees(s) and SEEN[s.key()]["picked"] not in (str(overloads.facts(s).best), "CS0029")]
+    assert (len(asked), len(other)) == (5062, 34)
 
 
 def test_each_defect_is_needed():
@@ -193,31 +191,48 @@ def test_each_defect_is_needed():
     for d in DEFECTS:  # no cell restates the model's
         assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
 
-    def of(d):
-        """The shapes its cells can move: those of their routes."""
-        routes = {row for table, row, _, _ in d.cells if table == "steps"}
+    def of(cells):
+        """The shapes the cells can move: those of their routes."""
+        routes = {row for table, row, _, _ in cells if table == "steps"}
         return [s for s in ALL if s.route in (routes or ROUTES)]
 
-    assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != done(s) for s in of(d)) for d in DEFECTS} == {
-        "a-rest-is-no-part-of-a-signature": 384, "a-repeat-has-three-codes": 332, "a-refused-declaration-cascades": 248,
-        "an-interface-has-one-size": 22, "an-interface-reads-no-types": 65, "the-base-class-is-not-asked": 22,
-        "a-position-fills-a-keyword-only": 12, "a-literal-takes-an-overloads-type": 4,
-        "only-first-complaints-are-compared": 48, "a-call-names-the-first-overload": 16, "csharp-knows-no-keyword-only": 18,
-        "csharp-wraps-a-bare-value": 68, "one-indexer-for-two": 2, "unsigned-ties-with-nullable": 20, "two-rests-tie": 10,
+    def moves(s, defects) -> bool:
+        return today(s, defects) != done(s) or "picked" in SEEN[s.key()] and picks(s, defects) != picks(s)
+
+    for d in DEFECTS:  # each cell of a route moves a shape of it
+        rest = [x for x in DEFECTS if x is not d]
+        for c in d.cells if len(d.cells) > 1 else ():
+            less = [*rest, replace(d, cells=tuple(x for x in d.cells if x != c))]
+            assert c[0] != "steps" or any(moves(s, less) for s in of([c])), (d.id, c)
+    assert {d.id: sum(moves(s, [x for x in DEFECTS if x is not d]) for s in of(d.cells)) for d in DEFECTS} == {
+        "a-rest-is-no-part-of-a-signature": 456, "a-repeat-has-three-codes": 404, "a-refused-declaration-cascades": 329,
+        "an-interface-has-one-size": 38, "an-interface-reads-no-types": 90, "the-base-class-is-not-asked": 42,
+        "a-position-fills-a-keyword-only": 62, "a-literal-takes-an-overloads-type": 30, "missing-is-only-counted": 77,
+        "signatures-are-compared-as-written": 22, "only-first-complaints-are-compared": 156,
+        "a-call-names-the-first-overload": 25, "csharp-knows-no-keyword-only": 38, "csharp-wraps-a-bare-value": 113,
+        "none-is-an-object": 62, "one-indexer-for-two": 6, "unsigned-ties-with-nullable": 20, "a-shape-is-compared-first": 4,
+        "a-rest-counts-as-one": 42,
     }  # fmt: skip
 
 
 def test_what_the_defects_do():
-    """The 737 differences from the model, by what the model says and what the compiler does."""
-    assert Counter((kind(said(s)[0]), kind(did(s))) for s in ALL if not agrees(s)) == {
-        ("runs", "refused"): 364, ("runs", "crashes"): 69,  # right calls that do not compile
-        ("runs", "runs"): 20,  # right calls that run another overload
-        ("refused", "runs"): 13, ("refused", "crashes"): 6, ("refused", "refused"): 265,
+    """The 1,259 differences from the model, by what the model says and what the compiler does."""
+    assert Counter((outcome(said(s)[0]), outcome(did(s))) for s in ALL if not agrees(s)) == {
+        ("runs", "refused"): 417, ("runs", "crashes"): 97,  # right calls that do not compile
+        ("runs", "runs"): 56,  # right calls that run another overload
+        ("refused", "runs"): 98, ("refused", "crashes"): 104, ("refused", "refused"): 487,
     }  # fmt: skip
-    other = [s for s in ALL if kind(said(s)[0]) == kind(did(s)) == "runs" and not agrees(s)]
-    nullable = [s for s in other if {"strict(int)", "object"} == {c[0].type for c in s.candidates}]
-    assert len(nullable) == 12 and all(did(s) == "runs:a: strict(int)\n" for s in nullable)
-    assert {s.route for s in set(other) - set(nullable)} == {"function", "getitem"}
+
+    def why(s) -> str:
+        kinds = {p.kind for c in s.candidates for p in c}
+        return ("None" if s.args[0].source == "None" else "strict" if "strict(int)" in {c[0].type for c in s.candidates if c}
+                else "keyword-only" if "named" in kinds else "other")  # fmt: skip
+
+    silent = [s for s in ALL if did(s).startswith("runs:") and not agrees(s)]
+    assert Counter((outcome(said(s)[0]), why(s)) for s in silent) == {
+        ("refused", "None"): 61, ("refused", "keyword-only"): 21, ("refused", "other"): 16,
+        ("runs", "strict"): 35, ("runs", "keyword-only"): 17, ("runs", "other"): 4,
+    }  # fmt: skip
 
 
 def test_the_live_sample_has_every_row():

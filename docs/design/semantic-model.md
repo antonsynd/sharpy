@@ -1573,7 +1573,7 @@ A value is asked about with one value of its type, so a check that fails on `Non
 
 Slice 1 (`calls.py`, built 2027-01-01 at the owner's request, ahead of piece 3): which argument of a call fills which
 parameter. Its gate is `pytest build_tools/tests/test_semantic_model_calls.py build_tools/tests/test_semantic_model_pieces.py`,
-which read the cache `measured/calls.json` in about 2 s and, marked `semantic_live`, re-measure 123 shapes. Measured @
+which read the cache `measured/calls.json` in about 2 s and, marked `semantic_live`, re-measure 124 shapes. Measured @
 439fdf18 with `python3 -m build_tools.semantic_model.measure_pieces calls`.
 
 Four documents answer: function_parameters.md (named arguments), flexible_arguments.md (`/` and `*`),
@@ -1669,8 +1669,8 @@ prediction was wrong at each (the reviews of #3064).
 ### Slice 2: which overload is called
 
 `overloads.py`, built 2027-01-01. Its gate is `pytest build_tools/tests/test_semantic_model_overloads.py
-build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/overloads.json` in about 15 s and, marked
-`semantic_live`, re-measure 122 shapes. Measured @ f10c971b with `python3 -m build_tools.semantic_model.measure_pieces overloads`.
+build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/overloads.json` in about 45 s and, marked
+`semantic_live`, re-measure 144 shapes. Measured @ f10c971b with `python3 -m build_tools.semantic_model.measure_pieces overloads`.
 
 overload_resolution.md gives the two steps, which candidates could take the call and which of them is best;
 method_overloading.md says which may stand beside each other. The slice adds only the ranking: which argument fills which
@@ -1678,46 +1678,54 @@ parameter is slice 1, and whether it converts is piece 6. Python has no overload
 could disagree, match C#", so Roslyn is the oracle.
 
 - **`CRITERIA`**, 9 rows, in order: three compare the two parameters one argument fills, and six the candidates as a whole.
-  Each is needed, and a test turns each two neighbours and each "only where the types are equal".
+  Each is needed, and a test turns each two neighbours, each "only where the types are equal", and each "only where both have
+  as many parameters for this call".
 - **`ROUTES`**, 15 callees. The claim is that they change nothing but this: a function's body allows one `def` of a name; an
   operator reports SPY0222; and where the overloads stand in a class and its base, the derived class's are asked first (item 28).
 - **8 claims**: three about the declarations (SPY0204, SPY0355, SPY0701), the best candidate, no best one (SPY0353), and three
   about a call nobody takes (the keyword's own code, the argument's own code, SPY0354).
 
-A shape is a route, the candidates as they are declared, and the arguments: 7,414 shapes, of two candidates each.
+A shape is a route, the candidates as they are declared, and the arguments: 8,758 shapes, of two candidates each. What is said
+of the compiler below holds for these shapes, and not for every call.
 
 | Against | Shapes | Agree |
 |---|---|---|
-| Roslyn, for what has a C# twin | 5,326 | 5,326: 4,427 run the same candidate, 899 are refused by both, as ambiguous and as one signature where the model says so |
-| `sharpyc` | 7,414 | 6,677, where each error code it reports is one the model allows |
+| Roslyn, for what has a C# twin | 5,890 | 5,890: 4,639 run the same candidate, 1,251 are refused by both, as ambiguous and as one signature where the model says so |
+| `sharpyc` | 8,758 | 7,499, where each error code it reports is one the model allows |
 
-The 737 differences are fifteen defects, in `overloads_today.py`. It has the compiler's four steps: the declarations, the
-checker's pick, the C# call, and **C#, which picks again**. With all fifteen it predicts what `sharpyc` does for each of the
-7,414 shapes, to the last error code; with none it does what the model allows.
+The 1,259 differences are nineteen defects, in `overloads_today.py`. It has the compiler's four steps: the declarations, the
+checker's pick, the C# call, and **C#, which picks again**. With all nineteen it predicts what `sharpyc` does for each of the
+8,758 shapes, to the last error code; with none it does what the model allows. What runs is C#'s pick, so the checker's is
+asked separately, for the 5,062 calls that run and whose count fits two candidates: each candidate returns a class
+of its own, the call stands where neither fits, and the refusal names the one the checker took. `today` predicts each of them.
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `a-rest-is-no-part-of-a-signature` | `f(a: int)` and `f(*rest: int)` are refused as one signature | 384 | #2145 |
-| `a-repeat-has-three-codes` | a signature written twice is SPY0204 for a function, SPY0701 for an `__init__` or a `__call__` | 332 | #2145 |
-| `a-refused-declaration-cascades` | the call is asked against what is left of two refused overloads, and its errors are reported too | 248 | #2075 |
-| `an-interface-reads-no-types` | a call through an interface is ambiguous where two overloads take as many arguments | 65 | #2974 |
-| `an-interface-has-one-size` | a class does not implement an interface with overloads of different lengths (SPY0282) | 22 | #2974 |
-| `the-base-class-is-not-asked` | the overloads of a base class are not found where the derived class has one of the name (item 28) | 22 | #2974, the nearest |
-| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `int?` overload, and C# does: another overload runs, or CS0121 | 68 | #2961 |
-| `a-call-names-the-first-overload` | the C# call has the parameter names of the overload declared first, if that has a `*rest` or a `*` | 16 | #2944 |
-| `csharp-knows-no-keyword-only` | C# lets a position fill a keyword-only parameter, so a right pick would not be enough | 18 | #2944 |
-| `a-position-fills-a-keyword-only` | so does the checker | 12 | #2969 |
-| `only-first-complaints-are-compared` | SPY0354 and a keyword's or an argument's own code stand for each other | 48 | #2969 |
-| `a-literal-takes-an-overloads-type` | `1.5` is taken for a `decimal` or a `float32` overload, and the C# literal is a `double`: CS1503 | 4 | #3011 |
+| `a-rest-is-no-part-of-a-signature` | `f(a: int)` and `f(*rest: int)` are refused as one signature | 456 | #2145 |
+| `a-repeat-has-three-codes` | a signature written twice is SPY0204 for a function, SPY0701 for an `__init__` or a `__call__` | 404 | #2145 |
+| `a-refused-declaration-cascades` | the call is asked against what is left of two refused overloads, and its errors are reported too | 329 | #2075 |
+| `only-first-complaints-are-compared` | SPY0354 and a keyword's or an argument's own code stand for each other | 156 | #2969 |
+| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `int?` overload, and C# does: another overload runs, or CS0121 | 113 | #2961 |
+| `an-interface-reads-no-types` | a call through an interface is ambiguous where two overloads take as many arguments | 90 | #2974 |
+| `missing-is-only-counted` | an overload is picked though a required parameter got nothing, where the count fits: CS7036 | 77 | #2969 |
+| `none-is-an-object` | `None` is taken for an `object` overload, and C# passes the `null` to the more specific one | 62 | #2674 |
+| `a-position-fills-a-keyword-only` | an overload is picked with a position in its keyword-only parameter | 62 | #2969 |
+| `the-base-class-is-not-asked` | the overloads of a base class are not found where the derived class has one of the name (item 28) | 42 | #2974, the nearest |
+| `a-rest-counts-as-one` | the checker counts a `*rest` as one parameter, and ranks no two of them | 42 | #2806 |
+| `an-interface-has-one-size` | a class does not implement an interface with overloads of different lengths (SPY0282) | 38 | #2974 |
+| `csharp-knows-no-keyword-only` | C# lets a position fill a keyword-only parameter, so a right pick would not be enough | 38 | #2944 |
+| `a-literal-takes-an-overloads-type` | `1.5` is taken for a `decimal` or a `float32` overload, and the C# literal is a `double`: CS1503 | 30 | #3011 |
+| `a-call-names-the-first-overload` | the C# call has the parameter names of the overload declared first, if that has a `*rest` or a `*` | 25 | #2944 |
+| `signatures-are-compared-as-written` | two overloads that are one signature once C# has the required parameters first are both written: CS0111 | 22 | #2145 |
 | `unsigned-ties-with-nullable` | a signed `T \| None` does not beat an unsigned type | 20 | #2806 |
-| `two-rests-tie` | a `*rest` counts as one parameter, and nothing ranks two of them | 10 | #2806 |
-| `one-indexer-for-two` | `__getitem__` for an `int` and for an `int \| None` is one indexer, the one declared last | 2 | #2941 |
+| `one-indexer-for-two` | two `__getitem__` whose parameters differ only inside, or by `\| None` or `?`, are one indexer, the last | 6 | #2941 |
+| `a-shape-is-compared-first` | the checker compares the declared shapes at each argument, before it asks for a default | 4 | #2806 |
 
-(Counted as in slice 1. No cell is in a tracker yet: each names the open issue of its class, or the nearest.)
+(Counted as in slice 1, the checker's pick included.)
 
 What it found:
 
-1. **Another overload runs: 20 shapes, and 13 wrong calls run.** The checker picks one, the call is written without saying
+1. **Another overload runs: 56 shapes, and 98 wrong calls run.** The checker picks one, the call is written without saying
    which, and C# picks again by its own conversions:
 
    ```python
@@ -1730,7 +1738,17 @@ What it found:
    ```
 
    `total(7, 8)`, with `total(*xs: int)` beside `total(x: int, *, scale: int)`, runs the second: `8` fills `scale`.
-2. **Right calls that crash the compiler: 69 shapes.** With an `int64` and an `int?` overload, `f(7)` is ambiguous to C#. And
+2. **`None` gets into a `str`.** 61 of the 98. `None` is an `object` to the checker (piece 6), so beside one it is no error:
+
+   ```python
+   def show(x: str) -> None:
+       print(x.upper())
+   def show(x: object) -> None:
+       print("an object")
+
+   show(None)            # the first runs, with a null: NullReferenceException. Alone it is refused, SPY0229
+   ```
+3. **Right calls that crash the compiler: 97 shapes.** With an `int64` and an `int?` overload, `f(7)` is ambiguous to C#. And
    the order of two declarations decides whether a program compiles:
 
    ```python
@@ -1739,16 +1757,22 @@ What it found:
 
    log("x")              # written F(code: "x"): SPY0908. With `log(text)` declared first it runs
    ```
-3. **Right programs that are refused: 364 shapes**, 264 of them for a `*rest` beside parameters of the same types:
+4. **Right programs that are refused: 417 shapes**, 282 of them for a `*rest` beside parameters of the same types:
    `area(r: int)` and `area(*sides: int)` cannot stand together, which C# allows.
-4. **overload_resolution.md is not C# in three places**, 30 shapes, though it says it matches it. It compares the declared
-   shapes (`T` against `int`) at each argument, before it asks which candidate needs no default, and C# after; it
-   counts a `*rest` as one parameter, and C# as the values it takes; and it has no rule for two `*rest` candidates, where C#
-   takes the one with more parameters. The model has C#'s order (item 29).
-5. **Two pages disagree about a base class's overloads**; the owner decided that they are candidates (item 28).
+5. **The checker picks the wrong overload for 52 right calls.** For 34 of them C# then picks the right one, so the right body
+   runs, and the call has the type of the other: with `f[T](x: T) -> str` beside `f(x: int, y: int = 0) -> int`,
+   `r: int = f(7)` passes the checker and crashes in C#.
+6. **overload_resolution.md was not C# in three places**, though it says it matches it. It compared the declared shapes (`T`
+   against `int`) at each argument, before it asked which candidate needs no default, and C# after; it counted a
+   `*rest` as one parameter, and C# as the values it takes; and it had no rule for two `*rest` candidates, where C# takes the one
+   that declares more parameters, if the types are equal at each argument and both have as many parameters for the call. The
+   owner decided that the page follows C# (item 29), and it is corrected.
+7. **An interface's overloads share one slot.** `CheckInterface` (`TypeChecker.Definitions.cs`) writes each of them into the
+   first of its name, and `InterfaceImplementationValidator` looks a method up by its name. (Read, not proved by a fix.)
+8. **Two pages disagree about a base class's overloads**; the owner decided that they are candidates (item 28).
 
-Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters,
-CLR members and builtins (criterion 4 ranks only those), three candidates.
+Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters, one
+type parameter in two parameters, CLR members and builtins (criterion 4 ranks only those), three candidates.
 
 ## Where the rulings leave the language
 
@@ -2893,12 +2917,15 @@ construct header around it) lives in the enclosing block. Item 22 below.
     spread_operator.md are still to follow. The option not taken: (b) run it as Python does, with a `TypeError` where
     `xs` is too short.
 28. **Decided 2027-01-01: (a), a base class's overloads are candidates, and the derived class's are asked first** ("yes", to
-    that question as put). (Piece 7, finding 5 of slice 2.) `class Writer` has `put(x: int)`, `class Loud(Writer)` adds
+    that question as put). (Piece 7, finding 8 of slice 2.) `class Writer` has `put(x: int)`, `class Loud(Writer)` adds
     `put(x: str)`, and `Loud().put(7)` runs the base class's, as in C#: a base overload is called only where none of the
-    derived class takes the call, so a derived `put(float)` takes `7`. overload_resolution.md says "method resolution walks the
-    base-class chain to gather candidates", without the order; method_overloading.md's "overloads must be in the same class" is
-    to give way. The compiler (which refuses the call, SPY0220) and both sentences are still to follow. The option not
-    taken: (b) a `put` in the derived class hides the base's, as in Python.
-29. **Open: overload_resolution.md's order of the criteria, where it is not C#'s.** (Piece 7, finding 4 of slice 2.) (a) The page
-    follows C# at the three places, as it says it does; today that is also what runs in all but the ten shapes of
-    `two-rests-tie`. (b) The page stands, and the C# call is written so that C# picks what the page says. The model has (a).
+    derived class takes the call, so a derived `put(float)` takes `7`. An override in the derived class counts as the base
+    class's, as in C#. overload_resolution.md says "method resolution walks the base-class chain to gather candidates", without
+    the order; method_overloading.md's "overloads must be in the same class" is to give way. The compiler (which refuses the
+    call, SPY0220) and both sentences are still to follow. The option not taken: (b) a `put` in the derived class hides the
+    base's, as in Python.
+29. **Decided 2027-01-01: (a), overload_resolution.md follows C#** ("yes, correct the page to match C#"). (Piece 7, finding 6 of
+    slice 2.) The page is corrected at the three places: a declared shape is compared last (criterion 10), a `*args` counts as
+    the values it takes (criterion 6), and of two variadics the one that declares more parameters is better (criterion 9).
+    The checker is still to follow (#2806): it picks as the page did, and where C# then runs another overload, the call has the
+    wrong type. The option not taken: (b) the page stands, and the C# call is written so that C# picks what the page says.

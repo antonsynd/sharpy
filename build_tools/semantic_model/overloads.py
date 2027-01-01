@@ -18,6 +18,7 @@ order of the criteria gives another candidate the model has C#'s (semantic-model
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 from typing import Callable, Dict, Iterator, List, Mapping, Optional, Tuple
@@ -60,34 +61,43 @@ class Shape:
         return f"{self.route} " + " | ".join(f"({label(c)})" for c in self.candidates) + f" <- ({given})"
 
 
+def _listed(c: Candidate, spelled: Callable[[str], str], default: Callable[[str], str]) -> str:
+    out: List[str] = []
+    for p in c:
+        if p.kind == "named" and not any(x.startswith("*") for x in out):
+            out.append("*")
+        out.append(("*" if p.kind == "rest" else "") + f"{p.name}: {spelled(p.type)}" + (default(p.type) if p.optional else ""))
+    return ", ".join(out)
+
+
 def label(c: Candidate) -> str:
     """A candidate's name in a key, and what its body prints."""
-    out: List[str] = []
-    for i, p in enumerate(c):
-        if p.kind == "named" and (not i or c[i - 1].kind not in ("named", "rest")):
-            out.append("*")
-        out.append(("*" if p.kind == "rest" else "") + f"{p.name}: {p.type}" + ("=" if p.optional else ""))
-    return ", ".join(out)
+    return _listed(c, str, lambda _: "=")
+
+
+def ran(c: Candidate) -> str:
+    """What is observed where the candidate runs."""
+    return f"runs:{label(c) or '-'}\n"
 
 
 # --------------------------------------------------------------------------------------------
 # Definitions: what is called.
 #
-#   host    where the candidates stand: "module", "type", or "body", a function's, which allows one only
+#   one     a function's body: it allows one candidate only
 #   code    what an argument no candidate takes is refused with
 #   lone    an operator: its one operand is the one argument, written without a name
 #   bare    it has no type parameter of its own (generics.md): a constructor, an operator, an indexer
 #   parted  the first candidate is the base class's, the others the derived class's
 # --------------------------------------------------------------------------------------------
 def _r(
-    host: str = "type", code: str = "SPY0220", lone: bool = False, bare: bool = False, parted: bool = False
+    one: bool = False, code: str = "SPY0220", lone: bool = False, bare: bool = False, parted: bool = False
 ) -> Dict[str, object]:
-    return {"host": host, "code": code, "lone": lone, "bare": bare, "parted": parted}
+    return {"one": one, "code": code, "lone": lone, "bare": bare, "parted": parted}
 
 
 ROUTES: Dict[str, Dict[str, object]] = {
-    "function": _r("module"),
-    "nested": _r("body"),
+    "function": _r(),
+    "nested": _r(one=True),
     **{r: _r() for r in ("method", "self", "inherited", "static", "interface", "call")},
     **{r: _r(bare=True) for r in ("constructor", "struct", "self-init", "super-init")},
     "split": _r(parted=True),
@@ -108,7 +118,9 @@ LEFT_OUT: Dict[str, str] = {
     "a candidate with two type parameters, a constraint or written type arguments": "the next slice, which is inference",
     "`T !E`, `tuple`, a user's `__implicit__`": "typemodel.LEFT_OUT",
     "`object` beside a type parameter for None": "a type parameter takes its type from a value, and `None` has none",
-    "three candidates": "the best of them is the one better than each other, which two at a time decide",
+    "a type parameter in two parameters": "what two arguments say of it together is inference, the next slice's",
+    "three candidates": "the best of them is the one better than each other, which two at a time decide; but for an override "
+    "in the derived class, which C# asks as the base class's",
 }
 
 
@@ -116,7 +128,7 @@ LEFT_OUT: Dict[str, str] = {
 # The shapes.
 # --------------------------------------------------------------------------------------------
 # One parameter: the types a pair of candidates is made of, and what is passed. Every pair is asked with every source at
-# least one of the two takes, in both orders of declaration.
+# least one of the two takes, and with `None`, in both orders of declaration.
 NUMBERS = ("uint8", "int", "int64", "uint64", "float32", "float", "decimal")
 ONE = (*NUMBERS, "str", "object", "Base", "Derived", "IShape", "loose(int)", "loose(int64)", "strict(int)",
        "list(int)", "Seq(int)", "Seq(Base)")  # fmt: skip
@@ -147,6 +159,10 @@ def _one(source: str, name: str = "") -> Tuple[Arg, ...]:
     return (Arg(source, name),)
 
 
+def _both(route: str, x: Candidate, y: Candidate, args: Tuple[Arg, ...]) -> Iterator[Shape]:
+    yield from (Shape(route, pair, args) for pair in ((x, y), (y, x)))
+
+
 def _singles() -> Iterator[Shape]:
     sources = (*VARIABLES, *LITERALS)
     pairs = [*itertools.combinations(ONE, 2), *itertools.product(GENERIC, ("int", "object", "list(int)", "Seq(int)")),
@@ -154,12 +170,10 @@ def _singles() -> Iterator[Shape]:
     for (a, b), source in itertools.product(pairs, sources):
         if source == "str" and "Seq" in a + b:
             continue  # a `str` is a sequence of CLR `char`, which is outside the types of the slice
-        if _taken(a, source) or _taken(b, source):
-            for x, y in ((a, b), (b, a)):
-                yield Shape("function", ((Param(x),), (Param(y),)), _one(source))
+        if _taken(a, source) or _taken(b, source) or source == "None":
+            yield from _both("function", (Param(a),), (Param(b),), _one(source))
     for a, b, source in REFUSED:
-        for x, y in ((a, b), (b, a)):
-            yield Shape("function", ((Param(x),), (Param(y),)), _one(source))
+        yield from _both("function", (Param(a),), (Param(b),), _one(source))
     for a, b in SAME:
         yield Shape("function", ((Param(a),), (Param(b),)), _one("7"))
 
@@ -189,8 +203,8 @@ def _p(text: str) -> Candidate:
     return tuple(out)
 
 
-ARITY = ("", "a", "a=", "a b", "a b=", "a= b=", "*rest", "a *rest", "a= *rest", "a b *rest", "a * c", "a * c=")
-GIVEN = ("", "1", "1 1", "1 1 1", "a=", "1 b=", "a= b=", "1 c=", "z=", "1 a=", "1 z=")
+ARITY = ("", "a", "a=", "a b", "a b=", "a= b=", "*rest", "a *rest", "a= *rest", "a b *rest", "a= b= *rest", "a * c", "a * c=")
+GIVEN = ("", "1", "1 1", "1 1 1", "a=", "1 b=", "a= b=", "1 c=", "z=", "1 a=", "1 z=", "rest=", "b=", "c=")
 
 
 def _arities() -> Iterator[Shape]:
@@ -209,14 +223,17 @@ def _mixed() -> Iterator[Shape]:
     generic = ((Param("T"),), (Param("T"), b), (Param("T"), rest))
     plain = ((Param("int"),), (Param("int"), b), (Param("int"), rest), (Param("int64"), b), (Param("int64"), rest))
     for x, y in itertools.product(generic, plain):
-        for pair, n in itertools.product(((x, y), (y, x)), (1, 2)):
-            yield Shape("function", pair, (Arg("7"),) * n)
+        for n in (1, 2):
+            yield from _both("function", x, y, (Arg("7"),) * n)
 
 
 CROSSED = ("T, int64 b | int64, int b", "int, int64 b | int64, *int", "T, int64 b | int64, *int",
            "int64, int b, *int | int, *int64",
            "int, int64 b | int64, int b, int c=", "int, int64 b, int c= | int64, *int", "T, int64 b, int c= | int64, int b",
-           "list(T), int64 b, int c | T, int b, int64 c")  # fmt: skip
+           "list(T), int64 b, int c | T, int b, int64 c", "T, int b, *int | list(T), *int",
+           # both need a default, and not as many: a tie, whatever else tells them apart
+           "T, int b= | int, int b=, int c=", "int, int b= | int, int b=, int c=, *int",
+           "list(T), int b= | T, int b=, int c=")  # fmt: skip
 
 
 def _crossed() -> Iterator[Shape]:
@@ -228,20 +245,25 @@ def _crossed() -> Iterator[Shape]:
 
     for text in CROSSED:
         x, y = (tuple(map(one, c.split(", "))) for c in text.split(" | "))
-        args = (Arg("list(int)" if "list" in text else "7"),) + (Arg("7"),) * (2 if "list" in text else 1)
-        for pair in ((x, y), (y, x)):
-            yield Shape("function", pair, args)
+        needed = max(sum(p.kind != "rest" and not p.optional for p in c) for c in (x, y))
+        args = (Arg("list(int)" if "list" in text else "7"),) + (Arg("7"),) * (needed - 1)
+        yield from _both("function", x, y, args)
 
 
 def _tailed(route: str) -> Iterator[Shape]:
     """A `*rest` on one candidate, and a parameter of another name and type on the other."""
-    for pair in itertools.permutations((_p("a *rest"), (Param("str", "b"),))):
+    for tail, other in (("a *rest", "b"), ("a b *rest", "c")):
         for source in ("7", "str"):
-            yield Shape(route, pair, _one(source))
+            yield from _both(route, _p(tail), (Param("str", other),), _one(source))
+
+
+# C# has a required parameter before an optional one, so these two have the same C# types
+BEHIND = (Param("int", "a", optional=True), Param("str", "b", "named")), (Param("str", "b"), Param("int", "a", optional=True))
 
 
 def _names() -> Iterator[Shape]:
     """A keyword takes part with its name and its type."""
+    yield from _both("function", *BEHIND, _one("str"))
     for (x, n), (y, m) in itertools.product(itertools.product(("int", "str", "float"), "ab"), repeat=2):
         if x != y:
             for name, source in itertools.product("abz", ("7", "str")):
@@ -252,6 +274,15 @@ ROUTED = (("int", "str"), ("int", "float"), ("int64", "float"), ("uint8", "int")
           ("object", "int"), ("T", "int"), ("int", "loose(int)"))  # fmt: skip
 
 
+PICKED = (("int", "decimal", "1.5"), ("object", "strict(int)", "7"), ("int64", "strict(int)", "7"), ("str", "object", "None"),
+          ("int", "str", "None"))  # the C# call picks again
+COMPLAINTS = (((Param("int"), Param("int", "b")), (Param("str"), Param("int", "b")), (Arg("7", "z"),)),
+              ((Param("int"), Param("int", "b")), (Param("str"), Param("int", "b")), (Arg("int64"), Arg("7"))),
+              ((Param("int", "b"),), (Param("str"), Param("int", "b")), (Arg("7", "a"),)),
+              ((Param("int"), Param("int", "b", optional=True)), (Param("str"),), (Arg("7", "b"),)))  # fmt: skip
+KEYED = (("list(int)", "list(str)"), ("int", "strict(int)"))  # what tells two indexers apart
+
+
 def _routed() -> Iterator[Shape]:
     """What the other routes are asked: one pair for each criterion, and a few of each other kind."""
     for route, row in ROUTES.items():
@@ -259,10 +290,20 @@ def _routed() -> Iterator[Shape]:
             continue
         for (a, b), source in itertools.product(ROUTED, ("7", "uint8", "str", "Derived")):
             if "T" not in (a, b) or not row["bare"]:
-                for x, y in ((a, b), (b, a)):
-                    yield Shape(route, ((Param(x),), (Param(y),)), _one(source))
+                yield from _both(route, (Param(a),), (Param(b),), _one(source))
+        for a, b, source in PICKED:
+            yield from _both(route, (Param(a),), (Param(b),), _one(source))
+        for a, b in KEYED if row["lone"] else ():
+            for source in (a, b):
+                yield from _both(route, (Param(a),), (Param(b),), _one(source))
         if row["lone"]:
             continue
+        for a, b, args in COMPLAINTS:
+            yield from _both(route, a, b, args)
+        for x in ("*rest", "a"):
+            yield from _both(route, _p(x), _p("a * c="), (Arg("7"),) * 2)
+        yield from _both(route, _p("*rest"), _p("a b="), (Arg("7"), Arg("7", "a")))
+        yield from _both(route, _p("a"), _p("a *rest"), _one("7", "rest"))
         for a, b in itertools.permutations(("a", "a b", "a b=", "a *rest"), 2):
             if clr(_p(a)) != clr(_p(b)):
                 for n in (1, 2, 3):
@@ -272,46 +313,44 @@ def _routed() -> Iterator[Shape]:
         yield from _tailed(route)
         if not row["parted"]:  # there it is an override
             yield Shape(route, ((Param("int"),), (Param("int"),)), _one("7"))
+            yield from _both(route, *BEHIND, _one("str"))
 
 
 def shapes() -> Iterator[Shape]:
-    seen = set()
-    for s in itertools.chain(_singles(), _crosses(), _arities(), _mixed(), _crossed(), _tailed("function"), _names(), _routed()):
-        if s not in seen:
-            seen.add(s)
-            yield s
+    yield from dict.fromkeys(
+        itertools.chain(_singles(), _crosses(), _arities(), _mixed(), _crossed(), _tailed("function"), _names(), _routed())
+    )
 
 
 # --------------------------------------------------------------------------------------------
 # The program a shape is: each candidate prints its label.
 # --------------------------------------------------------------------------------------------
 def _generic(c: Candidate) -> bool:
-    return any(VARIABLE in p.type.replace("(", " ").replace(")", " ").split() for p in c)
-
-
-DEFAULT = {"int": "-1"}
+    return any(_holds(ty(p.type)) for p in c)
 
 
 def signature(c: Candidate) -> str:
-    out: List[str] = []
-    for i, p in enumerate(c):
-        if p.kind == "named" and (not i or c[i - 1].kind not in ("named", "rest")):
-            out.append("*")
-        out.append(
-            ("*" if p.kind == "rest" else "")
-            + f"{p.name}: {ty(p.type).spelled}"
-            + (f" = {DEFAULT[p.type]}" if p.optional else "")
-        )
-    return ", ".join(out)
+    return _listed(c, lambda t: ty(t).spelled, lambda _: " = -1")
 
 
-def _define(name: str, c: Candidate, this: bool = True, by: str = "", returns: str = "None") -> List[str]:
+def _define(name: str, c: Candidate, this: bool = True, by: str = "", returns: str = "None", value: str = "") -> List[str]:
     sig = ", ".join(x for x in ("self" if this else "", signature(c)) if x)
     lines = [f"def {name}{'[T]' if _generic(c) else ''}({sig}) -> {returns}:", f"    {by or f'print({label(c) or chr(45)!r})'}"]
-    return lines + (["    return 0"] if returns == "int" and not by else [])
+    return lines + ([f"    return {value}"] if value and not by else [])
 
 
-def render(s: Shape) -> str:
+WRITTEN: Dict[str, Tuple[str, str]] = {  # the name the candidates have, and the call
+    "function": ("f", "f({})"), "nested": ("f", "f({})"), "static": ("m", "C.m({})"), "self": ("m", "self.m({})"),
+    **dict.fromkeys(("method", "inherited", "split"), ("m", "o: C = C(); o.m({})")), "interface": ("m", "o: I = C(); o.m({})"),
+    **dict.fromkeys(("constructor", "struct"), ("__init__", "C({})")),
+    "self-init": ("__init__", "self.__init__({})"), "super-init": ("__init__", "super().__init__({})"),
+    "call": ("__call__", "o: C = C(); o({})"), "add": ("__add__", "o: C = C(); r: int = o + {}"),
+    "getitem": ("__getitem__", "o: C = C(); r: int = o[{}]"),
+}  # fmt: skip
+
+
+def render(s: Shape, typed: bool = False) -> str:
+    """The program; `typed` where each candidate returns a class of its own and the call stands where none of them fits."""
     params: List[Tuple[str, str]] = []
     written: List[str] = []
     for i, a in enumerate(s.args):
@@ -320,59 +359,45 @@ def render(s: Shape) -> str:
             params.append((f"s{i}: {ty(a.source).spelled}", typemodel.value_of(ty(a.source))))
         written.append((f"{a.name}=" if a.name else "") + str(text))
     args, r, cs = ", ".join(written), s.route, s.candidates
-    sig = ", ".join(p for p, _ in params)
+    sig, passed = ", ".join(p for p, _ in params), ", ".join(p.split(":")[0] for p, _ in params)
     with_self = ", ".join(x for x in ("self", sig) if x)
+    name, call = WRITTEN[r]
+    if typed:
+        *first, last = call.split("; ")
+        call = "; ".join([*first, f"hole: Hole = {last.split(' = ')[-1]}"])
+    static = r in ("function", "nested", "static")
 
-    def all_(name: str, **more) -> List[str]:
-        return [line for c in cs for line in _define(name, c, **more)]
+    def all_(some: Tuple[Candidate, ...] = cs, by: str = "") -> List[str]:
+        out: List[str] = []
+        for c in some:
+            lone = ("int", "0") if ROUTES[r]["lone"] else ("None", "")
+            returns, value = (f"R{cs.index(c)}", f"R{cs.index(c)}()") if typed else lone
+            out += [*["@static"] * (r == "static"), *_define(name, c, not static, by, returns, value)]
+        return out
 
-    def marked(name: str, **more) -> List[str]:
-        return [line for c in cs for line in [f"@{name}", *_define("m", c, **more)]]
+    def calling(head: str, args: str = args) -> List[str]:
+        return [f"def {name if '__' in name else 'go'}({head}) -> None:", f"    {call.format(args)}"]
 
-    before: List[str] = []
-    if r == "function":
-        before, go = all_("f", this=False), [f"f({args})"]
-    elif r == "nested":
-        go = [*all_("f", this=False), f"f({args})"]
-    elif r == "method":
-        before, go = ["class C:", *_ind(all_("m"))], ["o: C = C()", f"o.m({args})"]
-    elif r == "self":
-        before = ["class C:", *_ind([*all_("m"), f"def go({with_self}) -> None:", f"    self.m({args})"])]
-        go = [f"C().go({', '.join(p.split(':')[0] for p, _ in params)})"]
-    elif r == "inherited":
-        before, go = (["class B:", *_ind(all_("m")), "class C(B):", "    pass"], ["o: C = C()", f"o.m({args})"])
-    elif r == "split":
-        before = [
-            "class B:",
-            *_ind(_define("m", cs[0])),
-            "class C(B):",
-            *_ind([line for c in cs[1:] for line in _define("m", c)]),
-        ]
-        go = ["o: C = C()", f"o.m({args})"]
-    elif r == "static":
-        before, go = ["class C:", *_ind(marked("static", this=False))], [f"C.m({args})"]
-    elif r == "interface":
-        before = ["interface I:", *_ind(all_("m", by="...")), "class C(I):", *_ind(all_("m"))]
-        go = ["o: I = C()", f"o.m({args})"]
-    elif r in ("constructor", "struct"):
-        before, go = ([f"{'class' if r == 'constructor' else 'struct'} C:", *_ind(all_("__init__"))], [f"C({args})"])
-    elif r == "self-init":
-        # a marker parameter keeps the calling constructor out of the candidates, and the name `a` is every first parameter's
-        calling = [f"def __init__({', '.join(x for x in ('self', sig.replace('s0', 'a'), 'mark: Mark') if x)}) -> None:"]
-        before = ["class Mark:", "    pass", "class C:",
-                  *_ind([*all_("__init__"), *calling, f"    self.__init__({args.replace('s0', 'a')})"])]  # fmt: skip
-        go = [f"C({', '.join([*(p.split(':')[0] for p, _ in params), 'mark=Mark()'])})"]
-    elif r == "super-init":
-        before = ["class B:", *_ind(all_("__init__")), "class C(B):",
-                  *_ind([f"def __init__({with_self}) -> None:", f"    super().__init__({args})"])]  # fmt: skip
-        go = [f"C({', '.join(p.split(':')[0] for p, _ in params)})"]
-    elif r == "call":
-        before, go = ["class C:", *_ind(all_("__call__"))], ["o: C = C()", f"o({args})"]
-    else:
-        name, use = {"add": ("__add__", f"o + {args}"), "getitem": ("__getitem__", f"o[{args}]")}[r]
-        before, go = (["class C:", *_ind(all_(name, returns="int"))], ["o: C = C()", f"r: int = {use}"])
-    lines = [*before, f"def go({', '.join(p for p, _ in params)}) -> None:", *_ind(go)]
+    marks = [f"mark{i}" for i in range(5)]
+    host = {
+        "interface": lambda: ["interface I:", *_ind(all_(by="...")), "class C(I):", *_ind(all_())],
+        "inherited": lambda: ["class B:", *_ind(all_()), "class C(B):", "    pass"],
+        "split": lambda: ["class B:", *_ind(all_(cs[:1])), "class C(B):", *_ind(all_(cs[1:]))],
+        "super-init": lambda: ["class B:", *_ind(all_()), "class C(B):", *_ind(calling(with_self))],
+        "self": lambda: ["class C:", *_ind(all_() + calling(with_self))],
+        # its marker parameters keep the calling constructor out of the candidates: no call has so many arguments; and the name
+        # `a` is every first parameter's
+        "self-init": lambda: ["class Mark:", "    pass", "class C:",
+                              *_ind(all_() + calling(", ".join([with_self.replace("s0", "a"), *(f"{m}: Mark" for m in marks)]),
+                                                     args.replace("s0", "a")))],
+        "function": all_, "nested": list, "struct": lambda: ["struct C:", *_ind(all_())],
+    }.get(r, lambda: ["class C:", *_ind(all_())])  # fmt: skip
+    go = {"nested": [*all_(), call.format(args)], "self": [f"C().go({passed})"], "super-init": [f"C({passed})"],
+          "self-init": [f"C({', '.join([*filter(None, [passed]), *(f'{m}=Mark()' for m in marks)])})"]}.get(r, call.format(args).split("; "))  # fmt: skip
+    lines = [*host(), f"def go({sig}) -> None:", *_ind(go)]
     lines += ["def main() -> None:", f"    go({', '.join(v for _, v in params)})"]
+    if typed:
+        lines = [x for name in ("Hole", *(f"R{i}" for i in range(len(cs)))) for x in (f"class {name}:", "    pass")] + lines
     text = "\n".join(lines) + "\n"
     return typemodel._needs(text) + text
 
@@ -431,29 +456,24 @@ def render_cs(s: Shape) -> str:
         )
         return f'public {how}void F{"<T>" if _generic(c) else ""}({sig}) {{ Console.WriteLine("{label(c) or "-"}"); }} '
 
-    consts = "const int K = 7; const long W = 7; "
-    main = f"static void Main() {{ {' '.join(first)} {{}}({', '.join(written)}); }} "
-    if s.route == "split":
-        classes = (
-            "class M { "
-            + define(s.candidates[0], "")
-            + "} class N : M { "
-            + "".join(define(c, "") for c in s.candidates[1:])
-            + "} "
-        )
-        return typemodel.CS_PRELUDE + classes + "static class P { " + consts + main.replace("{}(", "new N().F(", 1) + "}\n"
-    return (
-        typemodel.CS_PRELUDE
-        + "static class P { "
-        + consts
-        + "".join(define(c, "static ") for c in s.candidates)
-        + main.replace("{}(", "F(", 1)
-        + "}\n"
-    )
+    split, cs = s.route == "split", s.candidates
+    classes = f"class M {{ {define(cs[0], '')}}} class N : M {{ {define(cs[1], '')}}} " if split else ""
+    members = "" if split else "".join(define(c, "static ") for c in cs)
+    call = f"{'new N().' if split else ''}F({', '.join(written)});"
+    return (f"{typemodel.CS_PRELUDE}{classes}static class P {{ const int K = 7; const long W = 7; {members}"
+            f"static void Main() {{ {' '.join(first)} {call} }} }}\n")  # fmt: skip
 
 
-def probe(s: Shape) -> None:
-    """No shape asks the compiler a second question."""
+# CS0029 where the checker has no type for the result, and C# is the first to refuse it
+PICKED_RE = re.compile(r"(?:Cannot assign type 'R|\()(\d(?=')|CS0029)")
+
+
+def probe(s: Shape) -> Optional[Tuple[str, str, "re.Pattern[str]"]]:
+    """Which candidate the checker picked, where the count fits two: C# picks again, so the one that runs does not show it. The
+    call stands where no result fits, and the refusal names the type of the one that was picked. A constructor has none."""
+    if "__init__" in WRITTEN[s.route] or sum(not b.facts.miscounted for b in facts(s)._bound) < 2:
+        return None
+    return "picked", render(s, typed=True), PICKED_RE
 
 
 # --------------------------------------------------------------------------------------------
@@ -477,38 +497,36 @@ def _holds(t: Ty) -> bool:
 
 
 @lru_cache(maxsize=None)
-def converts(source: Source, target: Ty, types: typemodel.Model = None) -> bool:  # type: ignore[assignment]
-    return typemodel.accepts(source, target, model=types)
-
-
-@lru_cache(maxsize=None)
-def closed(declared: Ty, source: Source, types: Optional[typemodel.Model] = None) -> Optional[Ty]:
+def closed(declared: Ty, source: Source) -> Optional[Ty]:
     """The parameter's type for this argument, its type parameter inferred; None where the argument does not convert."""
     if _holds(declared):
         found = _infer(declared, source.type) if source.type is not None else None
         if found is None:
             return None
         declared = _filled(declared, found)
-    return declared if typemodel.accepts(source, declared, model=types) else None
+    return declared if typemodel.accepts(source, declared) else None
 
 
 CLR_ONE = {"loose": lambda t: t.args[0] if not typemodel.HEADS[t.args[0].head]["value"] else t}
 
 
-def clr(c: Candidate) -> Tuple[object, ...]:
-    """The C# parameter types: a reference type's `T | None` is the type itself, and a marker or a default is no type."""
+@lru_cache(maxsize=None)
+def clr(c: Candidate, ordered: bool = True) -> Tuple[object, ...]:
+    """The C# parameter types, in C#'s order (required, optional, `params`): a reference type's `T | None` is the type itself,
+    and a marker or a default is no type."""
 
     def one(p: Param) -> object:
         t = ty(p.type)
         return (p.kind == "rest", CLR_ONE.get(t.head, lambda x: x)(t))
 
-    return tuple(map(one, sorted(c, key=lambda p: p.kind == "rest")))
+    return tuple(map(one, sorted(c, key=lambda p: (p.kind == "rest", ordered and p.optional))))
 
 
 # --------------------------------------------------------------------------------------------
 # Definitions: what makes one candidate better than another (overload_resolution.md, Betterness). A row with `at` compares
 # the two parameters one argument fills. One without compares the candidates as a whole, and is asked where the arguments
-# do not decide: an `even` row only where the two have equal types at every argument. Criterion 4 is in LEFT_OUT.
+# do not decide: an `even` row only where the two have equal types at every argument, and one with `counts` only where they
+# have as many parameters for the call. Criterion 4 is in LEFT_OUT.
 # --------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Fill:
@@ -574,15 +592,15 @@ def _shape(f: "Facts", x: int, y: int) -> bool:
 
 
 CRITERIA: Dict[str, Dict[str, object]] = {
-    "identity": {"at": True, "even": False, "better": _identity},  # criterion 1
-    "better-target": {"at": True, "even": False, "better": _target},  # 2, and the assignability of 3
-    "signed-target": {"at": True, "even": False, "better": _signed},  # 5
-    "not-variadic-of-another-size": {"at": False, "even": False, "better": _sized},  # on no page
-    "no-default": {"at": False, "even": False, "better": _whole},  # 6
-    "not-generic": {"at": False, "even": True, "better": _plain},  # 7
-    "not-variadic": {"at": False, "even": True, "better": _fixed},  # 8
-    "longer-variadic": {"at": False, "even": True, "better": _longer},  # on no page
-    "declared-shape": {"at": False, "even": True, "better": _shape},  # the declared shape of 3
+    "identity": {"at": True, "even": False, "counts": False, "better": _identity},  # criterion 1
+    "better-target": {"at": True, "even": False, "counts": False, "better": _target},  # 2, and the assignability of 3
+    "signed-target": {"at": True, "even": False, "counts": False, "better": _signed},  # 5
+    "not-variadic-of-another-size": {"at": False, "even": False, "counts": False, "better": _sized},  # on no page
+    "no-default": {"at": False, "even": False, "counts": False, "better": _whole},  # 6
+    "not-generic": {"at": False, "even": True, "counts": True, "better": _plain},  # 7
+    "not-variadic": {"at": False, "even": True, "counts": True, "better": _fixed},  # 8
+    "longer-variadic": {"at": False, "even": True, "counts": True, "better": _longer},  # on no page
+    "declared-shape": {"at": False, "even": True, "counts": True, "better": _shape},  # the declared shape of 3
 }
 
 
@@ -591,7 +609,6 @@ class Model:
     routes: Mapping[str, Mapping[str, object]]
     criteria: Mapping[str, Mapping[str, object]]
     claims: Tuple[Claim, ...] = ()
-    types: Optional[typemodel.Model] = None
 
 
 @lru_cache(maxsize=None)
@@ -600,9 +617,9 @@ def _slice1(c: Candidate, args: Tuple[Arg, ...]) -> calls.Judgement:
     return calls.judge(bound(c, args))
 
 
-def bound(c: Candidate, args: Tuple[Arg, ...]) -> calls.Shape:
+def bound(c: Candidate, args: Tuple[Arg, ...], route: str = "function") -> calls.Shape:
     gives, names = tuple("v" for a in args if not a.name), tuple(a.name for a in args if a.name)
-    return calls.Shape("function", tuple(calls.Param(p.kind, p.name, p.optional) for p in c), gives, names)
+    return calls.Shape(route, tuple(calls.Param(p.kind, p.name, p.optional) for p in c), gives, names)
 
 
 @dataclass
@@ -611,7 +628,7 @@ class Facts:
     model: Model = field(repr=False)
 
     def converts(self, source: Source, target: Ty) -> bool:
-        return converts(source, target, self.model.types)
+        return closed(target, source) is not None
 
     @cached_property
     def sources(self) -> List[Source]:
@@ -626,22 +643,24 @@ class Facts:
         return self._bound[i].codes
 
     @cached_property
-    def fills(self) -> List[Optional[List[Tuple[Param, Optional[Ty]]]]]:
-        """For each candidate each argument's parameter and its closed type, None where the argument does not convert; None
-        for a candidate the arguments do not fill."""
-        out: List[Optional[List[Tuple[Param, Optional[Ty]]]]] = []
+    def takes(self) -> List[Optional[List[Param]]]:
+        """For each candidate the parameter of each argument; None for one the arguments do not fill."""
+        out: List[Optional[List[Param]]] = []
         for i, c in enumerate(self.shape.candidates):
-            if self.misfit(i):
-                out.append(None)
-                continue
             by_position = {at: name for name, values in self._bound[i].facts.walk[0].items() for at in values}
             named = {p.name: p for p in c}
-            row = []
-            for at, (a, source) in enumerate(zip(self.shape.args, self.sources), 1):
-                p = named[a.name or by_position[at]]
-                row.append((p, closed(ty(p.type), source, self.model.types)))
-            out.append(row)
+            places = enumerate(self.shape.args, 1)
+            out.append(None if self.misfit(i) else [named[a.name or by_position[at]] for at, a in places])
         return out
+
+    def closed(self, t: Ty, source: Source) -> Optional[Ty]:
+        return closed(t, source)
+
+    @cached_property
+    def fills(self) -> List[Optional[List[Tuple[Param, Optional[Ty]]]]]:
+        """The same with each parameter's closed type, None where the argument does not convert."""
+        return [[(p, self.closed(ty(p.type), x)) for p, x in zip(row, self.sources)] if row else row
+                for row in self.takes]  # fmt: skip
 
     @cached_property
     def applicable(self) -> List[int]:
@@ -653,8 +672,8 @@ class Facts:
     def used(self, i: int) -> int:
         """How many parameters candidate `i` has for this call, a `*rest` counting for what it takes: more than the arguments
         where a default stands for one."""
-        c = self.shape.candidates[i]
-        return max(len(self.shape.args), len(c) - 1) if self.variadic(i) else len(c)
+        taken = sum(p.kind == "rest" for p in self.takes[i] or ())
+        return len(self.shape.candidates[i]) - self.variadic(i) + taken
 
     def variadic(self, i: int) -> bool:
         return any(p.kind == "rest" for p in self.shape.candidates[i])
@@ -676,9 +695,9 @@ class Facts:
         each = [self.better_at(x, y) for x, y in zip(xs, ys)]
         if any(each) and (min(each) >= 0 or max(each) <= 0):  # else each is better somewhere, and the call as a whole says
             return max(each) > 0
-        even = all(x.type == y.type for x, y in zip(xs, ys))
+        even, counts = all(x.type == y.type for x, y in zip(xs, ys)), self.used(i) == self.used(j)
         for row in self.model.criteria.values():
-            if not row["at"] and (even or not row["even"]):
+            if not row["at"] and (even or not row["even"]) and (counts or not row["counts"]):
                 better: Callable[..., bool] = row["better"]  # type: ignore[assignment]
                 if better(self, i, j) or better(self, j, i):
                     return better(self, i, j)
@@ -691,7 +710,7 @@ class Facts:
     @property
     def twins(self) -> str:
         """Why the candidates may not stand beside each other: their host, or one signature, as written or only to C#."""
-        if self.model.routes[self.shape.route]["host"] == "body":
+        if self.model.routes[self.shape.route]["one"]:
             return "name"
         for x, y in itertools.combinations(self.shape.candidates, 2):
             if [(p.type, p.kind == "rest") for p in x] == [(p.type, p.kind == "rest") for p in y]:
@@ -703,21 +722,19 @@ class Facts:
     # ---- why nothing is applicable -----------------------------------------------------------
     @cached_property
     def misnamed(self) -> Optional[Tuple[str, str]]:
-        """A keyword no candidate can bind, with its code. A call with more arguments than any candidate has parameters for
-        is refused for its count, which is asked before a keyword is."""
-        candidates = self.shape.candidates
-        if not any(self.variadic(i) or len(self.shape.args) <= len(c) for i, c in enumerate(candidates)):
+        """A keyword no candidate can bind, with its code. The count is asked first: where no candidate's fits, that is why the
+        call is refused."""
+        each = [b.facts for b in self._bound]
+        if all(f.miscounted for f in each):
             return None
-        names = [a.name for a in self.shape.args if a.name]
-        positions = len(self.shape.args) - len(names)
-        for name in names:
-            having = [c for c in candidates if name in {p.name for p in c}]
+        for name in (a.name for a in self.shape.args if a.name):
+            having = [(f, p) for f in each if (p := f.named(name)) is not None]
             if not having:
-                return name, "SPY0234"
-            if not any(calls.KINDS[p.kind]["keyword"] for c in having for p in c if p.name == name):
-                return name, "SPY0370"
-            if all(name in [p.name for p in c if calls.KINDS[p.kind]["position"]][:positions] for c in having):
-                return name, "SPY0235"
+                return name, calls.UNKNOWN
+            if not any(f.has(p, "keyword") for f, p in having):
+                return name, calls.BARRED
+            if all(name in f.walk[0] for f, _ in having):
+                return name, calls.TWICE
         return None
 
     @property
@@ -727,6 +744,8 @@ class Facts:
         for at, source in enumerate(self.sources):
             if rows and all(row[at][1] is None for row in rows):
                 own = {typemodel.refusal(source, ty(row[at][0].type)) for row in rows if not _holds(ty(row[at][0].type))}
+                if source.none not in ("", "bare"):
+                    return tuple(map(str, own))  # `None()`: "by its own diagnostic"
                 return (str(self.model.routes[self.shape.route]["code"]), *(own if len(own) == 1 else ()))
         return None
 
@@ -795,4 +814,4 @@ def predict(j: Judgement) -> Tuple[str, ...]:
     ((_, v),) = j.fired
     if v[0] == "refuse":
         return tuple(f"refused:{c}" for c in v[1:])
-    return (f"runs:{label(j.facts.shape.candidates[v[1][0]]) or '-'}\n",)
+    return (ran(j.facts.shape.candidates[v[1][0]]),)

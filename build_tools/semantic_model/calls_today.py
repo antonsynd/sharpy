@@ -17,7 +17,7 @@ from typing import Dict, Iterable, List, Mapping, Sequence, Tuple, Union
 
 from .binding import fire
 from .calls import BASE, BY_NAME, DEFAULTS, KINDS, OPEN, ROUTES, Facts, Model, Param, Shape, facts, passed, ran, shown
-from .pieces import Divergence, compiler
+from .pieces import Divergence, cells, compiler
 
 # The checks:
 #   placed    a position does not fill a keyword-only parameter
@@ -50,57 +50,53 @@ ENDS = tuple(replace(r, winners=(*r.winners, "no-place-left")) for r in BASE.res
 RIGHT = Compiler(BASE.kinds, BASE.gives, BASE.routes, BASE.claims, ENDS, {r: dict.fromkeys(STEPS, True) for r in ROUTES})
 
 
-def _not(step: str, *routes: str) -> Tuple[Tuple[str, str, str, object], ...]:
-    return tuple(("steps", r, step, False) for r in routes)
-
-
 MEMBER = ("method", "self", "inherited", "interface")
 DEFECTS: Tuple[Divergence, ...] = (
     Divergence("missing-is-only-counted", "#2969",
                "a call that passes enough arguments is not asked whether each required parameter got one: CS7036, or "
                "a keyword-only parameter after `*rest` silently takes a positional value",
-               _not("asked", *ROUTES)),
+               cells("asked", ROUTES)),
     Divergence("a-position-fills-a-keyword-only", "#2969",
                "a call through a member, and `super().__init__`, lets a position fill a keyword-only parameter",
-               _not("placed", *MEMBER, "static", "super", "super-init")),
+               cells("placed", (*MEMBER, "static", "super", "super-init"))),
     Divergence("keywords-are-not-looked-at", "#2969",
                "a static method and `super().m` check no keyword: one that names nothing is CS1739, one for a "
                "positional-only parameter is accepted, and a value given twice is moved into `*rest`",
-               _not("looked", "static", "super")),
+               cells("looked", ("static", "super"))),
     Divergence("a-keyword-before-the-count", "#2969",
                "a call through a member, and `super().__init__`, reports the keyword and then the count, which "
                "the specification puts first",
-               _not("counted", *MEMBER, "super-init")),
+               cells("counted", (*MEMBER, "super-init"))),
     Divergence("a-base-call-forgets-its-spread", "#2944",
                "`super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: a crash, or the count alone",
-               _not("matched", "super-init")),
+               cells("matched", ("super-init",))),
     Divergence("a-list-counts-as-one", "#2944",
                "a spread of a list is taken for one argument: it is refused only by a function or a constructor "
                "without a `*rest`, and elsewhere stands for one parameter (CS1503, SPY0518)",
-               (("gives", "*l", "count", 1), *_not("measured", *MEMBER, "static", "super", "super-init", "call"))),
+               (("gives", "*l", "count", 1), *cells("measured", (*MEMBER, "static", "super", "super-init", "call")))),
     Divergence("the-rest-fills-a-default", "#2944",
                "a parameter left to its default is not written in the C# call, so the first values meant for "
                "`*rest` fill it",
-               _not("written", *ROUTES)),
+               cells("written", ROUTES)),
     Divergence("a-spread-is-not-its-items", "#2944",
                "a spread beside another argument: refused (SPY0518) where there is no `*rest` and no keyword-only "
                "parameter; written as it stands where a fixed parameter takes from it; and in `*rest` a tuple beside a "
                "value is CS1929 or CS1503, where a list is right",
-               _not("expanded", *ROUTES)),
+               cells("expanded", ROUTES)),
     Divergence("super-names-no-argument", "#2944",
                "`super().m(...)` and `super().__init__(...)` are lowered as they are written, in the Sharpy order, to "
                "a signature in the C# order; a spread beside another argument there is SPY0518",
-               _not("ordered", "super", "super-init")),
+               cells("ordered", ("super", "super-init"))),
     Divergence("a-base-call-loses-its-tuple", "#2944",
                "`super().__init__(*t)` with a tuple puts it in a variable that the C# `: base(...)` cannot see: CS0103",
-               _not("held", "super-init")),
+               cells("held", ("super-init",))),
     Divergence("a-struct-wants-its-arguments", "#2023",
                "`V()` is refused where the written `__init__` has a required parameter",
                (("routes", "struct", "empty", False),)),
     Divergence("a-struct-skips-its-defaults", "#2023",
                "`V()` runs no `__init__` where each parameter of the written one has a default: C# picks the empty "
                "constructor, so a field is silently zero and not its default",
-               _not("called", "struct")),
+               cells("called", ("struct",))),
 )  # fmt: skip
 
 
@@ -232,8 +228,3 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     if isinstance(got, str):
         return got if "SPY" in got else got + ",SPY0908"
     return "runs:" + shown(tuple(got[p.name] for p in s.params)) + "\n"
-
-
-def did(seen: Mapping[str, str]) -> str:
-    """The same of an entry of the cache."""
-    return seen["sharpy"] if seen["sharpy"].startswith("runs:") else seen["codes"]

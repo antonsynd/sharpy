@@ -24,6 +24,7 @@ from __future__ import annotations
 import itertools
 import re
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 from . import pieces
@@ -98,6 +99,7 @@ class Ty:
             self.head, f"{self.head}[{inner}]" if self.args else self.head)  # fmt: skip
 
 
+@lru_cache(maxsize=None)
 def ty(text: str) -> Ty:
     """`int`, `loose(int)`, `tuple(int,int)`: the slice's own spelling of a type."""
     if "(" not in text:

@@ -29,11 +29,11 @@ from build_tools.semantic_model.calls import (
     shapes,
 )
 from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, bind, by_position, csharp_order, lower, many, refused, today
-from build_tools.semantic_model.calls_today import did as recorded
+from build_tools.semantic_model.pieces import did as recorded
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.pieces import with_cell
 
-from .semantic_model_support import LIVE_EVERY, kind, names_of
+from .semantic_model_support import LIVE_EVERY, allows, kind, names_of
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -51,9 +51,7 @@ def did(s) -> str:
 
 
 def agrees(s) -> bool:
-    """It runs and prints what the model says, or each code it reports is one the model allows."""
-    seen = recorded(SEEN[s.key()])
-    return seen in said(s) if seen.startswith("runs:") else {f"refused:{c}" for c in seen.split(",")} <= set(said(s))
+    return allows(said(s), recorded(SEEN[s.key()]))
 
 
 # ---- the shapes ----------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ with the observation the defect gives.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Iterable, Optional, Tuple
+from typing import Any, Callable, Iterable, Mapping, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -41,3 +41,13 @@ def lowered(divergences: Iterable[Divergence], s, f, seen: str, without: str = "
     if seen.startswith("refused:"):
         return seen
     return next((d.seen for d in divergences if d.guard and d.id != without and d.guard(s, f)), seen)
+
+
+def cells(step: str, routes: Iterable[str], value: object = False) -> Tuple[Tuple[str, str, str, object], ...]:
+    """What the compiler has at one step of these routes."""
+    return tuple(("steps", r, step, value) for r in routes)
+
+
+def did(seen: Mapping[str, str]) -> str:
+    """What an entry of a cache says `sharpyc` did, as a piece's `today` writes it: what ran, or every error code."""
+    return seen["sharpy"] if seen["sharpy"].startswith("runs:") else seen["codes"]

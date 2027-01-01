@@ -37,6 +37,11 @@ def kind(observation: str) -> str:
     return "runs" if first.startswith("runs:") else first
 
 
+def allows(said, seen: str) -> bool:
+    """`seen`, what ran or every error code of a program, is what the model says: that runs, or it allows each of the codes."""
+    return seen in said if seen.startswith("runs:") else {f"refused:{c}" for c in seen.split(",")} <= set(said)
+
+
 def need_a_compiler() -> None:
     """Skip a live test where no compiler is built; any other failure to measure is an error."""
     from build_tools.ruling_evidence import EvidenceError, sharpyc_path
