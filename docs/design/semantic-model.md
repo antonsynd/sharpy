@@ -1670,7 +1670,7 @@ prediction was wrong at each (the reviews of #3064).
 
 `overloads.py`, built 2027-01-01. Its gate is `pytest build_tools/tests/test_semantic_model_overloads.py
 build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/overloads.json` in about 45 s and, marked
-`semantic_live`, re-measure 144 shapes. Measured @ f10c971b with `python3 -m build_tools.semantic_model.measure_pieces overloads`.
+`semantic_live`, re-measure 145 shapes. Measured @ f10c971b with `python3 -m build_tools.semantic_model.measure_pieces overloads`.
 
 overload_resolution.md gives the two steps, which candidates could take the call and which of them is best;
 method_overloading.md says which may stand beside each other. The slice adds only the ranking: which argument fills which
@@ -1685,33 +1685,34 @@ could disagree, match C#", so Roslyn is the oracle.
 - **8 claims**: three about the declarations (SPY0204, SPY0355, SPY0701), the best candidate, no best one (SPY0353), and three
   about a call nobody takes (the keyword's own code, the argument's own code, SPY0354).
 
-A shape is a route, the candidates as they are declared, and the arguments: 8,758 shapes, of two candidates each. What is said
+A shape is a route, the candidates as they are declared, and the arguments: 8,786 shapes, of two candidates each. What is said
 of the compiler below holds for these shapes, and not for every call.
 
 | Against | Shapes | Agree |
 |---|---|---|
 | Roslyn, for what has a C# twin | 5,890 | 5,890: 4,639 run the same candidate, 1,251 are refused by both, as ambiguous and as one signature where the model says so |
-| `sharpyc` | 8,758 | 7,499, where each error code it reports is one the model allows |
+| `sharpyc` | 8,786 | 7,519, where each error code it reports is one the model allows |
 
-The 1,259 differences are nineteen defects, in `overloads_today.py`. It has the compiler's four steps: the declarations, the
+The 1,267 differences are nineteen defects, in `overloads_today.py`. It has the compiler's four steps: the declarations, the
 checker's pick, the C# call, and **C#, which picks again**. With all nineteen it predicts what `sharpyc` does for each of the
-8,758 shapes, to the last error code; with none it does what the model allows. What runs is C#'s pick, so the checker's is
-asked separately, for the 5,062 calls that run and whose count fits two candidates: each candidate returns a class
-of its own, the call stands where neither fits, and the refusal names the one the checker took. `today` predicts each of them.
+8,786 shapes, to the last error code; with none it does what the model allows. What runs is C#'s pick, so the checker's is
+asked separately, for the 5,064 calls that run and whose count fits two candidates: each candidate returns a class of its own,
+the call stands where neither fits, and the refusal names the one the checker took. `today` predicts each of them. An
+`__init__` is not asked, since its call has one type whichever it is, nor an interface, where the checker picks none.
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
 | `a-rest-is-no-part-of-a-signature` | `f(a: int)` and `f(*rest: int)` are refused as one signature | 456 | #2145 |
 | `a-repeat-has-three-codes` | a signature written twice is SPY0204 for a function, SPY0701 for an `__init__` or a `__call__` | 404 | #2145 |
-| `a-refused-declaration-cascades` | the call is asked against what is left of two refused overloads, and its errors are reported too | 329 | #2075 |
+| `a-refused-declaration-cascades` | the call is asked against what is left of two refused overloads, and its errors are reported too | 330 | #2075 |
 | `only-first-complaints-are-compared` | SPY0354 and a keyword's or an argument's own code stand for each other | 156 | #2969 |
-| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `int?` overload, and C# does: another overload runs, or CS0121 | 113 | #2961 |
-| `an-interface-reads-no-types` | a call through an interface is ambiguous where two overloads take as many arguments | 90 | #2974 |
+| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `int?` overload, and C# does: another overload runs, or CS0121 | 117 | #2961 |
+| `an-interface-reads-no-types` | a call through an interface is ambiguous where two overloads take as many arguments | 92 | #2974 |
 | `missing-is-only-counted` | an overload is picked though a required parameter got nothing, where the count fits: CS7036 | 77 | #2969 |
 | `none-is-an-object` | `None` is taken for an `object` overload, and C# passes the `null` to the more specific one | 62 | #2674 |
 | `a-position-fills-a-keyword-only` | an overload is picked with a position in its keyword-only parameter | 62 | #2969 |
-| `the-base-class-is-not-asked` | the overloads of a base class are not found where the derived class has one of the name (item 28) | 42 | #2974, the nearest |
-| `a-rest-counts-as-one` | the checker counts a `*rest` as one parameter, and ranks no two of them | 42 | #2806 |
+| `the-base-class-is-not-asked` | the overloads of a base class are not found where the derived class has one of the name (item 28) | 43 | #2974, the nearest |
+| `a-rest-counts-as-one` | the checker counts a `*rest` as one parameter, and has no rule for two of them | 42 | #2806 |
 | `an-interface-has-one-size` | a class does not implement an interface with overloads of different lengths (SPY0282) | 38 | #2974 |
 | `csharp-knows-no-keyword-only` | C# lets a position fill a keyword-only parameter, so a right pick would not be enough | 38 | #2944 |
 | `a-literal-takes-an-overloads-type` | `1.5` is taken for a `decimal` or a `float32` overload, and the C# literal is a `double`: CS1503 | 30 | #3011 |
@@ -1719,9 +1720,9 @@ of its own, the call stands where neither fits, and the refusal names the one th
 | `signatures-are-compared-as-written` | two overloads that are one signature once C# has the required parameters first are both written: CS0111 | 22 | #2145 |
 | `unsigned-ties-with-nullable` | a signed `T \| None` does not beat an unsigned type | 20 | #2806 |
 | `one-indexer-for-two` | two `__getitem__` whose parameters differ only inside, or by `\| None` or `?`, are one indexer, the last | 6 | #2941 |
-| `a-shape-is-compared-first` | the checker compares the declared shapes at each argument, before it asks for a default | 4 | #2806 |
+| `a-shape-is-compared-first` | the checker compares the declared shapes at each argument, before it asks for a default | 10 | #2806 |
 
-(Counted as in slice 1, the checker's pick included.)
+(Counted as in slice 1, the checker's pick included. Each tracker has the cells.)
 
 What it found:
 
@@ -1738,7 +1739,8 @@ What it found:
    ```
 
    `total(7, 8)`, with `total(*xs: int)` beside `total(x: int, *, scale: int)`, runs the second: `8` fills `scale`.
-2. **`None` gets into a `str`.** 61 of the 98. `None` is an `object` to the checker (piece 6), so beside one it is no error:
+2. **`None` gets into a type that is not nullable.** 61 of the 98: 25 run the `object` overload, 24 a `str` one, and 12 one of
+   another reference type. `None` is an `object` to the checker (piece 6), so beside one it is no error:
 
    ```python
    def show(x: str) -> None:
@@ -1748,7 +1750,7 @@ What it found:
 
    show(None)            # the first runs, with a null: NullReferenceException. Alone it is refused, SPY0229
    ```
-3. **Right calls that crash the compiler: 97 shapes.** With an `int64` and an `int?` overload, `f(7)` is ambiguous to C#. And
+3. **Right calls that crash the compiler: 101 shapes.** With an `int64` and an `int?` overload, `f(7)` is ambiguous to C#. And
    the order of two declarations decides whether a program compiles:
 
    ```python
@@ -1757,7 +1759,7 @@ What it found:
 
    log("x")              # written F(code: "x"): SPY0908. With `log(text)` declared first it runs
    ```
-4. **Right programs that are refused: 417 shapes**, 282 of them for a `*rest` beside parameters of the same types:
+4. **Right programs that are refused: 420 shapes**, 282 of them for a `*rest` beside parameters of the same types:
    `area(r: int)` and `area(*sides: int)` cannot stand together, which C# allows.
 5. **The checker picks the wrong overload for 52 right calls.** For 34 of them C# then picks the right one, so the right body
    runs, and the call has the type of the other: with `f[T](x: T) -> str` beside `f(x: int, y: int = 0) -> int`,
@@ -1770,9 +1772,14 @@ What it found:
 7. **An interface's overloads share one slot.** `CheckInterface` (`TypeChecker.Definitions.cs`) writes each of them into the
    first of its name, and `InterfaceImplementationValidator` looks a method up by its name. (Read, not proved by a fix.)
 8. **Two pages disagree about a base class's overloads**; the owner decided that they are candidates (item 28).
+9. **Two more rules of overload_resolution.md are not C#'s**, for what the slice leaves out: between two generic candidates,
+   and for a user-defined conversion (item 30).
 
 Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters, one
-type parameter in two parameters, CLR members and builtins (criterion 4 ranks only those), three candidates.
+type parameter in two parameters or in a `*rest`, two `*rest` of different types that take nothing, CLR members and builtins
+(criterion 4 ranks only those), three candidates. Outside the listed shapes, about 27,000 random ones, also with three
+candidates, were compared with Roslyn: the model differed for the two left out with `*rest`, and for a `None` in a `*rest`,
+which a C# twin cannot ask.
 
 ## Where the rulings leave the language
 
@@ -2929,3 +2936,8 @@ construct header around it) lives in the enclosing block. Item 22 below.
     the values it takes (criterion 6), and of two variadics the one that declares more parameters is better (criterion 9).
     The checker is still to follow (#2806): it picks as the page did, and where C# then runs another overload, the call has the
     wrong type. The option not taken: (b) the page stands, and the C# call is written so that C# picks what the page says.
+30. **Open: two more rules of overload_resolution.md that are not C#'s.** (Piece 7, finding 9 of slice 2; measured with Roslyn.)
+    Criterion 7 prefers fewer type parameters: of `f[T](x: T, y: T)` and `f[T, U](x: T, y: U)` it takes the first for
+    `f(1, 2)`. C# prefers only a candidate without type parameters to a generic one, and that call is ambiguous. And the cost
+    table has a user-defined conversion below each widening: with a struct `X` that an `int` converts to and that converts to
+    `long`, it takes `f(x: long)` for `f(7)`, where C# takes `f(x: X)`. (a) The page follows C# there too. (b) The page stands.

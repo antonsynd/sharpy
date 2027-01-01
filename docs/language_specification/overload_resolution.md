@@ -200,8 +200,9 @@ order; the first that yields a unique winner selects the target.
      other one is better (`f(7)` calls `f(x: int, y: int = 0)` and not `f(*xs: int)`);
    - failing that, the candidate whose count is the argument count is better.
 
-   Two candidates that both need a default, and a different number of them, stay tied: criteria 7 to 10 do
-   not decide between them, and the call is ambiguous (measured: CS0121 for `f(7)` with
+   Where neither comparison decides and the two counts differ, because both candidates need a default and
+   not as many, they stay tied: criteria 7 to 10 do not decide either, and the call is ambiguous (measured:
+   CS0121 for `f(7)` with
    `f[T](x: T, y: int = 0)` and `f(x: int, y: int = 0, z: int = 0)`).
 
    This tie-break applies **without** a sequence-equivalence precondition — it decides even when the two
@@ -216,9 +217,9 @@ order; the first that yields a unique winner selects the target.
    fixed-arity parameter list beats one that binds arguments through a `*args` parameter. This tie-break
    is **gated on sequence equivalence** in the same way as criterion 7 (measured: CS0121 for
    non-equivalent sequences with a normal-form vs. expanded-form pair).
-9. **More declared parameters, between two variadics (C# §12.6.4.3).** When both candidates bind through
-   a `*args` parameter, the one that declares more parameters is better: `f(x: int, *xs: int)` beats
-   `f(*xs: int)`. This tie-break is **gated on sequence equivalence** as well.
+9. **More declared parameters, between two variadics (C# §12.6.4.3).** When both candidates take
+   values one by one through a `*args` parameter (C#'s expanded form), the one that declares more parameters
+   is better: `f(x: int, *xs: int)` beats `f(*xs: int)`. This tie-break is **gated on sequence equivalence** as well.
 10. **More specific declared shape (§12.6.4.5).** The more specific **declared** shape is better — the
     shape as *written*, before inference closed it. C#'s rule is recursive: a type parameter is less
     specific than anything that is not one, and between two constructed types over the same generic, the

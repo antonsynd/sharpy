@@ -142,14 +142,14 @@ DEFECTS: Tuple[Divergence, ...] = (
     Divergence("a-shape-is-compared-first", "#2806",
                "with `f[T](x: T)` beside `f(x: int, y: int = 0)` the checker takes `f(7)` for the second, which needs a default, "
                "and C# runs the first",
-               (("criteria", "declared-shape", "at", True), ("criteria", "declared-shape", "even", False),
+               (("criteria", "declared-shape", "at", True),
                 ("criteria", "declared-shape", "better", _shaped))),
     Divergence("a-rest-counts-as-one", "#2806",
-               "the checker counts a `*rest` as one parameter, whatever it takes, and ranks no two of them: it takes `f(7)` for "
+               "the checker counts a `*rest` as one parameter, whatever it takes, and has no rule for two of them: it takes `f(7)` for "
                "`f(*rest: int)` beside `f(a: int, b: int = 0)`, and C# runs the other; of two with a `*rest`, SPY0353",
                (("criteria", "not-variadic-of-another-size", "better", _never), ("criteria", "no-default", "better", _declared),
                 ("criteria", "longer-variadic", "better", _never),
-                *(("criteria", r, "counts", False) for r in ("not-generic", "not-variadic", "declared-shape")))),
+                ("criteria", "not-variadic", "counts", False))),
 )  # fmt: skip
 
 
@@ -325,8 +325,8 @@ def run_csharp(s: Shape, m: Compiler, pick: int) -> str:
     first = single(s, names)
     written = calls_today.lower(first, SLICE1, calls.facts(first))
     plain, fills = Facts(s, m).sources, checker(s, m).fills[pick] or ()
-    literal = does["literal"] == "written"
-    sources = [Source(ty(p.type)) if _nullable(ty(p.type)) or literal and isinstance(x.value, float) else x
+    literal, cast = does["literal"] == "written", not m.routes[s.route]["lone"]  # an operand is not cast
+    sources = [Source(ty(p.type)) if cast and _nullable(ty(p.type)) or literal and isinstance(x.value, float) else x
                for x, (p, _) in zip(plain, fills)]  # fmt: skip
     if does["keyed"] == "name" and len({_bare(ty(c[0].type)).head for c in s.candidates}) == 1:
         s = replace(s, candidates=s.candidates[-1:])

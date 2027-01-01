@@ -382,6 +382,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": "SPY0451"
 },
+"add (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"codes": "CS9342,SPY0908",
+"of": "3430541246e5",
+"python": "no-twin",
+"sharpy": "crashes:SPY0908"
+},
 "add (a: object) | (a: int) <- (7)": {
 "of": "84819d47988d",
 "picked": "1",
@@ -481,6 +487,12 @@
 "add (a: strict(int)) | (a: int64) <- (7)": {
 "codes": "CS9342,SPY0908",
 "of": "c827a1bef70d",
+"python": "no-twin",
+"sharpy": "crashes:SPY0908"
+},
+"add (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"codes": "CS9342,SPY0908",
+"of": "d463ac778d47",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
@@ -1245,6 +1257,13 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"call (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "8a64c2f59ac4",
+"picked": "0",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "call (a: object) | (a: int) <- (7)": {
 "of": "5b465c8095cb",
 "picked": "1",
@@ -1356,6 +1375,13 @@
 "of": "33d87ae0998b",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"call (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "6222fc70c555",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "call (a: strict(int)) | (a: object) <- (7)": {
 "of": "cfd5bf7d33ee",
@@ -2066,6 +2092,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"constructor (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "916e1aba52c8",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "constructor (a: object) | (a: int) <- (7)": {
 "of": "88dfeb290a29",
 "python": "no-twin",
@@ -2167,6 +2199,12 @@
 "of": "55cd9bb718ca",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"constructor (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "f7ec2a9e3148",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "constructor (a: strict(int)) | (a: object) <- (7)": {
 "of": "7f111a0e270e",
@@ -54556,6 +54594,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": "SPY0451"
 },
+"getitem (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"codes": "CS0121,SPY0908",
+"of": "2e71e54049cc",
+"python": "no-twin",
+"sharpy": "crashes:SPY0908"
+},
 "getitem (a: object) | (a: int) <- (7)": {
 "of": "1499fc63c050",
 "picked": "1",
@@ -54654,6 +54698,12 @@
 "getitem (a: strict(int)) | (a: int64) <- (7)": {
 "codes": "CS0121,SPY0908",
 "of": "87e16d7a88aa",
+"python": "no-twin",
+"sharpy": "crashes:SPY0908"
+},
+"getitem (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"codes": "CS0121,SPY0908",
+"of": "5942212ed4dd",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
@@ -55418,6 +55468,13 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"inherited (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "60dfd77c7134",
+"picked": "0",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "inherited (a: object) | (a: int) <- (7)": {
 "of": "b23e77468ea5",
 "picked": "1",
@@ -55529,6 +55586,13 @@
 "of": "e555d9b4800a",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"inherited (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "60a68ba9bce5",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "inherited (a: strict(int)) | (a: object) <- (7)": {
 "of": "28196825ce15",
@@ -56296,6 +56360,12 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0353"
 },
+"interface (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"codes": "SPY0353",
+"of": "e5c6a39d58a8",
+"python": "no-twin",
+"sharpy": "refused:SPY0353"
+},
 "interface (a: object) | (a: int) <- (7)": {
 "codes": "SPY0353",
 "of": "2b73b8531a43",
@@ -56395,6 +56465,12 @@
 "interface (a: strict(int)) | (a: int64) <- (7)": {
 "codes": "SPY0353",
 "of": "56d1382dd09a",
+"python": "no-twin",
+"sharpy": "refused:SPY0353"
+},
+"interface (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"codes": "SPY0353",
+"of": "8cc767ee480a",
 "python": "no-twin",
 "sharpy": "refused:SPY0353"
 },
@@ -57190,6 +57266,13 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"method (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "6094fae3259c",
+"picked": "0",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "method (a: object) | (a: int) <- (7)": {
 "of": "591f0ab625d6",
 "picked": "1",
@@ -57301,6 +57384,13 @@
 "of": "231e2db9ae67",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"method (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "8e7c21812010",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "method (a: strict(int)) | (a: object) <- (7)": {
 "of": "f93066d10d2b",
@@ -58059,6 +58149,12 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0204"
 },
+"nested (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"codes": "SPY0204",
+"of": "45949a308e1b",
+"python": "no-twin",
+"sharpy": "refused:SPY0204"
+},
 "nested (a: object) | (a: int) <- (7)": {
 "codes": "SPY0204",
 "of": "340144c3fbaf",
@@ -58158,6 +58254,12 @@
 "nested (a: strict(int)) | (a: int64) <- (7)": {
 "codes": "SPY0204,SPY0604",
 "of": "d4d34bb32f3d",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"nested (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"codes": "SPY0204,SPY0604",
+"of": "1719e6599bfc",
 "python": "no-twin",
 "sharpy": "refused:SPY0604"
 },
@@ -58953,6 +59055,13 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"self (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "587258529cf2",
+"picked": "0",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "self (a: object) | (a: int) <- (7)": {
 "of": "d7a775a959a6",
 "picked": "1",
@@ -59064,6 +59173,13 @@
 "of": "3d7b6c656290",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"self (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "dce5fd1df367",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "self (a: strict(int)) | (a: object) <- (7)": {
 "of": "cc28a0247a53",
@@ -59774,6 +59890,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"self-init (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "8b6302de0ab2",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "self-init (a: object) | (a: int) <- (7)": {
 "of": "3b5ddb3bee60",
 "python": "no-twin",
@@ -59875,6 +59997,12 @@
 "of": "b25bd4509392",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"self-init (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "5896fda1f586",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "self-init (a: strict(int)) | (a: object) <- (7)": {
 "of": "87cbdb436ba6",
@@ -60759,6 +60887,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"split (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"codes": "SPY0604",
+"of": "63edaec3af23",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
 "split (a: object) | (a: int) <- (7)": {
 "csharp": "runs:a: int\n",
 "of": "f45c2f9c001b",
@@ -60877,6 +61011,13 @@
 "picked": "1",
 "python": "no-twin",
 "sharpy": "runs:a: int64\n",
+"warnings": ""
+},
+"split (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "f81039332c31",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
 "warnings": ""
 },
 "split (a: strict(int)) | (a: object) <- (7)": {
@@ -61684,6 +61825,13 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"static (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "15c11c201d0c",
+"picked": "0",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "static (a: object) | (a: int) <- (7)": {
 "of": "220cfc4b8cc8",
 "picked": "1",
@@ -61795,6 +61943,13 @@
 "of": "92bec6ab863f",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"static (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "9ef77f7db374",
+"picked": "1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "static (a: strict(int)) | (a: object) <- (7)": {
 "of": "fe2ebaf0b552",
@@ -62505,6 +62660,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"struct (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "22d656d72991",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "struct (a: object) | (a: int) <- (7)": {
 "of": "71b13b623161",
 "python": "no-twin",
@@ -62606,6 +62767,12 @@
 "of": "2ea87919d830",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"struct (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "9f2c1b084cc1",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "struct (a: strict(int)) | (a: object) <- (7)": {
 "of": "ebf9b841239e",
@@ -63309,6 +63476,12 @@
 "sharpy": "runs:a: int\n",
 "warnings": ""
 },
+"super-init (a: loose(int64)) | (a: strict(int)) <- (7)": {
+"of": "bb0262575db3",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
+},
 "super-init (a: object) | (a: int) <- (7)": {
 "of": "2984673ae8fa",
 "python": "no-twin",
@@ -63410,6 +63583,12 @@
 "of": "550f9003c29b",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
+},
+"super-init (a: strict(int)) | (a: loose(int64)) <- (7)": {
+"of": "6a94b4190f79",
+"python": "no-twin",
+"sharpy": "runs:a: loose(int64)\n",
+"warnings": ""
 },
 "super-init (a: strict(int)) | (a: object) <- (7)": {
 "of": "dc610a64a634",

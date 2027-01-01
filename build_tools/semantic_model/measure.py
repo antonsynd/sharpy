@@ -193,6 +193,7 @@ CODE_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
 
 
 OWN_LINE_RE = re.compile(r"^error\[(SPY\d{4})\]", re.M)
+THROWN = "Unhandled exception."
 
 
 def codes_in(text: str) -> str:
@@ -217,7 +218,8 @@ def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> 
         if not banner:
             asked = codes_in(text).split(",")
         else:  # only the start of the program can fail: sharpyc says so itself, on a line of its own, and nothing is printed
-            asked = OWN_LINE_RE.findall(err) if code and not printed.strip() else []
+            own = err.partition(THROWN)[0]  # the message of an exception may have such a line too
+            asked = OWN_LINE_RE.findall(own) if code and not printed.strip() else []
         if not set(asked) & HOST_FAILURES:
             return code, out, err
         said = [line.strip() for line in text.splitlines() if CODE_RE.search(line)][:3]

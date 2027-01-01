@@ -57,10 +57,10 @@ def moved(model) -> list:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 8758
+    assert len(ALL) == len(BY_KEY) == 8786
     assert Counter(s.route for s in ALL) == {
-        "function": 6925, **dict.fromkeys(("nested", "method", "self", "inherited", "static", "interface", "call"), 142),
-        **dict.fromkeys(("constructor", "struct", "self-init", "super-init"), 134), "split": 139, "add": 82, "getitem": 82,
+        "function": 6925, **dict.fromkeys(("nested", "method", "self", "inherited", "static", "interface", "call"), 144),
+        **dict.fromkeys(("constructor", "struct", "self-init", "super-init"), 136), "split": 141, "add": 84, "getitem": 84,
     }  # fmt: skip
 
 
@@ -92,8 +92,8 @@ def test_a_program_is_its_shape_written_out():
 def test_every_claim_decides_a_shape():
     for stage in STAGES:  # no ruling changes a call yet: the stages are one
         assert Counter(c.id for s in ALL for c, _ in judge(s, stage).fired) == {
-            "best-candidate": 6177, "ambiguous": 262, "keyword-nobody-binds": 835, "argument-nobody-takes": 879,
-            "candidates-disagree": 426, "one-name-in-a-function": 142, "one-signature": 13, "one-clr-signature": 24,
+            "best-candidate": 6203, "ambiguous": 262, "keyword-nobody-binds": 835, "argument-nobody-takes": 879,
+            "candidates-disagree": 426, "one-name-in-a-function": 144, "one-signature": 13, "one-clr-signature": 24,
         }  # fmt: skip
 
 
@@ -174,14 +174,17 @@ def test_the_compiler_is_the_model_with_its_defects():
 
 def test_the_checker_picks_what_it_is_said_to():
     """C# picks again, so what runs does not show what the checker picked and typed the call as. The cache has its answer for
-    each call that runs and whose count fits two candidates."""
+    each call that runs and whose count fits two candidates, but for an `__init__`, which has no type of its own. Through an
+    interface the checker picks none: the refusal is C#'s (CS0029)."""
     asked = [s for s in ALL if "picked" in SEEN[s.key()]]
     assert [s.key() for s in asked if picks(s) != SEEN[s.key()]["picked"]] == []
+    assert {s.route for s in asked if picks(s) == "CS0029"} == {"interface"}
+    asked = [s for s in asked if s.route != "interface"]
     right = [s for s in asked if said(s)[0].startswith("runs:")]
     assert [s.key() for s in right if picks(s, ()) != str(overloads.facts(s).best)] == []
     # C# mends these: the program runs the right overload, though the checker picked and typed the other
-    other = [s for s in right if agrees(s) and SEEN[s.key()]["picked"] not in (str(overloads.facts(s).best), "CS0029")]
-    assert (len(asked), len(other)) == (5062, 34)
+    other = [s for s in right if agrees(s) and SEEN[s.key()]["picked"] != str(overloads.facts(s).best)]
+    assert (len(asked), len(other)) == (5064, 34)
 
 
 def test_each_defect_is_needed():
@@ -199,28 +202,35 @@ def test_each_defect_is_needed():
     def moves(s, defects) -> bool:
         return today(s, defects) != done(s) or "picked" in SEEN[s.key()] and picks(s, defects) != picks(s)
 
-    for d in DEFECTS:  # each cell of a route moves a shape of it
+    def needed(cell, less) -> bool:
+        """Without it some shape moves; or a criterion that compares two arguments is asked of two candidates, and fails."""
+        try:
+            return any(moves(s, less) for s in of([cell]))
+        except (AttributeError, TypeError):
+            assert cell[0] == "criteria"
+            return True
+
+    for d in DEFECTS:  # each cell of a route moves a shape of it, and each of a criterion any
         rest = [x for x in DEFECTS if x is not d]
         for c in d.cells if len(d.cells) > 1 else ():
-            less = [*rest, replace(d, cells=tuple(x for x in d.cells if x != c))]
-            assert c[0] != "steps" or any(moves(s, less) for s in of([c])), (d.id, c)
+            assert needed(c, [*rest, replace(d, cells=tuple(x for x in d.cells if x != c))]), (d.id, c)
     assert {d.id: sum(moves(s, [x for x in DEFECTS if x is not d]) for s in of(d.cells)) for d in DEFECTS} == {
-        "a-rest-is-no-part-of-a-signature": 456, "a-repeat-has-three-codes": 404, "a-refused-declaration-cascades": 329,
-        "an-interface-has-one-size": 38, "an-interface-reads-no-types": 90, "the-base-class-is-not-asked": 42,
+        "a-rest-is-no-part-of-a-signature": 456, "a-repeat-has-three-codes": 404, "a-refused-declaration-cascades": 330,
+        "an-interface-has-one-size": 38, "an-interface-reads-no-types": 92, "the-base-class-is-not-asked": 43,
         "a-position-fills-a-keyword-only": 62, "a-literal-takes-an-overloads-type": 30, "missing-is-only-counted": 77,
         "signatures-are-compared-as-written": 22, "only-first-complaints-are-compared": 156,
-        "a-call-names-the-first-overload": 25, "csharp-knows-no-keyword-only": 38, "csharp-wraps-a-bare-value": 113,
-        "none-is-an-object": 62, "one-indexer-for-two": 6, "unsigned-ties-with-nullable": 20, "a-shape-is-compared-first": 4,
+        "a-call-names-the-first-overload": 25, "csharp-knows-no-keyword-only": 38, "csharp-wraps-a-bare-value": 117,
+        "none-is-an-object": 62, "one-indexer-for-two": 6, "unsigned-ties-with-nullable": 20, "a-shape-is-compared-first": 10,
         "a-rest-counts-as-one": 42,
     }  # fmt: skip
 
 
 def test_what_the_defects_do():
-    """The 1,259 differences from the model, by what the model says and what the compiler does."""
+    """The 1,267 differences from the model, by what the model says and what the compiler does."""
     assert Counter((outcome(said(s)[0]), outcome(did(s))) for s in ALL if not agrees(s)) == {
-        ("runs", "refused"): 417, ("runs", "crashes"): 97,  # right calls that do not compile
+        ("runs", "refused"): 420, ("runs", "crashes"): 101,  # right calls that do not compile
         ("runs", "runs"): 56,  # right calls that run another overload
-        ("refused", "runs"): 98, ("refused", "crashes"): 104, ("refused", "refused"): 487,
+        ("refused", "runs"): 98, ("refused", "crashes"): 104, ("refused", "refused"): 488,
     }  # fmt: skip
 
     def why(s) -> str:

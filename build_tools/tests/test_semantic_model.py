@@ -537,8 +537,9 @@ def test_a_host_failure_is_retried_and_never_an_observation(monkeypatch):
     answers((1, measure.RUN_BANNER + "\n", "error[SPY0913]: no host"), ran)
     assert measure.measure_sharpy_stable("program") == "runs:1\n"
     # an exception of the program that quotes the code is the program's
-    answers((134, measure.RUN_BANNER + "\n", "Unhandled exception. System.Exception: error[SPY0913]\n"), ran)
-    assert measure.measure_sharpy_stable("program") == "raises:Exception"
+    for message in ("error[SPY0913]", "boom\nerror[SPY0913]: quoted"):
+        answers((134, measure.RUN_BANNER + "\n", f"Unhandled exception. System.Exception: {message}\n"), ran)
+        assert measure.measure_sharpy_stable("program") == "raises:Exception"
 
 
 def with_target_crash(c) -> bool:

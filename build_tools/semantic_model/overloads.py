@@ -118,7 +118,10 @@ LEFT_OUT: Dict[str, str] = {
     "a candidate with two type parameters, a constraint or written type arguments": "the next slice, which is inference",
     "`T !E`, `tuple`, a user's `__implicit__`": "typemodel.LEFT_OUT",
     "`object` beside a type parameter for None": "a type parameter takes its type from a value, and `None` has none",
-    "a type parameter in two parameters": "what two arguments say of it together is inference, the next slice's",
+    "a type parameter in two parameters, or in a `*rest`": "what several arguments say of it together, or none, is "
+    "inference, the next slice's",
+    "two `*rest` of different types that take nothing": "no argument compares them, and the page has no rule; Roslyn still takes "
+    "the narrower: of `f(*xs: Base)` and `f(*xs: Derived)`, `f()` runs the second",
     "three candidates": "the best of them is the one better than each other, which two at a time decide; but for an override "
     "in the derived class, which C# asks as the base class's",
 }
@@ -275,6 +278,7 @@ ROUTED = (("int", "str"), ("int", "float"), ("int64", "float"), ("uint8", "int")
 
 
 PICKED = (("int", "decimal", "1.5"), ("object", "strict(int)", "7"), ("int64", "strict(int)", "7"), ("str", "object", "None"),
+          ("loose(int64)", "strict(int)", "7"),
           ("int", "str", "None"))  # the C# call picks again
 COMPLAINTS = (((Param("int"), Param("int", "b")), (Param("str"), Param("int", "b")), (Arg("7", "z"),)),
               ((Param("int"), Param("int", "b")), (Param("str"), Param("int", "b")), (Arg("int64"), Arg("7"))),
