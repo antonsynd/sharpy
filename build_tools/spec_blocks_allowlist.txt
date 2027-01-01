@@ -41,6 +41,7 @@ null_coalescing_assignment.md::c875f07baa  # SPY0227 first #2162
 null_coalescing_assignment.md::cd359cda6e  # SPY0227 first #2162
 null_coalescing_operator.md::91ae075292  # SPY0222 first #1952
 operator_precedence.md::6e254f0cc2  # SPY0103 first #2525
+overload_resolution.md::b9bf538604  # SPY0353 first #2806
 parameter_modifiers.md::4579cd7cd3  # SPY0204 first #2145
 parameter_modifiers.md::b8922611be  # SPY0600 first #2144
 partial_application.md::2625b8a12d  # SPY0343 first #2526

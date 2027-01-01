@@ -1153,6 +1153,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
 },
+"call (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "bb17557690ad",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "call (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "420019b743a5",
@@ -1182,6 +1188,12 @@
 "of": "007a9024abf6",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"call (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "c61b4aab56f3",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "call (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -2148,6 +2160,18 @@
 "of": "9bacea017ac0",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"call (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "827545c5bc56",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"call (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "c7f0c675c9f3",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "call (a, b, c) <- (*l)": {
 "codes": "SPY0224",
@@ -3949,6 +3973,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0357"
 },
+"constructor (a) <- (*l, a=, a=)": {
+"codes": "SPY0235,SPY0357",
+"of": "4754edd2f3bd",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "constructor (a) <- (*l, v)": {
 "codes": "SPY0357",
 "of": "22481d6ef269",
@@ -3978,6 +4008,12 @@
 "of": "0fb5bcfcf855",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"constructor (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "a31343314ebc",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "constructor (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -4944,6 +4980,18 @@
 "of": "1b1d926fa313",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"constructor (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "cd8852dc2fdb",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"constructor (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "4e791bb8cd14",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "constructor (a, b, c) <- (*l)": {
 "codes": "SPY0357",
@@ -11596,6 +11644,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0357"
 },
+"function (a) <- (*l, a=, a=)": {
+"codes": "SPY0235,SPY0357",
+"of": "eac034958b92",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "function (a) <- (*l, v)": {
 "codes": "SPY0357",
 "of": "3be032540c18",
@@ -11625,6 +11679,12 @@
 "of": "3e52f93474de",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"function (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "56c3a284c03d",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "function (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -30053,6 +30113,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0235"
 },
+"inherited (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "2fc4a2f0bdd9",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "inherited (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "78dcf22cd398",
@@ -30081,6 +30147,12 @@
 "codes": "SPY0224,SPY0235",
 "of": "aa04479e1f6d",
 "python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"inherited (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "f3adfdc4f90c",
+"python": "refused:SyntaxError",
 "sharpy": "refused:SPY0235"
 },
 "inherited (a) <- (*t, v)": {
@@ -31048,6 +31120,18 @@
 "of": "f1c909acbe2a",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"inherited (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "c007f66a1a7d",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"inherited (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "c0d6a7b8c7ec",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "inherited (a, b, c) <- (*l)": {
 "codes": "SPY0224",
@@ -32849,6 +32933,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0235"
 },
+"interface (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "f236645bf85a",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "interface (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "1b038a61ed0a",
@@ -32877,6 +32967,12 @@
 "codes": "SPY0224,SPY0235",
 "of": "896bb2b7ada8",
 "python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"interface (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "bf417b2ae27c",
+"python": "refused:SyntaxError",
 "sharpy": "refused:SPY0235"
 },
 "interface (a) <- (*t, v)": {
@@ -33844,6 +33940,18 @@
 "of": "573b5b9c2fea",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"interface (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "75780e0cabb0",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"interface (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "6ea89b2d78e6",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "interface (a, b, c) <- (*l)": {
 "codes": "SPY0224",
@@ -35645,6 +35753,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0235"
 },
+"method (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "4a7e8236649c",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "method (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "0ef7bd3da762",
@@ -35673,6 +35787,12 @@
 "codes": "SPY0224,SPY0235",
 "of": "e83dbcd4ca73",
 "python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"method (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "771f322e4894",
+"python": "refused:SyntaxError",
 "sharpy": "refused:SPY0235"
 },
 "method (a) <- (*t, v)": {
@@ -36640,6 +36760,18 @@
 "of": "13aba4566f73",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"method (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "451fe4cf1073",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"method (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "0f80de8a59a3",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "method (a, b, c) <- (*l)": {
 "codes": "SPY0224",
@@ -38441,6 +38573,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0357"
 },
+"nested (a) <- (*l, a=, a=)": {
+"codes": "SPY0235,SPY0357",
+"of": "db82ed170255",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "nested (a) <- (*l, v)": {
 "codes": "SPY0357",
 "of": "6f4cd6ba734d",
@@ -38470,6 +38608,12 @@
 "of": "b080706fc271",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"nested (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "22923de0ad5e",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "nested (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -39436,6 +39580,18 @@
 "of": "d02fb55218bf",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"nested (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "db7d4b715cf6",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"nested (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "e17614365b49",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "nested (a, b, c) <- (*l)": {
 "codes": "SPY0357",
@@ -41237,6 +41393,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0235"
 },
+"self (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "35547b14daf5",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "self (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "a6389f72b5db",
@@ -41265,6 +41427,12 @@
 "codes": "SPY0224,SPY0235",
 "of": "d8b5ef4975f2",
 "python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"self (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "ec042819534c",
+"python": "refused:SyntaxError",
 "sharpy": "refused:SPY0235"
 },
 "self (a) <- (*t, v)": {
@@ -42232,6 +42400,18 @@
 "of": "bc22e5920693",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"self (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "5f3775726ef8",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"self (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "8614ea50dff8",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "self (a, b, c) <- (*l)": {
 "codes": "SPY0224",
@@ -44033,6 +44213,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
 },
+"static (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "cd0beec0f3ee",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "static (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "43956b647074",
@@ -44062,6 +44248,12 @@
 "of": "9d5035835211",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"static (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "b5d22fe3dc61",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "static (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -45026,6 +45218,18 @@
 "static (a, b) <- (v, z=)": {
 "codes": "CS1739,SPY0908",
 "of": "3ca116e3f08e",
+"python": "raises:TypeError",
+"sharpy": "crashes:SPY0908"
+},
+"static (a, b, *rest) <- (*t, a=)": {
+"of": "4afa9963fa01",
+"python": "raises:TypeError",
+"sharpy": "runs:1 2 []\n",
+"warnings": ""
+},
+"static (a, b, *rest) <- (*t, b=)": {
+"codes": "CS1744,SPY0908",
+"of": "1d2ed6076731",
 "python": "raises:TypeError",
 "sharpy": "crashes:SPY0908"
 },
@@ -46829,6 +47033,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0357"
 },
+"struct (a) <- (*l, a=, a=)": {
+"codes": "SPY0235,SPY0357",
+"of": "1bac0901bef6",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "struct (a) <- (*l, v)": {
 "codes": "SPY0357",
 "of": "703de742f130",
@@ -46858,6 +47068,12 @@
 "of": "e2c90654b146",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"struct (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "044aa5583a74",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "struct (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -47824,6 +48040,18 @@
 "of": "e2e788ef53cb",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"struct (a, b, *rest) <- (*t, a=)": {
+"codes": "SPY0235",
+"of": "96ed87b1b0ef",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
+},
+"struct (a, b, *rest) <- (*t, b=)": {
+"codes": "SPY0235",
+"of": "426946e75d53",
+"python": "raises:TypeError",
+"sharpy": "refused:SPY0235"
 },
 "struct (a, b, c) <- (*l)": {
 "codes": "SPY0357",
@@ -49625,6 +49853,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
 },
+"super (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "e5ad25ae546d",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "super (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "079296f56483",
@@ -49654,6 +49888,12 @@
 "of": "757ad14be195",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"super (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "afe83c500cb1",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "super (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -50618,6 +50858,18 @@
 "super (a, b) <- (v, z=)": {
 "codes": "CS1739,SPY0908",
 "of": "8e18e084ab47",
+"python": "raises:TypeError",
+"sharpy": "crashes:SPY0908"
+},
+"super (a, b, *rest) <- (*t, a=)": {
+"codes": "CS1744,SPY0908",
+"of": "43a618c27c70",
+"python": "raises:TypeError",
+"sharpy": "crashes:SPY0908"
+},
+"super (a, b, *rest) <- (*t, b=)": {
+"codes": "CS1744,SPY0908",
+"of": "e604e1826aa5",
 "python": "raises:TypeError",
 "sharpy": "crashes:SPY0908"
 },
@@ -52421,6 +52673,12 @@
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
 },
+"super-init (a) <- (*l, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "f4f146ca520e",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
+},
 "super-init (a) <- (*l, v)": {
 "codes": "SPY0224",
 "of": "dffe3ada5dba",
@@ -52450,6 +52708,12 @@
 "of": "e628901da983",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0224"
+},
+"super-init (a) <- (*t, a=, a=)": {
+"codes": "SPY0224,SPY0235",
+"of": "e00552ff14ed",
+"python": "refused:SyntaxError",
+"sharpy": "refused:SPY0235"
 },
 "super-init (a) <- (*t, v)": {
 "codes": "SPY0224",
@@ -53416,6 +53680,18 @@
 "of": "5d91f8476030",
 "python": "raises:TypeError",
 "sharpy": "refused:SPY0234"
+},
+"super-init (a, b, *rest) <- (*t, a=)": {
+"codes": "CS0103,SPY0908",
+"of": "3d539db64a4d",
+"python": "raises:TypeError",
+"sharpy": "crashes:SPY0908"
+},
+"super-init (a, b, *rest) <- (*t, b=)": {
+"codes": "CS0103,SPY0908",
+"of": "da39e8435cfc",
+"python": "raises:TypeError",
+"sharpy": "crashes:SPY0908"
 },
 "super-init (a, b, c) <- (*l)": {
 "codes": "SPY0224",

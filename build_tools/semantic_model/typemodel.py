@@ -24,6 +24,7 @@ from __future__ import annotations
 import itertools
 import re
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 from . import pieces
@@ -98,6 +99,7 @@ class Ty:
             self.head, f"{self.head}[{inner}]" if self.args else self.head)  # fmt: skip
 
 
+@lru_cache(maxsize=None)
 def ty(text: str) -> Ty:
     """`int`, `loose(int)`, `tuple(int,int)`: the slice's own spelling of a type."""
     if "(" not in text:
@@ -717,6 +719,12 @@ def conversion(source: Source, target: Ty, stage: str, model: Model) -> Optional
 def accepts(source: Source, target: Ty, stage: str = "today", model: Optional[Model] = None) -> bool:
     """The relation: a value of the source may stand where the target is expected."""
     return conversion(source, target, stage, BASE if model is None else model) is not None
+
+
+def refusal(source: Source, target: Ty, stage: str = "today", model: Optional[Model] = None) -> Optional[str]:
+    """The code an argument of the source is refused with where the target is expected; None where it is taken."""
+    fired = _apply(None, Facts(source, target, "arg", stage, BASE if model is None else model))
+    return next((str(v[1]) for _, v in fired if v[0] == "refuse"), None)
 
 
 def judge(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Judgement:

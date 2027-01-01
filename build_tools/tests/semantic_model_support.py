@@ -7,7 +7,7 @@ import types
 import pytest
 
 # Every how many shapes of a piece, in the order of their keys, the live test measures one again.
-LIVE_EVERY = {"flow": 42, "types": 53, "calls": 73}
+LIVE_EVERY = {"flow": 42, "types": 53, "calls": 73, "overloads": 61}
 
 
 def strings_of(code: types.CodeType) -> set:
@@ -35,6 +35,11 @@ def kind(observation: str) -> str:
     """The observation without what was printed: `runs`, or the refusal, the error or the crash."""
     first = observation.split("\n")[0]
     return "runs" if first.startswith("runs:") else first
+
+
+def allows(said, seen: str) -> bool:
+    """`seen`, what ran or every error code of a program, is what the model says: that runs, or it allows each of the codes."""
+    return seen in said if seen.startswith("runs:") else {f"refused:{c}" for c in seen.split(",")} <= set(said)
 
 
 def need_a_compiler() -> None:

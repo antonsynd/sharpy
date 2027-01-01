@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
@@ -132,16 +132,24 @@ def save(path: Path, cache: dict) -> None:
 def fill(path: Path, cache: dict, todo: Iterable[Any], one: Callable[[Any], Tuple[str, Dict[str, str]]],
          jobs: int, every: int = 50) -> None:  # fmt: skip
     """Measure each of `todo` with `one`, which gives its key and its entry, into the cache, saved as they come."""
-    todo, start, n = list(todo), time.time(), 0
+    start, running = time.time(), []
     try:
         with ThreadPoolExecutor(jobs) as pool:
-            for n, (key, seen) in enumerate(pool.map(one, todo), 1):
-                cache["observations"][key] = seen
-                if n % every == 0:
-                    save(path, cache)
-                    print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
-    except BaseException:  # what was measured before a failure is kept
-        if n:
+            try:
+                for x in todo:
+                    running.append(pool.submit(one, x))
+                for n, ended in enumerate(as_completed(running), 1):
+                    cache["observations"].update([ended.result()])
+                    if n % every == 0:
+                        save(path, cache)
+                        print(f"{n}/{len(running)} {time.time() - start:.0f}s", flush=True)
+            except BaseException:
+                pool.shutdown(cancel_futures=True)  # what runs ends, and the rest is not begun
+                raise
+    except BaseException:  # what was measured is kept, where a worker failed too
+        measured = [each.result() for each in running if each.done() and not each.cancelled() and not each.exception()]
+        if measured:
+            cache["observations"].update(measured)
             save(path, cache)
         raise
     save(path, cache)
@@ -184,6 +192,10 @@ def unfinished(done: dict) -> int:
 CODE_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
 
 
+OWN_LINE_RE = re.compile(r"^error\[(SPY\d{4})\]", re.M)
+THROWN = "Unhandled exception."
+
+
 def codes_in(text: str) -> str:
     """Every error code a compile reported, sorted and comma-separated: the SPY codes of a refusal, and behind
     an internal error (SPY0908) the C# compiler's own. An observation keeps only the first code, which lets a claim that
@@ -194,7 +206,7 @@ def codes_in(text: str) -> str:
 def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Tuple[int, str, str]:
     """(exit code, stdout, stderr) of one `sharpyc run` of a program, through the compile server at `pipe` where
     one is given. A host failure is no answer: it is tried again, and after `attempts` it raises
-    EvidenceError with the compiler's own line. Once the program runs there is none, whatever it prints."""
+    EvidenceError with the compiler's own line. Once the program prints there is none, whatever it prints."""
     for attempt in range(attempts):
         with tempfile.TemporaryDirectory(prefix="model-") as tmp:
             source = Path(tmp) / "main.spy"
@@ -202,7 +214,13 @@ def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> 
             argv = [str(sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
             code, out, err = run(argv, Path(tmp))
         text = out + "\n" + err
-        if RUN_BANNER in out or not set(codes_in(text).split(",")) & HOST_FAILURES:
+        _, banner, printed = out.partition(RUN_BANNER)
+        if not banner:
+            asked = codes_in(text).split(",")
+        else:  # only the start of the program can fail: sharpyc says so itself, on a line of its own, and nothing is printed
+            own = err.partition(THROWN)[0]  # the message of an exception may have such a line too
+            asked = OWN_LINE_RE.findall(own) if code and not printed.strip() else []
+        if not set(asked) & HOST_FAILURES:
             return code, out, err
         said = [line.strip() for line in text.splitlines() if CODE_RE.search(line)][:3]
         time.sleep(1 + attempt)
