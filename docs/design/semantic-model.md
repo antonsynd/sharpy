@@ -1619,7 +1619,7 @@ none it does what the model allows.**
 | `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 127 | #2944 |
 | `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order, and a spread beside another one crashes | 157 | #2944 |
 | `a-base-call-loses-its-tuple` | `super().__init__(*t)` with a tuple is CS0103: the C# `: base(...)` cannot see the variable | 15 | #2944 |
-| `a-base-call-forgets-its-spread` | `super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: another code, or a crash | 58 | #2944 |
+| `a-base-call-forgets-its-spread` | `super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: a crash, or the count alone | 58 | #2944 |
 | `a-struct-wants-its-arguments` | `Vector()` is refused beside a written `__init__` | 11 | #2023 |
 | `a-struct-skips-its-defaults` | `Scale()` runs no `__init__`, though each of its parameters has a default | 6 | #2023 |
 
@@ -1654,7 +1654,7 @@ none it does what the model allows.**
 5. **A struct's `C()` runs no `__init__`**, also where each of its parameters has a default: a field whose default is
    `3.0` is `0.0`. C# does the same; the owner decided that the `__init__` runs (item 26).
 6. **A list spread over a fixed parameter and a `*rest`** (`f(*xs)` into `a, *rest`) has no sentence. The compiler
-   crashes or gives the code of another mistake; Python runs it where the list is long enough (item 27).
+   crashes or gives the code of another mistake; Python runs it where the list is long enough. The owner decided to refuse it (item 27).
 
 ### Limits
 
@@ -2801,8 +2801,9 @@ construct header around it) lives in the enclosing block. Item 22 below.
     It is the model's reading; the compiler and a sentence in structs.md, which states the same for a
     struct with no written `__init__` (`H()`), are still to follow. What C# makes without a call, such as the elements of
     a new array, stays zero. The option not taken: (a) the empty constructor always, as C#.
-27. **Open: may a list be spread over a fixed parameter and a `*rest`?** (Piece 7, finding 6.) `def f(a: int, *rest: int)`
-    and `f(*xs)`: whether `a` gets a value depends on the length of `xs`, which is known only at run time. Today it crashes the
-    compiler (SPY0908, #2944). Python runs it, and raises a `TypeError` where `xs` is empty. Options: (a) refuse it
-    (SPY0357), as where there is no `*rest`: a compile error over a run-time one (the model's reading); (b) run it as
-    Python does, with the `TypeError`.
+27. **Decided 2027-01-01: (a), a list spread over a fixed parameter and a `*rest` is refused** ("refuse"). (Piece 7,
+    finding 6.) `def f(a: int, *rest: int)` and `f(*xs)`: whether `a` gets a value depends on the length of `xs`, which is
+    known only at run time. So it is refused (SPY0357), as where there is no `*rest`: a compile error over a run-time one. Today
+    it crashes the compiler (SPY0908, #2944). A list that only `*rest` takes runs. The compiler and a sentence in
+    spread_operator.md are still to follow. The option not taken: (b) run it as Python does, with a `TypeError` where
+    `xs` is too short.

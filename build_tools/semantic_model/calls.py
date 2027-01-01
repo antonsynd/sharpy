@@ -443,8 +443,8 @@ CLAIMS: List[Claim] = [
           f"{MEASURED}: a keyword is written twice; python refuses it too, as a SyntaxError",
           BIND, lambda s, f: f.repeated, lambda s, f: refuse(TWICE), unwritten=True),
     Claim("a-list-has-no-length", "A2",
-          f"{OR} names a check of a \"spread-into-non-variadic\", and its code is measured. That a fixed parameter before "
-          "`*rest` does not take from a list either is the model's reading: open item 27",
+          f"{OR} names a check of a \"spread-into-non-variadic\", and its code is measured. A fixed parameter before "
+          "`*rest` does not take from a list either: the owner, 2027-01-01 (item 27)",
           BIND, lambda s, f: f.uncounted, lambda s, f: refuse(OPEN), unwritten=True),
 ]  # fmt: skip
 RESOLUTIONS: List[Resolution] = [

@@ -72,7 +72,7 @@ DEFECTS: Tuple[Divergence, ...] = (
                "the specification puts first",
                _not("counted", *MEMBER, "super-init")),
     Divergence("a-base-call-forgets-its-spread", "#2944",
-               "`super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: another code, or a crash",
+               "`super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: a crash, or the count alone",
                _not("matched", "super-init")),
     Divergence("a-list-counts-as-one", "#2944",
                "a spread of a list is taken for one argument: it is refused only by a function or a constructor "
