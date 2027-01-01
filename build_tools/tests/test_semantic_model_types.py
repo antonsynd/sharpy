@@ -1,0 +1,266 @@
+"""The gate of piece 6, slice 1 (build_tools/semantic_model/typemodel.py): may a value of type S stand where
+a T is expected, and what type do two values have in common.
+
+The measurements are read from the committed cache (build_tools/semantic_model/measured/types.json), so the
+gate needs no compiler; `test_the_type_cache_is_what_this_compiler_does` measures a sample again where one
+is built (marker semantic_live).
+"""
+
+from __future__ import annotations
+
+import types
+from collections import Counter
+from dataclasses import replace
+
+import pytest
+
+from build_tools.semantic_model import measure_pieces, typemodel
+from build_tools.semantic_model.binding import STAGES
+from build_tools.semantic_model.measure import host_failure, load
+from build_tools.semantic_model.typemodel import (
+    CLAIMS,
+    COMPILER,
+    DIVERGENCES,
+    HEADS,
+    JOINS,
+    LITERALS,
+    NUMERIC,
+    SLOTS,
+    TYPES,
+    Source,
+    accepts,
+    compiler,
+    flips,
+    judge,
+    no_csharp,
+    predict,
+    render,
+    shapes,
+    today,
+    with_cell,
+)
+
+ALL = list(shapes())
+BY_KEY = {s.key(): s for s in ALL}
+CACHE = load(measure_pieces.cache_path("types"))
+SEEN = CACHE["observations"]
+TY = {name: row["type"] for name, row in TYPES.items()}
+
+
+def _kind(observation: str) -> str:
+    return "runs" if observation.startswith("runs:") else observation.split("\n")[0]
+
+
+# ---- the shapes and their programs ---------------------------------------------------------------
+def test_the_shapes_are_the_tables_product():
+    assert len(ALL) == len(BY_KEY) == 6368
+    assert Counter(s.slot for s in ALL) == {"decl": 1496, **{p: 651 for p in SLOTS if p != "decl"},
+                                            "conditional": 483, "display": 483}  # fmt: skip
+    assert {s.source for s in ALL} == set(TYPES) | set(LITERALS)
+    assert {t.head for t in TY.values()} == set(HEADS)
+
+
+def test_the_cache_is_of_these_programs():
+    assert set(SEEN) == set(BY_KEY)
+    assert [k for k, v in SEEN.items() if v["of"] != measure_pieces.digest(typemodel, BY_KEY[k])] == []
+    assert not [k for k, v in SEEN.items() if host_failure(v["sharpy"])]
+    assert {k for k, v in SEEN.items() if "csharp" in v} == {s.key() for s in ALL if no_csharp(s) is None}
+
+
+def test_a_program_is_what_its_shape_says():
+    assert render(BY_KEY["int -> int64 @ field"]) == (
+        "class Box:\n    v: int64\n    def __init__(self, v: int64) -> None:\n        self.v = v\n"
+        "def f(s: int, b: Box) -> None:\n    b.v = s\n    print(b.v)\ndef main() -> None:\n    f(7, Box(7))\n"
+    )
+    assert render(BY_KEY["loose(int) & strict(int) @ conditional"]) == (
+        "def f(s: int | None, u: int?, c: bool) -> None:\n    t = s if c else u\n    print(t)\n"
+        "def main() -> None:\n    f(7, Some(7), True)\n    f(7, Some(7), False)\n"
+    )
+
+
+# ---- the model against itself --------------------------------------------------------------------
+@pytest.mark.parametrize("stage", list(STAGES))
+def test_no_clash_and_no_gap(stage):
+    assert Counter(judge(s, stage).status for s in ALL) == {"derived": len(ALL)}
+
+
+def test_every_claim_decides_a_shape():
+    fired = {st: Counter(c.id for s in ALL for c, _ in judge(s, st).fired) for st in STAGES}
+    assert len(CLAIMS) == 27
+    for c in CLAIMS:
+        for stage, live in STAGES.items():
+            assert (fired[stage][c.id] > 0) == (c.stage in live), (c.id, stage)
+    # what the compiler was measured to do and no sentence says
+    assert {c.id for c in CLAIMS if c.unwritten} == {"loose-to-loose", "tuple-converts-by-element", "empty-elsewhere"}
+
+
+@pytest.mark.parametrize("stage", list(STAGES))
+def test_the_relation_is_an_order(stage):
+    """Nothing in the claims says so, and it follows: a type converts to itself, and two conversions that
+    follow each other are one. Two types that convert to each other are a type and its `T | None`."""
+    takes = {(a, b) for a in TY for b in TY if accepts(Source(TY[a]), TY[b], stage)}
+    assert all((a, a) in takes for a in TY)
+    assert [(a, b, c) for a, b in takes for c in TY if (b, c) in takes and (a, c) not in takes] == []
+    mutual = {(a, b) for a, b in takes if a < b and (b, a) in takes}
+    references = {("Base", "loose(Base)"), ("Derived", "loose(Derived)")}
+    values = {("int", "loose(int)"), ("int64", "loose(int64)")}
+    assert mutual == (references if stage == "today" else references | values)
+    assert len(takes) == {"today": 113, "ruled": 122}[stage]
+
+
+def test_the_compiler_has_one_relation_at_every_position():
+    """A conversion is accepted at all seven positions or at none, and a literal too; only the code of a
+    refusal is a `return`'s own."""
+    by_pair: dict = {}
+    for s in ALL:
+        if not s.joins:
+            kind = _kind(SEEN[s.key()]["sharpy"]).replace(str(SLOTS["return"]["code"]), str(SLOTS["decl"]["code"]))
+            by_pair.setdefault((s.source, s.target), set()).add(kind)
+    assert len(by_pair) == 1496 and {k: v for k, v in by_pair.items() if len(v) > 1} == {}
+
+
+def test_a_common_type_does_not_depend_on_the_order():
+    for s in ALL:
+        if s.joins and s.source != s.target:
+            other = replace(s, source=s.target, target=s.source)
+            for stage in STAGES:
+                assert judge(s, stage).facts.common == judge(other, stage).facts.common, (s.key(), stage)
+            assert _kind(SEEN[s.key()]["sharpy"]) == _kind(SEEN[other.key()]["sharpy"]), s.key()
+
+
+def _strings(code: types.CodeType) -> set:
+    found = set()
+    for c in code.co_consts:
+        if isinstance(c, types.CodeType):
+            found |= _strings(c)
+        else:
+            found |= {x for x in (c if isinstance(c, (tuple, frozenset)) else (c,)) if isinstance(x, str)}
+    return found
+
+
+def test_no_claim_names_a_type():
+    """A guard reads a property of a type, never its name. `loose` and `strict` are the names of two
+    properties as well as of the two heads that have them, so they are read as properties only
+    (`f.of("loose")`); no claim compares a head with a name."""
+    rows = (set(HEADS) | set(LITERALS) | set(SLOTS) | set(JOINS) | set(NUMERIC)) - {"loose", "strict"}
+    codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
+    members = vars(typemodel.Facts)
+    codes += [(n, members[n].fget if isinstance(members[n], property) else members[n])
+              for n in ("same", "wraps", "widens", "fits", "reshapes", "stands", "derives", "varies", "rebuilt", "payload",
+                        "common", "numbers", "head", "of", "to")]  # fmt: skip
+    codes += [(n, getattr(typemodel, n)) for n in ("_refused", "_typed", "_code", "accepts", "conversion")]
+    assert [(who, s) for who, fn in codes for s in _strings(fn.__code__) if s in rows] == []
+    assert "object" in _strings((lambda s, f: s.target in ("object", "str")).__code__)  # the control
+
+
+# Cells whose change moves no shape at either stage, each with its reason.
+AN_INT = "a constant of type `int` converts by its value whether it is written at the place or named (C# §10.2.11)"
+INERT = {("literals", name, "literal", ""): AN_INT for name in ("7", "300", "-1", "const int")}
+
+
+def test_every_cell_moves_a_shape_or_says_why():
+    asked = [s for s in ALL if s.joins or s.slot == "decl"]
+    base = {(s, st): predict(judge(s, st)) for st in STAGES for s in asked}
+    inert, cells = set(), 0
+    for cell, model in flips():
+        cells += 1
+        if not any((j := judge(s, st, model)).status != "derived" or predict(j) != base[s, st]
+                   for st in STAGES for s in asked):  # fmt: skip
+            inert.add(cell)
+    assert cells == 101
+    assert inert == set(INERT)
+
+
+# ---- the model against the compiler --------------------------------------------------------------
+def test_the_compiler_is_the_model_with_four_cells_changed():
+    """What `sharpyc run` did with every shape is what the model says with the cells of DIVERGENCES changed:
+    the same refusal and code, or the same printed value. Each class is needed, and is counted."""
+    assert [(s.key(), SEEN[s.key()]["sharpy"], today(s)) for s in ALL if SEEN[s.key()]["sharpy"] != today(s)] == []
+    left = {}
+    for d in DIVERGENCES:
+        model = compiler(d.id)
+        left[d.id] = sum(SEEN[s.key()]["sharpy"] != today(s, model) for s in ALL)
+    assert left == {"an-optional-varies": 8, "none-is-an-object": 7, "a-common-type-wraps": 156,
+                    "two-that-accept-each-other": 16}  # fmt: skip
+
+
+def test_what_the_divergences_do():
+    differs: Counter = Counter()
+    for s in ALL:
+        said, did = _kind(predict(judge(s))), _kind(SEEN[s.key()]["sharpy"])
+        if said != did:
+            differs[said, did] += 1
+    assert differs == {
+        ("refused:SPY0227", "crashes:SPY0908"): 124, ("refused:SPY0604", "crashes:SPY0908"): 8,
+        ("refused:SPY0227", "runs"): 20, ("refused:SPY0229", "runs"): 7, ("runs", "refused:SPY0227"): 12,
+    }  # fmt: skip
+
+
+# ---- the model against C# ------------------------------------------------------------------------
+def test_roslyn_differs_where_sharpy_says_it_does():
+    """Axiom 1: asked the same pairs, C# gives the same answer but for three rules Sharpy writes of its own:
+    a reference type holds no `None`, `None` has no common type with anything, and an unsuffixed float
+    literal takes the slot's type."""
+    differs: dict = {}
+    agree = 0
+    for s in ALL:
+        if no_csharp(s) is None:
+            said, did = _kind(predict(judge(s))).split(":")[0], _kind(SEEN[s.key()]["csharp"]).split(":")[0]
+            if said == did:
+                agree += 1
+            else:
+                rule = "none" if "None" in (s.source, s.target) else s.source
+                differs[said, rule, s.joins] = differs.get((said, rule, s.joins), 0) + 1
+    assert agree == 1335
+    assert differs == {("refused", "none", False): 13, ("refused", "none", True): 18, ("runs", "1.5", False): 2}
+
+
+# ---- what the rulings change ---------------------------------------------------------------------
+def test_what_the_rulings_change():
+    """R-OP: a `T | None` of a value type is stored into a plain `T` too, with a check at run time. R-QY: an
+    `Optional` is printed as its constructor. No conversion that is accepted today is refused as ruled."""
+    moved: Counter = Counter()
+    for s in ALL:
+        now, ruled = predict(judge(s)), predict(judge(s, "ruled"))
+        if now != ruled:
+            moved["join" if s.joins else "slot", _kind(now), _kind(ruled)] += 1
+    assert moved == {
+        ("slot", "refused:SPY0220", "runs"): 54, ("slot", "refused:SPY0260", "runs"): 9, ("slot", "runs", "runs"): 69,
+        ("join", "refused:SPY0227", "runs"): 28, ("join", "runs", "runs"): 12,
+    }  # fmt: skip
+
+
+def test_r_op_needs_a_rule_for_two_types_that_accept_each_other():
+    """As ruled an `int` and an `int | None` accept each other, and R-W names the type that accepts the
+    other: both. Under the compiler's rule (neither) the shapes here run today and would stop compiling."""
+    model = typemodel.BASE
+    for join in JOINS:
+        model = with_cell("joins", join, "mutual", False, model)
+    lost = {s.key() for s in ALL if s.joins and predict(judge(s, "today", model)).startswith("runs:")
+            and predict(judge(s, "ruled", model)).startswith("refused:")}  # fmt: skip
+    pairs = [("int", "loose(int)"), ("int64", "loose(int64)")]
+    assert lost == {f"{a} & {b} @ {j}" for x, y in pairs for a, b in ((x, y), (y, x)) for j in JOINS}
+    assert {_kind(SEEN[k]["sharpy"]) for k in lost} == {"runs"}
+    assert COMPILER.joins["display"]["mutual"] is False
+
+
+# ---- the cache against the compiler under test ---------------------------------------------------
+LIVE_EVERY = 53
+
+
+@pytest.mark.semantic_live
+def test_the_type_cache_is_what_this_compiler_does():
+    """A sample of the cache, measured again with a plain `sharpyc run`. A difference means the cache is
+    stale: `python3 -m build_tools.semantic_model.measure_pieces types --fresh`, and judge what moved."""
+    from build_tools.ruling_evidence import EvidenceError
+
+    sample = sorted(ALL, key=lambda s: s.key())[::LIVE_EVERY]
+    assert {s.slot for s in sample} == set(SLOTS) | set(JOINS)
+    try:
+        measure_pieces.observe(render(sample[0]))
+    except EvidenceError as exc:
+        if "no built compiler" in str(exc):
+            pytest.skip(str(exc))
+        raise
+    found = measure_pieces.stale(typemodel, sample, SEEN)
+    assert found == [], f"measured at {CACHE.get('compiler_sha')}; stale: {found[:5]}"
