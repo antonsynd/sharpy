@@ -74,6 +74,8 @@ LEFT_OUT: Dict[str, str] = {
     "(SPY0279), a rule of its own; its parameters are all positional",
     "a CLR member and a builtin": "the signature is C#'s, and the values it is called with are the library's",
     "the type of an argument": "slice 1 of piece 6, at its position `arg`",
+    "a second candidate": "an `empty` route has one, `()`, and the facts make an exception for it; the overload slice "
+    "chooses between candidates, and takes the exception out",
     "the order the arguments are evaluated in": "a piece of its own",
     "`**kwargs`": "refused at every call (spread_operator.md)",
     "a positional argument after a keyword one": "the parser refuses it (SPY0109); no shape is written with one",
@@ -121,8 +123,8 @@ def signature(params: Tuple[Param, ...], short: bool = False) -> str:
     return ", ".join(out)
 
 
-def parameter_lists(fixed: int, rest: Optional[bool] = None, kinds: Tuple[str, ...] = ("only", "plain", "named")) -> Iterator[Tuple[Param, ...]]:
-    """The parameter lists of `fixed` parameters, with and without a `*rest`, in the order the markers allow.
+def parameter_lists(fixed: int, rest: bool = True, kinds: Tuple[str, ...] = ("only", "plain", "named")) -> Iterator[Tuple[Param, ...]]:
+    """The parameter lists of `fixed` parameters, without a `*rest` and, if `rest`, with one, in the order the markers allow.
     A positional parameter without a default does not follow one with (SPY0104, and SyntaxError in python)."""
     for zones in itertools.combinations_with_replacement(kinds, fixed):
         for optional in itertools.product((False, True), repeat=fixed):
@@ -131,9 +133,8 @@ def parameter_lists(fixed: int, rest: Optional[bool] = None, kinds: Tuple[str, .
                 continue
             made = [Param(z, n, o) for z, n, o in zip(zones, "abc", optional)]
             at = sum(z != "named" for z in zones)
-            if rest is not True:
-                yield tuple(made)
-            if rest is not False:
+            yield tuple(made)
+            if rest:
                 yield tuple([*made[:at], Param("rest", "rest"), *made[at:]])
 
 
@@ -184,12 +185,18 @@ def shapes() -> Iterator[Shape]:
 # --------------------------------------------------------------------------------------------
 # The program a shape is.
 # --------------------------------------------------------------------------------------------
-def arguments(s: Shape) -> str:
-    out, value = [], 1
+def passed(s: Shape) -> List[Tuple[str, Tuple[int, ...]]]:
+    """Each positional argument with the values it stands for at run time: 1, 2, ... in the order written."""
+    out: List[Tuple[str, Tuple[int, ...]]] = []
+    at = 1
     for g in s.gives:
-        out.append(str(value) if g == "v" else g)
-        value += SPREAD if GIVES[g]["count"] != 1 else 1
-    return ", ".join(out + [f"{n}={BY_NAME[n]}" for n in s.names])
+        out.append((g, tuple(range(at, at + (1 if g == "v" else SPREAD)))))
+        at += len(out[-1][1])
+    return out
+
+
+def arguments(s: Shape) -> str:
+    return ", ".join([str(v[0]) if g == "v" else g for g, v in passed(s)] + [f"{n}={BY_NAME[n]}" for n in s.names])
 
 
 def render(s: Shape, py: bool = False) -> str:
@@ -197,11 +204,7 @@ def render(s: Shape, py: bool = False) -> str:
     sig, args = signature(s.params), arguments(s)
     shown = ", ".join("[x for x in rest]" if p.kind == "rest" else p.name for p in s.params)
     body = f"print({shown or repr('none')})"
-    spread, value = {}, 1  # what a spread spreads
-    for g in s.gives:
-        if g != "v":
-            spread[g] = f"({value}, {value + 1})" if g == "*t" else f"[{value}, {value + 1}]"
-        value += SPREAD if g != "v" else 1
+    spread = {g: str(v if g == "*t" else list(v)) for g, v in passed(s) if g != "v"}  # what a spread spreads
     local = [("t: tuple[int, int] = " if g == "*t" else "l: list[int] = ") + items for g, items in spread.items()]
 
     def define(name: str, this: bool = True, by: str = body) -> List[str]:
@@ -290,7 +293,6 @@ class Model:
 @dataclass
 class Facts:
     shape: Shape
-    stage: str
     model: Model = field(repr=False)
 
     def has(self, p: Param, prop: str) -> bool:
@@ -306,15 +308,13 @@ class Facts:
     def walk(self) -> Tuple[Dict[str, List[int]], bool, bool]:
         """(what each parameter got by position, a value has no parameter left, a spread of unknown length
         stands where no parameter takes many). Which parameters such a spread fills is not known, so the
-        walk ends there; it fills the one it stands at, if there is one."""
+        walk ends there."""
         open_ = [p for p in self.shape.params if self.has(p, "position")]
         filled: Dict[str, List[int]] = {}
         value, surplus = 1, False
         for g in self.shape.gives:
             count = self.model.gives[g]["count"]
             if count is None and not (open_ and self.has(open_[0], "many")):
-                if open_:
-                    filled[open_[0].name] = [value]
                 return filled, surplus, True
             for _ in range(SPREAD if count is None else int(count)):
                 if not open_:
@@ -330,17 +330,14 @@ class Facts:
         return next((p for p in self.shape.params if p.name == name), None)
 
     @property
-    def given(self) -> int:
-        """How many arguments are passed: a tuple's items each, a list as the one argument it is written as."""
-        return sum(int(self.model.gives[g]["count"] or 1) for g in self.shape.gives) + len(self.shape.names)
-
-    @property
     def miscounted(self) -> bool:
-        """Fewer arguments than required parameters, or more than parameters."""
+        """Fewer arguments than required parameters, or more than parameters. A spread of unknown length may be of
+        any: with it there are never too few. A name written twice is one argument."""
         params = self.shape.params
-        many = any(self.has(p, "many") for p in params)
-        few = self.given < len([p for p in params if self.required(p)]) and not self.empty
-        return few or not many and self.given > len(params)
+        counts = [self.model.gives[g]["count"] for g in self.shape.gives] + [1] * len(set(self.shape.names))
+        least = sum(int(n or 0) for n in counts)
+        few = None not in counts and least < len([p for p in params if self.required(p)]) and not self.empty
+        return few or least > len(params) and not any(self.has(p, "many") for p in params)
 
     def required(self, p: Param) -> bool:
         return not p.optional and not self.has(p, "many")
@@ -451,15 +448,13 @@ RESOLUTIONS: List[Resolution] = [
 BASE = Model(KINDS, GIVES, ROUTES, tuple(CLAIMS), tuple(RESOLUTIONS))
 
 
-def facts(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Facts:
-    return Facts(s, stage, BASE if model is None else model)
+def facts(s: Shape, model: Model = BASE) -> Facts:
+    return Facts(s, model)
 
 
 @dataclass
 class Judgement:
-    shape: Shape
     fired: List[Tuple[Claim, Verdict]]
-    stage: str
     facts: Facts
 
     @property
@@ -472,10 +467,9 @@ class Judgement:
         return tuple(dict.fromkeys(str(v[1]) for _, v in self.fired if v[0] == "refuse"))
 
 
-def judge(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Judgement:
-    model = BASE if model is None else model
-    f = facts(s, stage, model)
-    return Judgement(s, fire(model.claims, stage, "bind", s, f, model.resolutions), stage, f)
+def judge(s: Shape, stage: str = "today", model: Model = BASE) -> Judgement:
+    f = facts(s, model)
+    return Judgement(fire(model.claims, stage, "bind", s, f, model.resolutions), f)
 
 
 def shown(bound: Tuple[object, ...]) -> str:

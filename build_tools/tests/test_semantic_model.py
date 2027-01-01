@@ -28,6 +28,8 @@ from build_tools.semantic_model.measure import EXCLUDED, load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 
+from .semantic_model_support import need_a_compiler
+
 GRAMMAR = syntax.load()
 CACHE = load()
 SEEN = CACHE["observations"]
@@ -514,15 +516,23 @@ def test_a_host_failure_is_retried_and_never_an_observation(monkeypatch):
     from build_tools.ruling_evidence import EvidenceError
     from build_tools.semantic_model import measure
 
+    def answers(*outputs):
+        seen = iter(outputs)
+        monkeypatch.setattr(measure, "run", lambda argv, cwd: next(seen))
+
     monkeypatch.setattr(measure.time, "sleep", lambda s: None)
-    seen = iter(["crashes:SPY0913", "runs:1\n"])
-    monkeypatch.setattr(measure, "measure_sharpy", lambda p: next(seen))
+    monkeypatch.setattr(measure, "sharpyc_path", lambda: "sharpyc")
+    no_host, ran = (1, "error[SPY0913]: no host", ""), (0, measure.RUN_BANNER + "\n1\n", "")
+    answers(no_host, ran)
     assert measure.measure_sharpy_stable("program") == "runs:1\n"
-    monkeypatch.setattr(measure, "measure_sharpy", lambda p: "crashes:SPY0913")
+    answers(no_host, no_host, no_host, ran)
     with pytest.raises(EvidenceError):
         measure.measure_sharpy_stable("program")
-    monkeypatch.setattr(measure, "measure_sharpy", lambda p: "crashes:SPY0908")
+    answers((1, "error[SPY0908]: internal error", ""), ran)
     assert measure.measure_sharpy_stable("program") == "crashes:SPY0908"
+    # what the program itself prints is no failure of the host
+    answers((0, measure.RUN_BANNER + "\nerror[SPY0913]\n", ""), ran)
+    assert measure.measure_sharpy_stable("program") == "runs:error[SPY0913]\n"
 
 
 def with_target_crash(c) -> bool:
@@ -861,7 +871,6 @@ def test_the_cache_is_what_this_compiler_does():
     `python3 -m build_tools.semantic_model.measure --fresh` and judge what moved."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from build_tools.ruling_evidence import EvidenceError
     from build_tools.semantic_model.measure import measure_sharpy_stable as measure_sharpy
     from build_tools.semantic_model.render import render
 
@@ -880,12 +889,7 @@ def test_the_cache_is_what_this_compiler_does():
             sample.append(
                 next(c for c in ordered if _region(c) == r)
             )  # and of every region
-    try:
-        measure_sharpy(render(sample[0]))
-    except EvidenceError as exc:
-        if "no built compiler" in str(exc):
-            pytest.skip(str(exc))
-        raise
+    need_a_compiler()
     assert {c.use for c in sample} == {c.use for c in ALL}
     assert {_region(c) for c in sample} >= set(binding.REGIONS)
     assert {form(c) for c in sample} >= set(binding.BLOCK_FORMS) | set(
@@ -1035,33 +1039,38 @@ def test_what_the_host_failed_to_measure_is_measured_by_the_next_run(tmp_path, m
     for tool, every in ((measure, "configs"), (measure_members, "shapes")):
         shape, out, asked = next(iter(getattr(tool, every)())), tmp_path / f"{every}.json", []
 
-        def sharpy(program: str) -> str:
+        def sharpyc(program: str, **_) -> tuple:
             asked.append(program)
             if len(asked) == 1:
                 raise EvidenceError("the host failed 3 times")
-            return "runs:"
+            return 0, measure.RUN_BANNER + "\n", ""
 
         monkeypatch.setattr(tool, every, lambda: iter([shape]))
         monkeypatch.setattr(tool, "opening", lambda *a: {"compiler_sha": "x", "python": "y"})
         monkeypatch.setattr(tool, "EXCLUDED", {}, raising=False)
-        monkeypatch.setattr(tool, "measure_sharpy_stable", sharpy)
+        monkeypatch.setattr(tool, "run_sharpyc", sharpyc)
         monkeypatch.setattr(tool, "measure_python", lambda *a: "runs:")
-        monkeypatch.setattr(tool, "codes_of", lambda program: "", raising=False)
         argv = ["--out", str(out)]
         assert tool.main(argv) == 1 and "1 could not be measured" in capsys.readouterr().out
+        cache = json.loads(out.read_text())
+        cache["observations"][shape.key()].update(csharp="runs:", codes="SPY0913")
+        out.write_text(json.dumps(cache))
         assert tool.main(argv) == 0 and len(asked) == 2
-        assert json.loads(out.read_text())["observations"][shape.key()]["sharpy"] == "runs:"
+        seen = json.loads(out.read_text())["observations"][shape.key()]  # what another run measured is kept
+        assert seen == {"sharpy": "runs:", "python": seen["python"], **({"csharp": "runs:"} if tool is measure else {})}
         assert tool.main(argv) == 0 and len(asked) == 2  # the control: what is measured is not asked again
 
 
-def test_a_server_that_does_not_start_stops_the_others(monkeypatch):
+def test_servers_that_are_not_entered_are_stopped(monkeypatch):
+    """One does not start, or the wait for them is interrupted: `with` calls no `__exit__` then."""
     from build_tools.semantic_model import measure_pieces
 
     started: list = []
+    most = 0
 
     class Server:
         def __init__(self, *args, **kwargs):
-            if started:
+            if len(started) == most:
                 raise OSError("no more processes")
             started.append(self)
             self.did: list = []
@@ -1074,10 +1083,17 @@ def test_a_server_that_does_not_start_stops_the_others(monkeypatch):
 
     monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: "sharpyc")
     monkeypatch.setattr(measure_pieces.subprocess, "Popen", Server)
-    with pytest.raises(OSError, match="no more processes"):
-        with measure_pieces.Servers(2):
-            pytest.fail("entered")
-    assert [s.did for s in started] == [["terminate", "wait"]]
+
+    def interrupt(seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(measure_pieces.time, "sleep", interrupt)
+    for most, error in ((1, OSError), (2, KeyboardInterrupt)):
+        started.clear()
+        with pytest.raises(error):
+            with measure_pieces.Servers(2):
+                pytest.fail("entered")
+        assert [s.did for s in started] == [["terminate", "wait"]] * most
 
 
 def test_what_global_and_nonlocal_are_for_today():

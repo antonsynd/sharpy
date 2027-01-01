@@ -1600,26 +1600,28 @@ reports the one it meets first. Each of the 33 cells moves a shape.
 |---|---|---|
 | CPython | 5,244 | 5,141, output and all where both run. The 103 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (68); `*rest` can be filled by its name, as in C# (24); a struct made of nothing (11) |
 | Roslyn, for what has a C# twin | 364 | 364: 102 run alike, 262 are refused by both |
-| `sharpyc` | 5,244 | 4,422 |
+| `sharpyc` | 5,244 | 4,365 |
 
-The 822 differences are ten defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
-lowering to a C# call, whose signature has another order than the Sharpy one. **With all ten it predicts what `sharpyc` does for
-each of the 5,244 shapes, the printed values too; with none it is the model.**
+The 879 differences are ten defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
+lowering to a C# call, whose signature has another order than the Sharpy one. What the compiler does on the way is a table, `STEPS`, in which the
+model has every cell right on every route, and a defect is the cells the compiler has instead. **With all ten it predicts what `sharpyc`
+does for each of the 5,244 shapes: the printed values, and every error code, the C# compiler's behind a crash too. With
+none it does what the model allows.**
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `missing-is-only-counted` | a call with enough arguments is not asked whether each required parameter got one | 365 | #2969 |
-| `a-keyword-before-the-count` | a call through a member reports the keyword before the count (another code, still a refusal) | 142 | #2969 |
-| `a-position-fills-a-keyword-only` | so it does, in a call through a member | 109 | #2969 |
-| `keywords-are-not-looked-at` | a static method and `super().m` check no keyword | 40 | #2969 |
-| `a-spread-beside-a-value` | a spread that is not the only argument crashes | 133 | #2944 |
-| `a-list-counts-as-one` | a spread of a list stands for one parameter | 120 | #2944 |
-| `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 119 | #2944 |
+| `missing-is-only-counted` | a call with enough arguments is not asked whether each required parameter got one | 574 | #2969 |
+| `a-keyword-before-the-count` | a call through a member reports the keyword before the count (another code, still a refusal) | 140 | #2969 |
+| `a-position-fills-a-keyword-only` | so it does, in a call through a member | 119 | #2969 |
+| `keywords-are-not-looked-at` | a static method and `super().m` check no keyword | 44 | #2969 |
+| `a-list-counts-as-one` | a spread of a list is counted as one argument, and stands for one parameter | 242 | #2944 |
+| `a-spread-is-not-its-items` | a spread is right only as the whole argument list, or as all that `*rest` gets; else it crashes, or is bound as it is written | 141 | #2944 |
+| `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 99 | #2944 |
 | `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order | 46 | #2944 |
 | `a-struct-wants-its-arguments` | `Vector()` is refused beside a written `__init__` | 11 | #2023 |
 | `a-struct-skips-its-defaults` | `Scale()` runs no `__init__`, though each of its parameters has a default | 5 | #2023 |
 
-(The counts are the shapes left unexplained without the defect; some shapes need two.)
+(The counts are the shapes left unexplained without the defect, a missing second code included; some shapes need two.)
 
 ### What it found
 

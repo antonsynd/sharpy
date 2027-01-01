@@ -19,9 +19,9 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
-from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, run, sharpyc_path
+from build_tools.ruling_evidence import RUN_BANNER, EvidenceError, measure_python, observe_sharpy, run, sharpyc_path
 
 from .binding import configs
 from .render import render
@@ -43,26 +43,21 @@ def host_failure(observation: str) -> bool:
 
 
 def measure_sharpy_stable(program: str, attempts: int = 3) -> str:
-    """ruling_evidence.measure_sharpy, but a host failure is no observation: it is tried again, and after
-    `attempts` it raises EvidenceError, so it is neither cached nor compared."""
-    for attempt in range(attempts):
-        seen = measure_sharpy(program)
-        if not host_failure(seen):
-            return seen
-        time.sleep(1 + attempt)
-    raise EvidenceError(f"the host failed {attempts} times ({seen}); nothing was measured")
+    """ruling_evidence.measure_sharpy, but a host failure is no observation (run_sharpyc)."""
+    return observe_sharpy(*run_sharpyc(program, attempts=attempts))
+
+
+def or_unmeasured(measure: Callable[..., str], *args) -> str:
+    """The observation, or `unmeasured:` and why there is none."""
+    try:
+        return measure(*args)
+    except EvidenceError as exc:
+        return "unmeasured:" + str(exc)[:300]
 
 
 def one(config, python):
-    try:
-        sharpy = measure_sharpy_stable(render(config))
-    except EvidenceError as exc:
-        sharpy = "unmeasured:" + str(exc)[:300]
-    try:
-        twin = measure_python(render(config, py=True), python)
-    except EvidenceError as exc:
-        twin = "unmeasured:" + str(exc)[:300]
-    return config.key(), {"sharpy": sharpy, "python": twin}
+    return config.key(), {"sharpy": or_unmeasured(measure_sharpy_stable, render(config)),
+                          "python": or_unmeasured(measure_python, render(config, py=True), python)}  # fmt: skip
 
 
 # Shapes the frame grammar leaves out because the compiler refuses the nesting itself. Each is
@@ -134,6 +129,19 @@ def save(path: Path, cache: dict) -> None:
     path.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def fill(path: Path, cache: dict, todo: Iterable[Any], one: Callable[[Any], Tuple[str, Dict[str, str]]],
+         jobs: int, every: int = 50) -> None:  # fmt: skip
+    """Measure each of `todo` with `one`, which gives its key and its entry, into the cache, saved as they come."""
+    todo, start = list(todo), time.time()
+    with ThreadPoolExecutor(jobs) as pool:
+        for n, (key, seen) in enumerate(pool.map(one, todo), 1):
+            cache["observations"][key] = seen
+            if n % every == 0:
+                save(path, cache)
+                print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+    save(path, cache)
+
+
 def opening(cache: dict, done: dict, python: str, asks_python: bool = True) -> Optional[Dict[str, str]]:
     """What a cache says of its origin, where the entries `done` may be kept and others measured beside them: the
     compiler's commit and python's version. None where not, and the reason is printed. sharpyc is built from
@@ -181,7 +189,7 @@ def codes_in(text: str) -> str:
 def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Tuple[int, str, str]:
     """(exit code, stdout, stderr) of one `sharpyc run` of a program, through the compile server at `pipe` where
     one is given. A host failure is no answer: it is tried again, and after `attempts` it raises
-    EvidenceError with the compiler's own line."""
+    EvidenceError with the compiler's own line. Once the program runs there is none, whatever it prints."""
     for attempt in range(attempts):
         with tempfile.TemporaryDirectory(prefix="model-") as tmp:
             source = Path(tmp) / "main.spy"
@@ -189,7 +197,7 @@ def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> 
             argv = [str(sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
             code, out, err = run(argv, Path(tmp))
         text = out + "\n" + err
-        if not set(codes_in(text).split(",")) & HOST_FAILURES:
+        if RUN_BANNER in out or not set(codes_in(text).split(",")) & HOST_FAILURES:
             return code, out, err
         said = [line.strip() for line in text.splitlines() if CODE_RE.search(line)][:3]
         time.sleep(1 + attempt)
@@ -217,15 +225,13 @@ def main(argv=None) -> int:
     }
     todo = [c for c in configs() if c.key() not in done or unmeasured(done[c.key()])]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
-    with ThreadPoolExecutor(args.jobs) as pool:
-        for n, (key, seen) in enumerate(
-            pool.map(lambda c: one(c, args.python), todo), 1
-        ):
-            done[key] = seen
-            if n % 50 == 0:
-                save(args.out, cache)
-                print(f"{n}/{len(todo)}", flush=True)
-    save(args.out, cache)
+
+    def again(config):
+        """The two observations; the C# one, which another run measures (`--csharp`), is kept."""
+        key, seen = one(config, args.python)
+        return key, {**{k: v for k, v in done.get(key, {}).items() if k == "csharp"}, **seen}
+
+    fill(args.out, cache, todo, again, args.jobs)
     return unfinished(done)
 
 

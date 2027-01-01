@@ -10,38 +10,32 @@ from __future__ import annotations
 
 import argparse
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Dict
 
-from build_tools.ruling_evidence import EvidenceError, measure_python
+from build_tools.ruling_evidence import EvidenceError, measure_python, observe_sharpy
 
-from .measure import codes_in, load, measure_sharpy_stable, opening, run_sharpyc, save, unfinished, unmeasured
+from .measure import codes_in, fill, load, opening, or_unmeasured, run_sharpyc, unfinished, unmeasured
 from .members import python_twin, render, shapes
 
 DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "members.json"
 
 
-def codes_of(program: str) -> str:
-    """Every error code one compile of the program reports (measure.codes_in)."""
-    _, out, err = run_sharpyc(program)
-    return codes_in(out + "\n" + err)
+def observe(shape) -> Dict[str, str]:
+    """What one `sharpyc run` of a shape's program did, and its error codes where it does not run."""
+    try:
+        code, out, err = run_sharpyc(render(shape))
+        seen = {"sharpy": observe_sharpy(code, out, err)}
+    except EvidenceError as exc:
+        return {"sharpy": "unmeasured:" + str(exc)[:300]}
+    if not seen["sharpy"].startswith("runs:"):
+        seen["codes"] = codes_in(out + "\n" + err)
+    return seen
 
 
 def one(shape, python):
-    try:
-        sharpy = measure_sharpy_stable(render(shape))
-    except EvidenceError as exc:
-        sharpy = "unmeasured:" + str(exc)[:300]
-    seen = {"sharpy": sharpy}
-    if not sharpy.startswith("runs:"):
-        seen["codes"] = codes_of(render(shape))
-    if python_twin(shape) is not None:
-        return shape.key(), dict(seen, python="no-twin")
-    try:
-        twin = measure_python(render(shape, py=True), python)
-    except EvidenceError as exc:
-        twin = "unmeasured:" + str(exc)[:300]
-    return shape.key(), dict(seen, python=twin)
+    twin = "no-twin" if python_twin(shape) is not None else or_unmeasured(measure_python, render(shape, py=True), python)
+    return shape.key(), dict(observe(shape), python=twin)
 
 
 def main(argv=None) -> int:
@@ -61,13 +55,7 @@ def main(argv=None) -> int:
     todo = [s for s in shapes() if s.key() not in done or unmeasured(done[s.key()])
             or not done[s.key()]["sharpy"].startswith("runs:") and "codes" not in done[s.key()]]  # fmt: skip
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
-    with ThreadPoolExecutor(args.jobs) as pool:
-        for n, (key, seen) in enumerate(pool.map(lambda s: one(s, args.python), todo), 1):
-            done[key] = seen
-            if n % 50 == 0:
-                save(args.out, cache)
-                print(f"{n}/{len(todo)}", flush=True)
-    save(args.out, cache)
+    fill(args.out, cache, todo, lambda s: one(s, args.python), args.jobs)
     return unfinished(done)
 
 

@@ -31,7 +31,7 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Tuple
 
 from build_tools import ruling_evidence as evidence
 
-from .measure import codes_in, load, opening, run_sharpyc, save
+from .measure import codes_in, fill, load, opening, run_sharpyc, save
 
 MEASURED = Path(__file__).resolve().parent / "measured"
 PIECES = {"flow": "flow", "types": "typemodel", "calls": "calls"}
@@ -100,10 +100,10 @@ class Servers:
                 argv = [str(evidence.sharpyc_path()), "server", "--pipe", name]
                 self.running.append(subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
                 self.free.put(name)
+            time.sleep(2)
         except BaseException:  # `with` calls no `__exit__` where `__enter__` raises
             self.__exit__()
             raise
-        time.sleep(2)
         return self
 
     def __exit__(self, *_) -> None:
@@ -143,18 +143,13 @@ def stale(module: Piece, shapes, seen: Dict[str, Dict[str, str]], jobs: int = 4)
 
 def measure(module: Piece, out: Path, cache: dict, todo: Dict[str, Any], jobs: int, python: str) -> None:
     """Measure the shapes `todo` into the cache, which is saved as they come."""
-    start, done = time.time(), cache["observations"]
-    with Servers(jobs) as servers, ThreadPoolExecutor(jobs) as pool:
+    with Servers(jobs) as servers:
 
         def one(key: str):
             seen = servers.observe(module, todo[key])
             return key, dict(seen, python=python_of(module, todo[key], python), of=digest(module, todo[key]))
 
-        for n, (key, seen) in enumerate(pool.map(one, todo), 1):
-            done[key] = seen
-            if n % 200 == 0:
-                save(out, cache)
-                print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+        fill(out, cache, todo, one, jobs, every=200)
 
 
 def main(argv=None) -> int:

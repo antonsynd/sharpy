@@ -553,7 +553,8 @@ FIRST, STORED = (
 
 # Which `k` takes the first arm of an `if` or a `match`: 0, but in a `for` over `range(k)`, which 0 does not
 # enter, 1, so that each arm is run by some call.
-FIRST_ARM = {"for": 1, "for-else": 1}
+def _first_arm(s: Shape) -> int:
+    return int(s.construct in ("for", "for-else"))
 
 
 class _Run:
@@ -562,7 +563,7 @@ class _Run:
     def __init__(self, s: Shape, k: int, x: object, default: object = UNSET, none: bool = False):
         self.s, self.k, self.row, self.out, self.none = s, k, FACTS[s.fact], [], none
         self.x = {"bare": default, "store": STORED}.get(self.row["above"], x)
-        self.first = 0  # the `k` that takes the first arm of an `if` or a `match` (FIRST_ARM)
+        self.first = _first_arm(s)
         self.missed = (
             False  # a read found no value: unassigned, or None in an `int`'s place
         )
@@ -598,7 +599,6 @@ class _Run:
             elif name == "match" or self.k == 1:
                 arm(1)
         elif CONSTRUCTS[name]["loop"]:
-            self.first = FIRST_ARM.get(name, self.first)
             self.loop(name, arm, len(bodies) == 2, tested)
         elif name in ("with", "with-swallow"):
             try:
@@ -712,7 +712,7 @@ class _Writer:
 
     def __init__(self, s: Shape, py: bool):
         self.s, self.py, self.row, self.turns = s, py, FACTS[s.fact], 0
-        self.first = 0  # _Run's
+        self.first = _first_arm(s)
         strict = bool(self.row["strict"]) and not py
         self.none = "None()" if strict else "None"
         self.stored = ("Some(1)" if strict else "1") if self.row["writes"] == "value" else self.none
@@ -737,7 +737,6 @@ class _Writer:
 
     def construct(self, name: str, bodies: Sequence[Body], top: bool) -> List[str]:
         row = CONSTRUCTS[name]
-        self.first = FIRST_ARM.get(name, self.first)
         arms = [self.body(b, a if top else "") for a, b in zip(row["arms"], bodies)]
         tested = top and self.row["by_test"]
         if row["loop"]:
@@ -855,7 +854,7 @@ def probe(s: Shape) -> None:
 
 
 def render_cs(s: Shape) -> str:
-    turns, first = itertools.count(1), [0]
+    turns, first = itertools.count(1), _first_arm(s)
     returns = not FACTS[s.fact]["slot"]
 
     def body(b: Body, top: str = "") -> List[str]:
@@ -876,19 +875,18 @@ def render_cs(s: Shape) -> str:
         return out
 
     def construct(name: str, bodies: Sequence[Body], top: bool) -> List[str]:
-        first[0] = FIRST_ARM.get(name, first[0])
         arms = [
             body(b, a if top else "") for a, b in zip(CONSTRUCTS[name]["arms"], bodies)
         ]
         i = f"i{next(turns)}"
         if name.startswith("if"):
-            return _braced(f"if (k == {first[0]})", arms[0]) + (
+            return _braced(f"if (k == {first})", arms[0]) + (
                 _braced("else", arms[1]) if len(arms) == 2 else []
             )
         if name.startswith("match"):
             lines: List[str] = []
             for label, arm in zip(
-                (f"case {first[0]}:", "default:" if name == "match" else "case 1:"), arms
+                (f"case {first}:", "default:" if name == "match" else "case 1:"), arms
             ):
                 ends = bool(arm) and arm[-1].split()[0].rstrip(";") in (
                     "return",

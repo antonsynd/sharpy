@@ -19,7 +19,7 @@ import pytest
 from build_tools.semantic_model import members, review
 from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.measure import host_failure, load
-from build_tools.semantic_model.measure_members import DEFAULT_OUT, codes_of
+from build_tools.semantic_model.measure_members import DEFAULT_OUT, observe
 from build_tools.semantic_model.members import (
     BASE,
     CLAIMS,
@@ -37,21 +37,12 @@ from build_tools.semantic_model.members import (
     shapes,
 )
 
-from .semantic_model_support import names_of, need_a_compiler, strings_of
+from .semantic_model_support import kind, names_of, need_a_compiler, strings_of
 
 REPO = Path(__file__).resolve().parents[2]
 ALL = list(shapes())
 CACHE = load(DEFAULT_OUT)
 SEEN = CACHE["observations"]
-
-
-def _kind_of(observation: str) -> str:
-    """`runs`, or the refusal or crash with its code: what two programs with other values can share."""
-    return (
-        observation.split(":")[0]
-        if observation.startswith("runs:")
-        else observation.split("\n")[0]
-    )
 
 
 # ---- the enumeration and the cache ---------------------------------------------------------------
@@ -269,7 +260,7 @@ def test_today_the_model_is_the_compiler_but_for_its_defects():
     }  # fmt: skip
     assert {d.issue for d in DIVERGENCES} == {"#2434", "#2147", "#2435"}
     # nothing the model says runs is refused by the compiler, and nothing it refuses runs
-    assert Counter(_kind_of(o["sharpy"]).split(":")[0] for o in SEEN.values()) == {
+    assert Counter(kind(o["sharpy"]).split(":")[0] for o in SEEN.values()) == {
         "runs": 273,
         "refused": 404,
         "crashes": 121,
@@ -427,7 +418,7 @@ def test_the_exactly_once_table_is_derived():
         accepted += verdict == "accept"
         if i in NEAREST:
             continue  # the row's own program is not a shape: its verdict is derived, its measurement is not
-        assert _kind_of(SEEN[Shape(host, "final", *axes).key()]["sharpy"]) == _kind_of(
+        assert kind(SEEN[Shape(host, "final", *axes).key()]["sharpy"]) == kind(
             today
         ), case
     assert accepted == 3
@@ -489,17 +480,12 @@ def test_the_member_cache_is_what_this_compiler_does():
     stale, so `python3 -m build_tools.semantic_model.measure_members --fresh` and judge what moved."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from build_tools.semantic_model.measure import measure_sharpy_stable
-
     sample = sorted(ALL, key=lambda s: s.key())[::LIVE_EVERY]
     assert {s.kind for s in sample} == set(members.MEMBER_KINDS) and {
         s.site for s in sample
     } == set(members.SITES)
     need_a_compiler()
     with ThreadPoolExecutor(4) as pool:
-        live = list(pool.map(lambda s: measure_sharpy_stable(render(s)), sample))
-        not_running = [s for s in sample if "codes" in SEEN[s.key()]]
-        codes = list(pool.map(lambda s: codes_of(render(s)), not_running))
-    assert [(s.key(), c) for s, c in zip(not_running, codes) if c != SEEN[s.key()]["codes"]] == []
-    stale = [(s.key(), SEEN[s.key()]["sharpy"], now) for s, now in zip(sample, live) if SEEN[s.key()]["sharpy"] != now]
+        live = list(pool.map(observe, sample))
+    stale = [(s.key(), now) for s, now in zip(sample, live) if dict(now, python=SEEN[s.key()]["python"]) != SEEN[s.key()]]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"

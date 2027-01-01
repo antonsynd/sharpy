@@ -1,4 +1,4 @@
-"""What pieces 5 and 6 (flow.py, typemodel.py) share: a cell of a model changed, and the compiler
+"""What pieces 5, 6 and 7 (flow.py, typemodel.py, calls.py) share: a cell of a model changed, and the compiler
 stated as the model with cells changed.
 
 A class of differences between the compiler and the model is, first choice, the cells the compiler has
