@@ -59,7 +59,7 @@ SPREAD = 2  # the items of `t` and of `l`
 # --------------------------------------------------------------------------------------------
 # Definitions: what is called.
 #
-#   empty   it may be called with nothing at all, whatever its parameters are, and then runs no `__init__`
+#   empty   it may be called with nothing at all where its `__init__` cannot be, and then runs no `__init__`
 #           (structs.md: the implicit parameterless constructor still exists beside a written one)
 # --------------------------------------------------------------------------------------------
 ROUTES: Dict[str, Dict[str, bool]] = {
@@ -298,8 +298,9 @@ class Facts:
 
     @property
     def empty(self) -> bool:
-        """Nothing is passed to a callee that may be called so whatever its parameters are."""
-        return bool(self.model.routes[self.shape.route]["empty"]) and not self.shape.gives and not self.shape.names
+        """Nothing is passed, to a callee that may be called so though a parameter is required."""
+        nothing = not self.shape.gives and not self.shape.names
+        return nothing and bool(self.model.routes[self.shape.route]["empty"]) and any(map(self.required, self.shape.params))
 
     @cached_property
     def walk(self) -> Tuple[Dict[str, List[int]], bool, bool]:
@@ -416,7 +417,8 @@ CLAIMS: List[Claim] = [
           f"parameter it names; {FV}: `*rest` takes what is left, or nothing; {SO}: a tuple is expanded to its items",
           BIND, lambda s, f: not f.wrong and not f.empty, lambda s, f: run(*f.bound)),
     Claim("a-struct-may-be-made-of-nothing", "A1",
-          f"{DOC}structs.md: `v2 = Vector()`, the implicit parameterless constructor still exists beside an explicit one",
+          f"{DOC}structs.md: `v2 = Vector()`, the implicit parameterless constructor still exists beside an explicit one; "
+          "the owner, 2027-01-01: where every parameter has a default, the written one runs",
           BIND, lambda s, f: f.empty, lambda s, f: run()),
     Claim("the-count-is-checked-first", "A2",
           f"{OR}: a call is arity-applicable when required <= argCount <= total, and the arity check runs before binding "

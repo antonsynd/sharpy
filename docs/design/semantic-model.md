@@ -1586,7 +1586,7 @@ one callee and one type, `int`. Which overload is called, and what a type parame
   name, does it take many.
 - **`GIVES`**, 3 rows: a value, a spread of a tuple (its length is known), a spread of a list (it is not).
 - **`ROUTES`**, 12 callees: a function, a nested one, a method through six receivers, a constructor, `super().__init__`,
-  `__call__`. A route has one property: a struct may be made of nothing (`Vector()`). Otherwise the claim is that the
+  `__call__`. A route has one property: a struct may be made of nothing where its `__init__` needs something (`Vector()`). Otherwise the claim is that the
   route changes nothing.
 
 A shape is a route, a parameter list and an argument list: 5,244 shapes. The facts are one walk over the arguments. 10
@@ -1598,12 +1598,12 @@ reports the one it meets first. Each of the 33 cells moves a shape.
 
 | Against | Shapes | Agree |
 |---|---|---|
-| CPython | 5,244 | 5,136, output and all where both run. The 108 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (68); `*rest` can be filled by its name, as in C# (24); a struct made of nothing (16) |
+| CPython | 5,244 | 5,141, output and all where both run. The 103 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (68); `*rest` can be filled by its name, as in C# (24); a struct made of nothing (11) |
 | Roslyn, for what has a C# twin | 364 | 364: 102 run alike, 262 are refused by both |
-| `sharpyc` | 5,244 | 4,427 |
+| `sharpyc` | 5,244 | 4,422 |
 
-The 817 differences are nine defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
-lowering to a C# call, whose signature has another order than the Sharpy one. **With all nine it predicts what `sharpyc` does for
+The 822 differences are ten defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
+lowering to a C# call, whose signature has another order than the Sharpy one. **With all ten it predicts what `sharpyc` does for
 each of the 5,244 shapes, the printed values too; with none it is the model.**
 
 | Defect | What the compiler does | Shapes | Tracker |
@@ -1617,12 +1617,14 @@ each of the 5,244 shapes, the printed values too; with none it is the model.**
 | `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 119 | #2944 |
 | `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order | 46 | #2944 |
 | `a-struct-wants-its-arguments` | `Vector()` is refused beside a written `__init__` | 11 | #2023 |
+| `a-struct-skips-its-defaults` | `Scale()` runs no `__init__`, though each of its parameters has a default | 5 | #2023 |
 
 (The counts are the shapes left unexplained without the defect; some shapes need two.)
 
 ### What it found
 
-1. **Right calls that print another value: 62 shapes.** Each has a `*rest` and a parameter left to its default:
+1. **Right calls that print another value: 67 shapes.** 62 have a `*rest` and a parameter left to its default
+   (finding 5 is the other 5):
 
    ```python
    def log(*parts: int, level: int = 0) -> None:
@@ -1644,9 +1646,9 @@ each of the 5,244 shapes, the printed values too; with none it is the model.**
 3. **Calls that crash the compiler: 467 shapes.** 98 are right calls, each with a spread, a
    `super()` or a default left out before a `*rest`; the other 369 should be refused with a code.
 4. **`f(rest=88)` is accepted** and gives `rest` a list of one item, as C#'s `params` does. Python has no such
-   keyword. No sentence says which; the model follows C# (item 25).
-5. **A struct's `C()` runs no `__init__`**, also where each of its parameters has a default. That is what structs.md
-   says for a written `__init__`, but a struct with a defaulted property and none written gets its defaults (item 26).
+   keyword. No sentence says which; the owner decided for C# (item 25).
+5. **A struct's `C()` runs no `__init__`**, also where each of its parameters has a default: a field whose default is
+   `3.0` is `0.0`. C# does the same; the owner decided that the `__init__` runs (item 26).
 
 ### Limits
 
@@ -2775,12 +2777,14 @@ construct header around it) lives in the enclosing block. Item 22 below.
     (which refuses `str` beside `str | None` today) and a sentence beside R-W are still to follow. The option not
     taken: (b) neither, the compiler's rule today for two types that accept each other: refuse and ask for an
     annotation, which would stop 8 shapes that run.
-25. **Open: may `*rest` be filled by its name?** (Piece 7, finding 4.) `f(rest=88)` runs today and makes `rest` a list
-    of one item. C# fills a `params` parameter by name; Python refuses the keyword; no sentence says. Options: (a) keep it,
-    as C# does, with a sentence in function_variadic_arguments.md (the model's reading); (b) refuse it (SPY0234).
-26. **Open: does `C()` on a struct run an `__init__` whose parameters all have defaults?** (Piece 7, finding 5.)
-    `struct W` with `__init__(self, x: float = 3.0)`: `W().x` is `0.0` today, silently. structs.md says the implicit
-    parameterless constructor "still exists" beside a written one, and C# picks it; the same file says that a
-    struct with only a defaulted property applies its defaults (`H().x` is 3). Options: (a) the empty constructor
-    always, as C# (the model's reading, and #2023's contract); (b) where every parameter has a default, the written
-    `__init__` runs, and the empty one only where it could not.
+25. **Decided 2027-01-01: (a), `*rest` may be filled by its name** ("if C# allows it, yeah"). (Piece 7, finding 4.)
+    `f(rest=88)` runs today and makes `rest` a list of one item. C# fills a `params` parameter by name too (measured);
+    Python refuses the keyword. A sentence in function_variadic_arguments.md is still to follow. The option not taken:
+    (b) refuse it (SPY0234).
+26. **Decided 2027-01-01: (b), `C()` on a struct runs an `__init__` whose parameters all have defaults** ("i imagine
+    it shouldn't skip it"). (Piece 7, finding 5.) With `__init__(self, factor: float = 3.0)`, `Scale().factor` is `0.0`
+    today, silently; `Scale(factor=3.0)`, a class, and python give `3.0`. C# gives 0 too, so this departs from C#, for
+    N3's reason: no silent default. The empty constructor remains where a parameter is required (`Vector()`, #2023).
+    It is the model's reading; the compiler and a sentence in structs.md, which states the same for a
+    struct with no written `__init__` (`H()`), are still to follow. What C# makes without a call, such as the elements of
+    a new array, stays zero. The option not taken: (a) the empty constructor always, as C#.

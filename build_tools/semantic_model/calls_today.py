@@ -55,6 +55,9 @@ DEFECTS: Tuple[Divergence, ...] = (
                "a signature in the C# order; a spread there is SPY0518"),
     Divergence("a-struct-wants-its-arguments", "#2023",
                "`V()` is refused where the written `__init__` has a required parameter"),
+    Divergence("a-struct-skips-its-defaults", "#2023",
+               "`V()` runs no `__init__` where each parameter of the written one has a default: C# picks the empty "
+               "constructor, so a field is silently zero and not its default"),
 )  # fmt: skip
 ALL: FrozenSet[str] = frozenset(d.id for d in DEFECTS)
 
@@ -80,7 +83,7 @@ def refused(s: Shape, f: Facts, defects: FrozenSet[str]) -> List[str]:
     route, many = ROUTE[s.route], any(f.has(p, "many") for p in s.params)
     on = defects.__contains__
     codes = [TWICE] if f.repeated else []
-    if f.miscounted or f.empty and on("a-struct-wants-its-arguments") and any(f.required(p) for p in s.params):
+    if f.miscounted or f.empty and on("a-struct-wants-its-arguments"):
         codes.append(COUNT)
     # the places a list taken for one argument, and what stands beside it, would fill
     placed = f.given - len(s.names) if on("a-list-counts-as-one") and f.uncounted else 0
@@ -198,7 +201,9 @@ def today(s: Shape, defects: FrozenSet[str] = ALL) -> Tuple[str, ...]:
     if codes:
         return tuple(dict.fromkeys(f"refused:{c}" for c in codes))
     if f.empty:
-        return (ran(f),)  # `new C()`
+        return (ran(f),)
+    if s.route == "struct" and not s.gives and not s.names and "a-struct-skips-its-defaults" in defects:
+        return ("runs:",)  # `new C()`
     args, crash = lower(s, defects)
     got = bind(csharp_order(s), args) if args is not None else None
     if got is None:

@@ -116,7 +116,7 @@ def test_an_order_of_keywords_changes_nothing():
 
 
 # ---- the model against the compiler --------------------------------------------------------------
-def test_the_compiler_is_the_model_with_nine_defects():
+def test_the_compiler_is_the_model_with_ten_defects():
     """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes; with none of them it is
     the model."""
     assert [(s.key(), did(s)) for s in ALL if did(s) not in today(s)] == []
@@ -125,24 +125,25 @@ def test_the_compiler_is_the_model_with_nine_defects():
 
 
 def test_each_defect_is_needed():
-    """The shapes each explains, which the other eight do not. A fix of the compiler takes its count to nought
+    """The shapes each explains, which the other nine do not. A fix of the compiler takes its count to nought
     in a new measurement, and the row is deleted. Each names its open tracker."""
     assert [d.id for d in DEFECTS if not re.fullmatch(r"#\d+", d.issue)] == []
     assert {d.id: sum(did(s) not in today(s, EVERY_DEFECT - {d.id}) for s in ALL) for d in DEFECTS} == {
         "missing-is-only-counted": 365, "a-position-fills-a-keyword-only": 109, "keywords-are-not-looked-at": 40,
         "a-keyword-before-the-count": 142, "a-list-counts-as-one": 120, "the-rest-fills-a-default": 119,
         "a-spread-beside-a-value": 133, "super-names-no-argument": 46, "a-struct-wants-its-arguments": 11,
+        "a-struct-skips-its-defaults": 5,
     }  # fmt: skip
 
 
 def test_what_the_defects_do():
-    """The 817 differences from the model, by what the model says and what the compiler does."""
+    """The 822 differences from the model, by what the model says and what the compiler does."""
     differs = Counter((kind(said(s)[0]).split(":")[0], kind(did(s))) for s in ALL if did(s) not in said(s))
     codes = Counter({k: n for k, n in differs.items() if k[1].startswith("refused:") and k[0] == "refused"})
     assert sum(codes.values()) == 149  # refused, with a code the specification does not give
     assert differs - codes == {
         ("refused", "runs"): 128,  # wrong calls that run
-        ("runs", "runs"): 62,  # right calls that print another value
+        ("runs", "runs"): 67,  # right calls that print another value
         ("refused", "crashes:SPY0908"): 341, ("refused", "crashes:SPY0518"): 28,
         ("runs", "crashes:SPY0908"): 86, ("runs", "crashes:SPY0518"): 12, ("runs", "refused:SPY0224"): 11,
     }  # fmt: skip
@@ -150,9 +151,10 @@ def test_what_the_defects_do():
     wrong = [s for s in ALL if said(s)[0].startswith("refused:") and did(s).startswith("runs:")]
     lacking = [s for s in wrong if any(p.kind == "named" and not p.optional and p.name not in s.names for p in s.params)]
     assert len(lacking) == 100 and {s.route for s in lacking} == set(ROUTES)
-    # the values nobody asked for: a `*rest`, and a parameter left to its default
+    # the values nobody asked for: a struct that skips its `__init__`, or a `*rest` and a parameter left to its default
     other = [s for s in ALL if said(s)[0].startswith("runs:") and did(s).startswith("runs:") and did(s) not in said(s)]
-    assert all(any(p.kind == "rest" for p in s.params) and any(p.optional and p.name not in s.names for p in s.params)
+    assert sum(did(s) == "runs:" for s in other) == 5
+    assert all(did(s) == "runs:" or any(p.kind == "rest" for p in s.params) and any(p.optional and p.name not in s.names for p in s.params)
                for s in other)  # fmt: skip
 
 
@@ -168,7 +170,7 @@ def test_python_binds_each_call_as_the_model_does():
         ):
             differs["a struct made of nothing" if f.empty else "a list has no length" if f.uncounted
                     else "`rest=` by name" if "rest" in s.names else s.key()] += 1  # fmt: skip
-    assert differs == {"a struct made of nothing": 16, "a list has no length": 68, "`rest=` by name": 24}
+    assert differs == {"a struct made of nothing": 11, "a list has no length": 68, "`rest=` by name": 24}
 
 
 def test_roslyn_binds_each_call_as_the_model_does():
