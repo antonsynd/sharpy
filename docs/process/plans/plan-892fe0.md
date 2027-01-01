@@ -17,7 +17,7 @@ Measured @ c24da1c80 (same `src/` at f10c971ba) with `sharpyc run` and in proces
 - `x: int = 1` twice in a module runs with the first value (#2125); beside a `const` the refusal is SPY0225, at the first line in one order.
 - `sum(v for v in [1, 2] if store(out v))` loses the store (silent). `lib.K = 2` on a constant is SPY0908.
 
-A throw-away prototype of D1 to D9 (940 lines added in 55 product files) passes all 3,449 stage-0 tests with an empty allowlist. Over 6,942 units (fixtures, probes, spec blocks, spy stdlib and tests) it changes no generated C# and refuses the 16 units under Testing Strategy. Every mutation below but M5 went red on it.
+A throw-away prototype of D1 to D9 (940 lines added in 55 product files) passes all 3,449 stage-0 tests with an empty allowlist. Over 6,942 units (fixtures, probes, spec blocks, spy stdlib and tests) it changes no generated C# and refuses the 16 units under Testing Strategy. Every mutation below but M5 and M21 went red on it.
 
 ## Scope
 
