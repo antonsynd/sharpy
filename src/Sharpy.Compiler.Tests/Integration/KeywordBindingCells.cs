@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Tests.Conformance;
 
 namespace Sharpy.Compiler.Tests.Integration;
 
@@ -14,33 +16,65 @@ namespace Sharpy.Compiler.Tests.Integration;
 internal static class KeywordBindingCells
 {
     /// <summary>
-    /// One generated program. Exactly one expectation is set: <see cref="Output"/> (it runs and prints this),
-    /// <see cref="Code"/> (it is refused, and every error carries this code, or one of these joined by <c>|</c>), or <see cref="Twin"/> (it has the verdict of
-    /// the twin program: the same output and the same C#, or the same error codes). <see cref="Lib"/> is a second module;
-    /// <see cref="Feature"/> an experimental feature the program needs.
+    /// One generated program. Exactly one expectation is set: <see cref="Output"/> (it runs and prints this), <see cref="Twin"/>
+    /// (it has the verdict of the twin program: the same output and the same C#, or the same error codes), or error marks in
+    /// <see cref="Source"/>: a comment <c>#!CODE</c> ends each line the law refuses, and the program's errors must be exactly those,
+    /// each at its line. <see cref="Files"/> are the other modules; <see cref="Feature"/> an experimental feature the program needs;
+    /// <see cref="Warm"/>: this source is the second build of a project whose other modules come from the incremental cache.
     /// </summary>
-    internal sealed record Cell(string Id, string Source, string? Output = null, string? Code = null, string? Twin = null, string? Lib = null, string? Feature = null);
+    internal sealed record Cell(
+        string Id, string Source, string? Output = null, string? Twin = null, (string Path, string Text)[]? Files = null, string? Feature = null, bool Warm = false)
+    {
+        /// <summary>The refusals the law gives this program, as <c>CODE@line</c>.</summary>
+        internal IReadOnlyList<string> Refusals { get; } = Source.Split('\n')
+            .SelectMany((line, i) => line.Split(Mark).Skip(1).Select(code => $"{code.Trim()}@{i + 1}"))
+            .ToList();
+    }
+
+    private const string Mark = "#!";
+
+    /// <summary><paramref name="text"/> with the refusal <paramref name="code"/> marked at the end of its first line.</summary>
+    private static string Refused(string text, string code)
+        => text.IndexOf('\n') is var end and >= 0 ? $"{text[..end]}  {Mark}{code}{text[end..]}" : $"{text}  {Mark}{code}";
+
+    /// <summary><paramref name="source"/> with the line that holds <paramref name="statement"/> marked. The statement stands once.</summary>
+    private static string RefusedAt(string source, string statement, string code)
+    {
+        var at = source.IndexOf(statement, StringComparison.Ordinal);
+        if (at < 0 || source.IndexOf(statement, at + 1, StringComparison.Ordinal) >= 0)
+            throw new InvalidOperationException($"'{statement}' does not stand exactly once in\n{source}");
+        return source[..at] + Refused(source[at..], code);
+    }
 
     private const string ReadOnlyCode = "SPY0225";
     private const string UnassignedCode = "SPY0600";
     private const string UnknownNameCode = "SPY0200";
     private const string RedeclaredCode = "SPY0204";
+    private const string WalrusPositionCode = "SPY0704";
+    private const string NotAConstantCode = "SPY0401";
+    private const string SyntaxCode = "SPY0100";
+    private const string ConstantArgumentCode = "SPY0389";
 
     internal static readonly string[] Families =
     {
-        "introduce", "store", "header", "definite", "binding", "argument", "declare", "module-store", "redeclare", "callable", "target",
+        "introduce", "shadow", "store", "header", "parentheses", "outside", "definite", "binding", "argument", "declare", "module-store", "warm",
+        "redeclare", "callable", "target",
     };
 
     internal static IEnumerable<Cell> Of(string family) => family switch
     {
         "introduce" => Introduce(),
+        "shadow" => Shadow(),
         "store" => Store(),
         "header" => Header(),
+        "parentheses" => Parentheses(),
+        "outside" => Outside(),
         "definite" => Definite(),
         "binding" => Binding(),
         "argument" => Argument(),
         "declare" => Declare(),
         "module-store" => ModuleStore(),
+        "warm" => Warm(),
         "redeclare" => Redeclare(),
         "callable" => Callable(),
         "target" => Target(),
@@ -63,19 +97,53 @@ internal static class KeywordBindingCells
             (n, v) => "var" + s.Store(n, v)["let".Length..], s.SlotType))
         .ToArray();
 
-    /// <summary>
-    /// A same-scope <c>const</c> under <c>var</c> has no cell: whether a declaring keyword shadows it (R-UB's text) or is refused
-    /// (R-LD's, and <c>let</c>'s behaviour today) is a question for the owner, recorded in the plan.
-    /// </summary>
-    internal static bool AwaitsTheOwner(BlockKinds.Predecessor p) => p.IsConst && p.Scope == BlockKinds.PredecessorScope.SameScope;
+    /// <summary>The introducers that are expressions: the keyword walrus and the inline <c>out</c> argument, with each keyword.</summary>
+    internal static readonly BlockKinds.Spelling[] ExpressionSpellings = new[] { "let", "var" }
+        .SelectMany(k => new BlockKinds.Spelling[]
+        {
+            new($"{k}-walrus", WritesThrough: false, IsLet: k == "let", (n, v) => $"y = ({k} {n} := {v}) + 1"),
+            new($"out-{k}", WritesThrough: false, IsLet: k == "let", (n, v) => $"give{v}(out {k} {n})"),
+        })
+        .ToArray();
 
+    private const string Give2 = "def give2(r: out int) -> bool:\n    r = 2\n    return True\n\n";
+
+    private static bool IsAFunctionsOwnConst(BlockKinds.Predecessor p) => p.IsConst && p.Scope == BlockKinds.PredecessorScope.SameScope;
+
+    /// <summary>Every introducer over every predecessor but a constant of the same function, which it shadows: the next family.</summary>
     private static IEnumerable<Cell> Introduce()
         => from kind in BlockKinds.StoreKinds
-           from spelling in VarSpellings
+           from spelling in VarSpellings.Concat(ExpressionSpellings)
            from predecessor in BlockKinds.Predecessors
-           where BlockKinds.BindingLawNotApplicable(kind, predecessor) == null && !AwaitsTheOwner(predecessor)
+           where BlockKinds.BindingLawNotApplicable(kind, predecessor) == null && !IsAFunctionsOwnConst(predecessor)
            let law = BlockKinds.BindingLaw(kind, spelling, predecessor)
-           select new Cell($"introduce/{spelling.Id}/{predecessor.Id}/{kind}", law.Source, law.ExpectedOutput, law.ExpectedCode, Feature: kind == "defer" ? "defer" : null);
+           let source = Give2 + (law.ExpectedCode is { } code ? RefusedAt(law.Source, spelling.Store("x", "2"), code) : law.Source)
+           select new Cell($"introduce/{spelling.Id}/{predecessor.Id}/{kind}", source, law.ExpectedOutput, Feature: kind == "defer" ? "defer" : null);
+
+    // ================================================================
+    // shadow: a function's `const` against any introducer of the same scope (R-UB; owner, 2027-01-01, Q1)
+    // ================================================================
+
+    private static IEnumerable<Cell> Shadow()
+    {
+        var constant = new BlockKinds.Spelling("const", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: int = {v}");
+        var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: str = \"{v}\"");
+        var keywords = BlockKinds.Spellings.Where(s => s.IsLet).Concat(VarSpellings).Concat(ExpressionSpellings).ToArray();
+        var firsts = new (string Id, string Text)[] { ("const", "const x: int = 1"), ("let", "let x: int = 1"), ("var", "var x: int = 1"), ("annotated", "x: int = 1") };
+        foreach (var kind in BlockKinds.StoreKinds)
+            foreach (var (first, text) in firsts)
+                foreach (var second in first == "const" ? keywords.Append(constant).Append(otherType) : new[] { constant, otherType })
+                {
+                    // The closure holds the first binding: the second is another name, so the closure still reads 1.
+                    var body = $"{text}\nget: () -> int = lambda: x\n{second.Store("x", "2")}\nprint(x)\nprint(get())";
+                    yield return new Cell($"shadow/{first}/{second.Id}/{kind}", Give2 + BlockKinds.Program("", BlockKinds.Wrap(kind, 1, body)),
+                        Output: $"{second.Literal("2")}\n1", Feature: kind == "defer" ? "defer" : null);
+                }
+
+        foreach (var second in new[] { constant, otherType })
+            yield return new Cell($"shadow/parameter/{second.Id}/function-body",
+                $"def r(x: int) -> None:\n    get: () -> int = lambda: x\n    {second.Store("x", "2")}\n    print(x)\n    print(get())\n\n" + InMain("r(1)"), Output: "2\n1");
+    }
 
     // ================================================================
     // store: every store form over every introducer (R-TN: `let` is assigned once; `var` is not)
@@ -123,7 +191,7 @@ internal static class KeywordBindingCells
         new("inline-out", "7", "give(out x: int)", "9"),
     }).ToArray();
 
-    /// <summary>The introducers, each with the keyword that decides the law. <c>out var x</c> has no cell: it awaits the owner.</summary>
+    /// <summary>The introducers, each with the keyword that decides the law.</summary>
     private static readonly (string Id, bool IsLet, Func<string, string> Text)[] Introducers =
     {
         ("let", true, v => $"let x = {v}"),
@@ -137,6 +205,7 @@ internal static class KeywordBindingCells
         ("let-walrus", true, v => $"y0 = (let x := {v}) + 1"),
         ("var-walrus", false, v => $"y0 = (var x := {v}) + 1"),
         ("out-let", true, _ => "give(out let x)"),
+        ("out-var", false, _ => "give(out var x)"),
     };
 
     private static readonly string[] StorePositions = { "same-scope", "nested-block", "loop", "nested-def" };
@@ -150,19 +219,19 @@ internal static class KeywordBindingCells
            where form.Id == "Assign" || intro.Id is "let" or "var"
            from position in StorePositions
            where !StoreNotApplicable(form, position)
+           // Another function's `let` is refused where the function declares it, as its constant is (R-UG).
+           let statement = intro.IsLet && position != "nested-def" ? Refused(form.Statement, ReadOnlyCode) : form.Statement
            let store = position switch
            {
-               "same-scope" => form.Statement,
-               "nested-block" => "if True:\n    " + form.Statement,
-               "loop" => "for i0 in range(1):\n    " + form.Statement,
-               "nested-def" => "def inner() -> None:\n    nonlocal x\n    " + form.Statement + "\ninner()",
+               "same-scope" => statement,
+               "nested-block" => "if True:\n    " + statement,
+               "loop" => "for i0 in range(1):\n    " + statement,
+               "nested-def" => "def inner() -> None:\n    " + (intro.IsLet ? Refused("nonlocal x", ReadOnlyCode) : "nonlocal x") + "\n    " + statement + "\ninner()",
                _ => throw new ArgumentOutOfRangeException(position),
            }
            let source = StorePrelude + InMain($"{intro.Text(form.First)}\n{store}\nprint({form.Read})")
            let feature = form.Id == "MatMulAssign" ? "matmul" : null
-           select intro.IsLet
-               ? new Cell($"store/{intro.Id}/{form.Id}/{position}", source, Code: ReadOnlyCode, Feature: feature)
-               : new Cell($"store/{intro.Id}/{form.Id}/{position}", source, Output: form.After, Feature: feature);
+           select new Cell($"store/{intro.Id}/{form.Id}/{position}", source, Output: intro.IsLet ? null : form.After, Feature: feature);
 
     // ================================================================
     // header: the keyword walrus' construct scope (R-UC)
@@ -182,7 +251,8 @@ internal static class KeywordBindingCells
 
     /// <summary>
     /// The read positions of each construct that can hold a keyword walrus. <c>KW</c> is the keyword; <c>f</c> returns its
-    /// argument; the read is <c>x</c>. <c>Own</c> is what the read prints when it reaches the walrus' binding.
+    /// argument; the read is <c>x</c>, on the line that ends in <c>@</c>. <c>Own</c> is what the read prints when it reaches the
+    /// walrus' binding. <c>bare-beside</c> reads <c>y</c>, a bare walrus' name of the same header, which is no name of the construct.
     /// </summary>
     internal static readonly (string Construct, string Read, Reach Reach, string Own, string Body)[] HeaderReads =
     {
@@ -190,44 +260,198 @@ internal static class KeywordBindingCells
         ("if", "later-test", Reach.Own, "yes", "if (KW x := f(4)) > 9:\n    pass\nelif str(x) == \"4\":\n    print(\"yes\")\nelse:\n    print(\"no\")"),
         ("if", "later-body", Reach.Own, "4", "if (KW x := f(4)) > 9:\n    pass\nelif t:\n    print(x)"),
         ("if", "else", Reach.Own, "4", "if (KW x := f(4)) > 9:\n    pass\nelse:\n    print(x)"),
-        ("if", "else-unassigned", Reach.OwnUnassigned, "", "if t and (KW x := f(4)) > 9:\n    pass\nelse:\n    print(x)"),
+        ("if", "else-unassigned", Reach.OwnUnassigned, "", "if t and (KW x := f(4)) > 9:\n    pass\nelse:\n    print(x)@"),
         ("if", "closure", Reach.Own, "4", "if (KW x := f(4)) > 0:\n    g = lambda: x\n    print(g())"),
-        ("if", "after", Reach.Outer, "", "if (KW x := f(4)) > 0:\n    pass\nprint(x)"),
+        ("if", "bare-beside", Reach.Own, "1", "if (y := f(1)) > 0 and (KW x := f(4)) > 0:\n    pass\nprint(y)"),
+        ("if", "after", Reach.Outer, "", "if (KW x := f(4)) > 0:\n    pass\nprint(x)@"),
         ("elif", "body", Reach.Own, "4", "if not t:\n    pass\nelif (KW x := f(4)) > 0:\n    print(x)"),
         ("elif", "else", Reach.Own, "4", "if not t:\n    pass\nelif (KW x := f(4)) > 9:\n    pass\nelse:\n    print(x)"),
         ("elif", "later-body", Reach.Own, "4", "if not t:\n    pass\nelif (KW x := f(4)) > 9:\n    pass\nelif t:\n    print(x)"),
-        ("elif", "earlier-body", Reach.Outer, "", "if t:\n    print(x)\nelif (KW x := f(4)) > 0:\n    pass"),
-        ("elif", "after", Reach.Outer, "", "if not t:\n    pass\nelif (KW x := f(4)) > 0:\n    pass\nprint(x)"),
+        ("elif", "bare-beside", Reach.Own, "1", "y: int = 0\nif not t:\n    pass\nelif (y := f(1)) > 0 and (KW x := f(4)) > 0:\n    pass\nprint(y)"),
+        ("elif", "earlier-body", Reach.Outer, "", "if t:\n    print(x)@\nelif (KW x := f(4)) > 0:\n    pass"),
+        ("elif", "after", Reach.Outer, "", "if not t:\n    pass\nelif (KW x := f(4)) > 0:\n    pass\nprint(x)@"),
         ("while", "body", Reach.Own, "0\n1", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    print(x)\n    n += 1"),
         ("while", "body-fresh-per-pass", Reach.Own, "[0, 1]", "n: int = 0\nfs: list[() -> object] = []\nwhile (KW x := f(n)) < 2:\n    fs.append(lambda: x)\n    n += 1\nprint([g() for g in fs])"),
         ("while", "else", Reach.Own, "2", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\nelse:\n    print(x)"),
-        ("while", "after", Reach.Outer, "", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\nprint(x)"),
+        ("while", "closure-of-the-test-in-else", Reach.Own, "[1, 2]", "n: int = 0\nfs: list[() -> object] = []\ndef keep(g: () -> object) -> bool:\n    fs.append(g)\n    return True\nwhile (KW x := f(n) + 1) < 2 and keep(lambda: x):\n    n += 1\nelse:\n    fs.append(lambda: x)\nprint([g() for g in fs])"),
+        ("while", "after-break", Reach.Own, "0", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    print(x)\n    break\nelse:\n    print(\"else\")"),
+        ("while", "after-continue", Reach.Own, "2", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\n    if t:\n        continue\n    print(\"no\")\nelse:\n    print(x)"),
+        ("while", "bare-beside", Reach.Own, "2", "n: int = 0\nwhile (y := f(n)) < 2 and (KW x := f(n)) < 2:\n    n += 1\nprint(y)"),
+        ("while", "after", Reach.Outer, "", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\nprint(x)@"),
+        ("for", "body", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    print(x)"),
+        ("for", "else", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    pass\nelse:\n    print(x)"),
+        ("for", "closure", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    g = lambda: x\n    print(g())"),
+        ("for", "bare-beside", Reach.Own, "1", "for v in [(y := f(1)), (KW x := f(4))]:\n    pass\nprint(y)"),
+        ("for", "after", Reach.Outer, "", "for v in [(KW x := f(4))]:\n    pass\nprint(x)@"),
+        ("with", "body", Reach.Own, "4", "with Cm((KW x := f(4))) as z0:\n    print(x)"),
+        ("with", "later-item", Reach.Own, "4", "with Cm((KW x := f(4))) as z0, Cm(x) as z1:\n    print(z1)"),
+        ("with", "after", Reach.Outer, "", "with Cm((KW x := f(4))) as z0:\n    pass\nprint(x)@"),
+        ("match", "arm", Reach.Own, "4", "match (KW x := f(4)):\n    case 9:\n        pass\n    case _:\n        print(x)"),
+        ("match", "guard", Reach.Own, "yes", "match (KW x := f(4)):\n    case _ if str(x) == \"4\":\n        print(\"yes\")\n    case _:\n        print(\"no\")"),
+        ("match", "bare-beside", Reach.Own, "1", "match (y := f(1)) + (KW x := f(4)):\n    case _:\n        pass\nprint(y)"),
+        ("match", "after", Reach.Outer, "", "match (KW x := f(4)):\n    case _:\n        pass\nprint(x)@"),
+        ("case-guard", "body", Reach.Own, "4", "match 1:\n    case 1 if (KW x := f(4)) > 0:\n        print(x)\n    case _:\n        pass"),
+        ("case-guard", "later-operand", Reach.Own, "yes", "match 1:\n    case 1 if (KW x := f(4)) > 0 and str(x) == \"4\":\n        print(\"yes\")\n    case _:\n        pass"),
+        ("case-guard", "later-arm", Reach.Outer, "", "match 1:\n    case 1 if (KW x := f(4)) > 9:\n        pass\n    case _:\n        print(x)@"),
+        ("case-guard", "after", Reach.Outer, "", "match 1:\n    case 1 if (KW x := f(4)) > 0:\n        pass\n    case _:\n        pass\nprint(x)@"),
+        ("match-expression", "arm", Reach.Own, "4", "y0: int = match (KW x := f(4)):\n    case 9: 0\n    case _: x\nprint(y0)"),
+        ("match-expression", "after", Reach.Outer, "", "y0: int = match (KW x := f(4)):\n    case 9: 0\n    case _: 1\nprint(x)@"),
+        ("match-expression-guard", "result", Reach.Own, "4", "y0: int = match 1:\n    case 1 if (KW x := f(4)) > 0: x\n    case _: 0\nprint(y0)"),
+        ("match-expression-guard", "after", Reach.Outer, "", "y0: int = match 1:\n    case 1 if (KW x := f(4)) > 0: 1\n    case _: 0\nprint(x)@"),
+        ("except-filter", "body", Reach.Own, "4", "try:\n    raise ValueError(\"e\")\nexcept ValueError when (KW x := f(4)) > 0:\n    print(x)"),
+        ("except-filter", "after", Reach.Outer, "", "try:\n    raise ValueError(\"e\")\nexcept ValueError when (KW x := f(4)) > 0:\n    pass\nprint(x)@"),
         ("comprehension", "element-from-filter", Reach.Own, "[4]", "print([x for v in [4] if (KW x := f(v)) > 0])"),
         ("comprehension", "later-filter", Reach.Own, "[4]", "print([v for v in [4] if (KW x := f(v)) > 0 if str(x) == \"4\"])"),
         ("comprehension", "later-operand", Reach.Own, "[8]", "print([(KW x := f(v)) + x for v in [4]])"),
-        ("comprehension", "after", Reach.Outer, "", "ys = [(KW x := f(v)) for v in [4]]\nprint(x)"),
+        ("comprehension", "operand-unassigned", Reach.OwnUnassigned, "", "print([(1 if t else (KW x := f(v))) + x for v in [4]])@"),
+        ("comprehension", "after", Reach.Outer, "", "ys = [(KW x := f(v)) for v in [4]]\nprint(x)@"),
         ("generator", "element-from-filter", Reach.Own, "4", "print(sum(x for v in [4] if (KW x := f(v)) > 0))"),
         ("generator", "later-operand", Reach.Own, "8", "print(sum((KW x := f(v)) + x for v in [4]))"),
         ("lambda", "later-operand", Reach.Own, "8", "g = lambda: (KW x := f(4)) + x\nprint(g())"),
-        ("lambda", "after", Reach.Outer, "", "g = lambda: (KW x := f(4))\nprint(x)"),
+        ("lambda", "operand-unassigned", Reach.OwnUnassigned, "", "g = lambda: (1 if t else (KW x := f(4))) + x@\nprint(g())"),
+        ("lambda", "after", Reach.Outer, "", "g = lambda: (KW x := f(4))\nprint(x)@"),
         ("statement", "later-operand", Reach.Own, "8", "print((KW x := f(4)) + x)"),
         ("statement", "next-statement", Reach.Own, "4", "y0 = (KW x := f(4)) + 1\nprint(x)"),
-        ("statement", "after-block", Reach.Outer, "", "if t:\n    y0 = (KW x := f(4)) + 1\nprint(x)"),
+        ("statement", "after-block", Reach.Outer, "", "if t:\n    y0 = (KW x := f(4)) + 1\nprint(x)@"),
+        // The `while` name is ONE binding for the test, the body and the `else`: a closure the test makes sees the `else`'s store.
+        ("while", "else-store-in-the-tests-closure", Reach.Own, "7", "fs: list[() -> object] = []\ndef keep(g: () -> object) -> bool:\n    fs.append(g)\n    return False\nwhile (var x := f(1)) < 2 and keep(lambda: x):\n    pass\nelse:\n    x = 7\nprint(fs[0]())"),
     };
+
+    /// <summary>
+    /// What holds statements, clauses or arms in the syntax tree, and the constructs above whose header or test it is: every one of
+    /// them is a row here, or is out with its reason (<c>KeywordBindingMatrixTests.Axes_AreTheCompilersRosters</c>).
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<Type, (string[] Constructs, string? Out)> HeaderHosts = new Dictionary<Type, (string[], string?)>
+    {
+        [typeof(IfStatement)] = (new[] { "if" }, null),
+        [typeof(ElifClause)] = (new[] { "elif" }, null),
+        [typeof(WhileStatement)] = (new[] { "while" }, null),
+        [typeof(ForStatement)] = (new[] { "for" }, null),
+        [typeof(WithStatement)] = (new[] { "with" }, null),
+        [typeof(MatchStatement)] = (new[] { "match" }, null),
+        [typeof(MatchCase)] = (new[] { "case-guard" }, null),
+        [typeof(MatchExpression)] = (new[] { "match-expression" }, null),
+        [typeof(MatchArm)] = (new[] { "match-expression-guard" }, null),
+        [typeof(ExceptHandler)] = (new[] { "except-filter" }, null),
+        [typeof(ListComprehension)] = (new[] { "comprehension" }, null),
+        [typeof(SetComprehension)] = (new[] { "comprehension" }, null),
+        [typeof(DictComprehension)] = (new[] { "comprehension" }, null),
+        [typeof(DictSpreadComprehension)] = (new[] { "comprehension" }, null),
+        [typeof(GeneratorExpression)] = (new[] { "generator" }, null),
+        [typeof(LambdaExpression)] = (new[] { "lambda" }, null),
+        [typeof(TryStatement)] = (Array.Empty<string>(), "no expression before its body"),
+        [typeof(DeferStatement)] = (Array.Empty<string>(), "no expression before its body"),
+        [typeof(Module)] = (Array.Empty<string>(), "no expression before its body"),
+        [typeof(FunctionDef)] = (Array.Empty<string>(), "a parameter default: the family outside"),
+        [typeof(EventDef)] = (Array.Empty<string>(), "an accessor takes no default"),
+        [typeof(PropertyDef)] = (Array.Empty<string>(), "a default value: the family outside"),
+        [typeof(PropertyObserver)] = (Array.Empty<string>(), "no expression before its body"),
+        [typeof(NestedDeclaration)] = (Array.Empty<string>(), "a parser's wrapper around a type's declaration"),
+        [typeof(ClassDef)] = (Array.Empty<string>(), "a body's values: the family outside"),
+        [typeof(StructDef)] = (Array.Empty<string>(), "a body's values: the family outside"),
+        [typeof(InterfaceDef)] = (Array.Empty<string>(), "no value in its body"),
+        [typeof(UnionDef)] = (Array.Empty<string>(), "no value in its body"),
+    };
+
+    private const string HeaderPrelude =
+        "def f(n: int) -> int:\n    return n\n\n" +
+        "class Cm:\n    n: int\n    def __init__(self, n: int):\n        self.n = n\n    def __enter__(self) -> int:\n        return self.n\n    def __exit__(self) -> None:\n        pass\n\n";
 
     private static IEnumerable<Cell> Header()
         => from row in HeaderReads
            from keyword in new[] { "let", "var" }
+           // A row that names its keyword stores to the name, which a `let` refuses.
+           where row.Body.Contains("KW", StringComparison.Ordinal) || keyword == "var"
            from outer in new[] { "no-outer", "outer" }
-           // The outer binding has another type, so a walrus that wrote it could not compile.
-           let source = "def f(n: int) -> int:\n    return n\n\n" + InMain("t = f(1) == 1\n" + (outer == "outer" ? "x = \"o\"\n" : "") + row.Body.Replace("KW", keyword))
-           let id = $"header/{keyword}/{row.Construct}/{row.Read}/{outer}"
-           select row.Reach switch
+           let code = row.Reach switch
            {
-               Reach.Own => new Cell(id, source, Output: row.Own),
-               Reach.OwnUnassigned => new Cell(id, source, Code: UnassignedCode),
-               _ => outer == "outer" ? new Cell(id, source, Output: "o") : new Cell(id, source, Code: UnknownNameCode),
-           };
+               Reach.Own => null,
+               Reach.OwnUnassigned => UnassignedCode,
+               _ => outer == "outer" ? null : UnknownNameCode,
+           }
+           let body = row.Body.Replace("KW", keyword).Replace("@", code == null ? "" : $"  {Mark}{code}")
+           // The outer binding has another type, so a walrus that wrote it could not compile.
+           let source = HeaderPrelude + InMain("t = f(1) == 1\n" + (outer == "outer" ? "x = \"o\"\n" : "") + body)
+           select new Cell($"header/{keyword}/{row.Construct}/{row.Read}/{outer}", source, Output: code != null ? null : row.Reach == Reach.Own ? row.Own : "o");
+
+    // ================================================================
+    // parentheses: a keyword walrus stands in its own parentheses, and nowhere else (R-UB's spelling)
+    // ================================================================
+
+    private static IEnumerable<Cell> Parentheses()
+        => from keyword in new[] { "let", "var" }
+           from position in new (string Id, string Body)[]
+           {
+               ("argument", "print(WALRUS)"),
+               ("keyword-argument", "print(1, sep=WALRUS)"),
+               ("value", "y0 = WALRUS"),
+               ("if-test", "if WALRUS:\n    pass"),
+               ("while-test", "while WALRUS:\n    pass"),
+               ("for-iterable", "for v in WALRUS:\n    pass"),
+               ("list-element", "y0 = [WALRUS]"),
+               ("tuple-element", "y0 = (1, WALRUS)"),
+               ("operand-of-the-tail", "y0 = (1 + WALRUS)"),
+               ("index", "y0 = [1, 2][WALRUS]"),
+               ("filter", "y0 = [v for v in [1] if WALRUS]"),
+           }
+           select new Cell($"parentheses/{keyword}/{position.Id}", InMain(Refused(position.Body.Replace("WALRUS", $"{keyword} x := 1"), SyntaxCode)));
+
+    // ================================================================
+    // outside: a keyword walrus where no function body is (owner, 2027-01-01, Q3 and Q6)
+    // ================================================================
+
+    /// <summary>A value outside a function body: where it stands, the text around <c>VALUE</c>, and how to read it. A constant position takes no closure.</summary>
+    private static readonly (string Id, string Text, string Read, bool Constant)[] OutsideHosts =
+    {
+        ("module-annotated", "y: int = VALUE\n\n", "y", false),
+        ("module-let", "let y: int = VALUE\n\n", "y", false),
+        ("module-var", "var y: int = VALUE\n\n", "y", false),
+        ("module-const", "const y: int = VALUE\n\n", "y", false),
+        ("module-property", "property y: int = VALUE\n\n", "y", false),
+        ("class-field", "class A:\n    y: int = VALUE\n\n", "A().y", false),
+        ("class-static", "class A:\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("class-const", "class A:\n    const y: int = VALUE\n\n", "A.y", false),
+        ("class-property", "class A:\n    property y: int = VALUE\n\n", "A().y", false),
+        ("struct-static", "struct A:\n    z: int\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("parameter-default", "def g(y: int = VALUE) -> int:\n    return y\n\n", "g()", true),
+        ("method-default", "class A:\n    def g(self, y: int = VALUE) -> int:\n        return y\n\n", "A().g()", true),
+        ("lambda-default", "def g() -> int:\n    h = lambda y: int = VALUE: y\n    return h()\n\n", "g()", true),
+    };
+
+    private static IEnumerable<Cell> Outside()
+    {
+        const string prelude = "def f(n: int) -> int:\n    return n\n\ndef call(g: () -> int) -> int:\n    return g()\n\n";
+        foreach (var keyword in new[] { "let", "var" })
+        {
+            foreach (var (host, text, read, constant) in OutsideHosts)
+                foreach (var (form, value) in new[]
+                {
+                    // The name would belong to the module, the type body or the default itself: no reader, so refused.
+                    ("direct", $"({keyword} w := 5) + 1"),
+                    // The name has a home inside the value: the lambda or the comprehension.
+                    ("lambda", $"call(lambda: ({keyword} w := f(5)) + w - 4)"),
+                    ("comprehension", $"sum([w for v in [1, 6] if ({keyword} w := f(v)) > 1])"),
+                    ("generator", $"sum(w for v in [1, 6] if ({keyword} w := f(v)) > 1)"),
+                })
+                {
+                    // A comprehension in a property's default is an internal error (SPY0909) with or without a walrus: no law of this matrix.
+                    if (host.EndsWith("-property", StringComparison.Ordinal) && form is "comprehension" or "generator")
+                        continue;
+                    // A default is a constant: no call is one, with or without a walrus.
+                    var code = form == "direct" ? WalrusPositionCode : constant ? NotAConstantCode : null;
+                    var source = code == null ? text.Replace("VALUE", value) : RefusedAt(text, "VALUE", code).Replace("VALUE", value);
+                    yield return new Cell($"outside/{keyword}/{host}/{form}", prelude + source + InMain($"print({read})"), Output: code == null ? "6" : null);
+                }
+
+            // The iterable of a comprehension is outside it too, and stays refused (SPY0704's half that remains).
+            foreach (var (node, text) in new[]
+            {
+                ("list", "[v for v in VALUE]"), ("set", "{v for v in VALUE}"), ("dict", "{v: v for v in VALUE}"),
+                ("dict-spread", "{**{v: v} for v in VALUE}"), ("generator", "sum(v for v in VALUE)"),
+            })
+                yield return new Cell($"outside/{keyword}/iterable/{node}", InMain(Refused("y0 = " + text.Replace("VALUE", $"[({keyword} w := 5)]"), WalrusPositionCode)));
+        }
+    }
 
     // ================================================================
     // definite: a walrus under a connective (#2144; C# §9.4.4.22-28, the when-true / when-false states)
@@ -316,19 +540,19 @@ internal static class KeywordBindingCells
     }
 
     /// <summary>Where the walrus' name is read: the program around the condition, and which of its states the read needs.</summary>
-    private static readonly (string Id, Func<bool, bool, bool> Assigned, bool ReadsWhen, string Body)[] DefiniteReads =
+    private static readonly (string Id, Func<bool, bool, bool> Assigned, bool ReadsWhen, string Read, string Body)[] DefiniteReads =
     {
-        ("if-body", (t, _) => t, true, "if COND:\n    print(m)\nelse:\n    print(0)"),
-        ("if-else", (_, e) => e, false, "if COND:\n    print(0)\nelse:\n    print(m)"),
-        ("while-body", (t, _) => t, true, "while COND:\n    print(m)\n    break\nelse:\n    print(0)"),
-        ("while-else", (_, e) => e, false, "while COND:\n    print(0)\n    break\nelse:\n    print(m)"),
-        ("ternary-then", (t, _) => t, true, "print(m if COND else 0)"),
-        ("ternary-else", (_, e) => e, false, "print(0 if COND else m)"),
-        ("comprehension", (t, _) => t, true, "print([m for v in [1] if COND])"),
-        ("generator", (t, _) => t, true, "print(sum(m for v in [1] if COND))"),
-        ("lambda", (t, _) => t, true, "if COND:\n    g = lambda: m\n    print(g())\nelse:\n    print(0)"),
-        ("nested-def", (t, _) => t, true, "if COND:\n    def g() -> int:\n        return m\n    print(g())\nelse:\n    print(0)"),
-        ("after", (t, e) => t && e, true, "if COND:\n    pass\nprint(m)"),
+        ("if-body", (t, _) => t, true, "print(m)", "if COND:\n    print(m)\nelse:\n    print(0)"),
+        ("if-else", (_, e) => e, false, "print(m)", "if COND:\n    print(0)\nelse:\n    print(m)"),
+        ("while-body", (t, _) => t, true, "print(m)", "while COND:\n    print(m)\n    break\nelse:\n    print(0)"),
+        ("while-else", (_, e) => e, false, "print(m)", "while COND:\n    print(0)\n    break\nelse:\n    print(m)"),
+        ("ternary-then", (t, _) => t, true, "print(m if", "print(m if COND else 0)"),
+        ("ternary-else", (_, e) => e, false, "else m)", "print(0 if COND else m)"),
+        ("comprehension", (t, _) => t, true, "[m for", "print([m for v in [1] if COND])"),
+        ("generator", (t, _) => t, true, "(m for", "print(sum(m for v in [1] if COND))"),
+        ("lambda", (t, _) => t, true, "lambda: m", "if COND:\n    g = lambda: m\n    print(g())\nelse:\n    print(0)"),
+        ("nested-def", (t, _) => t, true, "return m", "if COND:\n    def g() -> int:\n        return m\n    print(g())\nelse:\n    print(0)"),
+        ("after", (t, e) => t && e, true, "print(m)", "if COND:\n    pass\nprint(m)"),
     };
 
     private static IEnumerable<Cell> Definite()
@@ -344,14 +568,17 @@ internal static class KeywordBindingCells
                     var (whenTrue, whenFalse) = condition.States(before: false, ref ok);
                     var ran = false;
                     var value = condition.Value(ref ran);
-                    var source = "def f(n: int) -> int:\n    return n\n\n"
-                        + InMain("c = f(1) == 1\n" + read.Body.Replace("COND", condition.Test(keyword == "let" ? "let " : "")));
-                    var id = $"definite/{keyword}/{read.Id}/{condition.Id}";
+                    // A read to the left of the only introduction of its name finds no binding; any other unassigned read is SPY0600.
+                    var test = condition.Test(keyword == "let" ? "let " : "");
+                    var assigned = read.Assigned(whenTrue, whenFalse);
+                    var lines = read.Body.Split('\n').Select(line =>
+                        line.Replace("COND", test)
+                        + (!ok && line.Contains("COND", StringComparison.Ordinal) ? $"  {Mark}{(condition.ReadsBeforeTheWalrus ? UnknownNameCode : UnassignedCode)}" : "")
+                        + (!assigned && line.Contains(read.Read, StringComparison.Ordinal) ? $"  {Mark}{UnassignedCode}" : ""));
+                    var source = "def f(n: int) -> int:\n    return n\n\n" + InMain("c = f(1) == 1\n" + string.Join("\n", lines));
                     var reads = read.Id == "after" || value == read.ReadsWhen;
-                    yield return ok && read.Assigned(whenTrue, whenFalse)
-                        ? new Cell(id, source, Output: read.Id == "comprehension" ? (reads ? "[5]" : "[]") : reads ? "5" : "0")
-                        // A read before the only introduction of its name finds no binding, or an unassigned one: which is not this law's.
-                        : new Cell(id, source, Code: condition.ReadsBeforeTheWalrus ? $"{UnknownNameCode}|{UnassignedCode}" : UnassignedCode);
+                    yield return new Cell($"definite/{keyword}/{read.Id}/{condition.Id}", source,
+                        Output: !ok || !assigned ? null : read.Id == "comprehension" ? (reads ? "[5]" : "[]") : reads ? "5" : "0");
                 }
     }
 
@@ -374,7 +601,25 @@ internal static class KeywordBindingCells
         ("out-let", "if True:\n    give(out let x)\n    READ"),
         ("let-walrus", "if (let x := 5) > 0:\n    READ"),
         ("var-walrus", "if (var x := 5) > 0:\n    READ"),
+        ("out-var", "if True:\n    give(out var x)\n    READ"),
+        ("except-as", "try:\n    raise ValueError(\"5\")\nexcept ValueError as x:\n    READ"),
+        ("match-as", "match 5:\n    case int() as x:\n        READ"),
+        ("nested-def", "if True:\n    def x() -> int:\n        return 5\n    print(x())"),
     };
+
+    /// <summary>The construct targets of the name-resolution differential, which takes them from the checker's own binder sites, and the binder here that is each one's image.</summary>
+    internal static readonly IReadOnlyDictionary<LocalTarget, string> LocalTargetBinders = new Dictionary<LocalTarget, string>
+    {
+        [LocalTarget.For] = "for",
+        [LocalTarget.ExceptAs] = "except-as",
+        [LocalTarget.WithAs] = "with",
+        [LocalTarget.Comprehension] = "comprehension",
+        [LocalTarget.MatchCapture] = "match",
+        [LocalTarget.AsPatternCapture] = "match-as",
+        [LocalTarget.OutLet] = "out-let",
+    };
+
+    internal static IEnumerable<string> BinderIds => InnerBinders.Select(b => b.Id);
 
     private const string BindingPrelude =
         "class Five:\n    def __enter__(self) -> int:\n        return 5\n    def __exit__(self) -> None:\n        pass\n\n" +
@@ -388,7 +633,7 @@ internal static class KeywordBindingCells
             // The inner binding is assigned, whatever the outer one is: its read is not judged by the outer name.
             yield return new Cell($"binding/{id}/inner-read", BindingPrelude + InMain($"x: int\n{bound}\nx = 7\nprint(x)"), Output: "5\n7");
             // The inner assignment does not assign the outer binding.
-            yield return new Cell($"binding/{id}/outer-read", BindingPrelude + InMain($"x: int\n{bound}\nprint(x)"), Code: UnassignedCode);
+            yield return new Cell($"binding/{id}/outer-read", BindingPrelude + InMain($"x: int\n{bound}\n" + Refused("print(x)", UnassignedCode)));
             // Nor does an assigned outer binding assign an inner one of the same name.
             yield return new Cell($"binding/{id}/outer-assigned", BindingPrelude + InMain($"x: int = 7\n{bound}\nprint(x)"), Output: "5\n7");
         }
@@ -396,39 +641,82 @@ internal static class KeywordBindingCells
         foreach (var keyword in new[] { "", "var " })
         {
             var spelling = keyword.Length == 0 ? "keywordless" : "var";
-            yield return new Cell($"binding/{spelling}-uninitialized/inner-read", InMain($"x = 7\nif True:\n    {keyword}x: int\n    print(x)\nprint(x)"), Code: UnassignedCode);
+            yield return new Cell($"binding/{spelling}-uninitialized/inner-read", InMain($"x = 7\nif True:\n    {keyword}x: int\n    {Refused("print(x)", UnassignedCode)}\nprint(x)"));
             yield return new Cell($"binding/{spelling}-uninitialized/outer-read", InMain($"x = 7\nif True:\n    {keyword}x: int\n    x = 5\n    print(x)\nprint(x)"), Output: "5\n7");
         }
     }
 
     // ================================================================
-    // argument: an `out` argument assigns and a `ref` argument reads (#2144)
+    // argument: an `out` argument assigns, every other mode reads, and the call is what assigns (#2144; C# §9.4.4.24)
     // ================================================================
+
+    /// <summary>The image of <see cref="ParameterModifier"/>: how each mode passes <c>x</c>. Only <c>out</c> assigns.</summary>
+    private static string ModeText(ParameterModifier mode) => mode switch
+    {
+        ParameterModifier.None => "plain(x)",
+        ParameterModifier.Ref => "bump(ref x)",
+        ParameterModifier.Out => "give(out x)",
+        ParameterModifier.In => "see(in x)",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "a new argument mode needs a cell"),
+    };
 
     private static IEnumerable<Cell> Argument()
     {
-        const string prelude = "def give(r: out int) -> bool:\n    r = 5\n    return True\n\ndef bump(r: ref int) -> bool:\n    r = r + 1\n    return True\n\n";
-        foreach (var mode in new[] { "out", "ref" })
+        const string prelude =
+            "def give(r: out int) -> bool:\n    r = 5\n    return True\n\n" +
+            "def bump(r: ref int) -> bool:\n    r = r + 1\n    return True\n\n" +
+            "def see(r: in int) -> bool:\n    return r > 0\n\n" +
+            "def plain(r: int) -> bool:\n    return r > 0\n\n" +
+            "def both(r: out int, v: int) -> bool:\n    r = 5\n    return v > 0\n\n" +
+            "def first(r: out int, v: bool) -> bool:\n    r = 5\n    return v\n\n" +
+            "def many(r: out int, *vs: int) -> bool:\n    r = 5\n    return True\n\n" +
+            "def last(v: bool, w: int) -> bool:\n    return v and w > 0\n\n" +
+            "class Box:\n    n: int\n    def __init__(self, r: out int, v: int):\n        r = 5\n        self.n = v\n\n" +
+            "class Host:\n    def both(self, r: out int, v: int) -> bool:\n        r = 5\n        return v > 0\n    def give(self, r: out int) -> bool:\n        r = 5\n        return True\n\n";
+        string Program(string body) => prelude + "def main() -> None:\n" + Indent("c = str(1) == \"1\"\nx: int\n" + body);
+
+        foreach (var mode in Enum.GetValues<ParameterModifier>())
         {
-            var call = mode == "out" ? "give(out x)" : "bump(ref x)";
+            var call = ModeText(mode);
             foreach (var (host, assigned, body) in new[]
             {
-                ("statement", true, $"{call}\nprint(x)"),
-                ("if-test", true, $"if {call}:\n    print(x)"),
-                ("and-body", true, $"if c and {call}:\n    print(x)"),
-                ("and-else", false, $"if c and {call}:\n    pass\nelse:\n    print(x)"),
-                ("or-body", false, $"if c or {call}:\n    print(x)"),
-                ("later-argument", true, $"print({call}, x)"),
-                ("earlier-argument", false, $"print(x, {call})"),
+                ("statement", true, $"CALL\nprint(x)"),
+                ("if-test", true, $"if CALL:\n    print(x)"),
+                ("and-body", true, $"if c and CALL:\n    print(x)"),
+                ("and-else", false, $"if c and CALL:\n    pass\nelse:\n    print(x)"),
+                ("or-body", false, $"if c or CALL:\n    print(x)"),
+                ("later-argument", true, $"print(CALL, x)"),
+                ("earlier-argument", false, $"print(x, CALL)"),
             })
             {
-                var source = prelude + "def main() -> None:\n" + Indent("c = str(1) == \"1\"\nx: int\n" + body);
-                // `ref` reads before it writes, so it never assigns an unassigned variable.
-                yield return mode == "out" && assigned
-                    ? new Cell($"argument/{mode}/{host}", source, Output: host == "later-argument" ? "True 5" : "5")
-                    : new Cell($"argument/{mode}/{host}", source, Code: UnassignedCode);
+                // A mode that reads is refused at its own argument; the reads after that are the same mistake.
+                var line = mode != ParameterModifier.Out ? "CALL" : assigned ? null : "print(x";
+                var source = Program(line == null ? body : string.Join("\n", body.Split('\n').Select(l => l.Contains(line, StringComparison.Ordinal) || (line == "CALL" && l.Contains("print(x", StringComparison.Ordinal)) ? Refused(l, UnassignedCode) : l))).Replace("CALL", call);
+                yield return new Cell($"argument/{mode.ToString().ToLowerInvariant()}/{host}", source, Output: line != null ? null : host == "later-argument" ? "True 5" : "5");
             }
         }
+
+        // The assignment is the CALL's, after every argument of it: another argument of the same call reads the name unassigned.
+        foreach (var (host, statement) in new[]
+        {
+            ("positional", "both(out x, x)"),
+            ("keyword", "both(out x, v=x)"),
+            ("star", "many(out x, *[x])"),
+            ("nested-call", "both(out x, int(plain(x)))"),
+            ("ref", "first(out x, bump(ref x))"),
+            ("method", "Host().both(out x, x)"),
+            ("constructor", "print(Box(out x, x).n)"),
+            ("conditional-access", "h: Host? = Some(Host())\nh?.give(out x)\nprint(x)"),
+        })
+            yield return new Cell($"argument/same-call/{host}", Program(string.Join("\n", statement.Split('\n')[..^1].Append(Refused(statement.Split('\n')[^1], UnassignedCode)))));
+
+        // And an inner call is complete before its outer call reads the next argument.
+        yield return new Cell("argument/same-call/inner-call-first", Program("print(last(give(out x), x))"), Output: "True");
+        yield return new Cell("argument/same-call/except-filter", Program("try:\n    raise ValueError(\"e\")\nexcept ValueError when give(out x):\n    print(x)"), Output: "5");
+        // A store through an unassigned object reads the object.
+        yield return new Cell("argument/store-through/for-target", prelude + InMain("box: list[int]\n" + Refused("for box[0] in [1]:\n    pass", UnassignedCode)));
+        yield return new Cell("argument/store-through/with-target", prelude + "class Cm:\n    def __enter__(self) -> int:\n        return 1\n    def __exit__(self) -> None:\n        pass\n\n"
+            + InMain("box: list[int]\n" + Refused("with Cm() as box[0]:\n    pass", UnassignedCode)));
     }
 
     // ================================================================
@@ -464,40 +752,92 @@ internal static class KeywordBindingCells
     }
 
     // ================================================================
-    // module-store: every Sharpy store to a module `let` in the same build is refused (R-TU; owner, 2026-12-31)
+    // module-store: every Sharpy store to a module `let` or an imported `const` in the same build is refused
+    // (R-TU; owner, 2026-12-31 and 2027-01-01, Q7)
     // ================================================================
 
-    private static IEnumerable<Cell> ModuleStore()
+    /// <summary>How a store reaches the module variable: the imports above, the declaration the function makes of the name, the spelling of the name, and the
+    /// other modules. A member route is a qualified spelling; a name route writes the name under <c>global</c>.</summary>
+    internal sealed record Route(string Id, ImportBindingForm? Form, string Imports, string Name, bool IsMember, (string Path, string Text)[] Others);
+
+    private static readonly (string Path, string Text)[] ReExport = { ("pkg/__init__.spy", "from pkg.lib import x\n") };
+
+    internal static readonly Route[] Routes =
     {
-        const string give = "def give(r: out int) -> bool:\n    r = 9\n    return True\n\n";
-        var stores = new (string Id, string Text, string After)[]
-        {
-            ("assign", "NAME = 2", "2"),
-            ("augmented", "NAME += 2", "9"),
-            ("tuple-leaf", "NAME, t0 = 2, 0", "2"),
-            ("out-argument", "give(out NAME)", "9"),
-        };
-        foreach (var keyword in new[] { "let", "var" })
-            foreach (var route in new[] { "global", "global-in-method", "qualified", "from-import" })
-                foreach (var (store, text, after) in stores)
-                {
-                    var name = route == "qualified" ? "lib.x" : "x";
-                    var statement = text.Replace("NAME", name);
-                    var declaration = $"{keyword} x: int = 7\n\n";
-                    var (source, lib) = route switch
-                    {
-                        "global" => (give + declaration + InMain($"global x\n{statement}\nprint(x)"), (string?)null),
-                        "global-in-method" => (give + declaration + "class A:\n    def go(self) -> None:\n" + Indent($"global x\n{statement}", 2) + "\n" + InMain("A().go()\nprint(x)"), null),
-                        "qualified" => ("import lib\n\n" + give + InMain($"{statement}\nprint(lib.x)"), declaration),
-                        _ => ("from lib import x\n\n" + give + InMain($"global x\n{statement}\nprint(x)"), declaration),
-                    };
-                    var id = $"module-store/{keyword}/{route}/{store}";
-                    // `global x` over a from-imported variable writes the declaring module's variable, so it is a store like the others.
-                    yield return keyword == "let"
-                        ? new Cell(id, source, Code: ReadOnlyCode, Lib: lib)
-                        : new Cell(id, source, Output: after, Lib: lib);
-                }
+        new("global", null, "", "x", false, Array.Empty<(string, string)>()),
+        new("global-in-method", null, "", "x", false, Array.Empty<(string, string)>()),
+        new("from-import", ImportBindingForm.FromImport, "from lib import x\n\n", "x", false, Array.Empty<(string, string)>()),
+        new("from-import-as", ImportBindingForm.FromImport, "from lib import x as w\n\n", "w", false, Array.Empty<(string, string)>()),
+        new("star", ImportBindingForm.FromImport, "from lib import *\n\n", "x", false, Array.Empty<(string, string)>()),
+        new("re-export-name", ImportBindingForm.FromImport, "from pkg import x\n\n", "x", false, ReExport),
+        new("qualified", ImportBindingForm.ModuleRoot, "import lib\n\n", "lib.x", true, Array.Empty<(string, string)>()),
+        new("module-alias", ImportBindingForm.ModuleAlias, "import lib as q\n\n", "q.x", true, Array.Empty<(string, string)>()),
+        new("re-export", ImportBindingForm.ModuleRoot, "import pkg\n\n", "pkg.x", true, ReExport),
+        new("module-of-package", ImportBindingForm.ModuleRoot, "import pkg.lib\n\n", "pkg.lib.x", true, new[] { ("pkg/__init__.spy", "") }),
+    };
+
+    /// <summary>A variable an <c>__init__</c> re-exports takes no store from another module at all: its re-export is a read-only C# property (SPY0908, CS0200),
+    /// with every spelling of the declaration, so the <c>var</c> half of a re-export route states no law of this matrix.</summary>
+    internal static bool RouteNotApplicable(string keyword, Route route) => keyword == "var" && route.Others == ReExport;
+
+    /// <summary>The store positions, each with what the variable holds after it (it starts at 7). A construct's target is a store only through a member:
+    /// a bare name there is the construct's own. A walrus takes only a name.</summary>
+    private static readonly (string Id, string Text, string After, bool Member, bool Name)[] ModuleStores =
+    {
+        ("assign", "NAME = 2", "2", true, true),
+        ("augmented", "NAME += 2", "9", true, true),
+        ("tuple-leaf", "NAME, t0 = 2, 0", "2", true, true),
+        ("nested-leaf", "t0, (NAME, t1) = 0, (2, 0)", "2", true, true),
+        ("star-head", "NAME, *t0 = [2, 0]", "2", true, true),
+        ("out-argument", "give(out NAME)", "9", true, true),
+        ("ref-argument", "bump(ref NAME)", "8", true, true),
+        ("walrus", "t0 = (NAME := 2) + 1", "2", false, true),
+        ("for-target", "for NAME in [2]:\n    pass", "2", true, false),
+        ("for-leaf", "for NAME, t0 in [(2, 3)]:\n    pass", "2", true, false),
+        ("with-target", "with Two() as NAME:\n    pass", "2", true, false),
+        ("comprehension-target", "t0 = [0 for NAME in [2]]", "2", true, false),
+        ("generator-target", "t0 = sum(0 for NAME in [2])", "2", true, false),
+    };
+
+    private const string ModuleStorePrelude =
+        "def give(r: out int) -> bool:\n    r = 9\n    return True\n\ndef bump(r: ref int) -> None:\n    r = r + 1\n\n" +
+        "class Two:\n    def __enter__(self) -> int:\n        return 2\n    def __exit__(self) -> None:\n        pass\n\n";
+
+    private static Cell ModuleStoreCell(string family, string keyword, Route route, (string Id, string Text, string After, bool Member, bool Name) store, bool warm = false)
+    {
+        var code = keyword == "var" ? null
+            : keyword == "const" && store.Id is "out-argument" or "ref-argument" ? ConstantArgumentCode
+            : ReadOnlyCode;
+        // A name route is refused where the function declares the name, and a constant also where it is passed to be written.
+        var statement = store.Text.Replace("NAME", route.Name);
+        if (code != null && (route.IsMember || code == ConstantArgumentCode))
+            statement = Refused(statement, code);
+        var declare = route.IsMember ? "" : (code == null ? $"global {route.Name}" : Refused($"global {route.Name}", ReadOnlyCode)) + "\n";
+        var declaration = $"{keyword} x: int = 7\n\n";
+        var body = route.Id == "global-in-method"
+            ? "class A:\n    def go(self) -> None:\n" + Indent(declare + statement, 2) + "\n" + InMain($"A().go()\nprint({route.Name})")
+            : InMain($"{declare}{statement}\nprint({route.Name})");
+        var files = route.Form == null ? null
+            : route.Others.Append((route.Others.Length > 0 ? "pkg/lib.spy" : "lib.spy", declaration)).ToArray();
+        return new Cell($"{family}/{keyword}/{route.Id}/{store.Id}", route.Imports + ModuleStorePrelude + (files == null ? declaration : "") + body,
+            Output: code == null ? store.After : null, Files: files, Warm: warm);
     }
+
+    private static IEnumerable<Cell> ModuleStore()
+        => from keyword in new[] { "let", "var", "const" }
+           from route in Routes
+           from store in ModuleStores
+           where (route.IsMember ? store.Member : store.Name) && !RouteNotApplicable(keyword, route)
+           select ModuleStoreCell("module-store", keyword, route, store);
+
+    /// <summary>The fact travels through the incremental cache: the same verdicts when only the storing module is built again.</summary>
+    private static IEnumerable<Cell> Warm()
+        => from keyword in new[] { "let", "var", "const" }
+           from route in Routes
+           where route.Form != null && !RouteNotApplicable(keyword, route)
+           from store in ModuleStores
+           where store.Id == "assign"
+           select ModuleStoreCell("warm", keyword, route, store, warm: true);
 
     // ================================================================
     // redeclare: a second module-level declaration of a name (#2125, R-CY)
@@ -509,16 +849,15 @@ internal static class KeywordBindingCells
         {
             ("annotated", "x: TYPE = VALUE"), ("const", "const x: TYPE = VALUE"), ("let", "let x: TYPE = VALUE"), ("var", "var x: TYPE = VALUE"),
         };
+        // The second declaration is the refused one, whatever the two are: a constant is no exception in either order.
         return from first in forms
                from second in forms
                from type in new[] { "same-type", "other-type" }
                select new Cell(
                    $"redeclare/{first.Id}/{second.Id}/{type}",
                    first.Text.Replace("TYPE", "int").Replace("VALUE", "1") + "\n"
-                   + (type == "same-type" ? second.Text.Replace("TYPE", "int").Replace("VALUE", "2") : second.Text.Replace("TYPE", "str").Replace("VALUE", "\"s\""))
-                   + "\n\n" + InMain("print(1)"),
-                   // Beside a constant the refusal exists, as SPY0225 in one order; #2125 is the pair that runs.
-                   Code: (first.Id == "const") != (second.Id == "const") ? $"{RedeclaredCode}|{ReadOnlyCode}" : RedeclaredCode);
+                   + Refused(type == "same-type" ? second.Text.Replace("TYPE", "int").Replace("VALUE", "2") : second.Text.Replace("TYPE", "str").Replace("VALUE", "\"s\""), RedeclaredCode)
+                   + "\n\n" + InMain("print(1)"));
     }
 
     // ================================================================
@@ -565,13 +904,23 @@ internal static class KeywordBindingCells
                         declaration + manager + (host == "method" ? "class H:\n" + Indent(def) : def) + "\n"
                         + InMain(host == "method" ? $"H().r({argument})" : $"r({argument})"),
                         Output: "3",
-                        Lib: shadowedId is "from-import" or "module-alias" ? "def mul(a: int, b: int) -> int:\n    return -1\n" : null);
+                        Files: shadowedId is "from-import" or "module-alias" ? new[] { ("lib.spy", "def mul(a: int, b: int) -> int:\n    return -1\n") } : null);
                 }
     }
 
     // ================================================================
     // target: a store to a comprehension's own target reaches every later read (R-UB; SPY0704's target half retired)
     // ================================================================
+
+    /// <summary>The comprehension nodes of the syntax tree, each with the collection it builds.</summary>
+    internal static readonly IReadOnlyDictionary<Type, string> ComprehensionNodes = new Dictionary<Type, string>
+    {
+        [typeof(ListComprehension)] = "list",
+        [typeof(SetComprehension)] = "set",
+        [typeof(DictComprehension)] = "dict",
+        [typeof(DictSpreadComprehension)] = "dict-spread",
+        [typeof(GeneratorExpression)] = "generator",
+    };
 
     private static IEnumerable<Cell> Target()
     {
@@ -583,7 +932,7 @@ internal static class KeywordBindingCells
             ("ref-argument", "tenfold(ref v)", "int(tenfold(ref v)) * 0 + v + v", new[] { 10, 20 }),
             ("out-argument", "hundred(out v)", "int(hundred(out v)) * 0 + v + v", new[] { 100, 100 }),
         })
-            foreach (var collection in new[] { "list", "set", "dict", "generator" })
+            foreach (var collection in ComprehensionNodes.Values)
                 foreach (var position in new[] { "filter", "element", "outer-target" })
                 {
                     var (element, clauses) = position switch
@@ -599,9 +948,16 @@ internal static class KeywordBindingCells
                         "list" => ($"print([{element} {clauses}])", $"[{string.Join(", ", results)}]"),
                         "set" => ($"print(sorted({{{element} {clauses}}}))", $"[{string.Join(", ", results.Distinct())}]"),
                         "dict" => ($"print(sum({{i0: {element} for i0 in [0] {clauses}}}.values()))", $"{results[^1]}"),
+                        "dict-spread" => ($"print(sum({{**{{0: {element}}} {clauses}}}.values()))", $"{results[^1]}"),
                         _ => ($"print(sum({element} {clauses}))", $"{results.Sum()}"),
                     };
                     yield return new Cell($"target/{store}/{collection}/{position}", prelude + InMain(program), Output: output);
                 }
+
+        // A generator expression is lazy: each item is stored, and yielded, before the next one is taken from the source.
+        foreach (var (store, filter) in new[] { ("walrus", "(v := v * 10) > 0"), ("ref-argument", "tenfold(ref v)"), ("out-argument", "hundred(out v)") })
+            yield return new Cell($"target/{store}/generator/lazy",
+                prelude + "def source() -> int:\n    print(\"a\")\n    yield 1\n    print(\"b\")\n    yield 2\n\n" + InMain($"for w in (v for v in source() if {filter}):\n    print(w)"),
+                Output: store == "out-argument" ? "a\n100\nb\n100" : "a\n10\nb\n20");
     }
 }
