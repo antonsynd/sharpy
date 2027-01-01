@@ -77,7 +77,7 @@ LEFT_OUT: Dict[str, str] = {
     "a second candidate": "an `empty` route has one, `()`, and the facts make an exception for it; the overload slice "
     "chooses between candidates, and takes the exception out",
     "the order the arguments are evaluated in": "a piece of its own",
-    "two spreads of a kind, and three fixed parameters beside a `*rest`": "the bound: each pair of the three is asked",
+    "two spreads of a kind, and three fixed parameters beside a `*rest`": "the bound",
     "`**kwargs`": "refused at every call (spread_operator.md)",
     "a positional argument after a keyword one": "the parser refuses it (SPY0109); no shape is written with one",
     "a pipe and a partial application": "each rewrites a call into one of these first",
@@ -147,6 +147,7 @@ def argument_lists(names: str, longest: int) -> Iterator[Tuple[Tuple[str, ...], 
 
 
 SPREADS = (("*t",), ("v", "*t"), ("*t", "v"), ("*l",), ("v", "*l"), ("*l", "v"))
+BOTH = (("*t", "*l"), ("*l", "*t"))
 ODD = (("z",), ("a", "a"), ("b", "a"), ("rest",))  # a name no parameter has, one twice, out of order, the name of `*rest`
 
 
@@ -167,20 +168,21 @@ def shapes() -> Iterator[Shape]:
         names = "".join(p.name for p in params if p.kind != "rest")
         for gives, keys in argument_lists(names, 3):
             yield Shape("function", params, gives, keys)
-        for gives, keys in itertools.product(SPREADS, [(), *((n,) for n in names)]):
+        for gives, keys in [*itertools.product(SPREADS, [(), *((n,) for n in names)]), *((g, ()) for g in BOTH)]:
             yield Shape("function", params, gives, keys)
         for gives, keys in itertools.product(((), ("v",)), ODD):
             if _has(params, keys):
                 yield Shape("function", params, gives, keys)
     for params in parameter_lists(3, False, ("plain", "named")):
-        for gives, keys in [*argument_lists("abc", 4), *((g, ()) for g in SPREADS)]:
+        for gives, keys in [*argument_lists("abc", 4), *itertools.product(SPREADS, [(), *((n,) for n in "abc")])]:
             yield Shape("function", params, gives, keys)
     three = tuple(Param("plain", n) for n in "abc")
     for route, params in itertools.product([r for r in ROUTES if r != "function"], filter(_few, small)):
         names = "".join(p.name for p in params if p.kind != "rest")
         for gives, keys in argument_lists(names, 2):
             yield Shape(route, params, gives, keys)
-        for gives, keys in [*((g, ()) for g in SPREADS), (("v",), ("z",)), ((), ("a", "a")), ((), ("rest",)), (("v",), ("rest",))]:
+        for gives, keys in [*itertools.product(SPREADS, [(), *((n,) for n in names)]), *((g, ()) for g in BOTH),
+                            (("v",), ("z",)), ((), ("a", "a")), ((), ("rest",)), (("v",), ("rest",))]:  # fmt: skip
             if "rest" not in keys or _has(params, keys):
                 yield Shape(route, params, gives, keys)
     for route, gives in itertools.product([r for r in ROUTES if r != "function"], SPREADS):

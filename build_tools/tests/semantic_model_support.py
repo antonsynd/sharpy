@@ -7,7 +7,7 @@ import types
 import pytest
 
 # Every how many shapes of a piece, in the order of their keys, the live test measures one again.
-LIVE_EVERY = {"flow": 42, "types": 53, "calls": 53}
+LIVE_EVERY = {"flow": 42, "types": 53, "calls": 73}
 
 
 def strings_of(code: types.CodeType) -> set:

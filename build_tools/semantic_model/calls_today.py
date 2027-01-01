@@ -23,6 +23,7 @@ from .pieces import Divergence, compiler
 #   placed    a position does not fill a keyword-only parameter
 #   asked     each required parameter is asked for
 #   looked    each keyword is looked up
+#   matched   a keyword is compared with what a spread fills
 #   counted   the count is refused before a keyword is
 #   measured  a list is refused where no `*rest` takes it
 # and the lowering:
@@ -31,7 +32,7 @@ from .pieces import Divergence, compiler
 #   expanded  a spread is its items, wherever it stands
 #   held      the variable a spread tuple is put in is one the call can see
 #   called    the written `__init__` runs wherever it can
-STEPS = ("placed", "asked", "looked", "counted", "measured", "ordered", "written", "expanded", "held", "called")
+STEPS = ("placed", "asked", "looked", "matched", "counted", "measured", "ordered", "written", "expanded", "held", "called")
 SKIPS: Dict[str, Tuple[str, ...]] = {  # the claims a check that is not made leaves out
     "placed": ("no-place-left",),
     "asked": ("required-is-given",),
@@ -70,6 +71,9 @@ DEFECTS: Tuple[Divergence, ...] = (
                "a call through a member, and `super().__init__`, reports the keyword and then the count, which "
                "the specification puts first",
                _not("counted", *MEMBER, "super-init")),
+    Divergence("a-base-call-forgets-its-spread", "#2944",
+               "`super().__init__(*t, a=1)`, where a position fills `a` already, is not SPY0235: another code, or a crash",
+               _not("matched", "super-init")),
     Divergence("a-list-counts-as-one", "#2944",
                "a spread of a list is taken for one argument: it is refused only by a function or a constructor "
                "without a `*rest`, and elsewhere stands for one parameter (CS1503, SPY0518)",
@@ -119,6 +123,8 @@ def refused(s: Shape, m: Compiler) -> List[str]:
     if does["measured"] and facts(s).uncounted and not any(map(many, s.params)):
         return [OPEN]
     skipped = {claim for step, claims in SKIPS.items() if not does[step] for claim in claims}
+    if not does["matched"] and any(g != "v" for g in s.gives):
+        skipped.add("filled-once")
     asked = [c for c in m.claims if c.id not in skipped]
     fired = fire(asked, "today", "bind", s, f, m.resolutions if does["counted"] else ())
     return [str(v[1]) for _, v in fired if v[0] == "refuse"]
