@@ -63,6 +63,12 @@ class Case(unittest.TestCase):
         self.git(*config, "commit", "-q", "--allow-empty", "-m", message, *author)
         return self.git("rev-parse", "HEAD")
 
+    def shallow(self, depth: int) -> Path:
+        clone, url = self.root / "shallow", f"file://{self.origin}"
+        how = ("--depth", str(depth), "--no-single-branch")
+        self.git("clone", "-q", *how, url, str(clone), at=self.root)
+        return clone
+
     def run_mode(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -183,12 +189,34 @@ class Check(Case):
         self.assertEqual(self.git("rev-parse", "HEAD"), fork)
         self.commit("work", "a.txt")
         self.git("push", "-q", "origin", "topic")
-        clone = self.root / "shallow"
-        url = f"file://{self.origin}"
-        self.git("clone", "-q", "--depth", "2", "--no-single-branch", url, str(clone), at=self.root)
-        os.chdir(clone)
+        os.chdir(self.shallow(2))
         with self.assertRaisesRegex(gate.GitError, "shallow"):
             gate.read_range("origin/topic", ["origin/mainline"])
+
+    def test_a_shallow_clone_without_the_base_of_a_merge(self) -> None:
+        self.git("switch", "-q", "mainline")
+        for text in "abcd":
+            self.commit(text, "base.txt", text)
+        self.git("push", "-q", "origin", "mainline")
+        self.git("switch", "-q", "topic")
+        self.commit("work", "a.txt")
+        self.git("merge", "-q", "--no-edit", "mainline")
+        self.commit(f"reviews\n\n{ALL}")
+        self.git("push", "-q", "origin", "topic")
+        self.git("push", "-q", "origin", "topic:refs/pull/7/head")
+        self.assertEqual(self.hook("gh pr merge 7"), "")
+        clone = self.shallow(3)
+        decision, reason = self.hook_event("Bash", {"command": "gh pr merge topic"}, clone)
+        self.assertEqual(decision, "deny")
+        self.assertIn("--unshallow", reason)
+        self.git("fetch", "-q", "--unshallow", at=clone)
+        self.assertEqual(self.hook("gh pr merge topic", cwd=clone), "")
+
+    def test_an_example_in_a_fence_is_not_a_record(self) -> None:
+        self.commit(f"work\n\n```\n{ALL}```\n", "a.txt")
+        self.assertEqual(self.check()[0], 1)
+        self.commit(f"reviews\n\n```\nx\n```\n{ALL}")
+        self.assertEqual(self.check()[0], 0)
 
     def test_a_skip_needs_the_owners_words_and_a_known_name(self) -> None:
         names = "simplify, code-review, codex-review"
@@ -238,6 +266,14 @@ class Landed(Case):
         self.commit(f"work\n\n{ALL}{SKIP_PR}", "a.txt")
         self.assertEqual(self.landed(False)[0], 0)
 
+    def test_a_skip_of_the_pull_request_goes_stale(self) -> None:
+        self.commit(f"work\n\n{SKIP_PR}", "a.txt")
+        self.commit(f"work\n\n{SKIP_PR}", "c.txt")
+        late = self.commit(f"more\n\n{ALL}", "b.txt")
+        code, said = self.landed(False)
+        self.assertEqual((code, said.count("::error::")), (1, 1))
+        self.assertIn(late[:9], said)
+
     def test_a_release_from_dev_brings_nothing_new(self) -> None:
         self.commit("work", "a.txt")
         self.git("push", "-q", "origin", "topic:dev")
@@ -286,11 +322,163 @@ class Push(Case):
             "git push origin mainline",
         ):
             self.assertEqual(self.hook(command), "deny", command)
-        for command in ("git push origin --delete mainline", "git push -n origin mainline"):
-            self.assertEqual(self.hook(command), "", command)
+        self.assertEqual(self.hook("git push -n origin mainline"), "")
         self.git("switch", "-q", "topic")
         self.assertEqual(self.hook("git push --all"), "deny")
         self.assertEqual(self.hook("git push origin HEAD"), "")
+
+    def test_mainline_is_never_rewound(self) -> None:
+        self.git("switch", "-q", "mainline")
+        self.commit(f"work\n\n{ALL}", "a.txt")
+        self.git("push", "-q", "origin", "mainline")
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        for command in (
+            "git push --force",
+            "git push -f origin mainline",
+            "git push -uf origin topic:mainline",
+            "git push --force-with-lease=mainline origin HEAD:mainline",
+            "git push origin +topic:mainline",
+            "git push origin --delete mainline",
+            "git push origin :mainline",
+        ):
+            self.assertEqual(self.hook(command), "deny", command)
+        said = self.hook_event("Bash", {"command": "git push origin :mainline"})[1]
+        self.assertIn("never deleted", said)
+        for command in ("git push -f origin topic", "git push origin :topic"):
+            self.assertEqual(self.hook(command), "", command)
+
+    def test_however_the_command_is_written(self) -> None:
+        self.commit("work", "a.txt")
+        (self.root / "elsewhere").mkdir()
+        push = "git push origin HEAD:mainline"
+        for command in (
+            f'git commit -m "#12: fix" && {push}',
+            f'OUT="$({push} 2>&1)"; echo "$OUT"',
+            f"OUT=`{push}`",
+            f"nice -n 10 {push}",
+            f"env -u FOO {push}",
+            f"timeout --signal TERM 60 {push}",
+            f"bash -c '{push}'",
+            f'eval "{push}"',
+            "echo HEAD:mainline | xargs git push origin HEAD:mainline",
+            f"(cd {self.root}/elsewhere && git status); {push}",
+            f"B=mainline; {push.replace('mainline', '$B')}",
+            push.replace("mainline", "heads/mainline"),
+            f"cat <<'END-OF'\nit's\nEND-OF\n{push}",
+            f"cat <<A <<\\B\n(\nA\n'\nB\n{push}",
+        ):
+            self.assertEqual(self.hook(command), "deny", command)
+        for go in (f"cd {self.work}", f"D={self.work}; cd $D", f"pushd {self.work}"):
+            command = f"{go} && {push}"
+            self.assertEqual(self.hook(command, cwd=self.root / "elsewhere"), "deny", command)
+        for document in ("<<'END-OF'\n%s\nEND-OF", "<<\\EOF\n%s\nEOF", "<<A <<B\nA\n%s\nB"):
+            self.assertEqual(self.hook(f"cat {document % push}"), "", document)
+
+    def test_what_the_text_leaves_open(self) -> None:
+        self.commit("work", "a.txt")
+        for command in (
+            'cd "$SOMEWHERE" && git push origin HEAD:mainline',
+            "for b in topic mainline; do git push origin HEAD:$b; done",
+            "for b in topic mainline; do git push origin $b; done",
+            "git push origin 'HEAD:mainline",  # bash refuses it too
+            'git push origin "HEAD:${BASE:-dev}"',
+            'git push origin "refs/heads/*"',
+            "git push origin 'refs/heads/*:refs/heads/m*'",
+            "git push origin :",
+            'cd "$SOMEWHERE" && git push origin +mainline',
+        ):
+            self.assertEqual(self.hook(command), "ask", command)
+        for command in (
+            'cd "$SOMEWHERE" && git push origin topic',
+            "git fetch origin mainline; B=$(git branch --show-current); git push origin HEAD:$B",
+            "echo 'it is not a push",
+            'B=$(git branch --show-current) && git fetch origin dev && git push -u origin "$B"',
+            'B=x$(date) && git push origin "$B" && gh api -X POST repos/me/thing/pulls -f base=dev',
+            "git push origin 'refs/heads/claude/*' 'refs/tags/*'",
+        ):
+            self.assertEqual(self.hook(command), "", command)
+
+    def test_the_branch_that_is_checked_out(self) -> None:
+        self.git("push", "-q", "origin", "mainline:dev")
+        self.git("fetch", "-q")
+        self.commit("work", "a.txt")
+        moves = (
+            "git switch dev && git reset --hard topic && git push origin dev",
+            "git branch -f dev topic && git push origin dev",
+            "git checkout -B dev topic && git push origin dev",
+            "git fetch . topic:dev && git push origin dev",
+        )
+        for command in ("git switch dev && git merge topic && git push origin HEAD", *moves):
+            self.assertEqual(self.hook(command), "deny", command)
+        self.git("switch", "-q", "-c", "late", "origin/dev")
+        self.commit("late", "late.txt")
+        for command in ("git checkout --track origin/dev", "git switch -t origin/dev"):
+            for push in ("git push", "git push origin HEAD"):
+                said = self.hook(f"{command} && git merge topic && {push}")
+                self.assertEqual(said, "deny", command)
+        self.git("switch", "-q", "topic")
+        self.git("branch", "-q", "dev", "origin/dev")
+        self.assertEqual(self.hook("git push origin dev"), "")
+        for command in moves:
+            said = self.hook_event("Bash", {"command": command})[1]
+            self.assertIn("in a command of its own", said, command)
+        for command in (
+            "git checkout dev -- base.txt && git commit -m x && git push",
+            "git checkout dev && git pull && git checkout - && git push",
+            "git checkout base.txt && git push origin HEAD",
+            "git checkout dev base.txt && git commit -m x && git push",
+            "git checkout --theirs dev && git commit -m x && git push",
+            "git checkout -- dev && git commit -m x && git push",  # a file
+            f"git -C {self.work} switch dev && cd {self.root} && git status",
+        ):
+            self.assertEqual(self.hook(command), "", command)
+        self.git("switch", "-q", "-c", "clean", "origin/mainline")
+        self.git("switch", "-q", "mainline")
+        self.git("merge", "-q", "topic")
+        self.assertEqual(
+            self.hook("git checkout clean -- base.txt && git push origin HEAD"), "deny"
+        )
+        self.git("switch", "-q", "topic")
+        self.git("switch", "-q", "clean")
+        self.assertEqual(self.hook("git switch - && git push origin HEAD"), "")
+        self.git("switch", "-q", "mainline")
+        self.git("switch", "-q", "topic")
+        back = "git switch clean && git switch - && git push origin HEAD"
+        self.assertEqual(self.hook(back), "")
+        other = self.root / "other"
+        self.git("clone", "-q", str(self.origin), str(other), at=self.root)
+        command = f"git -C {other} switch mainline && git push origin HEAD"
+        self.assertEqual(self.hook(command), "")
+
+    def test_it_reads_no_pipe_and_no_device(self) -> None:
+        os.mkfifo(self.work / "pipe")
+        for name in ("pipe", "/dev/zero"):
+            self.assertEqual(self.hook(f"cat {name} & git push origin topic"), "", name)
+            self.assertEqual(self.hook(f"git commit -F {name} && git push"), "", name)
+
+    def test_a_hook_that_fails_asks(self) -> None:
+        self.commit("work\n\n\x01", "a.txt")
+        self.assertEqual(self.hook("git push origin HEAD:mainline"), "deny")
+        slow = subprocess.TimeoutExpired("git", 45)
+        with mock.patch.object(gate.subprocess, "run", side_effect=slow) as run:
+            self.assertEqual(self.hook("git push origin HEAD:mainline"), "ask")
+            self.assertAlmostEqual(run.call_args.kwargs["timeout"], 45, delta=5)
+            gate.Limits.end = 0  # long past
+            self.assertRaises(subprocess.TimeoutExpired, gate.git, "status")
+        self.assertEqual(run.call_args.kwargs["timeout"], 0.1)
+        with mock.patch.object(gate, "judge_command", side_effect=KeyError("x")):
+            self.assertEqual(self.hook("git push"), "ask")
+            self.assertEqual(self.hook("git log --merges"), "")
+        with mock.patch.object(gate, "judge_gh", side_effect=KeyError("x")):
+            self.assertEqual(self.hook("gh pr merge 7; git push origin HEAD:mainline"), "deny")
+
+    def test_a_skip_of_the_pull_request_goes_stale(self) -> None:
+        self.commit(f"work\n\n{SKIP_PR}", "a.txt")
+        self.git("push", "-q", "origin", "topic")
+        self.commit(f"more\n\n{ALL}", "b.txt")
+        said = self.hook_event("Bash", {"command": "git push origin HEAD:mainline"})
+        self.assertEqual(said[0], "deny")
+        self.assertIn("pr: recorded, but", said[1])
 
     def test_other_pushes_are_free(self) -> None:
         self.commit("work", "a.txt")
@@ -315,6 +503,10 @@ class Push(Case):
         self.git("update-ref", "-d", "refs/remotes/origin/mainline")
         self.assertEqual(self.hook("git push origin HEAD:mainline"), "deny")
         self.assertEqual(self.hook("git push origin HEAD:dev"), "")  # makes the branch
+        self.git("push", "-q", "origin", "mainline:dev")
+        self.git("update-ref", "-d", "refs/remotes/origin/dev")
+        self.git("update-ref", "refs/remotes/origin/dev/x", "HEAD")  # in the way of a fetch
+        self.assertEqual(self.hook("git push origin HEAD:dev"), "ask")
 
     def test_files_written_through_the_github_tools(self) -> None:
         given = {"owner": "me", "repo": "thing", "branch": "topic", "message": "x"}
@@ -323,9 +515,45 @@ class Push(Case):
         self.assertEqual(self.hook_event(tool, {**given, "branch": "mainline"})[0], "deny")
         del given["branch"]
         self.assertEqual(self.hook_event(tool, given)[0], "deny")
+        self.assertEqual(self.hook_event(tool, {**given, "branch": "refs/heads/dev"})[0], "deny")
         given.update(branch="topic", message="x\n\nReview-Skip: simplify; owner: no need")
         self.assertEqual(self.hook_event(tool, given)[0], "ask")
         self.assertEqual(self.hook_event(tool, {**given, "repo": "other"})[0], "")
+        given["message"] = "x"
+        self.assertEqual(self.hook_event(tool, given, self.root)[0], "")
+
+    def test_files_written_through_the_api(self) -> None:
+        put = "gh api -X PUT repos/me/thing/contents/a.txt -f content=eA=="
+        skip = "x\\n\\nReview-Skip: simplify; owner: no need"
+        (self.work / "message").write_text(skip.replace("\\n", "\n"))
+        for more, decision in (
+            ("-f branch=topic -f message=x", ""),
+            (f"-f branch=topic -f message=$'{skip}'", "ask"),
+            ("-f branch=topic -f message=`cat message`", "ask"),
+            ("-f branch=topic -F message=@message", "ask"),
+            ('-f branch=topic -f message="$(cat message)"', "ask"),
+            ("-f branch=topic -f message='fix branch: dev docs'", ""),
+            ('-f branch="$B" -f message=x', ""),
+            ("-f branch=mainline -f message=x", "deny"),
+            ("-f branch=refs/heads/dev -f message=x", "deny"),
+        ):
+            self.assertEqual(self.hook(f"{put} {more}"), decision, more)
+        (self.work / "message").unlink()
+        self.assertEqual(self.hook(f"M=$'{skip}'; {put} -f branch=topic -f message=\"$M\""), "ask")
+        body = 'repos/me/thing/contents/a --method put --input - <<E\n{"branch": "%s"}\nE'
+        self.assertEqual(self.hook("gh   api " + body % "mainline"), "deny")
+        self.assertEqual(self.hook("gh api " + body % "topic"), "")
+        for more, decision in (("", "ask"), (" -f branch=topic", ""), (" -f branch=dev", "deny")):
+            command = f"make-it > gone.json && {put} --input gone.json{more}"
+            self.assertEqual(self.hook(command), decision, command)
+        piped = 'jq -n \'{message: "m", branch: "%s"}\' | gh api -X PUT repos/me/thing/contents/a'
+        self.assertEqual(self.hook(f"{piped % 'topic'} --input -"), "")
+        self.assertEqual(self.hook(f"{piped % 'dev'} --input -"), "deny")
+        loop = f"for b in topic dev; do {put} -f message=x -f branch=$b; done"
+        self.assertEqual(self.hook(loop), "ask")
+        comment = "gh api -X POST repos/me/thing/issues/5/comments -f body=mergePullRequest"
+        self.assertEqual(self.hook(comment, cwd=self.root), "")
+        self.assertEqual(self.hook(f"{put} -f branch=topic", cwd=self.root), "")
 
     def test_the_owner_confirms_a_skip_of_the_pull_request(self) -> None:
         self.commit(f"work\n\n{SKIP_PR}", "a.txt")
@@ -345,9 +573,11 @@ class Push(Case):
         ):
             self.assertEqual(self.hook(command), "ask", command)
         self.git("switch", "-q", "-c", "other", "origin/mainline")
+        (self.work / "other").write_text("a file with the name of a branch")
         self.assertEqual(self.hook("git push origin other"), "")
         self.assertEqual(self.hook("git push --all"), "ask")
-        self.assertEqual(self.hook("git merge topic && git push origin other"), "ask")
+        for how in ("merge", "rebase", "reset --hard"):
+            self.assertEqual(self.hook(f"git {how} topic && git push origin other"), "ask", how)
         self.git("switch", "-q", "topic")
         self.git("push", "-q", "origin", "topic")
         self.commit("more", "b.txt")
@@ -360,14 +590,65 @@ class Push(Case):
     def test_a_skip_committed_in_the_same_command(self) -> None:
         self.commit("work", "a.txt")
         line = "Review-Skip: simplify; owner: no need"
-        self.assertEqual(self.hook(f"git commit -m x -m '{line}' && git push"), "ask")
+        self.assertEqual(self.hook(f"git commit -m x -m '{line}' && git push"), "deny")
         (self.work / "message").write_text(f"x\n\n{line}\n")
-        self.assertEqual(self.hook("git commit -F message && git push"), "ask")
+        self.assertEqual(self.hook("git commit -F message && git push"), "deny")
         command = f"cd {self.work} && git commit -F message && git push"
-        self.assertEqual(self.hook(command, cwd=self.root), "ask")
+        self.assertEqual(self.hook(command, cwd=self.root), "deny")
         command = f"git -C {self.work} commit -F message && git -C {self.work} push"
-        self.assertEqual(self.hook(command, cwd=self.root), "ask")
+        self.assertEqual(self.hook(command, cwd=self.root), "deny")
         self.assertEqual(self.hook("git commit -m x && git push"), "")
+        for dry in ("-n", "--dry-run"):
+            self.assertEqual(self.hook(f"git commit -F message; git push {dry}"), "")
+        (self.work / "sub").mkdir()
+        (self.work / "sub" / "deep").write_text(f"x\n\n{line}\n")
+        for command in (
+            "cd sub && git commit -F deep && cd .. && git push",
+            "(cd sub && git commit -F deep); git push",
+            f'git -C "$WT" commit -m \'{line}\' && git -C "$WT" push',
+        ):
+            self.assertEqual(self.hook(command), "deny", command)
+        self.assertEqual(self.hook("cat message; git push"), "")
+        self.assertEqual(self.hook("git add message && git push"), "")
+        for command in (
+            "git commit -F - < message && git push",
+            "M=message; git commit -F $M && git push",
+            "git commit --file=message && git push",
+            "cat message | git commit -F - && git push",
+            "git commit -qF message && git push",
+            "git commit -Fmessage && git push",
+            'git commit -m "$(< message)" && git push',
+            f"git commit -m '#12: fix' -m '{line}' && git push",
+            f"git commit -F - <<'E'\nx\n\n{line}\nE\ngit push",
+            f"L='{line}'; git commit -m \"$L\" && git push",
+            f"git commit --trailer '{line.replace(': ', '=', 1)}' && git push",
+            f"printf 'x\\n\\n{line}' | git commit -F - && git push",
+        ):
+            self.assertEqual(self.hook(command), "deny", command)
+        self.assertEqual(self.hook(f"git commit -m 'about {line}' && git push"), "")
+
+    def test_the_owner_sees_their_words(self) -> None:
+        line = 'Review-Skip: simplify; owner: "typo, don\'t bother"'
+        self.commit(f"work\n\n{line}", "a.txt")
+        for command in ("git push", "git commit -m x && git push"):
+            decision, reason = self.hook_event("Bash", {"command": command})
+            self.assertEqual(decision, "ask", command)
+            self.assertEqual(reason.splitlines()[1:], [line], command)
+
+    def test_what_only_quotes_a_skip_is_none(self) -> None:
+        (self.work / "case.py").write_text('M = "x\\n\\nReview-Skip: simplify; owner: no need"\n')
+        for command in (
+            "git add case.py && git commit -m x && git push",
+            "git commit -m 'Add a case to case.py' && git push",
+            "git commit -m 'The \"Review-Skip: ...; owner:\" line.' && git push",
+        ):
+            self.assertEqual(self.hook(command), "", command)
+        self.commit("About \\nReview-Skip: simplify; owner: ok", "a.txt")
+        self.assertEqual(self.hook("git push"), "")
+
+    def test_a_fenced_example_in_the_command_is_no_skip(self) -> None:
+        text = "```\nReview-Skip: simplify; owner: no need\n```"
+        self.assertEqual(self.hook(f"cat > D <<'E'\n{text}\nE\ngit commit -am x; git push"), "")
 
     def test_a_release_from_dev_may_be_pushed(self) -> None:
         self.commit("work", "a.txt")
@@ -397,6 +678,17 @@ class Merge(Case):
         "gh pr merge https://github.com/me/thing/pull/7",
         "gh api -X PUT repos/me/thing/pulls/7/merge -f merge_method=merge",
         "gh api repos/{owner}/{repo}/pulls/7/ccr/auto_merge --method PUT",
+        "gh api -X put repos/$OWNER/$NAME/pulls/7/merge",
+        "R=me/thing; gh api -X PUT repos/$R/pulls/7/merge",
+        'gh api -X PUT "repos/$GH_REPO/pulls/7/merge"',
+        'OUT="$(gh pr merge 7 --merge 2>&1)"; echo "$OUT"',
+        'gh pr create --body "## Summary foo" && gh pr merge 7 --merge',
+        'gh pr merge 7 --merge --body "see -R foo/bar"',
+        "N=7; gh pr merge $N -sd --subject x",
+        "gh api --hostname github.com -X PUT repos/me/thing/pulls/7/merge",
+        "gh api --not-known-yet x -X PUT repos/me/thing/pulls/7/merge",
+        "gh api -X PUT repos/:owner/:repo/pulls/7/merge",
+        "GH_REPO=me/thing gh pr merge 7",
     )
 
     def test_without_records_it_is_refused(self) -> None:
@@ -417,6 +709,13 @@ class Merge(Case):
             "gh api repos/me/thing/pulls/7/merge",
             "gh pr merge 7 -R me/other",
             "gh pr view 7 && git merge topic",
+            "GH_REPO=me/other gh pr merge 7",
+            "gh pr merge 7 --disable-auto",
+            "gh pr merge --help",
+            "gh api -X DELETE repos/me/thing/pulls/7/ccr/auto_merge",
+            "gh api -X delete repos/me/thing/pulls/7/ccr/auto_merge",
+            "gh pr comment 7 --body 'pr merge'",
+            "gh pr list --state merged --search merge",
         ):
             self.assertEqual(self.hook(command), "", command)
 
@@ -427,21 +726,25 @@ class Merge(Case):
         self.assertEqual(self.hook("gh pr merge --merge"), "deny")
         self.git("push", "-q", "origin", "topic")
         self.assertEqual(self.hook("gh pr merge --merge"), "")
+        self.assertEqual(self.git("for-each-ref", "refs/review-gate"), "")
 
     def test_a_merge_that_cannot_be_read_is_asked_about(self) -> None:
         self.pull_request("work")
         query = "gh api graphql -f query='mutation{mergePullRequest(input:{})}'"
         self.assertEqual(self.hook(query), "ask")
-        event = {"tool_name": "Bash", "cwd": str(self.work)}
-        event["tool_input"] = {"command": "gh pr merge --squash=true 7"}  # argparse refuses it
-        out, given = io.StringIO(), mock.patch("sys.stdin", io.StringIO(json.dumps(event)))
-        with given, contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            gate.main(["hook"])
-        self.assertIn('"ask"', out.getvalue())
+        self.assertEqual(self.hook("gh api graphql -F query=@merge.graphql"), "ask")
+        self.assertEqual(self.hook("gh api graphql -f query='{viewer{login}}'"), "")
+        self.assertEqual(self.hook("gh api graphql -F n=7 -f query=@merge.graphql"), "")
+        self.assertEqual(self.hook('gh api -X PUT "$SOME_URL/merge"'), "ask")
+        reason = self.hook_event("Bash", {"command": "gh pr merge 7"}, self.root)[1]
+        self.assertNotIn("update-ref", reason)
+        self.assertEqual(self.hook("gh pr merge --squash=true 7"), "ask")
+        self.assertEqual(self.hook("gh pr merge --not-known-yet 7"), "ask")
 
     def test_a_squash_message_keeps_the_lines(self) -> None:
         self.pull_request(f"work\n\n{ALL}")
-        self.assertEqual(self.hook("gh pr merge 7 --squash --body 'Part of #1.'"), "deny")
+        short = "gh pr merge 7 --squash --body 'Part of #1.'"
+        self.assertEqual(self.hook(short), "deny")
         self.assertEqual(self.hook(f"gh pr merge 7 --squash --body '{ALL}'"), "")
         (self.work / "body").write_text(ALL)
         api = "gh api -X PUT repos/me/thing/pulls/7/merge -f merge_method=squash"
@@ -453,6 +756,36 @@ class Merge(Case):
         self.assertEqual(self.hook(put), "")
         copied = 'gh pr merge 7 --squash --body "$(git log -1 --format=%b)"'
         self.assertEqual(self.hook(copied), "ask")
+        there = f"\"$(cat <<'E'\n{ALL.strip()}\nE\n)\""
+        self.assertEqual(self.hook(f"gh pr merge 7 --squash --body {there}"), "")
+        self.assertEqual(self.hook(f"{api} -f commit_message={there}"), "")
+        for body in ("missing", "<(git log -1 --format=%b)"):  # written by then, or a pipe
+            self.assertEqual(self.hook(f"gh pr merge 7 --squash -F {body}"), "ask", body)
+        self.assertEqual(self.hook("gh pr merge 7 --squash --body-file body"), "")
+        written = f"cat > new <<'E'\nPart of #1.\n\n{ALL}E\ngh pr merge 7 --squash -F new"
+        self.assertEqual(self.hook(written), "")
+        self.assertEqual(self.hook(written.replace("Review-Code", "Code")), "ask")
+        names = "Review-Simplify: Review-Code: Review-Codex:"
+        self.assertEqual(self.hook(f"gh pr merge 7 --squash --body '{names}'"), "deny")
+
+    def test_a_push_before_the_merge_in_one_command(self) -> None:
+        self.pull_request(f"work\n\n{ALL}")
+        api = "gh api -X PUT repos/me/thing/pulls/7/merge -f merge_method=merge"
+        for command in (
+            "git commit -am fix && git push origin topic && gh pr merge 7 --merge",
+            f"git push origin topic && sleep 1 && {api}",
+            'git -C "$WT" push && gh pr merge 7',
+        ):
+            decision, reason = self.hook_event("Bash", {"command": command})
+            self.assertEqual(decision, "deny", command)
+            self.assertIn("Merge in a command of its own", reason)
+        self.assertEqual(self.hook("git fetch && gh pr merge 7 --merge"), "")
+        self.assertEqual(self.hook("git push origin topic && gh pr merge 7 -R me/other"), "")
+
+    def test_a_squash_of_nothing_needs_no_lines(self) -> None:
+        self.commit("empty")
+        self.git("push", "-q", "origin", "HEAD:refs/pull/7/head")
+        self.assertEqual(self.hook("gh pr merge 7 --squash --body 'Part of #1.'"), "")
 
     def test_a_pull_request_that_cannot_be_read_is_asked_about(self) -> None:
         self.assertEqual(self.hook("gh pr merge 99"), "ask")

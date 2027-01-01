@@ -131,7 +131,8 @@ Review-Codex: done; gpt-6.2-sol; 1 finding, reproduced, applied
   `code-review`, `codex-review` and `pr` (a direct push, which the ruleset still refuses on `dev`).
   Like the other lines, a skip covers the change up to its commit, and only this pull request.
 - `.claude/hooks/review_gate.py` checks this as a Claude Code hook (it refuses a push to `dev` or
-  `mainline` and a merge without the lines, and has the owner confirm each skip when it is pushed) and
+  `mainline` and a merge without the lines, and has the owner confirm each skip when it is pushed;
+  after other git commands or a push, it may ask for the push or merge in a command of its own) and
   in `.github/workflows/review-gate.yml`. Dependabot's commits and the release merge of `dev` need no
   lines. The file is the same in all of the owner's repositories.
 - What was skipped: `git log --grep='^Review-Skip:' --format='%h %s%n%(trailers:key=Review-Skip)'`
