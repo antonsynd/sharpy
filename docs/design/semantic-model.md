@@ -1772,8 +1772,8 @@ What it found:
 7. **An interface's overloads share one slot.** `CheckInterface` (`TypeChecker.Definitions.cs`) writes each of them into the
    first of its name, and `InterfaceImplementationValidator` looks a method up by its name. (Read, not proved by a fix.)
 8. **Two pages disagree about a base class's overloads**; the owner decided that they are candidates (item 28).
-9. **Two more rules of overload_resolution.md are not C#'s**, for what the slice leaves out: between two generic candidates,
-   and for a user-defined conversion (item 30).
+9. **Two more rules of overload_resolution.md were not C#'s**, for what the slice leaves out: between two generic candidates,
+   and for a user-defined conversion. They are corrected (item 30).
 
 Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters, one
 type parameter in two parameters or in a `*rest`, two `*rest` of different types that take nothing, CLR members and builtins
@@ -2936,8 +2936,11 @@ construct header around it) lives in the enclosing block. Item 22 below.
     the values it takes (criterion 6), and of two variadics the one that declares more parameters is better (criterion 9).
     The checker is still to follow (#2806): it picks as the page did, and where C# then runs another overload, the call has the
     wrong type. The option not taken: (b) the page stands, and the C# call is written so that C# picks what the page says.
-30. **Open: two more rules of overload_resolution.md that are not C#'s.** (Piece 7, finding 9 of slice 2; measured with Roslyn.)
-    Criterion 7 prefers fewer type parameters: of `f[T](x: T, y: T)` and `f[T, U](x: T, y: U)` it takes the first for
-    `f(1, 2)`. C# prefers only a candidate without type parameters to a generic one, and that call is ambiguous. And the cost
-    table has a user-defined conversion below each widening: with a struct `X` that an `int` converts to and that converts to
-    `long`, it takes `f(x: long)` for `f(7)`, where C# takes `f(x: X)`. (a) The page follows C# there too. (b) The page stands.
+30. **Decided 2027-01-01: (a), two more rules of overload_resolution.md follow C#** ("yes to both, correct the page").
+    (Piece 7, finding 9 of slice 2; measured with Roslyn.) Criterion 7 preferred fewer type parameters: of `f[T](x: T, y: T)`
+    and `f[T, U](x: T, y: U)` it took the first for `f(1, 2)`. C# prefers only a candidate without type parameters to a generic
+    one, and that call is ambiguous. The checker does as the page did (#1043), and writes the type arguments it found, so the
+    call runs today; once the checker follows, it is refused (#2806). And the cost table had a user-defined conversion below
+    each widening: with a struct `X` that an `int` converts to and that converts to `long` (and no `long` to `X`), it took `f(x: long)` for `f(7)`,
+    where C# takes `f(x: X)`. The checker applies no conversion a struct declares, to an argument or anywhere else: `x: X = 7`
+    is refused, and where an `f(x: long)` stands beside it, what runs is C#'s pick. The option not taken: (b) the page stands.

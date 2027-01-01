@@ -123,6 +123,8 @@ overload purposes, is:
 - **Delegate compatibility** — a function type binds to a delegate parameter with a compatible
   signature.
 - **The documented primitive coercions** (below).
+- **User-defined implicit conversions** — an [`__implicit__`](conversion_operators.md) from the argument's
+  type to the parameter's.
 - **Constant conversions** (C# §10.2.11) — an integer constant whose value fits in a narrower integer
   type satisfies a parameter of that type, exactly as it would satisfy a variable annotation. Both
   bare literals (`200`) and `const` references (`const LIMIT: int = 200`) participate.
@@ -207,12 +209,13 @@ order; the first that yields a unique winner selects the target.
 
    This tie-break applies **without** a sequence-equivalence precondition — it decides even when the two
    candidates' parameter types differ at every position.
-7. **Fewer type parameters.** Among candidates whose closed parameter sequences are **equivalent** (every
-   bound formal is equal by type), a less-generic overload beats a more-generic one
-   (`Merge[T](a, b)` beats `Merge[T, TKey](iterables, key)` when both produce the same closed types).
-   This tie-break is **gated on sequence equivalence**: when the closed formal types differ, neither
-   candidate wins by type-parameter count alone (C# §12.6.4.3; measured: CS0121 for non-equivalent
-   sequences with a generic vs. non-generic pair).
+7. **Not generic over generic.** Among candidates whose closed parameter sequences are **equivalent** (every
+   bound formal is equal by type), an overload without type parameters beats one that has them
+   (`f(x: int)` beats `f[T](x: T)` for `f(1)`). The number of type parameters is not compared: of two
+   generic overloads criteria 8 to 10 decide, so `f(1, 2)` is ambiguous between `f[T](x: T, y: T)` and
+   `f[T, U](x: T, y: U)` (measured: CS0121), and `f[T](x: T, y: int)` beats the second by criterion 10.
+   This tie-break is **gated on sequence equivalence** (C# §12.6.4.3; measured: CS0121 for
+   non-equivalent sequences with a generic vs. non-generic pair).
 8. **Non-variadic over variadic.** Among candidates with equivalent closed parameter sequences, a
    fixed-arity parameter list beats one that binds arguments through a `*args` parameter. This tie-break
    is **gated on sequence equivalence** in the same way as criterion 7 (measured: CS0121 for
@@ -254,13 +257,18 @@ is a C#-consistent linearization of it for the common conversions:
 | Identical type (exact match) | 0 |
 | Reference conversion (derived → base, type → interface) | 1 |
 | Numeric widening, one step along the widening lattice | 2 (plus 1 per additional step) |
-| User-defined implicit conversion (`op_Implicit`) | strictly worse than any builtin widening |
 | Boxing to `object` | worst |
+
+A user-defined implicit conversion (`op_Implicit`) has no cost of its own. A target that implicitly
+converts to the other, with no conversion back, is better, and that conversion can be a user-defined one.
+With a struct `X` that an `int` converts to, `f(7)` between `f(x: X)` and `f(x: long)` calls the first if
+only `X` converts to `long`, the second if only `long` converts to `X`, and is ambiguous if neither or
+both do (each measured with Roslyn).
 
 The widening lattice is the transitive closure of the [primitive coercion table](#primitive-implicit-coercions)
 (`sbyte → short → int → long`; integers → `float32` → `double`; integers → `decimal`; and so on). Cost
-compares candidates only when the two target types are **ordered** by the lattice — i.e. one implicitly
-converts to the other. When the two candidate targets are **incomparable** (e.g. `decimal` and `double`,
+compares candidates only when the two target types are **ordered**, by the lattice or by a user-defined
+conversion — i.e. one implicitly converts to the other. When the two candidate targets are **incomparable** (e.g. `decimal` and `double`,
 between which no implicit conversion exists in either direction), criterion 2 yields no winner and
 resolution falls through to the later criteria; if none breaks the tie, the call is ambiguous. This is
 the property the [#1043](https://github.com/antonsynd/sharpy/issues/1043) property tests assert:
@@ -431,7 +439,9 @@ walks the base-class chain and then implemented interfaces to gather candidates.
 > but not vice-versa is treated as more specific). The checker still counts a `*args` parameter as one
 > declared parameter, compares declared shapes before criterion 6 and has no criterion 9
 > ([#2806](https://github.com/antonsynd/sharpy/issues/2806)): the emitted C# call
-> then mostly runs the candidate this page says, typed as the one the checker picked. Method resolution
+> then mostly runs the candidate this page says, typed as the one the checker picked.
+> Where only criterion 7 is left, the checker takes the generic candidate with fewer type parameters, and runs it, though
+> this page says the call is ambiguous. It does not apply a user-defined conversion to an argument. Method resolution
 > walks the base-class chain and then implemented interfaces to gather candidates. Builtin resolution runs the same order-independent
 > betterness chain ([#1043](https://github.com/antonsynd/sharpy/issues/1043)).
 
