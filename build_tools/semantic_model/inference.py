@@ -611,8 +611,8 @@ CLAIMS: List[Claim] = [
           f"explicit-syntax steer (SPY0237); {OR}: a type parameter no argument binds and no PEP-696 default supplies",
           "infer", lambda s, f: f.unsaid and not s.beside, lambda s, f: refuse(*f.unsaid_codes)),
     Claim("no-one-type", "A1",
-          f"{OR}: inference fails on a conflict between two arguments binding different concrete types to the same type "
-          "parameter (C# §12.6.3), which in C# they do where no one of the types takes each of the others",
+          f"{OR}: inference fails where no one of the types takes each of the others (C# §12.6.3); two different exact types "
+          "are a conflict",
           "infer", lambda s, f: f.torn and not s.beside, lambda s, f: refuse(BLANK, str(typemodel.SLOTS["arg"]["code"]))),
     Claim("a-constraint-is-not-met", "A1", f"{GE}: `T: Interface` is `where T : Interface`; the code: no sentence; measured",
           "infer", lambda s, f: f.unmet and not s.beside, lambda s, f: refuse(BLANK)),

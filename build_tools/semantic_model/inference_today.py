@@ -65,19 +65,19 @@ CHECKED = ("function", "nested", *BUILT)
 INFERRED = (*CHECKED, *MEMBERS)  # all but `__call__`, whose type parameters the checker leaves open
 
 DEFECTS: Tuple[Divergence, ...] = (
-    Divergence("the-first-argument-decides", "#3068",
+    Divergence("the-first-argument-decides", "#3070",
                "the first type an argument gives `T` stays: `f(a_base, a_derived)` runs and `f(a_derived, a_base)` is refused; "
                "`f(a_uint8, 7)` takes `T` for `uint8`, and `f(an_int, an_int_or_none)` is a conflict",
                cells("kept", INFERRED, "first")),
-    Divergence("a-rest-says-one-thing", "#3068", "of the arguments of a `*rest` only the first is asked for `T`",
+    Divergence("a-rest-says-one-thing", "#3070", "of the arguments of a `*rest` only the first is asked for `T`",
                cells("rest", ("function",))),
-    Divergence("an-untyped-argument-does-not-wait", "#3068",
+    Divergence("an-untyped-argument-does-not-wait", "#3070",
                "`[]` and `None()` are typed before `T` is closed: `f(7, [])` for `(T, Seq[T])` is SPY0227, `f(Some(7), None())` "
                "is SPY0237 and SPY0244, and `f([])` for a `list[T]` is a `List<T>` in C#, which knows no `T` there: CS0246",
                cells("typed", INFERRED)),
-    Divergence("an-item-has-no-slot", "#3068",
+    Divergence("an-item-has-no-slot", "#2146",
                "a `None()` in a `*rest: T?` is SPY0227, generic or not", cells("item", ("function",))),
-    Divergence("an-iterable-is-no-slot", "#3068",
+    Divergence("an-iterable-is-no-slot", "#2146",
                "`[]` is refused for an `IEnumerable[int]` (SPY0227), generic or not", cells("display", ("function",))),
     Divergence("a-constraint-is-half-asked", "#2212",
                "any number, `bool` or `str` passes an interface constraint, any type `new()`, and `int | None` is a `struct`: "

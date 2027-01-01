@@ -1817,10 +1817,10 @@ refusal names its type. `today` predicts each of them.
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `the-first-argument-decides` | the first type an argument gives `T` stays | 2,723 | #3068 |
-| `an-untyped-argument-does-not-wait` | `[]` and `None()` are typed before `T` is closed, and refused, or are CS0246 | 476 | #3068 |
+| `the-first-argument-decides` | the first type an argument gives `T` stays | 2,723 | #3070 |
+| `an-untyped-argument-does-not-wait` | `[]` and `None()` are typed before `T` is closed, and refused, or are CS0246 | 476 | #3070 |
 | `type-arguments-are-an-index` | `C.m[int](7)` for a static method, and `f[int \| None](7)`, are read as an index: SPY0320 | 92 | #2959 |
-| `a-rest-says-one-thing` | of the arguments of a `*rest` only the first is asked | 81 | #3068 |
+| `a-rest-says-one-thing` | of the arguments of a `*rest` only the first is asked | 81 | #3070 |
 | `a-member-goes-on` | a failed inference at a method is not reported: SPY0220 against an open `T`, or CS0411; a default is not used | 52 | #2950 |
 | `a-generic-call-dunder-is-open` | nothing is inferred for `__call__`: the result is of type `R[T]` | 42 | #2950 |
 | `a-constraint-is-half-asked` | any number and `str` passes an interface constraint, any type `new()`, and `int \| None` is a `struct`: CS0315 and others | 32 | #2212 |
@@ -1832,13 +1832,13 @@ refusal names its type. `today` predicts each of them.
 | `a-closed-slot-ties` | `(list[T], T)` with `T` an `object` ties with `(object, object)`: SPY0353 | 10 | #2806 |
 | `an-interface-method-is-two` | a method called through its interface with type arguments is ambiguous (SPY0353) | 5 | #2974 |
 | `a-list-of-nullables-is-a-list` | a `list[Base]` is taken for a `list[Base \| None]` | 3 | #2674 |
-| `an-iterable-is-no-slot` | `[]` is refused for an `IEnumerable[int]`, generic or not | 3 | #3068 |
-| `an-item-has-no-slot` | `None()` in a `*rest: T?` is refused, generic or not | 2 | #3068 |
+| `an-iterable-is-no-slot` | `[]` is refused for an `IEnumerable[int]`, generic or not | 3 | #2146 |
+| `an-item-has-no-slot` | `None()` in a `*rest: T?` is refused, generic or not | 2 | #2146 |
 | `a-constructor-without-arguments` | a constructor called with nothing does not use the default of its type parameter | 2 | #2950 |
 | `a-lone-none-is-the-array` | a `None` that is all of a `*rest` is C#'s array itself: NullReferenceException | 2 | #1985 |
 
-(Counted as in slice 1, the checker's type included. A shape of the first row may also be refused by both, with another code. #3068
-is this slice's own issue: the five classes that name it have no tracker yet.)
+(Counted as in slice 1, the checker's type included. A shape of the first row may also be refused by both, with another code.
+Each tracker has the cells.)
 
 What it found:
 
@@ -1853,9 +1853,9 @@ What it found:
    both(a_circle, a_shape)     # SPY0220: cannot pass a Shape to a Circle. C# takes Shape for both
    ```
 
-   So too `(an_int64, an_int)` and `(1.5, 7)` run, and turned round they are refused. `(an_int, an_int_or_none)` is refused in both orders,
-   and it is `int | None` by item 24. Where the page says "a conflict between two arguments binding different concrete types", it reads
-   as if each of these were refused; C#'s rule, which it cites, accepts them (item 31).
+   So too `(an_int64, an_int)` and `(1.5, 7)` run, and turned round they are refused. `(an_int, an_int_or_none)` is refused in
+   both orders, and it is `int | None` by item 24. overload_resolution.md read as if each of these were refused ("a conflict between
+   two arguments binding different concrete types"); the owner decided for C#'s rule, and it is corrected (item 31).
 2. **`T` is a narrower type than C#'s, without a word: 8 shapes.** `f(a_uint8, 7)` takes `T` for `uint8`, and C# for `int`; what
    the callee makes of `T` is then too small for the next value. At a method, 8 more: C# infers again and has the right type
    there, and the checker goes on with the narrower one.
@@ -3042,13 +3042,11 @@ construct header around it) lives in the enclosing block. Item 22 below.
     each widening: with a struct `X` that an `int` converts to and that converts to `long` (and no `long` to `X`), it took `f(x: long)` for `f(7)`,
     where C# takes `f(x: X)`. The checker applies no conversion a struct declares, to an argument or anywhere else: `x: X = 7`
     is refused, and where an `f(x: long)` stands beside it, what runs is C#'s pick. The option not taken: (b) the page stands.
-31. **Open: what `T` is where two arguments give it different types.** (Piece 7, finding 1 of slice 3.) With
-    `both[T](a: T, b: T)`, a `Shape` and a `Circle`:
-    (a) C#'s rule, **recommended** and built: `T` is the type each of the others converts to, whatever the order, and the call is refused where
-    there is none (`both(1, "a")`). `both(a_uint8, 7)` is then of `int`, and was of `uint8`. It is what overload_resolution.md cites, and
-    items 29 and 30 decided the same page for C#. Its sentence ("a conflict between two arguments binding different concrete
-    types") would say "no one of the types takes each of the others".
-    (b) the sentence as it reads: two different types are refused, and the call writes `both[Shape](...)`. It would stop the 347
-    shapes that run today.
-    (c) as today: the first argument decides, so that turning two arguments round can stop a program.
-    Beside either, `f(a_list_of_uint8, 7)` for `(list[T], T)` stays accepted, as generics.md has it, though C# refuses it.
+31. **Decided 2027-01-01: (a), C#'s rule says what `T` is where two arguments give it different types** ("use C#'s rule").
+    (Piece 7, finding 1 of slice 3.) For `both[T](a: T, b: T)`, `T` is the type each of the others converts to, whatever the
+    order, and the call is refused where there is none (`both(1, "a")`). So a `Circle` and a `Shape` run as `Shape`, and
+    `both(a_uint8, 7)` is of `int`, where today it is of `uint8`. overload_resolution.md is corrected: it cites C#'s rule, and said "a conflict
+    between two arguments binding different concrete types". The checker is still to follow (#3070): the first argument decides there. `f(a_list_of_uint8, 7)`
+    for `(list[T], T)` stays accepted, as generics.md has it, though C# refuses it. The options not taken: (b) two different
+    types are refused, and the call writes `both[Shape](...)`, which would stop 347 modelled calls that run today; (c) as
+    today.

@@ -132,12 +132,39 @@ overload purposes, is:
   this coercion is deliberately *not* available in ordinary assignment).
 - **Per-candidate generic inference.** For a generic candidate without written type arguments, the
   candidate's type parameters are inferred from its bound `(formal, actual)` pairs before the
-  assignability check. A candidate whose inference fails — a conflict between two arguments binding
-  different concrete types to the same type parameter, or a type parameter no argument binds and no
+  assignability check. Where arguments give a type parameter different types, it is the one of those
+  types that each of the others converts to implicitly, and the order of the arguments does not matter
+  ([below](#several-arguments-for-one-type-parameter)). A candidate whose inference fails — no one of the types takes each of the
+  others, or a type parameter no argument binds and no
   PEP-696 default supplies — is **not applicable** (C# §12.6.3). On success, the candidate's formals
   are closed (every `T` replaced by its inferred concrete type) and the assignability check runs
   against those closed types. Explicit type arguments or receiver substitutions close the candidate's
   formals before inference, not through it.
+
+#### Several arguments for one type parameter
+
+This is C#'s rule (§12.6.3), for a callee with one candidate too:
+
+- A type given inside an invariant type argument is exact: a `list[int64]` for a `list[T]` says that `T` is
+  `int64`. It decides, and two different exact types are a conflict.
+- Any other argument gives a type that must convert to `T`. Without an exact type, `T` is the one of these
+  types that each of the others converts to implicitly. If there is none, inference fails.
+- `None`, `None()` and `[]` give no type. They are checked against the closed parameter.
+
+```python
+def both[T](a: T, b: T) -> list[T]:
+    return [a, b]
+
+def main() -> None:
+    print(both(1.5, 7))     # [1.5, 7.0]: T is float, since an int converts to a float
+```
+
+`both(7, 1.5)` is the same call with its arguments turned round, so `T` is `float` there too. `both(1, "a")` is refused
+(`SPY0237`): neither type converts to the other.
+
+> **Current implementation status.** The checker lets the first argument decide: `both(1.5, 7)` runs, and `both(7, 1.5)` is
+> refused ([#3070](https://github.com/antonsynd/sharpy/issues/3070)). It also types `[]` and `None()` before `T` is closed, and
+> `both(small, 7)` with a `uint8` `small` is of `uint8`, where this page says `int`.
 
 #### Primitive implicit coercions
 
