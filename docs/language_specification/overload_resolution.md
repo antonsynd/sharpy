@@ -179,34 +179,31 @@ order; the first that yields a unique winner selects the target.
    Constant conversions participate in this comparison: when both candidates are reachable via a
    constant conversion, the narrower type that implicitly converts to the wider one is preferred
    (`uint8` beats `int16` because `uint8 → int16` exists).
-3. **More specific type (§12.6.4.5).** When neither conversion dominates, the structurally more
-   specific parameter wins. Two comparisons, in this order:
-   - a parameter *assignable* to the other but not vice-versa is better (`list[int]` beats
-     `IEnumerable[int]`);
-   - failing that, the more specific **declared** shape is better — the shape as *written*, before
-     inference closed it. C#'s rule is recursive: a type parameter is less specific than anything that
-     is not one, and between two constructed types over the same generic, the one with at least one
-     more specific type argument and none less specific wins. So `dict[K, V]` beats a bare `V`, and
-     `list[list[T]]` beats `list[T]`.
-
-   The second comparison is what decides a pair whose *closed* formals are identical. With
-   `def f[T](v: list[T])` and `def f[T](v: list[list[T]])`, per-candidate inference closes both
-   formals to `list[list[int]]` for a `list[list[int]]` argument: only the declared shapes still
-   differ, and `list[list[T]]` is the more specific one. Measured against `csc` on `net10.0`
-   (2026-09-10): `F<T>(List<T>)` vs `F<T>(List<List<T>>)` called with a `List<List<int>>` selects the
-   nested overload, in the positional and the named spelling alike.
+3. **More specific type.** When neither conversion dominates, a parameter *assignable* to the other but
+   not vice-versa is better (`list[int]` beats `IEnumerable[int]`). The types compared are the closed
+   ones; what was *written* before inference closed it is criterion 10.
 4. **CLR-level specificity.** When two parameters have equal Sharpy types but different underlying CLR
    types (e.g. `ClrTypeMapper` maps both `Sharpy.List<T>` and `IEnumerable<T>` to `list[T]`), the more
    derived CLR type wins. This is part of the per-argument comparison, not a late tie-break: it is a
    form of C#'s better-conversion-target rule (§12.6.4.4), which C# also evaluates inside "better
-   function member" and therefore *before* the tie-breaks in criteria 6–8.
+   function member" and therefore *before* the tie-breaks in criteria 6–10.
 5. **Signed beats unsigned (§12.6.4.7).** When the conversion lattice is neutral (neither parameter
    type implicitly converts to the other), a signed integer parameter beats an unsigned integer
    parameter. The pairs are: `int8` beats `uint8`; `int16` beats `uint16`; `int32` beats `uint32`;
    `int64` beats `uint64`. More generally, any signed integer beats any unsigned integer when the
    lattice cannot decide.
-6. **All arguments correspond (C# §12.6.4.3 bullet 3).** A candidate whose declared parameter count
-   matches the argument count (no defaults needed) beats one that needs a default-value substitution.
+6. **All arguments correspond (C# §12.6.4.3 bullet 3).** A candidate that needs no default-value
+   substitution beats one that does. What is counted is the parameters a candidate has *for this call*:
+   each parameter a default stands for is one, and a `*args` parameter counts as the values it takes, not
+   as one declared parameter. Two comparisons, in this order:
+   - when the two counts differ and only one of the candidates takes its values through `*args`, the
+     other one is better (`f(7)` calls `f(x: int, y: int = 0)` and not `f(*xs: int)`);
+   - failing that, the candidate whose count is the argument count is better.
+
+   Two candidates that both need a default, and a different number of them, stay tied: criteria 7 to 10 do
+   not decide between them, and the call is ambiguous (measured: CS0121 for `f(7)` with
+   `f[T](x: T, y: int = 0)` and `f(x: int, y: int = 0, z: int = 0)`).
+
    This tie-break applies **without** a sequence-equivalence precondition — it decides even when the two
    candidates' parameter types differ at every position.
 7. **Fewer type parameters.** Among candidates whose closed parameter sequences are **equivalent** (every
@@ -219,13 +216,29 @@ order; the first that yields a unique winner selects the target.
    fixed-arity parameter list beats one that binds arguments through a `*args` parameter. This tie-break
    is **gated on sequence equivalence** in the same way as criterion 7 (measured: CS0121 for
    non-equivalent sequences with a normal-form vs. expanded-form pair).
+9. **More declared parameters, between two variadics (C# §12.6.4.3).** When both candidates bind through
+   a `*args` parameter, the one that declares more parameters is better: `f(x: int, *xs: int)` beats
+   `f(*xs: int)`. This tie-break is **gated on sequence equivalence** as well.
+10. **More specific declared shape (§12.6.4.5).** The more specific **declared** shape is better — the
+    shape as *written*, before inference closed it. C#'s rule is recursive: a type parameter is less
+    specific than anything that is not one, and between two constructed types over the same generic, the
+    one with at least one more specific type argument and none less specific wins. So `dict[K, V]` beats a
+    bare `V`, and `list[list[T]]` beats `list[T]`.
+
+    It is **gated on sequence equivalence**, and asked last: a candidate that needs no default (criterion
+    6) is taken before the shapes are compared. It is what decides a pair whose *closed* formals are
+    identical. With `def f[T](v: list[T])` and `def f[T](v: list[list[T]])`, per-candidate inference closes
+    both formals to `list[list[int]]` for a `list[list[int]]` argument: only the declared shapes still
+    differ, and `list[list[T]]` is the more specific one. Measured against `csc` on `net10.0`
+    (2026-09-10): `F<T>(List<T>)` vs `F<T>(List<List<T>>)` called with a `List<List<int>>` selects the
+    nested overload, in the positional and the named spelling alike.
 
 Criteria 1–5 are the per-argument comparison: a candidate is better when it is at least as good at
-every argument and strictly better at one. Criteria 6–8 are tie-breaks applied to the candidates that
-comparison left tied, and 7 and 8 additionally require the tied candidates' closed parameter sequences
-to be equal position by position.
+every argument and strictly better at one. Criteria 6–10 are tie-breaks applied to the candidates that
+comparison left tied, and 7 to 10 additionally require the tied candidates' closed parameter sequences
+to be equal position by position, and their counts (criterion 6) to be the same.
 
-If, after all eight criteria, no single candidate is strictly better than every other, the call is
+If, after all ten criteria, no single candidate is strictly better than every other, the call is
 **ambiguous** and `SPY0353` is reported. Disambiguate with an explicit type annotation or cast at the
 call site.
 
@@ -285,8 +298,8 @@ def h(xs: IEnumerable[int]) -> int: ...
 h([1, 2, 3])   # h(list[int]) — more specific type (criterion 3, assignability)
 ```
 
-The declared-shape half of criterion 3 decides the pairs whose *closed* formals are equal, and it
-decides them the same way in both spellings:
+Criterion 10 decides the pairs whose *closed* formals are equal, and it decides them the same way in both
+spellings:
 
 ```python
 def f[T](v: list[T]) -> str:
@@ -305,6 +318,35 @@ f(v=xs)    # "nested"      — the keyword spelling resolves identically
 d: dict[str, int] = {"a": 1}
 g(d)       # "structured"  — a constructed type beats a bare type parameter
 g(v=d)     # "structured"
+```
+
+Criterion 6 is asked before criterion 10, and counts a `*args` parameter as the values it takes:
+
+<!-- spec-sweep: output "generic\nfixed" -->
+```python
+def f[T](x: T) -> str:
+    return "generic"
+def f(x: int, y: int = 0) -> str:
+    return "with a default"
+
+def g(*xs: int) -> str:
+    return "variadic"
+def g(x: int, y: int = 0) -> str:
+    return "fixed"
+
+print(f(7))   # the first needs no default, though `int` is the more specific shape
+print(g(7))   # `*xs` has one value for one argument, and still gives way
+```
+
+Between two variadic candidates the one with more parameters of its own is called (criterion 9):
+
+```python
+def f(*xs: int) -> str:
+    return "any number"
+def f(x: int, *xs: int) -> str:
+    return "at least one"
+
+print(f(7, 8, 9))   # "at least one"
 ```
 
 <!-- spec-sweep: error SPY0353 -->
@@ -385,8 +427,11 @@ walks the base-class chain and then implemented interfaces to gather candidates.
 > assignability-based applicability, and the deterministic betterness chain (conversion betterness first,
 > then all-arguments-correspond, then sequence-equivalence-gated tie-breaks). Conversion betterness is
 > approximated through assignability-directed specificity (an argument that is assignable to a parameter
-> but not vice-versa is treated as more specific). Method resolution walks the base-class chain and
-> then implemented interfaces to gather candidates. Builtin resolution runs the same order-independent
+> but not vice-versa is treated as more specific). The checker still counts a `*args` parameter as one
+> declared parameter, compares declared shapes before criterion 6 and has no criterion 9
+> ([#2806](https://github.com/antonsynd/sharpy/issues/2806)): the emitted C# call
+> then mostly runs the candidate this page says, typed as the one the checker picked. Method resolution
+> walks the base-class chain and then implemented interfaces to gather candidates. Builtin resolution runs the same order-independent
 > betterness chain ([#1043](https://github.com/antonsynd/sharpy/issues/1043)).
 
 ### 2. Operator dunders and `__getitem__`
