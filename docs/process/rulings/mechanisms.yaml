@@ -143,6 +143,30 @@ problems:
           re-run after the reset before the next merge of that lane.
         state: live
         outcome: unjudged
+      - date: 2027-01-01
+        what: >-
+          Every pull request, documentation included, gets /simplify, /code-review and the Codex
+          review, and its commit messages record each (`Review-*` lines). A hook and a CI check
+          refuse a merge without them; only the owner skips one, in a `Review-Skip` line that quotes
+          them and that the hook has them confirm.
+        where:
+          - CLAUDE.md
+          - docs/process/README.md
+          - .claude/hooks/review_gate.py
+          - .claude/settings.json
+          - .github/workflows/review-gate.yml
+        source: >-
+          owner, 2027-01-01 (session): "all PRs need a /simplify /code-review and a code review with
+          gpt sol via codex (if usage is available at the time, non blocking). add hooks and/or CI
+          steps to enforce this. allow the owner (me) to allow any of these requirements to be
+          skipped. this should be recorded in a parseable way in the commit message"
+        predicted: >-
+          By the second health check after it merges: every pull request merged into dev since has all
+          three records or a skip with the owner's words, and no session wrote a skip the owner did
+          not give. If a record says `done` for a review that left no trace in its session or body,
+          the lines are a formality and the check should go.
+        state: live
+        outcome: unjudged
     observed:
       - {date: 2026-11-17, sha: af14cc69f, value: "4 in the week (#2679 x2, #2682 x2)", by: handoff-2026-11-17-arc.md section 3}
       - {date: 2026-11-27, sha: a5fac608e, value: "1 class in 1 behaviour PR (#2796, filed as #2806)", by: health watch 2026-11-27}

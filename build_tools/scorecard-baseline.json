@@ -1,6 +1,6 @@
 {
-  "procedure_bytes": 142521,
-  "claude_md_bytes": 9050,
+  "procedure_bytes": 142517,
+  "claude_md_bytes": 9046,
   "allowlist_rows_outside_seed": 804,
   "allowlist_rows_seed": 957
 }
