@@ -1569,19 +1569,23 @@ def judge(
     return _judge(c, resolutions, stage, model)
 
 
+def fire(claims, stage: str, use: str, s, f, resolutions=()) -> List[Tuple[Claim, Verdict]]:
+    """The claims in force at `stage` that hold for a shape `s` with the facts `f`, each with its verdict, but
+    the losers of `resolutions`. Which claims fired is read once, before any loser is removed. Every piece's
+    `judge` is this, so a resolution means the same in each."""
+    live = STAGES[stage]
+    fired = [(c, c.verdict(s, f)) for c in claims if c.stage in live and use in c.uses and c.guard(s, f)]
+    ids = {c.id for c, _ in fired}
+    for r in resolutions:
+        if r.loser in ids and ids & set(r.winners):
+            fired = [(c, v) for c, v in fired if c.id != r.loser]
+    return fired
+
+
 def _judge(c: Config, resolutions: Optional[List[Resolution]], stage: str, model: Model) -> Judgement:
     f = facts(c, stage, model)
-    live = STAGES[stage]
-    fired = [
-        (claim, claim.verdict(c, f))
-        for claim in model.claims
-        if claim.stage in live and c.use in claim.uses and claim.guard(c, f)
-    ]
-    ids = {claim.id for claim, _ in fired}
-    for r in model.resolutions if resolutions is None else resolutions:
-        if r.loser in ids and ids & set(r.winners):
-            fired = [(claim, v) for claim, v in fired if claim.id != r.loser]
-    return Judgement(c, fired, stage, model)
+    settled = model.resolutions if resolutions is None else resolutions
+    return Judgement(c, fire(model.claims, stage, c.use, c, f, settled), stage, model)
 
 
 memoized(BASE)

@@ -1,6 +1,6 @@
-"""Measure the shapes of pieces 5 (flow.py) and 6 (typemodel.py) against the built compiler, python and Roslyn.
+"""Measure the shapes of pieces 5 (flow.py), 6 (typemodel.py) and 7 (calls.py) against the built compiler, python and Roslyn.
 
-    python3 -m build_tools.semantic_model.measure_pieces flow|types [--jobs N] [--python EXE] [--fresh]
+    python3 -m build_tools.semantic_model.measure_pieces flow|types|calls [--jobs N] [--python EXE] [--fresh]
 
 The cache (`measured/<piece>.json`) maps a shape's key to {"sharpy": observation, "codes": every error code
 of a program that does not run, "warnings": the SPY codes a program that compiles warns with, "python":
@@ -19,31 +19,41 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
-import json
 import os
 import queue
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from types import ModuleType
-from typing import Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Protocol, Tuple
 
 from build_tools import ruling_evidence as evidence
 
-from .measure import HOST_FAILURES, compiler_changed, load, refusal
+from .measure import codes_in, fill, load, opening, run_sharpyc, save
 
 MEASURED = Path(__file__).resolve().parent / "measured"
-PIECES = {"flow": "flow", "types": "typemodel"}
-ERROR_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
+PIECES = {"flow": "flow", "types": "typemodel", "calls": "calls"}
 WARNING_RE = re.compile(r"warning\[(SPY\d{4})\]")
 
 
-def piece(name: str) -> ModuleType:
-    """The module that holds a piece's shapes and how each is written."""
+class Piece(Protocol):
+    """A module that holds a piece's shapes and how each is written."""
+
+    PYTHON: bool  # a shape has a python twin, `render(s, py=True)`
+
+    def shapes(self) -> Iterator[Any]: ...
+    def render(self, s: Any) -> str: ...
+    def no_csharp(self, s: Any) -> Optional[str]: ...  # why a shape has no C# twin; None where it has
+    def render_cs(self, s: Any) -> str: ...
+
+    def probe(self, s: Any) -> Optional[Tuple[str, str, "re.Pattern[str]"]]:
+        """A further question to the compiler about a shape that runs: the cache's name for the answer, a program,
+        and the pattern that finds the answer in what the compiler says of it."""
+
+
+def piece(name: str) -> Piece:
     return importlib.import_module(f"{__package__}.{PIECES[name]}")
 
 
@@ -51,43 +61,29 @@ def cache_path(name: str) -> Path:
     return MEASURED / f"{name}.json"
 
 
-def observe(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Dict[str, str]:
+def observe(program: str, pipe: Optional[str] = None) -> Dict[str, str]:
     """What one `sharpyc run` of a program did: its observation, its error codes and its warnings."""
-    for attempt in range(attempts):
-        with tempfile.TemporaryDirectory(prefix="model-") as tmp:
-            source = Path(tmp) / "main.spy"
-            source.write_text(program, encoding="utf-8")
-            argv = [str(evidence.sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
-            done = subprocess.run(argv, cwd=tmp, capture_output=True, text=True, timeout=300)
-        text = done.stdout + "\n" + done.stderr
-        codes = sorted({a or b for a, b in ERROR_RE.findall(text)})
-        if set(codes) & HOST_FAILURES:
-            said = [line.strip() for line in text.splitlines() if ERROR_RE.search(line)][:3]
-            time.sleep(1 + attempt)
-            continue
-        seen = {"sharpy": evidence.observe_sharpy(done.returncode, done.stdout, done.stderr)}
-        if not seen["sharpy"].startswith(("runs:", "raises:")):
-            seen["codes"] = ",".join(codes)
-        else:
-            seen["warnings"] = ",".join(sorted(set(WARNING_RE.findall(text))))
-        return seen
-    raise evidence.EvidenceError(f"the host failed {attempts} times ({said}); nothing was measured")
+    code, out, err = run_sharpyc(program, pipe)
+    seen = {"sharpy": evidence.observe_sharpy(code, out, err)}
+    if seen["sharpy"].startswith(("runs:", "raises:")):
+        seen["warnings"] = ",".join(sorted(set(WARNING_RE.findall(out + "\n" + err))))
+    else:
+        seen["codes"] = codes_in(out + "\n" + err)
+    return seen
 
 
-def type_of(module: ModuleType, shape, seen: Dict[str, str], pipe: Optional[str] = None) -> Dict[str, str]:
-    """{"type": what the compiler calls the type of a common-type program's variable}, where the program runs."""
-    text = module.render_type(shape) if hasattr(module, "render_type") and seen["sharpy"].startswith("runs:") else None
-    if text is None:
-        return {}
-    with tempfile.TemporaryDirectory(prefix="model-") as tmp:
-        source = Path(tmp) / "main.spy"
-        source.write_text(text, encoding="utf-8")
-        argv = [str(evidence.sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
-        done = subprocess.run(argv, cwd=tmp, capture_output=True, text=True, timeout=300)
-    found = module.TYPE_RE.search(done.stdout + "\n" + done.stderr)
-    if found is None:
-        raise evidence.EvidenceError(f"{shape.key()}: no refusal names the type: {(done.stdout + done.stderr)[:300]}")
-    return {"type": found[1]}
+def observe_shape(module: Piece, shape, pipe: Optional[str] = None) -> Dict[str, str]:
+    """What a shape's program did, and where it runs the answer to the shape's further question, if it has one."""
+    seen = observe(module.render(shape), pipe)
+    asked = module.probe(shape) if seen["sharpy"].startswith("runs:") else None
+    if asked is not None:
+        name, program, answer = asked
+        said = "\n".join(run_sharpyc(program, pipe)[1:])
+        found = answer.search(said)
+        if found is None:
+            raise evidence.EvidenceError(f"{shape.key()}: nothing answers `{name}`: {said[:300]}")
+        seen[name] = found[1]
+    return seen
 
 
 class Servers:
@@ -99,11 +95,15 @@ class Servers:
         self.running: List[subprocess.Popen] = []
 
     def __enter__(self) -> "Servers":
-        for name in self.names:
-            argv = [str(evidence.sharpyc_path()), "server", "--pipe", name]
-            self.running.append(subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            self.free.put(name)
-        time.sleep(2)
+        try:
+            for name in self.names:
+                argv = [str(evidence.sharpyc_path()), "server", "--pipe", name]
+                self.running.append(subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                self.free.put(name)
+            time.sleep(2)
+        except BaseException:  # `with` calls no `__exit__` where `__enter__` raises
+            self.__exit__()
+            raise
         return self
 
     def __exit__(self, *_) -> None:
@@ -112,40 +112,44 @@ class Servers:
         for server in self.running:
             server.wait()
 
-    def observe(self, module: ModuleType, shape) -> Dict[str, str]:
+    def observe(self, module: Piece, shape) -> Dict[str, str]:
         name = self.free.get()
         try:
-            seen = observe(module.render(shape), name)
-            return dict(seen, **type_of(module, shape, seen, name))
+            return observe_shape(module, shape, name)
         finally:
             self.free.put(name)
 
 
-def digest(module: ModuleType, shape) -> str:
+def digest(module: Piece, shape) -> str:
     """What an entry was measured on: changes with any of the shape's programs."""
     texts = [module.render(shape), module.render(shape, py=True) if module.PYTHON else "",
              module.render_cs(shape) if module.no_csharp(shape) is None else ""]  # fmt: skip
-    asked = module.render_type(shape) if hasattr(module, "render_type") else None
-    texts += [asked] if asked is not None else []
+    asked = module.probe(shape)
+    texts += [asked[1]] if asked is not None else []
     return hashlib.sha256("\0".join(texts).encode()).hexdigest()[:12]
 
 
-def python_of(module: ModuleType, shape, python: str) -> str:
+def python_of(module: Piece, shape, python: str) -> str:
     return evidence.measure_python(module.render(shape, py=True), python) if module.PYTHON else "no-twin"
 
 
-def stale(module: ModuleType, shapes, seen: Dict[str, Dict[str, str]], jobs: int = 4) -> List[tuple]:
+def stale(module: Piece, shapes, seen: Dict[str, Dict[str, str]], jobs: int = 4) -> List[tuple]:
     """The shapes a plain `sharpyc run` (no server) does not do what the cache says, with what it does."""
-    parts = ("sharpy", "codes", "warnings", "type")
-
-    def one(shape) -> Dict[str, str]:
-        now = observe(module.render(shape))
-        return dict(now, **type_of(module, shape, now))
-
     with ThreadPoolExecutor(jobs) as pool:
-        live = list(pool.map(one, shapes))
+        live = list(pool.map(lambda shape: observe_shape(module, shape), shapes))
     return [(s.key(), now) for s, now in zip(shapes, live)
-            if [now.get(p) for p in parts] != [seen[s.key()].get(p) for p in parts]]  # fmt: skip
+            if now != {k: v for k, v in seen[s.key()].items() if k not in ("python", "csharp", "of")}]  # fmt: skip
+
+
+def measure(module: Piece, out: Path, cache: dict, todo: Dict[str, Any], jobs: int, python: str) -> None:
+    """Measure the shapes `todo` into the cache, which is saved as they come."""
+    with Servers(jobs) as servers:
+
+        def one(key: str):
+            seen = servers.observe(module, todo[key])
+            return key, dict(seen, python=python_of(module, todo[key], python), of=digest(module, todo[key]))
+
+        fill(out, cache, todo, one, jobs, every=200)
 
 
 def main(argv=None) -> int:
@@ -159,38 +163,15 @@ def main(argv=None) -> int:
     cache = {"observations": {}} if args.fresh else load(out)
     every = {s.key(): s for s in module.shapes()}
     done = {k: v for k, v in cache["observations"].items() if k in every and v.get("of") == digest(module, every[k])}
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    recorded = str(cache.get("compiler_sha")) if done else sha
-    changed = compiler_changed(recorded)
-    if changed:
-        print(f"the compiler's sources differ from {recorded} ({', '.join(changed[:5])}); "
-              + ("measure everything with --fresh" if done else "commit them first"), flush=True)  # fmt: skip
+    origin = opening(cache, done, args.python, module.PYTHON)
+    if origin is None:
         return 2
-    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
-    why = refusal(version if module.PYTHON else "", str(cache.get("python")) if done else "")
-    if why:
-        print(why, flush=True)
-        return 2
-    cache = {"compiler_sha": recorded, "python": version, "observations": done}
+    cache = {**origin, "observations": done}
     todo = [k for k in every if k not in done]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
 
-    def save() -> None:
-        out.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
-
-    start = time.time()
-    with Servers(args.jobs) as servers, ThreadPoolExecutor(args.jobs) as pool:
-
-        def one(key: str):
-            shape = every[key]
-            seen = servers.observe(module, shape)
-            return key, dict(seen, python=python_of(module, shape, args.python), of=digest(module, shape))
-
-        for n, (key, seen) in enumerate(pool.map(one, todo), 1):
-            done[key] = seen
-            if n % 200 == 0:
-                save()
-                print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+    if todo:
+        measure(module, out, cache, {k: every[k] for k in todo}, args.jobs, args.python)
     twins = {k: module.render_cs(s) for k, s in every.items() if module.no_csharp(s) is None and "csharp" not in done[k]}
     if twins:
         from .csharp import measure_csharp
@@ -198,7 +179,7 @@ def main(argv=None) -> int:
         print(f"{len(twins)} C# twins to measure", flush=True)
         for key, seen in measure_csharp(twins).items():
             done[key]["csharp"] = seen
-    save()
+    save(out, cache)
     return 0
 
 

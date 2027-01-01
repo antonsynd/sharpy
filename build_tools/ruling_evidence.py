@@ -52,6 +52,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -202,14 +203,20 @@ def sharpyc_path() -> Path:
     return path
 
 
-def _run(argv: List[str], cwd: Path) -> Tuple[int, str, str]:
-    try:
-        done = subprocess.run(
-            argv, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT_S
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise EvidenceError(f"timed out after {TIMEOUT_S}s: {' '.join(argv)}") from exc
-    return done.returncode, done.stdout, done.stderr
+def run(argv: List[str], cwd: Path) -> Tuple[int, str, str]:
+    """(exit code, stdout, stderr). On a timeout the process is killed with its children: `sharpyc run` starts
+    the program as a process of its own, which would outlive it."""
+    with subprocess.Popen(
+        argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
+    ) as process:
+        try:
+            out, err = process.communicate(timeout=TIMEOUT_S)
+        except BaseException as exc:
+            os.killpg(process.pid, signal.SIGKILL)
+            if isinstance(exc, subprocess.TimeoutExpired):
+                raise EvidenceError(f"timed out after {TIMEOUT_S}s: {' '.join(argv)}") from exc
+            raise
+    return process.returncode, out, err
 
 
 BESIDE_PROGRAM = ("main.spy",)
@@ -254,7 +261,7 @@ def measure_sharpy(program: str, sharpyc: Optional[Path] = None, files: Optional
         source = Path(tmp) / "main.spy"
         source.write_text(program, encoding="utf-8")
         _write_beside(Path(tmp), files, BESIDE_PROGRAM)
-        code, out, err = _run([str(sharpyc), "run", str(source)], Path(tmp))
+        code, out, err = run([str(sharpyc), "run", str(source)], Path(tmp))
     return observe_sharpy(code, out, err)
 
 
@@ -291,7 +298,7 @@ def measure_python(program: str, python: Optional[str] = None, files: Optional[D
         runner.write_text(PY_RUNNER, encoding="utf-8")
         _write_beside(Path(tmp), files, BESIDE_TWIN)
         command = [python, "-I", str(runner), str(source), str(result)] + (["beside"] if files else [])
-        code, out, err = _run(command, Path(tmp))
+        code, out, err = run(command, Path(tmp))
         ended = result.read_text(encoding="utf-8") if result.is_file() else None
     if ended is None:
         raise EvidenceError(

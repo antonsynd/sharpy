@@ -26,13 +26,11 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
-from .binding import STAGES, Claim, Resolution, Verdict, refuse, run, value_at
+from . import pieces
+from .binding import Claim, Verdict, fire, refuse, run
+from .pieces import Divergence
 
 PYTHON = False  # "No twin, no vote": python checks no declared type, so it has no answer to ask for
-
-
-def _stage(today: object, ruled: object) -> Dict[str, object]:
-    return {"today": today, "ruled": ruled}
 
 
 # --------------------------------------------------------------------------------------------
@@ -265,7 +263,7 @@ def _needs(text: str) -> str:
     return "\n".join(kept) + ("\n" if kept else "")
 
 
-def render(s: Shape, py: bool = False) -> str:
+def render(s: Shape) -> str:
     a = LITERALS[s.source]["text"] if s.source in LITERALS else "s"
     params: List[Tuple[str, str]] = []  # (the parameter, its argument)
     if s.source in TYPES:
@@ -313,16 +311,16 @@ def render(s: Shape, py: bool = False) -> str:
     return _needs(text) + text
 
 
-def render_type(s: Shape) -> Optional[str]:
+TYPE_RE = re.compile(r"Cannot assign type '([^']+)' to variable of type 'Hole'")
+
+
+def probe(s: Shape) -> Optional[Tuple[str, str, "re.Pattern[str]"]]:
     """For a common type, the same program with `t` stored where no value fits: the refusal names the type `t`
     was given, which a printed value does not show (a `Derived` prints alike as a `Base`)."""
     if not s.joins:
         return None
     first, print_t, rest = render(s).partition("    print(t")
-    return "class Hole:\n    pass\n" + first + "    hole: Hole = t\n" + print_t + rest
-
-
-TYPE_RE = re.compile(r"Cannot assign type '([^']+)' to variable of type 'Hole'")
+    return "type", "class Hole:\n    pass\n" + first + "    hole: Hole = t\n" + print_t + rest, TYPE_RE
 SAID = {"int": "int32", "float": "float64"}  # a type the compiler's messages name by its CLR width
 
 
@@ -380,7 +378,7 @@ def no_csharp(s: Shape) -> Optional[str]:
 def render_cs(s: Shape) -> str:
     def expression(name: str, variable: str) -> Tuple[str, str]:
         if name in LITERALS:
-            text = str(LITERALS[name]["text"])
+            text = str(LITERALS[name]["text"]) + ("L" if LITERALS[name]["type"] == "int64" and LITERALS[name]["literal"] else "")
             return {"None": "null"}.get(text, text), ""
         t = _cs(TYPES[name]["type"])
         return variable, f"{t} {variable} = default({t});"
@@ -403,7 +401,6 @@ class Model:
     slots: Mapping[str, Mapping[str, object]]
     joins: Mapping[str, Mapping[str, object]]
     claims: Tuple[Claim, ...] = ()
-    resolutions: Tuple[Resolution, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -436,7 +433,7 @@ class Facts:
 
     # ---- properties of the two types --------------------------------------------------------
     def head(self, t: Optional[Ty], prop: str) -> object:
-        return value_at(self.model.heads[t.head][prop], self.stage) if t is not None else False
+        return self.model.heads[t.head][prop] if t is not None else False
 
     def of(self, prop: str) -> object:
         """A property of the source's type."""
@@ -577,7 +574,7 @@ NOT_OPTIONAL, NONE_REFUSED, EMPTY_REFUSED, NO_COMMON = "SPY0604", "SPY0229", "SP
 
 
 def _code(f: Facts) -> str:
-    return str(f.model.slots[f.slot]["code"]) if f.slot in f.model.slots else "SPY0220"
+    return str(f.model.slots[f.slot]["code"])
 
 
 def _refused(s, f: Facts) -> Verdict:
@@ -685,8 +682,7 @@ CLAIMS: List[Claim] = [
           "best common type with any value",
           COMMON, lambda s, f: f.common is None, lambda s, f: refuse(NO_COMMON)),
 ]
-RESOLUTIONS: List[Resolution] = []
-BASE = Model(NUMERIC, HEADS, LITERALS, SLOTS, JOINS, tuple(CLAIMS), tuple(RESOLUTIONS))
+BASE = Model(NUMERIC, HEADS, LITERALS, SLOTS, JOINS, tuple(CLAIMS))
 
 
 @dataclass
@@ -708,7 +704,7 @@ class Judgement:
 
 def _apply(s, f: Facts) -> List[Tuple[Claim, Verdict]]:
     use = "common" if f.other is not None else "convert"
-    return [(c, c.verdict(s, f)) for c in f.model.claims if c.stage in STAGES[f.stage] and use in c.uses and c.guard(s, f)]
+    return fire(f.model.claims, f.stage, use, s, f)
 
 
 def conversion(source: Source, target: Ty, stage: str, model: Model) -> Optional[str]:
@@ -775,52 +771,13 @@ def predict(j: Judgement) -> str:
 
 
 def with_cell(table: str, row: str, prop: str, value: object, model: Optional[Model] = None) -> Model:
-    model = BASE if model is None else model
-    rows = getattr(model, table)
-    return replace(model, **{table: {**rows, row: {**rows[row], prop: value}}})
+    return pieces.with_cell(BASE if model is None else model, table, row, prop, value)
 
 
 # --------------------------------------------------------------------------------------------
-# Where the compiler is not the model (flow.py's form): the cells it has instead. What it then accepts and
-# C# has no conversion for is a crash (SPY0908).
+# Where the compiler is not the model: the cells it has instead, and what it then accepts and C# has no
+# conversion for.
 # --------------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Divergence:
-    id: str
-    issue: str  # its open tracker
-    what: str
-    cells: Tuple[Tuple[str, str, str, object], ...]
-
-
-DIVERGENCES: Tuple[Divergence, ...] = (
-    Divergence("an-optional-varies", "#2961",
-               "a `T?` is accepted for a `U?` where a `T` is for a `U`; `Optional<T>` has no such conversion, so Roslyn "
-               "refuses it (CS0029, CS1503, CS1950 behind SPY0908)",
-               (("heads", "strict", "args", "each"),)),
-    Divergence("none-is-an-object", "#2674", "a bare `None` is stored in an `object`", (("heads", "object", "null", True),)),
-    Divergence("a-common-type-wraps", "#2961",
-               "a `T?` is taken for the common type of itself and any other value, related or not; where the value is no "
-               "`T`, Roslyn refuses it (CS0173, CS1950 behind SPY0908), and where it is one the program runs, "
-               "though no slot takes a bare `T` into a `T?`",
-               tuple(("joins", j, "wraps", True) for j in JOINS)),
-    Divergence("two-that-accept-each-other", "#2674",
-               "two types that accept each other have no common type: a class and its `T | None`",
-               tuple(("joins", j, "mutual", False) for j in JOINS)),
-)  # fmt: skip
-
-
-def compiler(without: str = "") -> Model:
-    model = BASE
-    for d in DIVERGENCES:
-        for cell in d.cells if d.id != without else ():
-            model = with_cell(*cell, model=model)
-    return model
-
-
-COMPILER = compiler()
-CRASH = "crashes:SPY0908"
-
-
 def _no_csharp_conversion(f: Facts) -> bool:
     """The program was accepted with an `Optional<T>` made of a value C# does not convert to one."""
     target = f.target if f.other is None else f.common
@@ -834,11 +791,38 @@ def _no_csharp_conversion(f: Facts) -> bool:
     return False
 
 
-def today(s: Shape, model: Optional[Model] = None) -> str:
+DIVERGENCES: Tuple[Divergence, ...] = (
+    Divergence("an-optional-varies", "#2961",
+               "a `T?` is accepted for a `U?` where a `T` is for a `U`; `Optional<T>` has no such conversion, so Roslyn "
+               "refuses it (CS0029, CS1503, CS1950 behind SPY0908)",
+               (("heads", "strict", "args", "each"),)),
+    Divergence("none-is-an-object", "#2674", "a bare `None` is stored in an `object`", (("heads", "object", "null", True),)),
+    Divergence("a-common-type-wraps", "#2961",
+               "a `T?` is taken for the common type of itself and any other value but a bare `None`, related or not; where the value is no "
+               "`T`, Roslyn refuses it (CS0173, CS1950 behind SPY0908), and where it is one the program runs, "
+               "though no slot takes a bare `T` into a `T?`",
+               tuple(("joins", j, "wraps", True) for j in JOINS)),
+    Divergence("two-that-accept-each-other", "#2674",
+               "two types that accept each other have no common type: a class and its `T | None`",
+               tuple(("joins", j, "mutual", False) for j in JOINS)),
+    Divergence("csharp-makes-no-such-optional", "#2961",
+               "a program accepted by one of the cells above, where `Optional<T>` has no conversion from the value: "
+               "the C# is refused (SPY0908)",
+               guard=lambda s, f: _no_csharp_conversion(f), seen="crashes:SPY0908"),
+)  # fmt: skip
+
+
+def compiler(without: str = "") -> Model:
+    return pieces.compiler(BASE, DIVERGENCES, without)
+
+
+COMPILER = compiler()
+
+
+def today(s: Shape, model: Optional[Model] = None, without: str = "") -> str:
     """What the compiler does with a shape today."""
     j = judge(s, "today", COMPILER if model is None else model)
-    seen = predict(j)
-    return CRASH if seen.startswith("runs:") and _no_csharp_conversion(j.facts) else seen
+    return pieces.lowered(DIVERGENCES, s, j.facts, predict(j), without)
 
 
 def flips() -> Iterator[Tuple[Tuple[str, str, str, str], Model]]:

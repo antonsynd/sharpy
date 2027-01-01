@@ -1,18 +1,15 @@
 """The gate of piece 5, slice 1 (build_tools/semantic_model/flow.py): control flow inside one function.
 
 The measurements are read from the committed cache (build_tools/semantic_model/measured/flow.json), so the
-gate needs no compiler; `test_the_flow_cache_is_what_this_compiler_does` measures a sample again where one
-is built (marker semantic_live).
+gate needs no compiler; test_semantic_model_pieces.py holds the gates all pieces share.
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
-import types
 from collections import Counter
-
-import pytest
 
 from build_tools.semantic_model import flow, measure_pieces
 from build_tools.semantic_model.binding import STAGES
@@ -34,10 +31,11 @@ from build_tools.semantic_model.flow import (
     render,
     shapes,
     today,
-    uses,
     warns,
 )
-from build_tools.semantic_model.measure import host_failure, load
+from build_tools.semantic_model.measure import load
+
+from .semantic_model_support import LIVE_EVERY, kind, names_of
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -45,10 +43,10 @@ CACHE = load(measure_pieces.cache_path("flow"))
 SEEN = CACHE["observations"]
 
 
-def _kind(observation: str) -> str:
-    """The observation without what was printed: `runs`, or the refusal, the error or the crash."""
-    first = observation.split("\n")[0]
-    return "runs" if first.startswith("runs:") else first
+@functools.cache
+def judged(s, stage="today"):
+    """`judge` with the model as it is, which most tests here ask of every shape."""
+    return judge(s, stage)
 
 
 # ---- the shapes and their programs ---------------------------------------------------------------
@@ -59,15 +57,6 @@ def test_the_shapes_are_the_tables_product():
         "tested": 75, "tested-strict": 75,
     }  # fmt: skip
     assert {s.construct for s in ALL} == set(CONSTRUCTS) and {s.fact for s in ALL} == set(FACTS)
-
-
-def test_the_cache_is_of_these_programs():
-    """Every shape is measured, and on the program it renders to now: an edit of the renderer that is not
-    measured again is found here."""
-    assert set(SEEN) == set(BY_KEY)
-    assert [k for k, v in SEEN.items() if v["of"] != measure_pieces.digest(flow, BY_KEY[k])] == []
-    assert not [k for k, v in SEEN.items() if host_failure(v["sharpy"])]
-    assert {k for k, v in SEEN.items() if "csharp" in v} == {s.key() for s in ALL if no_csharp(s) is None}
 
 
 def test_a_program_is_what_its_shape_says():
@@ -88,13 +77,8 @@ def test_a_program_is_what_its_shape_says():
 
 
 # ---- the model against itself --------------------------------------------------------------------
-@pytest.mark.parametrize("stage", list(STAGES))
-def test_no_clash_and_no_gap(stage):
-    assert Counter(judge(s, stage).status for s in ALL) == {"derived": len(ALL)}
-
-
 def test_every_claim_decides_a_shape():
-    fired = {st: Counter(c.id for s in ALL for c, _ in judge(s, st).fired) for st in STAGES}
+    fired = {st: Counter(c.id for s in ALL for c, _ in judged(s, st).fired) for st in STAGES}
     assert len(CLAIMS) == 10
     for c in CLAIMS:
         for stage, live in STAGES.items():
@@ -106,7 +90,7 @@ def _unsound(model) -> Counter:
     functions whose end the graph says is not reached, where a run reaches it."""
     found: Counter = Counter()
     for s in ALL:
-        f, (lines, _, missed) = facts(s, "today", model), execute(s)
+        f, (lines, missed) = facts(s, "today", model), execute(s)
         if "ret None" in lines and not f.ends or missed and f.held:
             found[s.fact] += 1
     return found
@@ -116,7 +100,7 @@ def test_the_graph_is_sound():
     """`execute` is the meaning of the constructs, written without the graph. Where the graph says a fact
     holds, no run reads without it. The control is the compiler's graph, which is not sound."""
     assert _unsound(BASE) == {}
-    assert _unsound(COMPILER) == {"stored": 389, "guarded": 15, "assigned": 10, "guarded-strict": 4}
+    assert _unsound(COMPILER) == {"stored": 391, "guarded": 15, "assigned": 10, "guarded-strict": 4}
 
 
 def test_what_the_graph_refuses_and_no_run_misses():
@@ -124,20 +108,10 @@ def test_what_the_graph_refuses_and_no_run_misses():
     `filled` are, as `x` is called with a value: what is refused there is the type)."""
     spare: Counter = Counter()
     for s in ALL:
-        f, (lines, _, missed) = facts(s), execute(s)
+        f, (lines, missed) = facts(s), execute(s)
         spare[s.fact] += f.ends and "ret None" not in lines if s.fact == "returns" else not f.held and not missed
-    assert +spare == {"filled": 425, "assigned": 96, "guarded": 66, "stored": 66, "tested-strict": 24,
+    assert +spare == {"filled": 425, "assigned": 96, "guarded": 64, "stored": 64, "tested-strict": 24,
                       "guarded-strict": 22, "returns": 16}  # fmt: skip
-
-
-def _strings(code: types.CodeType) -> set:
-    found = set()
-    for c in code.co_consts:
-        if isinstance(c, types.CodeType):
-            found |= _strings(c)
-        else:
-            found |= {x for x in (c if isinstance(c, (tuple, frozenset)) else (c,)) if isinstance(x, str)}
-    return found
 
 
 def test_no_claim_names_a_row():
@@ -146,9 +120,9 @@ def test_no_claim_names_a_row():
     rows = set(CONSTRUCTS) | set(FACTS)
     codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
     codes += [(d.id, d.guard) for d in DIVERGENCES if d.guard]
-    codes += [(n, getattr(flow, n)) for n in ("_narrowing", "_assigning", "_dead", "holds", "reached")]
-    assert [(who, s) for who, fn in codes for s in _strings(fn.__code__) if s in rows] == []
-    assert "while-true" in _strings((lambda s, f: s.construct in ("for", "while-true")).__code__)  # the control
+    codes += [(n, getattr(flow, n)) for n in ("_narrowing", "_assigning", "_dead", "holds", "reached", "graph", "_place", "_body")]
+    assert [(who, s) for who, fn in codes for s in names_of(fn) if s in rows] == []
+    assert "while-true" in names_of(lambda s, f: s.construct in ("for", "while-true"))  # the control
 
 
 # Cells whose change moves no shape at either stage, each with its reason. Every other cell of the two
@@ -175,14 +149,16 @@ INERT = {
 
 
 def test_every_cell_moves_a_shape_or_says_why():
-    base = {(s, st): predict(judge(s, st)) for st in STAGES for s in ALL}
-    inert, cells = set(), 0
+    base = {(s, st): predict(judged(s, st)) for st in STAGES for s in ALL}
+    inert, cells, about = set(), 0, {}
+    for s in ALL:
+        for row in {("facts", s.fact), *(("constructs", c) for c in flow._all_constructs(s))}:
+            about.setdefault(row, []).append(s)
     for cell, model in flips():
         cells += 1
-        about = [s for s in ALL if uses(s, cell[0], cell[1])]
-        assert about, cell
+        assert cell[:2] in about, cell
         if not any((j := judge(s, st, model)).status != "derived" or predict(j) != base[s, st]
-                   for st in STAGES for s in about):  # fmt: skip
+                   for st in STAGES for s in about[cell[:2]]):  # fmt: skip
             inert.add(cell)
     assert cells == 153
     assert inert == set(INERT)
@@ -200,13 +176,13 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
     # two observations are allowed for a guarded read the compiler's graph does not reach, and nowhere else;
     # a run does reach it, with a `None`, in 12 of them, and there the compiler's answer is pinned by name
     two = [s for s in ALL if len(today(s)) > 1]
-    assert Counter(_kind(SEEN[s.key()]["sharpy"]).split(":")[0] for s in two) == {"refused": 190, "runs": 100, "raises": 4}
-    reached = {s.key(): _kind(SEEN[s.key()]["sharpy"]) for s in two if execute(s)[2]}
+    assert Counter(kind(SEEN[s.key()]["sharpy"]).split(":")[0] for s in two) == {"refused": 190, "runs": 100, "raises": 4}
+    reached = {s.key(): kind(SEEN[s.key()]["sharpy"]) for s in two if execute(s)[1]}
     assert len(reached) == 12
     # which of them are refused is the compiler's own, and is pinned whole
     refused = sorted(s.key() for s in two if SEEN[s.key()]["sharpy"] == "refused:SPY0220")
     assert hashlib.sha256("\n".join(refused).encode()).hexdigest()[:12] == "ed1204b05aaa"
-    assert {key for key, kind in reached.items() if kind != "refused:SPY0220"} == {
+    assert {key for key, did in reached.items() if did != "refused:SPY0220"} == {
         "guarded @ try-except(with-swallow(x)+s/r)/out", "guarded @ try-finally(with-swallow(x)+s/-)/out",
         "guarded @ try-finally(with-swallow(x)/s)/out", "guarded @ try-finally(with-swallow(x)+s/s)/out",
     }  # fmt: skip
@@ -214,7 +190,7 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
 
 def test_the_codes_are_the_refusal_and_nothing_else():
     """A refused program reports the one code of its observation, and a crash the C# error behind it."""
-    codes = Counter((_kind(v["sharpy"]), v["codes"]) for v in SEEN.values() if "codes" in v)
+    codes = Counter((kind(v["sharpy"]), v["codes"]) for v in SEEN.values() if "codes" in v)
     assert {key for key, v in SEEN.items() if "codes" in v} == {k for k, v in SEEN.items() if "warnings" not in v}
     assert {k: n for k, n in codes.items() if k[0] != f"refused:{k[1]}"} == {("crashes:SPY0908", "CS0161,SPY0908"): 18}
 
@@ -238,9 +214,9 @@ def test_what_the_divergences_do():
     """The differences from the model, by what the model says and what the compiler does."""
     differs: Counter = Counter()
     for s in ALL:
-        said, did = predict(judge(s)), SEEN[s.key()]["sharpy"]
+        said, did = predict(judged(s)), SEEN[s.key()]["sharpy"]
         if said != did:
-            differs[_kind(said).split(":")[0], _kind(did)] += 1
+            differs[kind(said).split(":")[0], kind(did)] += 1
     assert differs == {
         # right programs refused, or crashed
         ("runs", "refused:SPY0220"): 866,
@@ -249,8 +225,8 @@ def test_what_the_divergences_do():
         ("runs", "crashes:SPY0908"): 18,
         ("runs", "raises:InvalidOperationException"): 5,
         # wrong programs accepted
-        ("refused", "raises:InvalidOperationException"): 400,
-        ("refused", "runs"): 94,
+        ("refused", "raises:InvalidOperationException"): 402,
+        ("refused", "runs"): 92,
     }
     # the ten that run and print a value nobody wrote: an unassigned `int` read as 0 in a `finally`
     unwritten = [s for s in ALL if s.fact == "assigned" and SEEN[s.key()]["sharpy"].startswith("runs:") and "at 0" in SEEN[s.key()]["sharpy"]]  # fmt: skip
@@ -262,9 +238,9 @@ def test_what_the_divergences_do():
 def test_python_prints_what_the_model_says_runs():
     """Every shape the model lets run prints the same in python, and where python raises at the read the
     model refuses it or checks it at run time."""
-    runs = [s for s in ALL if predict(judge(s)).startswith("runs:")]
+    runs = [s for s in ALL if predict(judged(s)).startswith("runs:")]
     assert len(runs) == 2265
-    assert [s.key() for s in runs if SEEN[s.key()]["python"] != predict(judge(s))] == []
+    assert [s.key() for s in runs if SEEN[s.key()]["python"] != predict(judged(s))] == []
 
 
 def test_python_does_what_the_executor_says():
@@ -272,7 +248,7 @@ def test_python_does_what_the_executor_says():
     read of a local nothing assigned, which is an `UnboundLocalError`."""
     answers: Counter = Counter()
     for s in ALL:
-        lines, _, missed = execute(s, none=True)
+        lines, missed = execute(s, none=True)
         said = ("raises:UnboundLocalError\n" if missed else "runs:") + "".join(line + "\n" for line in lines)
         assert SEEN[s.key()]["python"].rstrip("\n") == said.rstrip("\n"), s.key()
         answers["raises" if missed else "runs"] += 1
@@ -286,10 +262,10 @@ def test_roslyn_gives_every_twin_the_answer_of_the_model():
     answers: Counter = Counter()
     for s in ALL:
         if no_csharp(s) is None:
-            said = predict(judge(s))
+            said = predict(judged(s))
             said = f"refused:{code[said.split(':')[1]]}" if said.startswith("refused:") else said
             assert SEEN[s.key()]["csharp"] == said, s.key()
-            answers[_kind(said)] += 1
+            answers[kind(said)] += 1
     assert answers == {"runs": 362, "refused:CS0165": 294, "refused:CS0161": 100}
 
 
@@ -300,34 +276,17 @@ def test_what_the_rulings_change():
     are as today."""
     moved: Counter = Counter()
     for s in ALL:
-        now, ruled = predict(judge(s)), predict(judge(s, "ruled"))
+        now, ruled = predict(judged(s)), predict(judged(s, "ruled"))
         if now != ruled:
-            moved[s.fact, _kind(now), _kind(ruled)] += 1
+            moved[s.fact, kind(now), kind(ruled)] += 1
     refused, none = "refused:SPY0220", "raises:TypeError"
     assert moved == {
         ("assigned", "refused:SPY0600", "runs"): 414, ("assigned", "raises:UnboundLocalError", "runs"): 4,
-        ("guarded", refused, none): 389, ("guarded", refused, "runs"): 66, ("stored", refused, none): 389,
-        ("stored", refused, "runs"): 66, ("filled", refused, "runs"): 425, ("tested", refused, none): 15,
+        ("guarded", refused, none): 391, ("guarded", refused, "runs"): 64, ("stored", refused, none): 391,
+        ("stored", refused, "runs"): 64, ("filled", refused, "runs"): 425, ("tested", refused, none): 15,
     }  # fmt: skip
 
 
-# ---- the cache against the compiler under test ---------------------------------------------------
-LIVE_EVERY = 42
-
-
-@pytest.mark.semantic_live
-def test_the_flow_cache_is_what_this_compiler_does():
-    """A sample of the cache, measured again with a plain `sharpyc run`. A difference means the cache is
-    stale: `python3 -m build_tools.semantic_model.measure_pieces flow --fresh`, and judge what moved."""
-    from build_tools.ruling_evidence import EvidenceError
-
-    sample = sorted(ALL, key=lambda s: s.key())[::LIVE_EVERY]
+def test_the_live_sample_has_every_row():
+    sample = sorted(ALL, key=lambda s: s.key())[:: LIVE_EVERY["flow"]]
     assert {s.construct for s in sample} == set(CONSTRUCTS) and {s.fact for s in sample} == set(FACTS)
-    try:
-        measure_pieces.observe(render(sample[0]))
-    except EvidenceError as exc:
-        if "no built compiler" in str(exc):
-            pytest.skip(str(exc))
-        raise
-    found = measure_pieces.stale(flow, sample, SEEN)
-    assert found == [], f"measured at {CACHE.get('compiler_sha')}; stale: {found[:5]}"

@@ -15,12 +15,13 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
-from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
+from build_tools.ruling_evidence import RUN_BANNER, EvidenceError, measure_python, observe_sharpy, run, sharpyc_path
 
 from .binding import configs
 from .render import render
@@ -42,26 +43,21 @@ def host_failure(observation: str) -> bool:
 
 
 def measure_sharpy_stable(program: str, attempts: int = 3) -> str:
-    """ruling_evidence.measure_sharpy, but a host failure is no observation: it is tried again, and after
-    `attempts` it raises EvidenceError, so it is neither cached nor compared."""
-    for attempt in range(attempts):
-        seen = measure_sharpy(program)
-        if not host_failure(seen):
-            return seen
-        time.sleep(1 + attempt)
-    raise EvidenceError(f"the host failed {attempts} times ({seen}); nothing was measured")
+    """ruling_evidence.measure_sharpy, but a host failure is no observation (run_sharpyc)."""
+    return observe_sharpy(*run_sharpyc(program, attempts=attempts))
+
+
+def or_unmeasured(measure: Callable[..., str], *args) -> str:
+    """The observation, or `unmeasured:` and why there is none."""
+    try:
+        return measure(*args)
+    except EvidenceError as exc:
+        return "unmeasured:" + str(exc)[:300]
 
 
 def one(config, python):
-    try:
-        sharpy = measure_sharpy_stable(render(config))
-    except EvidenceError as exc:
-        sharpy = "unmeasured:" + str(exc)[:300]
-    try:
-        twin = measure_python(render(config, py=True), python)
-    except EvidenceError as exc:
-        twin = "unmeasured:" + str(exc)[:300]
-    return config.key(), {"sharpy": sharpy, "python": twin}
+    return config.key(), {"sharpy": or_unmeasured(measure_sharpy_stable, render(config)),
+                          "python": or_unmeasured(measure_python, render(config, py=True), python)}  # fmt: skip
 
 
 # Shapes the frame grammar leaves out because the compiler refuses the nesting itself. Each is
@@ -128,6 +124,91 @@ def load(path: Path = DEFAULT_OUT) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def save(path: Path, cache: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def fill(path: Path, cache: dict, todo: Iterable[Any], one: Callable[[Any], Tuple[str, Dict[str, str]]],
+         jobs: int, every: int = 50) -> None:  # fmt: skip
+    """Measure each of `todo` with `one`, which gives its key and its entry, into the cache, saved as they come."""
+    todo, start, n = list(todo), time.time(), 0
+    try:
+        with ThreadPoolExecutor(jobs) as pool:
+            for n, (key, seen) in enumerate(pool.map(one, todo), 1):
+                cache["observations"][key] = seen
+                if n % every == 0:
+                    save(path, cache)
+                    print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+    except BaseException:  # what was measured before a failure is kept
+        if n:
+            save(path, cache)
+        raise
+    save(path, cache)
+
+
+def opening(cache: dict, done: dict, python: str, asks_python: bool = True) -> Optional[Dict[str, str]]:
+    """What a cache says of its origin, where the entries `done` may be kept and others measured beside them: the
+    compiler's commit and python's version. None where not, and the reason is printed. sharpyc is built from
+    the working tree, so the recorded sha is compared with that, uncommitted edits included; where the
+    sources are the same it stays true of every observation, the new ones too."""
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    recorded = str(cache.get("compiler_sha")) if done else sha
+    changed = compiler_changed(recorded)
+    version = ""
+    if changed:  # the observations added now would be another compiler's, under the cache's one sha
+        why = (f"the compiler's sources differ from {recorded} ({', '.join(changed[:5])}{', ...' if len(changed) > 5 else ''}); "
+               + ("measure everything with --fresh" if done else "commit them first"))  # fmt: skip
+    else:
+        version = subprocess.check_output([python, "--version"], text=True).split()[-1]
+        why = refusal(version if asks_python else "", str(cache.get("python")) if done else "")
+    if why:
+        print(why, flush=True)
+        return None
+    return {"compiler_sha": recorded, "python": version}
+
+
+def unmeasured(seen: dict) -> bool:
+    """A part of an entry is no observation (the host failed): the entry is measured again by the next run."""
+    return any(str(part).startswith("unmeasured:") for part in seen.values())
+
+
+def unfinished(done: dict) -> int:
+    """The exit code of a tool that measured `done`: 1, with the count, where entries are still to be measured."""
+    left = sum(map(unmeasured, done.values()))
+    if left:
+        print(f"{left} could not be measured: run this again", flush=True)
+    return int(bool(left))
+
+
+CODE_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
+
+
+def codes_in(text: str) -> str:
+    """Every error code a compile reported, sorted and comma-separated: the SPY codes of a refusal, and behind
+    an internal error (SPY0908) the C# compiler's own. An observation keeps only the first code, which lets a claim that
+    over-predicts a second one pass, and cannot tell two defects that both end in SPY0908 apart."""
+    return ",".join(sorted({a or b for a, b in CODE_RE.findall(text)}))
+
+
+def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Tuple[int, str, str]:
+    """(exit code, stdout, stderr) of one `sharpyc run` of a program, through the compile server at `pipe` where
+    one is given. A host failure is no answer: it is tried again, and after `attempts` it raises
+    EvidenceError with the compiler's own line. Once the program runs there is none, whatever it prints."""
+    for attempt in range(attempts):
+        with tempfile.TemporaryDirectory(prefix="model-") as tmp:
+            source = Path(tmp) / "main.spy"
+            source.write_text(program, encoding="utf-8")
+            argv = [str(sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
+            code, out, err = run(argv, Path(tmp))
+        text = out + "\n" + err
+        if RUN_BANNER in out or not set(codes_in(text).split(",")) & HOST_FAILURES:
+            return code, out, err
+        said = [line.strip() for line in text.splitlines() if CODE_RE.search(line)][:3]
+        time.sleep(1 + attempt)
+    raise EvidenceError(f"the host failed {attempts} times ({said}); nothing was measured")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
@@ -140,48 +221,23 @@ def main(argv=None) -> int:
         return measure_twins(args.out, args.fresh)
     cache = {"observations": {}} if args.fresh else load(args.out)
     done = cache["observations"]
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    # sharpyc is built from the working tree: compare the recorded sha with it, uncommitted edits included
-    recorded = str(cache.get("compiler_sha")) if done else sha
-    changed = compiler_changed(recorded)
-    if changed:  # the observations added now would be another compiler's, under the cache's one sha
-        print(
-            f"the compiler's sources differ from {recorded} "
-            f"({', '.join(changed[:5])}{', ...' if len(changed) > 5 else ''}); "
-            + ("measure everything with --fresh" if done else "commit them first"),
-            flush=True,
-        )
+    origin = opening(cache, done, args.python)
+    if origin is None:
         return 2
-    # the same compiler sources: the recorded sha stays true of every observation, the new ones included
-    cache["compiler_sha"] = recorded
-    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
-    why = refusal(version, str(cache.get("python")) if done else "")
-    if why:
-        print(why, flush=True)
-        return 2
-    cache["python"] = version
+    cache.update(origin)
     cache["excluded"] = {
         key: measure_sharpy_stable(program) for key, program in EXCLUDED.items()
     }
-    todo = [c for c in configs() if c.key() not in done]
+    todo = [c for c in configs() if c.key() not in done or unmeasured(done[c.key()])]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
 
-    def save() -> None:
-        args.out.write_text(
-            json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8"
-        )
+    def again(config):
+        """The two observations; the C# one, which another run measures (`--csharp`), is kept."""
+        key, seen = one(config, args.python)
+        return key, {**{k: v for k, v in done.get(key, {}).items() if k == "csharp"}, **seen}
 
-    with ThreadPoolExecutor(args.jobs) as pool:
-        for n, (key, seen) in enumerate(
-            pool.map(lambda c: one(c, args.python), todo), 1
-        ):
-            done[key] = seen
-            if n % 50 == 0:
-                save()
-                print(f"{n}/{len(todo)}", flush=True)
-    save()
-    return 0
+    fill(args.out, cache, todo, again, args.jobs)
+    return unfinished(done)
 
 
 def measure_twins(out: Path, fresh: bool) -> int:
@@ -204,7 +260,7 @@ def measure_twins(out: Path, fresh: bool) -> int:
         name: {"source": source, "csharp": measured["hand:" + name]} for name, source in HAND.items()
     }
     cache["csharp"] = {"roslyn": roslyn_version(), "language": "latest"}
-    out.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
+    save(out, cache)
     return 0
 
 

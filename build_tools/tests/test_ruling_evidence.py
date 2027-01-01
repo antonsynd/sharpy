@@ -453,3 +453,31 @@ def test_door_command_prints_the_derivation(capsys):
     assert mod.main(["door", "--before", REFUSED, "--after", RAN]) == 0
     assert "door: one-way" in capsys.readouterr().out
     assert mod.main(["door", "--before", "nonsense", "--after", RAN]) == 2
+
+
+def test_a_timeout_kills_the_program_too(tmp_path, monkeypatch):
+    """`sharpyc run` starts the program as its own process; killing sharpyc alone left it running."""
+    import os
+    import time
+
+    fake, pid = tmp_path / "sharpyc", tmp_path / "pid"
+    fake.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {pid}\nwait\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setattr(mod, "TIMEOUT_S", 1)
+    with pytest.raises(mod.EvidenceError, match="timed out after 1s"):
+        mod.run([str(fake)], tmp_path)
+
+    def runs(child: int) -> bool:
+        try:
+            with open(f"/proc/{child}/stat", encoding="utf-8") as stat:  # a killed child may wait to be reaped
+                return stat.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except FileNotFoundError:
+            return False
+
+    child = int(pid.read_text())
+    for _ in range(50):
+        if not runs(child):
+            return
+        time.sleep(0.1)
+    os.kill(child, 9)
+    pytest.fail("the program outlived the timeout")
