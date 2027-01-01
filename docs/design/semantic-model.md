@@ -1578,7 +1578,7 @@ which read the cache `measured/calls.json` in about 2 s and, marked `semantic_li
 
 Four documents answer: function_parameters.md (named arguments), flexible_arguments.md (`/` and `*`),
 function_variadic_arguments.md (`*rest`), spread_operator.md (`f(*xs)`); overload_resolution.md gives the codes. There is
-one callee and one type, `int`. Which overload is called is slice 2, below; what a type parameter stands for is the next.
+one callee and one type, `int`. Which overload is called is slice 2, below; what a type parameter stands for is slice 3.
 
 ### The vocabulary
 
@@ -1780,6 +1780,103 @@ type parameter in two parameters or in a `*rest`, two `*rest` of different types
 (criterion 4 ranks only those), three candidates. Outside the listed shapes, about 27,000 random ones, also with three
 candidates, were compared with Roslyn: the model differed for the two left out with `*rest`, and for a `None` in a `*rest`,
 which a C# twin cannot ask.
+
+### Slice 3: what a type parameter stands for
+
+`inference.py`, built 2027-01-01. Its gate is `pytest build_tools/tests/test_semantic_model_inference.py
+build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/inference.json` and, marked `semantic_live`,
+re-measure 129 shapes. Measured @ 1b7c8c9a with `python3 -m build_tools.semantic_model.measure_pieces inference`.
+
+generics.md gives the inference by example, overload_resolution.md says when it fails, type_parameter_defaults.md what stands in
+where nothing is said. The slice adds only what the arguments say together: which argument fills which parameter is slice 1, and
+whether it converts to the closed type is piece 6 ("every argument is checked against the closed slot exactly as at a
+non-generic callee"). Python infers nothing at run time, and the page cites C# §12.6.3, so Roslyn is the oracle.
+
+- **What one argument says.** In an invariant place it is the type itself: a `list[int64]` for a `list[T]` says `T` is
+  `int64`. As a whole value, or in a place that varies (`IEnumerable[T]`), it is a type that has to convert to `T`. `None`,
+  `None()` and `[]` say nothing.
+- **What they say together.** An exact type decides. Otherwise `T` is the one type among them that each of the others
+  converts to. There is no first argument in this, so the order changes nothing.
+- **`ROUTES`**, 9 callees, and the claim is that they change nothing. **`CONSTRAINTS`**, 5 rows.
+- **7 claims**: a wrong number of type arguments (SPY0224), nothing said and no default (SPY0237), no one type, a constraint that is
+  not met, an argument its closed slot refuses, the call that runs, and another overload called where this one does not apply.
+
+A shape is a route, the type parameters with their constraints and defaults, the parameters, the type arguments the call writes,
+and the arguments: 5,776 shapes.
+
+| Against | Shapes | Agree |
+|---|---|---|
+| Roslyn, for what has a C# twin | 2,902 | 2,893: the same type for each type parameter, or refused by both. The other nine are `f(a_list_of_uint8, 7)` for `(list[T], T)` and its like, which generics.md accepts by its example `F<sbyte>(xs, 7)` and C# does not (CS0411) |
+| `sharpyc` | 5,776 | 4,817, where each error code it reports is one the model allows |
+
+The 959 differences are nineteen defects, in `inference_today.py`, which has the compiler's steps: it types the arguments, infers
+from them, asks the constraints, checks the closed slots, and writes the C# call. With all nineteen it predicts what `sharpyc` does for each of
+the 5,776 shapes, to the last error code; with none it does what the model allows. What a call prints does not show what `T` is, so
+that is asked separately for the 1,466 calls that run: the callee returns an `R[T]`, the call stands where no result fits, and the
+refusal names its type. `today` predicts each of them.
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `the-first-argument-decides` | the first type an argument gives `T` stays | 2,723 | #3068 |
+| `an-untyped-argument-does-not-wait` | `[]` and `None()` are typed before `T` is closed, and refused, or are CS0246 | 476 | #3068 |
+| `type-arguments-are-an-index` | `C.m[int](7)` for a static method, and `f[int \| None](7)`, are read as an index: SPY0320 | 92 | #2959 |
+| `a-rest-says-one-thing` | of the arguments of a `*rest` only the first is asked | 81 | #3068 |
+| `a-member-goes-on` | a failed inference at a method is not reported: SPY0220 against an open `T`, or CS0411; a default is not used | 52 | #2950 |
+| `a-generic-call-dunder-is-open` | nothing is inferred for `__call__`: the result is of type `R[T]` | 42 | #2950 |
+| `a-constraint-is-half-asked` | any number and `str` passes an interface constraint, any type `new()`, and `int \| None` is a `struct`: CS0315 and others | 32 | #2212 |
+| `a-member-call-is-written-bare` | the C# call of a method has no type arguments, and C# infers again | 32 | #2950 |
+| `a-keyword-is-not-asked` | a keyword argument says nothing of `T`, and at a method it is not checked | 24 | #2976 |
+| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `T?`, and C# does: the generic overload runs, or CS0121 | 26 | #2961 |
+| `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS1503 | 18 | #2961 |
+| `none-is-an-object` | a bare `None` is stored in an `object` | 12 | #2674 |
+| `a-closed-slot-ties` | `(list[T], T)` with `T` an `object` ties with `(object, object)`: SPY0353 | 10 | #2806 |
+| `an-interface-method-is-two` | a method called through its interface with type arguments is ambiguous (SPY0353) | 5 | #2974 |
+| `a-list-of-nullables-is-a-list` | a `list[Base]` is taken for a `list[Base \| None]` | 3 | #2674 |
+| `an-iterable-is-no-slot` | `[]` is refused for an `IEnumerable[int]`, generic or not | 3 | #3068 |
+| `an-item-has-no-slot` | `None()` in a `*rest: T?` is refused, generic or not | 2 | #3068 |
+| `a-constructor-without-arguments` | a constructor called with nothing does not use the default of its type parameter | 2 | #2950 |
+| `a-lone-none-is-the-array` | a `None` that is all of a `*rest` is C#'s array itself: NullReferenceException | 2 | #1985 |
+
+(Counted as in slice 1, the checker's type included. A shape of the first row may also be refused by both, with another code. #3068
+is this slice's own issue: the five classes that name it have no tracker yet.)
+
+What it found:
+
+1. **The order of two arguments decides whether a program compiles.** 730 shapes give `T` two types, one of which takes the other.
+   Today 347 of them run. Another 304 would, with the arguments in another order, and 79 in none:
+
+   ```python
+   def both[T](a: T, b: T) -> list[T]:
+       return [a, b]
+
+   both(a_shape, a_circle)     # runs, T is Shape
+   both(a_circle, a_shape)     # SPY0220: cannot pass a Shape to a Circle. C# takes Shape for both
+   ```
+
+   So too `(an_int64, an_int)` and `(1.5, 7)` run, and turned round they are refused. `(an_int, an_int_or_none)` is refused in both orders,
+   and it is `int | None` by item 24. Where the page says "a conflict between two arguments binding different concrete types", it reads
+   as if each of these were refused; C#'s rule, which it cites, accepts them (item 31).
+2. **`T` is a narrower type than C#'s, without a word: 8 shapes.** `f(a_uint8, 7)` takes `T` for `uint8`, and C# for `int`; what
+   the callee makes of `T` is then too small for the next value. At a method, 8 more: C# infers again and has the right type
+   there, and the checker goes on with the narrower one.
+3. **An overload is called that the checker did not choose.** Beside `f(a: object, b: object)`, `f[T](a: T, b: T)` is not
+   considered for `(an_int, an_int64)`, so the checker takes the `object` one; C# infers, and runs the generic one. That mends the six shapes of this kind.
+   For `f[T](a: T?, b: T)` it is the wrong way round: `f(7, 7)` should run the `object` one, and C# wraps the bare `7` and runs the
+   generic one, in 18 shapes.
+4. **A constraint that is not met crashes the compiler**: `f[T: IShape](a: T)` called with `7` or `"a"` is CS0315 or CS0311
+   behind SPY0908, and so is `new()` with a `str`, and `struct` with an `int | None`. `class` is asked.
+5. **Right calls that crash: 29 shapes.** A method's default is not used, `o.m(a_list_of_uint8, 7)` is written without the type
+   arguments generics.md says are written out, and `f([], an_object)` names a `T` that C# does not know. Ten stand beside an `object` overload, eight of them CS0121 for a bare
+   value at a `T?`.
+6. **Wrong calls that run: 21 shapes**, for a `None` in an `object`, a `list[Base]` for a `list[Base | None]`, and a `T?` beside an
+   `object`: with `f[T](a: T, b: T?)`, `f(an_object, an_optional_int)` takes `T` for `object`, and `b` holds the
+   optional itself as its value.
+7. **A type argument that may be `None` cannot be written**: `f[int | None](x)` is read as an index into `f`.
+
+Left out, with reasons, in `inference.LEFT_OUT`: a lambda or a function value, a display with items, a type parameter of an
+enclosing scope, CLR members and builtins, a spread, two generic overloads. Outside the listed shapes, about 5,900 random ones with a C#
+twin, of up to four parameters, were compared with Roslyn, and one differed, as the nine do. Of 400 random ones `today` was wrong
+for 4, each a call with several errors at once.
 
 ## Where the rulings leave the language
 
@@ -2684,10 +2781,11 @@ enumeration, a measurement, and a list of findings for the owner.
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
 | 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
-| 7. Calls (slices 1 and 2 done: which argument fills which parameter, which overload) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2) | function_parameters, flexible_arguments, spread_operator, overload_resolution |
+| 7. Calls (slices 1 to 3 done: which argument fills which parameter, which overload, what a type parameter stands for) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2); bound, constraint (slice 3) | function_parameters, flexible_arguments, spread_operator, overload_resolution, generics, type_parameter_defaults |
 
 Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; piece 6's slice 1 and piece 7
-were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's type inference; then piece 3, which owns the closures and `defer` that piece 5 leaves out.
+were built ahead of piece 3 at the owner's request (2027-01-01). Next: the order a call
+evaluates its arguments in, then piece 3, which owns the closures and `defer` that piece 5 leaves out.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -2944,3 +3042,13 @@ construct header around it) lives in the enclosing block. Item 22 below.
     each widening: with a struct `X` that an `int` converts to and that converts to `long` (and no `long` to `X`), it took `f(x: long)` for `f(7)`,
     where C# takes `f(x: X)`. The checker applies no conversion a struct declares, to an argument or anywhere else: `x: X = 7`
     is refused, and where an `f(x: long)` stands beside it, what runs is C#'s pick. The option not taken: (b) the page stands.
+31. **Open: what `T` is where two arguments give it different types.** (Piece 7, finding 1 of slice 3.) With
+    `both[T](a: T, b: T)`, a `Shape` and a `Circle`:
+    (a) C#'s rule, **recommended** and built: `T` is the type each of the others converts to, whatever the order, and the call is refused where
+    there is none (`both(1, "a")`). `both(a_uint8, 7)` is then of `int`, and was of `uint8`. It is what overload_resolution.md cites, and
+    items 29 and 30 decided the same page for C#. Its sentence ("a conflict between two arguments binding different concrete
+    types") would say "no one of the types takes each of the others".
+    (b) the sentence as it reads: two different types are refused, and the call writes `both[Shape](...)`. It would stop the 347
+    shapes that run today.
+    (c) as today: the first argument decides, so that turning two arguments round can stop a program.
+    Beside either, `f(a_list_of_uint8, 7)` for `(list[T], T)` stays accepted, as generics.md has it, though C# refuses it.

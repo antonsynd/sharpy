@@ -326,13 +326,14 @@ def probe(s: Shape) -> Optional[Tuple[str, str, "re.Pattern[str]"]]:
 SAID = {"int": "int32", "float": "float64"}  # a type the compiler's messages name by its CLR width
 
 
+def called(t: Ty) -> str:
+    """The type as the compiler's messages write it."""
+    return SAID.get(t.head, Ty(t.head, tuple(Ty(called(x)) for x in t.args)).spelled)
+
+
 def named(s: Shape, t: Ty) -> str:
     """The type of `t` in the program of a join whose common type is `t`, as the compiler's message writes it."""
-
-    def name(a: Ty) -> str:
-        return SAID.get(a.head, Ty(a.head, tuple(Ty(name(x)) for x in a.args)).spelled)
-
-    return f"list[{name(t)}]" if s.slot == "display" else name(t)
+    return f"list[{called(t)}]" if s.slot == "display" else called(t)
 
 
 # ---- C#: the relation the compiler's output is checked with (Axiom 1) --------------------------
@@ -764,7 +765,7 @@ def shown(source: Source, target: Ty, stage: str, model: Model, inside: bool = F
         return f"[{shown(Source(t.args[0]), t.args[0], stage, model, True)}]"
     if t.head == "tuple":
         return f"({', '.join(shown(Source(a), a, stage, model, True) for a in t.args)})"
-    return _SHOWN[t.head]
+    return repr(_SHOWN[t.head]) if inside and t.head == "str" else _SHOWN[t.head]
 
 
 def predict(j: Judgement) -> str:
