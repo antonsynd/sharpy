@@ -1,0 +1,43 @@
+# Every change lands by pull request, and every pull request has been through /simplify, /code-review
+# and a GPT-Sol review, or the owner skipped it: the commit messages say so (CLAUDE.md).
+# .claude/hooks/review_gate.py decides. The lines are evidence, not proof: nothing here can tell who
+# wrote one, and a pull request is judged by its own copy of this file and of the script.
+name: review-gate
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]  # edited: another base
+  push:
+    branches: [mainline]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  review-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 .claude/hooks/test_review_gate.py
+      - name: The pull request's records
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DRAFT: ${{ github.event.pull_request.draft && '--draft' || '' }}
+        run: python3 .claude/hooks/review_gate.py check --head "$HEAD" --not "origin/$BASE" origin/mainline origin/dev $DRAFT
+  landed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: What landed came by pull request and kept its records
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: python3 .claude/hooks/review_gate.py landed --before "$BEFORE" --after "$AFTER"

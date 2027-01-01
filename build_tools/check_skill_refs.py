@@ -100,6 +100,7 @@ OUT_OF_SCOPE = {
 # Harness built-ins the text cites as /name; each must still be cited (the test checks it).
 BUILTIN_SKILLS = {
     "simplify",  # /implement-plan Final Verification step 2
+    "code-review",  # docs/process/README.md, Review records
 }
 # Filesystem roots that open a code span (`/tmp`): never a skill. Each must be a directory under `/`.
 NOT_SKILLS = {"tmp"}

@@ -51,6 +51,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Bash|mcp__.*__(push_files|create_or_update_file|delete_file|merge_pull_request|enable_pr_auto_merge)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "i=$(cat); case \"$i\" in *push*|*merge*|*gh*api*|*mcp__*) f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/review_gate.py\"; [ ! -f \"$f\" ] || printf %s \"$i\" | python3 -I \"$f\" hook;; esac",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "PostToolUse": [
