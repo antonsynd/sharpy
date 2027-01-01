@@ -37,28 +37,21 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     private const string Pass = "pass";
 
-    public KeywordBindingMatrixTests(ITestOutputHelper output) : base(output)
-    {
-    }
+    // A failure prints its program and what is wrong with it; the compile path's log of every cell is not left in the result (#2438).
+    public KeywordBindingMatrixTests(ITestOutputHelper output) : base(output) => MuteCompilePath = true;
 
     /// <summary>One pattern of an allowlist row.</summary>
     private sealed record Row(string Pattern, string Outcome, Regex Matcher);
 
     private static readonly Lazy<Dictionary<string, KeywordBindingCells.Cell>> Cells = new(() =>
-        KeywordBindingCells.Families.SelectMany(KeywordBindingCells.Of).ToDictionary(c => c.Id, StringComparer.Ordinal));
+        KeywordBindingCells.All().ToDictionary(c => c.Id, StringComparer.Ordinal));
 
     private static string Text(KeywordBindingCells.Cell cell)
         => string.Concat((cell.Files ?? Array.Empty<(string Path, string Text)>()).Select(f => $"--- {f.Path}\n{f.Text}\n")) + cell.Source;
 
     private static readonly Lazy<List<Row>> Rows = new(LoadRows);
 
-    public static TheoryData<string> CellIds()
-    {
-        var data = new TheoryData<string>();
-        foreach (var id in Cells.Value.Keys)
-            data.Add(id);
-        return data;
-    }
+    public static TheoryData<string> CellIds() => new(Cells.Value.Keys);
 
     [Theory]
     [MemberData(nameof(CellIds))]
@@ -80,36 +73,30 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     /// <summary>
     /// The matrix is total over its axes: each family's count is the product of its axes' sizes, written out (a count derived from
-    /// the enumeration would be vacuous). introduce = 16 kinds x 10 spellings x 8 predecessors less the function body's 3 x 10;
-    /// shadow = 16 kinds x (const x 18 + 3 x 2) + 2 parameter cells; store = (2 introducers x 23 forms + 10 x 1) x 4 positions less 2
-    /// inline-out x nested-def; header = (57 reads x 2 keywords + 1 `var` read) x 2 outers; parentheses = 2 keywords x 11 positions;
-    /// outside = 2 x (13 hosts x 4 forms less 2 properties x 2 + 5 iterables); definite = 26 conditions x (11 bare + 10 let reads); binding = 16 binders x 3
-    /// + 2 x 2; argument = 4 modes x 7 hosts + 12 cells of the call's own; unassigned = 66 properties + 2 second forms; declare = 11 var + 3 module let; module-store = 3 keywords x
-    /// (6 name routes x 8 stores + 4 member routes x 12) less `var` through the 2 re-exports; warm = 3 x 8 routes less the same 2; redeclare = 4 x 4 x 2; callable = 10 binders x 7
-    /// shadowed x 2 hosts; target = 3 stores x (5 nodes x 3 positions + 1).
+    /// the enumeration would be vacuous).
     /// </summary>
     [Fact]
     public void Matrix_IsTotalOverItsAxes()
     {
-        var counts = KeywordBindingCells.Families.ToDictionary(f => f, f => KeywordBindingCells.Of(f).Count());
+        var counts = Cells.Value.Keys.GroupBy(id => id[..id.IndexOf('/')]).ToDictionary(family => family.Key, family => family.Count());
         Assert.Equal(new Dictionary<string, int>
         {
-            ["introduce"] = 16 * 10 * 8 - 3 * 10,
-            ["shadow"] = 16 * (18 + 3 * 2) + 2,
-            ["store"] = (2 * 23 + 10) * 4 - 2,
-            ["header"] = (57 * 2 + 1) * 2,
-            ["parentheses"] = 2 * 11,
-            ["outside"] = 2 * (13 * 4 - 2 * 2 + 5),
-            ["definite"] = 26 * 21,
-            ["binding"] = 16 * 3 + 2 * 2,
-            ["argument"] = 4 * 7 + 12,
-            ["unassigned"] = 66 + 2,
-            ["declare"] = 11 + 3,
-            ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12),
-            ["warm"] = 3 * 8 - 2,
-            ["redeclare"] = 4 * 4 * 2,
-            ["callable"] = 10 * 7 * 2,
-            ["target"] = 3 * (5 * 3 + 1),
+            ["introduce"] = 16 * 10 * 8 - 3 * 10, // kinds x spellings x predecessors, less the function body's
+            ["shadow"] = 16 * (18 + 3 * 2) + 2, // kinds x (over a const, over the three others), and a parameter's
+            ["store"] = (2 * 23 + 10) * 4 - 2, // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
+            ["header"] = (57 * 2 + 1) * 2, // (reads x keywords, and the `var` read) x outers
+            ["parentheses"] = 2 * 11, // keywords x positions
+            ["outside"] = 2 * (13 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
+            ["definite"] = 26 * (11 + 10), // conditions x (bare reads, `let` reads)
+            ["binding"] = 16 * 3 + 2 * 2, // binders x reads, and the uninitialized ones
+            ["argument"] = 4 * 7 + 12, // modes x hosts, and the cells of the call's own
+            ["unassigned"] = 66 + 2, // properties, and second forms
+            ["declare"] = 11 + 3, // `var`, and the module's `let`
+            ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12), // keywords x (name routes x stores, member routes x stores), less `var` through the re-exports
+            ["warm"] = 3 * 8 - 2, // keywords x routes, less the same two
+            ["redeclare"] = 4 * 4 * 2, // first x second x type
+            ["callable"] = 10 * 7 * 2, // binders x shadowed x hosts
+            ["target"] = 3 * (5 * 3 + 1), // stores x (nodes x positions, and the lazy source)
         }, counts);
         Assert.All(Cells.Value.Values, c => Assert.True(
             (c.Output != null ? 1 : 0) + (c.Twin != null ? 1 : 0) + (c.Refusals.Count > 0 ? 1 : 0) == 1, $"[{c.Id}] must have exactly one expectation."));
@@ -131,10 +118,9 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             .Select(p => p.PropertyType.GetGenericArguments()[0]);
         var bodies = nodes.Where(t => ElementTypes(t).Any(e => e == typeof(Statement) || e == typeof(ComprehensionClause) || e == typeof(MatchCase) || e == typeof(MatchArm))
             || t == typeof(MatchArm) || t == typeof(LambdaExpression));
-        Assert.Equal(Names(bodies), Names(KeywordBindingCells.HeaderHosts.Keys));
-        Assert.All(KeywordBindingCells.HeaderHosts, h => Assert.True((h.Value.Out is null) == h.Value.Constructs.Any(), h.Key.Name));
+        Assert.Equal(Names(bodies), Names(KeywordBindingCells.HeaderHosts.Keys.Concat(KeywordBindingCells.NotHeaderHosts.Keys)));
         Assert.Equal(
-            KeywordBindingCells.HeaderHosts.Values.SelectMany(h => h.Constructs).Append("statement").Distinct().Order(StringComparer.Ordinal),
+            KeywordBindingCells.HeaderHosts.Values.Append("statement").Distinct().Order(StringComparer.Ordinal),
             KeywordBindingCells.HeaderReads.Select(r => r.Construct).Distinct().Order(StringComparer.Ordinal));
 
         Assert.Equal(Names(nodes.Where(t => ElementTypes(t).Contains(typeof(ComprehensionClause)))), Names(KeywordBindingCells.ComprehensionNodes.Keys));
@@ -190,7 +176,11 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
                 return errors.Count > 0 && Codes(errors).SetEquals(Codes(Errors(twin))) ? Pass : Red(result, errors);
             if (!twin.Success || Printed(twin) != Printed(result))
                 return "ran";
-            return Instrument.Comparable(twin.GeneratedCSharp!) == Instrument.Comparable(result.GeneratedCSharp!) ? Pass : "csharp";
+            var (expected, actual) = (Instrument.Comparable(twin.GeneratedCSharp!), Instrument.Comparable(result.GeneratedCSharp!));
+            if (expected == actual)
+                return Pass;
+            detail = Instrument.FirstDifference(expected, actual);
+            return "csharp";
         }
 
         if (cell.Refusals.Count > 0)
@@ -224,27 +214,14 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     private ExecutionResult Execute(string source, KeywordBindingCells.Cell cell)
     {
-        var features = cell.Feature is { } feature ? FeatureFlags.None.Enable(feature) : FeatureFlags.None;
         if (cell.Files == null)
-            return CompileAndExecute(source, executionTimeoutMs: 20_000, features: features);
+            return CompileAndExecute(source, executionTimeoutMs: 20_000, features: cell.Features);
         if (cell.Warm)
             return ExecuteWarm(source, cell.Files);
 
-        var directory = Path.Combine(Path.GetTempPath(), $"sharpy_kwbind_{Guid.NewGuid():N}");
-        try
-        {
-            foreach (var (path, text) in cell.Files.Append((Path: "main.spy", Text: source)))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(directory, path))!);
-                File.WriteAllText(Path.Combine(directory, path), text);
-            }
-
-            return CompileAndExecuteProject(directory, "main.spy", executionTimeoutMs: 20_000, features: features);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        using var project = new ProjectCompilationHelper();
+        project.AddSourceFiles(cell.Files.Append((Path: "main.spy", Text: source)).ToDictionary(f => f.Path, f => f.Text));
+        return CompileAndExecuteProject(project.SourceDirectory, "main.spy", executionTimeoutMs: 20_000, features: cell.Features);
     }
 
     /// <summary>
