@@ -123,6 +123,8 @@ overload purposes, is:
 - **Delegate compatibility** — a function type binds to a delegate parameter with a compatible
   signature.
 - **The documented primitive coercions** (below).
+- **User-defined implicit conversions** — an [`__implicit__`](conversion_operators.md) from the argument's
+  type to the parameter's.
 - **Constant conversions** (C# §10.2.11) — an integer constant whose value fits in a narrower integer
   type satisfies a parameter of that type, exactly as it would satisfy a variable annotation. Both
   bare literals (`200`) and `const` references (`const LIMIT: int = 200`) participate.
@@ -179,53 +181,68 @@ order; the first that yields a unique winner selects the target.
    Constant conversions participate in this comparison: when both candidates are reachable via a
    constant conversion, the narrower type that implicitly converts to the wider one is preferred
    (`uint8` beats `int16` because `uint8 → int16` exists).
-3. **More specific type (§12.6.4.5).** When neither conversion dominates, the structurally more
-   specific parameter wins. Two comparisons, in this order:
-   - a parameter *assignable* to the other but not vice-versa is better (`list[int]` beats
-     `IEnumerable[int]`);
-   - failing that, the more specific **declared** shape is better — the shape as *written*, before
-     inference closed it. C#'s rule is recursive: a type parameter is less specific than anything that
-     is not one, and between two constructed types over the same generic, the one with at least one
-     more specific type argument and none less specific wins. So `dict[K, V]` beats a bare `V`, and
-     `list[list[T]]` beats `list[T]`.
-
-   The second comparison is what decides a pair whose *closed* formals are identical. With
-   `def f[T](v: list[T])` and `def f[T](v: list[list[T]])`, per-candidate inference closes both
-   formals to `list[list[int]]` for a `list[list[int]]` argument: only the declared shapes still
-   differ, and `list[list[T]]` is the more specific one. Measured against `csc` on `net10.0`
-   (2026-09-10): `F<T>(List<T>)` vs `F<T>(List<List<T>>)` called with a `List<List<int>>` selects the
-   nested overload, in the positional and the named spelling alike.
+3. **More specific type.** When neither conversion dominates, a parameter *assignable* to the other but
+   not vice-versa is better (`list[int]` beats `IEnumerable[int]`). The types compared are the closed
+   ones; what was *written* before inference closed it is criterion 10.
 4. **CLR-level specificity.** When two parameters have equal Sharpy types but different underlying CLR
    types (e.g. `ClrTypeMapper` maps both `Sharpy.List<T>` and `IEnumerable<T>` to `list[T]`), the more
    derived CLR type wins. This is part of the per-argument comparison, not a late tie-break: it is a
    form of C#'s better-conversion-target rule (§12.6.4.4), which C# also evaluates inside "better
-   function member" and therefore *before* the tie-breaks in criteria 6–8.
+   function member" and therefore *before* the tie-breaks in criteria 6–10.
 5. **Signed beats unsigned (§12.6.4.7).** When the conversion lattice is neutral (neither parameter
    type implicitly converts to the other), a signed integer parameter beats an unsigned integer
    parameter. The pairs are: `int8` beats `uint8`; `int16` beats `uint16`; `int32` beats `uint32`;
    `int64` beats `uint64`. More generally, any signed integer beats any unsigned integer when the
    lattice cannot decide.
-6. **All arguments correspond (C# §12.6.4.3 bullet 3).** A candidate whose declared parameter count
-   matches the argument count (no defaults needed) beats one that needs a default-value substitution.
+6. **All arguments correspond (C# §12.6.4.3 bullet 3).** A candidate that needs no default-value
+   substitution beats one that does. What is counted is the parameters a candidate has *for this call*:
+   each parameter a default stands for is one, and a `*args` parameter counts as the values it takes, not
+   as one declared parameter. Two comparisons, in this order:
+   - when the two counts differ and only one of the candidates takes its values through `*args`, the
+     other one is better (`f(7)` calls `f(x: int, y: int = 0)` and not `f(*xs: int)`);
+   - failing that, the candidate whose count is the argument count is better.
+
+   Where neither comparison decides and the two counts differ, because both candidates need a default and
+   not as many, they stay tied: criteria 7 to 10 do not decide either, and the call is ambiguous (measured:
+   CS0121 for `f(7)` with
+   `f[T](x: T, y: int = 0)` and `f(x: int, y: int = 0, z: int = 0)`).
+
    This tie-break applies **without** a sequence-equivalence precondition — it decides even when the two
    candidates' parameter types differ at every position.
-7. **Fewer type parameters.** Among candidates whose closed parameter sequences are **equivalent** (every
-   bound formal is equal by type), a less-generic overload beats a more-generic one
-   (`Merge[T](a, b)` beats `Merge[T, TKey](iterables, key)` when both produce the same closed types).
-   This tie-break is **gated on sequence equivalence**: when the closed formal types differ, neither
-   candidate wins by type-parameter count alone (C# §12.6.4.3; measured: CS0121 for non-equivalent
-   sequences with a generic vs. non-generic pair).
+7. **Not generic over generic.** Among candidates whose closed parameter sequences are **equivalent** (every
+   bound formal is equal by type), an overload without type parameters beats one that has them
+   (`f(x: int)` beats `f[T](x: T)` for `f(1)`). The number of type parameters is not compared: of two
+   generic overloads criteria 8 to 10 decide, so `f(1, 2)` is ambiguous between `f[T](x: T, y: T)` and
+   `f[T, U](x: T, y: U)` (measured: CS0121), and `f[T](x: T, y: int)` beats the second by criterion 10.
+   This tie-break is **gated on sequence equivalence** (C# §12.6.4.3; measured: CS0121 for
+   non-equivalent sequences with a generic vs. non-generic pair).
 8. **Non-variadic over variadic.** Among candidates with equivalent closed parameter sequences, a
    fixed-arity parameter list beats one that binds arguments through a `*args` parameter. This tie-break
    is **gated on sequence equivalence** in the same way as criterion 7 (measured: CS0121 for
    non-equivalent sequences with a normal-form vs. expanded-form pair).
+9. **More declared parameters, between two variadics (C# §12.6.4.3).** When both candidates take
+   values one by one through a `*args` parameter (C#'s expanded form), the one that declares more parameters
+   is better: `f(x: int, *xs: int)` beats `f(*xs: int)`. This tie-break is **gated on sequence equivalence** as well.
+10. **More specific declared shape (§12.6.4.5).** The more specific **declared** shape is better — the
+    shape as *written*, before inference closed it. C#'s rule is recursive: a type parameter is less
+    specific than anything that is not one, and between two constructed types over the same generic, the
+    one with at least one more specific type argument and none less specific wins. So `dict[K, V]` beats a
+    bare `V`, and `list[list[T]]` beats `list[T]`.
+
+    It is **gated on sequence equivalence**, and asked last: a candidate that needs no default (criterion
+    6) is taken before the shapes are compared. It is what decides a pair whose *closed* formals are
+    identical. With `def f[T](v: list[T])` and `def f[T](v: list[list[T]])`, per-candidate inference closes
+    both formals to `list[list[int]]` for a `list[list[int]]` argument: only the declared shapes still
+    differ, and `list[list[T]]` is the more specific one. Measured against `csc` on `net10.0`
+    (2026-09-10): `F<T>(List<T>)` vs `F<T>(List<List<T>>)` called with a `List<List<int>>` selects the
+    nested overload, in the positional and the named spelling alike.
 
 Criteria 1–5 are the per-argument comparison: a candidate is better when it is at least as good at
-every argument and strictly better at one. Criteria 6–8 are tie-breaks applied to the candidates that
-comparison left tied, and 7 and 8 additionally require the tied candidates' closed parameter sequences
-to be equal position by position.
+every argument and strictly better at one. Criteria 6–10 are tie-breaks applied to the candidates that
+comparison left tied, and 7 to 10 additionally require the tied candidates' closed parameter sequences
+to be equal position by position, and their counts (criterion 6) to be the same.
 
-If, after all eight criteria, no single candidate is strictly better than every other, the call is
+If, after all ten criteria, no single candidate is strictly better than every other, the call is
 **ambiguous** and `SPY0353` is reported. Disambiguate with an explicit type annotation or cast at the
 call site.
 
@@ -240,13 +257,18 @@ is a C#-consistent linearization of it for the common conversions:
 | Identical type (exact match) | 0 |
 | Reference conversion (derived → base, type → interface) | 1 |
 | Numeric widening, one step along the widening lattice | 2 (plus 1 per additional step) |
-| User-defined implicit conversion (`op_Implicit`) | strictly worse than any builtin widening |
 | Boxing to `object` | worst |
+
+A user-defined implicit conversion (`op_Implicit`) has no cost of its own. A target that implicitly
+converts to the other, with no conversion back, is better, and that conversion can be a user-defined one.
+With a struct `X` that an `int` converts to, `f(7)` between `f(x: X)` and `f(x: long)` calls the first if
+only `X` converts to `long`, the second if only `long` converts to `X`, and is ambiguous if neither or
+both do (each measured with Roslyn).
 
 The widening lattice is the transitive closure of the [primitive coercion table](#primitive-implicit-coercions)
 (`sbyte → short → int → long`; integers → `float32` → `double`; integers → `decimal`; and so on). Cost
-compares candidates only when the two target types are **ordered** by the lattice — i.e. one implicitly
-converts to the other. When the two candidate targets are **incomparable** (e.g. `decimal` and `double`,
+compares candidates only when the two target types are **ordered**, by the lattice or by a user-defined
+conversion — i.e. one implicitly converts to the other. When the two candidate targets are **incomparable** (e.g. `decimal` and `double`,
 between which no implicit conversion exists in either direction), criterion 2 yields no winner and
 resolution falls through to the later criteria; if none breaks the tie, the call is ambiguous. This is
 the property the [#1043](https://github.com/antonsynd/sharpy/issues/1043) property tests assert:
@@ -285,8 +307,8 @@ def h(xs: IEnumerable[int]) -> int: ...
 h([1, 2, 3])   # h(list[int]) — more specific type (criterion 3, assignability)
 ```
 
-The declared-shape half of criterion 3 decides the pairs whose *closed* formals are equal, and it
-decides them the same way in both spellings:
+Criterion 10 decides the pairs whose *closed* formals are equal, and it decides them the same way in both
+spellings:
 
 ```python
 def f[T](v: list[T]) -> str:
@@ -305,6 +327,35 @@ f(v=xs)    # "nested"      — the keyword spelling resolves identically
 d: dict[str, int] = {"a": 1}
 g(d)       # "structured"  — a constructed type beats a bare type parameter
 g(v=d)     # "structured"
+```
+
+Criterion 6 is asked before criterion 10, and counts a `*args` parameter as the values it takes:
+
+<!-- spec-sweep: output "generic\nfixed" -->
+```python
+def f[T](x: T) -> str:
+    return "generic"
+def f(x: int, y: int = 0) -> str:
+    return "with a default"
+
+def g(*xs: int) -> str:
+    return "variadic"
+def g(x: int, y: int = 0) -> str:
+    return "fixed"
+
+print(f(7))   # the first needs no default, though `int` is the more specific shape
+print(g(7))   # `*xs` has one value for one argument, and still gives way
+```
+
+Between two variadic candidates the one with more parameters of its own is called (criterion 9):
+
+```python
+def f(*xs: int) -> str:
+    return "any number"
+def f(x: int, *xs: int) -> str:
+    return "at least one"
+
+print(f(7, 8, 9))   # "at least one"
 ```
 
 <!-- spec-sweep: error SPY0353 -->
@@ -385,8 +436,13 @@ walks the base-class chain and then implemented interfaces to gather candidates.
 > assignability-based applicability, and the deterministic betterness chain (conversion betterness first,
 > then all-arguments-correspond, then sequence-equivalence-gated tie-breaks). Conversion betterness is
 > approximated through assignability-directed specificity (an argument that is assignable to a parameter
-> but not vice-versa is treated as more specific). Method resolution walks the base-class chain and
-> then implemented interfaces to gather candidates. Builtin resolution runs the same order-independent
+> but not vice-versa is treated as more specific). The checker still counts a `*args` parameter as one
+> declared parameter, compares declared shapes before criterion 6 and has no criterion 9
+> ([#2806](https://github.com/antonsynd/sharpy/issues/2806)): the emitted C# call
+> then mostly runs the candidate this page says, typed as the one the checker picked.
+> Where only criterion 7 is left, the checker takes the generic candidate with fewer type parameters, and runs it, though
+> this page says the call is ambiguous. It does not apply a user-defined conversion to an argument. Method resolution
+> walks the base-class chain and then implemented interfaces to gather candidates. Builtin resolution runs the same order-independent
 > betterness chain ([#1043](https://github.com/antonsynd/sharpy/issues/1043)).
 
 ### 2. Operator dunders and `__getitem__`

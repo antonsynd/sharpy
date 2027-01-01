@@ -117,7 +117,7 @@ public class OverloadApplicabilityMatrixTests : IntegrationTestBase
             ClassTypeParams: "", ClassTypeArgs: "", ClassFormalA: "int", ClassFormalB: "str",
             ArgType: "int", Setup: "", Arg: "1", Expected: "A", ExplicitTypeArgs: "[int]"),
 
-        // C# §12.6.4.5 criterion 3, the #1810 regression cell: per-candidate inference closes BOTH
+        // C# §12.6.4.5 (criterion 10), the #1810 regression cell: per-candidate inference closes BOTH
         // formals to dict[str, int32], so only the DECLARED shape separates them — a constructed
         // type beats a bare type parameter. csc: structured, in both spellings.
         new("BareVsConstructed", Prelude: "", PreludeExports: new string[0],
@@ -128,7 +128,7 @@ public class OverloadApplicabilityMatrixTests : IntegrationTestBase
             ArgType: "dict[str, int]", Setup: "    d0: dict[str, int] = {\"a\": 1}\n", Arg: "d0",
             Expected: "B", ExplicitTypeArgs: null),
 
-        // The nested twin, which overload_resolution.md states as criterion 3's own example: both
+        // The nested twin, which overload_resolution.md states as criterion 10's own example: both
         // formals close to list[list[int32]] and list[list[T]] is the more specific declared shape.
         // csc: nested, in both spellings.
         new("NestedConstructed", Prelude: "", PreludeExports: new string[0],
