@@ -1220,7 +1220,7 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                tuple(("facts", f, "swallow", False) for f in TESTS)),
     Divergence("an-unreachable-read", "#2488",
                "a narrowed read no path reaches is refused where no edge enters its block; a narrowing made by a guard "
-               "above the construct is kept in a block after that one",
+               "above the construct is kept in a block after that one, and one made by a store above it is kept in both",
                tuple(("facts", f, "vacuous", EITHER if f.startswith("guarded") else False)
                      for f in NARROWED if f != "stored")),
     Divergence("else-return-throws", "#3061",

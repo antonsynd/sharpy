@@ -162,6 +162,9 @@ JOINS: Dict[str, Dict[str, object]] = {
 }
 
 LEFT_OUT: Dict[str, str] = {
+    "a `T | None` of a reference type as the argument of an `IEnumerable`": "one CLR type with and without it, so "
+    "`IEnumerable[D | None]` into `IEnumerable[D]` runs today and `accepts` refuses it; as ruled the `None` inside would "
+    "pass no check, which no sentence decides",
     "a CLR parameter": "a value crosses it by C#'s own overload resolution; the overload slice's",
     "which overload a call picks": "the next slice: it ranks the conversions this one decides",
     "a function type": "its parameters are compared in either direction by design (function_types.md), a relation "

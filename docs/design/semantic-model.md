@@ -1417,7 +1417,7 @@ one depends on the compiler's blocks, which the model does not have. 190 of the 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
 | `a-store-is-not-on-the-path` | a store's narrowing belongs to the block it stands in, not to the paths | 753 | #2488 |
-| `an-unreachable-read` | a narrowed read no path reaches is refused; where a guard above the construct narrowed it, only if no edge enters its block | 382 | #2488 |
+| `an-unreachable-read` | a narrowed read no path reaches is refused; where a guard above the construct narrowed it, only if no edge enters its block; where a store above it did, it is accepted | 382 | #2488 |
 | `endless-loop-ends` | `while True:` has a way past its test | 117 | #2956, #3052 |
 | `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | #3060 |
 | `only-the-end-runs-finally` | a `return`, `raise`, `break` or `continue` does not reach the `finally` | 34 | #3059 |
@@ -1426,7 +1426,7 @@ one depends on the compiler's blocks, which the model does not have. 190 of the 
 | `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | #3061 |
 
 (The counts are the shapes left unexplained without the class. They do not add up to 1,502: 159 differences are
-explained by either of two classes, so neither is needed for them, and 108 of the shapes counted are ones where compiler
+explained by more than one class, so none is needed for them, and 108 of the shapes counted are ones where compiler
 and model agree and the other classes alone would say otherwise.)
 
 ### What it found
