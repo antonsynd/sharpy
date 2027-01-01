@@ -19,7 +19,7 @@ from pathlib import Path
 
 from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
 
-from .measure import compiler_changed, load, measure_sharpy_stable
+from .measure import compiler_changed, load, measure_sharpy_stable, refusal
 from .members import python_twin, render, shapes
 
 DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "members.json"
@@ -76,7 +76,12 @@ def main(argv=None) -> int:
               + ("measure everything with --fresh" if done else "commit them first"), flush=True)  # fmt: skip
         return 2
     cache["compiler_sha"] = recorded
-    cache["python"] = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
+    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
+    why = refusal(version, str(cache.get("python")) if done else "")
+    if why:
+        print(why, flush=True)
+        return 2
+    cache["python"] = version
     cache.pop("excluded", None)
     todo = [s for s in shapes() if s.key() not in done
             or not done[s.key()]["sharpy"].startswith("runs:") and "codes" not in done[s.key()]]  # fmt: skip

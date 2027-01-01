@@ -1,10 +1,11 @@
 # A semantic model of Sharpy
 
-> **Status:** proposal, with its first piece built and measured and its second in slices. Nothing
+> **Status:** proposal, with its first piece built and measured, its second in slices, and the first slices
+> of pieces 4 (members), 5 (control flow) and 6 (types), whose sections name their own gates. Nothing
 > here is ruled. The model is `build_tools/semantic_model/`; its gate is `pytest
 > build_tools/tests/test_semantic_model.py build_tools/tests/test_semantic_model_variants.py
 > build_tools/tests/test_semantic_model_ruletable.py build_tools/tests/test_semantic_model_review.py
-> build_tools/tests/test_semantic_model_csharp.py` (274 tests). 265 read the cache and run in about
+> build_tools/tests/test_semantic_model_csharp.py` (279 tests). 270 read the cache and run in about
 > 1.5 min (`-m "not semantic_live"`, CI's `test` job); the 9 marked `semantic_live` (build_tools/pytest.ini)
 > take about 5 min and run in CI's `semantic-live` job: five re-measure programs with sharpyc and python
 > (they skip without a built compiler), three re-measure C# twins (they skip without dotnet; the job
@@ -1345,6 +1346,227 @@ site. Every initializer is the literal 10, so a `const` and a `@static let` diff
 not modelled: no shape uses `self` as a value before a field is assigned, except the nested def,
 whose member already has its value or is refused. The C# twins are not measured for this slice.
 
+## Piece 5: control flow inside a function
+
+Slice 1 (`flow.py`, built 2027-01-01 at the owner's request, in R-TO's order after piece 4). Its gate is
+`pytest build_tools/tests/test_semantic_model_flow.py` (19 tests; 18 read the cache
+`measured/flow.json` in about 10 s, 1 marked `semantic_live` re-measures 106 shapes with a plain `sharpyc run`).
+Measured @ c24da1c8 against CPython 3.15.3 and Roslyn with `python3 -m
+build_tools.semantic_model.measure_pieces flow` (about 5 min from nothing).
+
+Three rules ask the same question, "does this hold on every path that reaches here?": a bare local is
+assigned before it is read, a narrowing still holds at a read, a function that returns a value returns
+one on every path. Each is written in its own document with its own list of constructs, and the compiler
+answers them with two analyses over one graph. This slice states the paths once and asks all three of them.
+
+### The vocabulary
+
+- **`CONSTRUCTS`**, 15 rows: each form of `if`, `match`, `while`, `for`, `try` and `with`. A row is its arms, the edges
+  between them (`a>b`), where an exception goes (`a~b`), where a `break`, `continue` and `raise` of an
+  arm go, and which ways out run its `finally`. `while True:` has no way past its test; a manager whose
+  `__exit__` takes the exception may swallow it, and one with the bare `__exit__(self)` may not
+  ("Exit Shapes", context_managers.md).
+- **`FACTS`**, 8 rows: what may hold on a path. `x` is assigned; `x` is narrowed by a guard above, by a
+  store above, by a store in the construct, or by the construct's own test (for `int | None`, and for `int?`
+  too where no store of a payload narrows one); the end of the function is reached. A row says what the entry gives, what a store does
+  to the fact, and what an exception edge keeps of it.
+
+A shape is a fact, a construct, what each arm does (nothing, a store, a `return`, a `raise`, a `break`,
+a `continue`, either of these under `if k == 1:`, and pairs of them), and the place of the read: after
+the construct or at the start of an arm. One construct also stands in an arm of another, so that an exit
+crosses it. 4,432 shapes. The program of a shape calls the function for k = 0, 1 and 2, so what it prints
+shows which paths read what.
+
+Two statements of the constructs are held to each other. `graph()` is built from the tables; `execute()`
+says what each run does and never sees the graph. Where the graph says a fact holds, no run reads without
+it (`test_the_graph_is_sound`).
+
+### Claims
+
+10 claims, no resolution (none was needed: no shape clashes at either stage).
+
+| Claim | Sentence | Stage |
+|---|---|---|
+| `read-assigned`, `read-unassigned` | the variable must be assigned on all control-flow paths before it is read; else SPY0600 | always; now |
+| `read-checked-at-run-time` | where only a swallowed exception could have skipped the assignment, the read is checked at run time (`UnboundLocalError`) | now |
+| `read-default` | R-RT: a `var x: int` with no initializer reads as the default | pending |
+| `read-narrowed` | narrowing describes what a read sees | always |
+| `read-not-narrowed-strict` | a `T?` is refused until narrowed (SPY0220) | always |
+| `read-not-narrowed-loose`, `read-loose` | a `T \| None` read as a `T`: SPY0220 today for a value type; as ruled (R-OP) it is stored with a warning, and raises `TypeError` on `None` | now; pending |
+| `returns-on-every-path`, `end-reached` | a function that returns a value does so on every path; else SPY0266 | always |
+
+Of the 153 cells of the two tables, changing one moves a shape for 137; the 16 that move none are listed
+with their reasons (`test_every_cell_moves_a_shape_or_says_why`).
+
+### Results
+
+| Against | Shapes | Agree |
+|---|---|---|
+| CPython, output and all | 4,432 | 4,432 as `execute()` says (329 raise `UnboundLocalError`); the 2,265 the model runs print the same |
+| Roslyn, for what has a C# twin (assignment and return) | 756 | 756: 362 run alike, 294 are CS0165, 100 are CS0161 |
+| `sharpyc` | 4,432 | 2,930 |
+
+Axiom 1 and the specification say the same thing here, and the compiler differs from both. **Every one of its
+1,502 differences is explained by eight classes, and no class is a list of programs.** Six are cells: the compiler is this model with that cell
+changed. Two are lowering defects behind a right analysis. With the eight, the model predicts what
+`sharpyc` does for all 4,432 shapes, and where it draws the unreachable-code warning. 75 of the shapes were added
+after the classes were written, and were predicted before they were measured. For 294 shapes, a read
+no path reaches of a value a guard above the construct narrowed, the prediction allows two answers, refused or not: which
+one depends on the compiler's blocks, which the model does not have. 190 of the 1,502 are predicted only so loosely.
+A run does reach 12 of these reads, with a `None`: 8 are refused and 4 throw, which the gate pins by name.
+
+| Class | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `a-store-is-not-on-the-path` | a store's narrowing belongs to the block it stands in, not to the paths | 753 | #2488 |
+| `an-unreachable-read` | a narrowed read no path reaches is refused; where a guard above the construct narrowed it, only if no edge enters its block; where a store above it did, it is accepted | 382 | #2488 |
+| `endless-loop-ends` | `while True:` has a way past its test | 117 | #2956, #3052 |
+| `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | #3060 |
+| `only-the-end-runs-finally` | the analysis lets a `return`, `raise`, `break` or `continue` pass the `finally` by, which runs it | 34 | #3059 |
+| `a-swallowed-exception-is-no-path` | narrowing does not see the path a swallowing manager adds | 28 | #3060 |
+| `else-that-leaves-is-cs0161` | a loop's or a `try`'s `else` that always leaves: CS0161 behind SPY0908 | 18 | #3061 |
+| `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | #3061 |
+
+(The counts are the shapes left unexplained without the class. They do not add up to 1,502: 159 differences are
+explained by more than one class, so none is needed for them, and 108 of the shapes counted are ones where compiler
+and model agree and the other classes alone would say otherwise.)
+
+### What it found
+
+1. **Wrong programs that compile: 494 shapes.** 400 throw `InvalidOperationException` ("Nullable object
+   must have a value") and 94 run. Most are one cell: a store in an arm does not end the narrowing a
+   store above made.
+
+   ```python
+   count: int | None = None
+   count = 3
+   if reset:
+       count = None
+   return count          # returns an int: compiles, and throws when reset is True
+   ```
+
+   The other cause is a `finally` or a swallowed exception that the paths do not see.
+2. **A value nobody wrote: 10 of the 94.** A `finally` reads a local the `try` had not assigned yet. Python raises
+   `UnboundLocalError`, C# refuses the program (CS0165), and Sharpy prints `0`.
+
+   ```python
+   size: int
+   try:
+       if path == "":
+           raise ValueError("empty")
+       size = len(path)
+   finally:
+       print("size", size)   # prints 0
+   ```
+3. **`try ... else` with a `return` throws on a right program.** The lowering appends `throw new
+   InvalidOperationException("unreachable")` after the statement whenever the `else` holds a `return`
+   anywhere, so it runs when a handler falls through, and when a conditional `return` is not taken:
+
+   ```python
+   try:
+       n = int(text)
+   except ValueError:
+       n = -1
+   else:
+       if n > 100:
+           return 100
+   return n              # never reached: throws for "7" and for "x"
+   ```
+4. **Right programs refused: 985 shapes**, and 18 more crash the compiler. `if x is None: return` above
+   a `try` is forgotten after the `try`; a value stored in every arm is not known after the `if`.
+5. **The join of a store has no sentence.** "After a store, reads narrow to the stored value's type" is
+   written for the next statement. The model reads it as every other fact is read, on every path, and the
+   owner decided so (item 23).
+
+As ruled, 1,768 shapes change: 418 reads of an unassigned local give the default (R-RT), 557 reads of a
+`T | None` run and 793 raise `TypeError` (R-OP). Findings 1 and 2 change with them: `count` above would raise `TypeError` with a
+warning, and `size` would print `0` by rule if it is written `var size: int`.
+
+### Limits
+
+One function, one variable, one level of nesting. What is left out is in `flow.LEFT_OUT` with its
+reason: `isinstance` and union cases (one test, `is None`, stands for all), narrowing of a member or an
+element (an alias question), the edges inside an expression, closures and `defer` (piece 3's), `yield`,
+and a `match` that covers its type without a wildcard.
+
+## Piece 6: types
+
+Slice 1 (`typemodel.py`, built 2027-01-01 at the owner's request, ahead of piece 3): may a value of type S
+stand where a T is expected, and what type do two values have in common. Its gate is `pytest
+build_tools/tests/test_semantic_model_types.py` (22 tests; 21 read the cache `measured/types.json` in about
+4 s, 1 marked `semantic_live` re-measures 125 shapes). Measured @ c24da1c8 with `python3 -m
+build_tools.semantic_model.measure_pieces types`. Python has no twin: it checks no declared type ("No twin, no
+vote"), so Roslyn is the second oracle.
+
+The specification answers the first question once per document: overload_resolution.md for numbers,
+integer_literals.md and float_literals.md for constants, type_hierarchy.md for `object`, nullable_types.md for the two
+forms of absence, generic_variance.md for type arguments. The model states one relation, `accepts(S, T)`, asks it at every
+position, and uses the same relation for a common type (R-W).
+
+### The vocabulary
+
+- **`NUMERIC`**, 8 rows: a family, a width, a sign. Which numbers convert is computed from what each type
+  can hold, so the conversion table is a result and not a definition.
+- **`HEADS`**, 14 more type constructors (`object`, a class, a base, an interface, a struct, an enum, `T | None`, `T?`, `list`, `tuple`,
+  `IEnumerable`, ...): is it the top, a value type, a loose or a strict wrapper, may it hold a bare `None`, what its
+  bases are, and what its type arguments allow.
+- **`SLOTS`**, 7 positions: a declaration, a store, a field, an argument, a `return`, a list element, an arm
+  of a conditional. A position may change the code of a refusal and nothing else.
+- **`JOINS`**, 2 places with no slot: a conditional and a list display.
+
+A shape is a source (a variable of one of 37 types, or one of 10 literals), a target type and a position,
+or two sources and a join: 6,611 shapes. 27 claims, 3 of them unwritten (below); no clash and no gap at either stage. Of
+104 cells changed, 99 move a shape.
+
+### Results
+
+| Against | Shapes | Agree |
+|---|---|---|
+| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value. Of the 246 common-type programs that run, 226 get the type the model names; to the other 20 it gives none (`a-common-type-wraps`) |
+| Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2). Where both run, the conditional has the same type (104) |
+
+Two laws that no claim states follow from them and hold at both stages (`test_the_relation_is_an_order`): a type converts
+to itself, and two conversions in a row are one. And the compiler keeps the one the model is built on:
+**of the 651 pairs asked at all seven positions, each is accepted at all or at none** (the 1,088 others are asked
+at a declaration only).
+
+The 171 differences are four cells:
+
+| Class | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `a-common-type-wraps` | a `T?` is the common type of itself and any other value: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 |
+| `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None`; and `object` and `int?`, where the `int?` accepts the `object` by the class above | 16 | #2674; #2961 for `object` |
+| `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS0029 behind SPY0908 | 8 | #2961 |
+| `none-is-an-object` | `o: object = None` runs; type_hierarchy.md: "`None` is assignable to `object?` but not to `object`" | 7 | #2674 |
+
+(The counts are the shapes left unexplained without the class, and add up to more than 171: the 8 shapes of `object` beside a
+`T?` need both join classes, and so do 4 of `int?` beside `int64?`, where compiler and model both refuse.)
+
+### What it found
+
+1. **R-OP leaves R-W with two answers.** As ruled, an `int` and an `int | None` accept each other, and R-W
+   says the common type is the one that accepts the other. The compiler's present rule for such a pair is to refuse. If
+   R-OP lands over it, 8 shapes that run today stop compiling (`test_r_op_needs_a_rule_for_two_types_that_accept_each_other`): every
+   `a if c else b` and `[a, b]` with an `int` and an `int | None`. The model takes the type whose slot needs no check, `T | None`,
+   and the owner decided so (item 24).
+2. **A sentence contradicts a ruling.** overload_resolution.md says "a non-null `T` is assignable to `T?`
+   (both the interop ..." where nullable_types.md and R-G refuse it (SPY0604), and the compiler refuses it at every position.
+   The sentence is stale.
+3. **Three rules no sentence states**, measured and marked `unwritten`: a `T | None` converts to a `U | None` where its
+   payload does; a tuple converts where each element does (`tuple[int, int]` into `tuple[int64, int64]`), though
+   generic_variance.md calls a tuple invariant; `None()` outside a `T?` slot is SPY0244.
+4. **A steer that cannot work.** SPY0604 tells the author of `t: int? = d`, with `d` a class instance, to
+   "construct it with Some(...)", which is refused as well.
+
+As ruled, 91 refused shapes run (R-OP), none that runs is refused, and a printed `T?` shows its
+constructor (R-QY).
+
+### Limits
+
+No overload is picked: the next slice ranks the conversions this one decides. Left out, with reasons, in
+`typemodel.LEFT_OUT`: function types, `T !E`, generic parameters, a user's `__implicit__`, a CLR parameter.
+A value is asked about with one value of its type, so a check that fails on `None` at run time is not exercised here
+(piece 5's `guarded` shapes do).
+
 ## Where the rulings leave the language
 
 Every ruling to 2026-12-13 landed together (`ruled`): R-KX with its nested half; the parameters
@@ -2246,11 +2468,12 @@ enumeration, a measurement, and a list of findings for the owner.
 | 2. Reads and visibility (slices 1 to 7 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
-| 5. Control flow | Reachability, definite assignment, narrowing | flow edges per statement | walrus, type_narrowing, match |
-| 6. Types | Assignability, nullability, common type, overloads | the type lattice | nullable_types, generics, overload_resolution |
+| 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
+| 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type, overloads | number, head, slot, join (slice 1); rank | nullable_types, generics, overload_resolution |
 
-Pieces 2 and 3 reuse piece 1's frames and add facts. Piece 6 is the largest and is better started
-after the others have settled the vocabulary.
+Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; slice 1 of piece 6 was built
+ahead of piece 3 at the owner's request (2027-01-01). Next: piece 3, which owns the closures and `defer` that
+piece 5 leaves out; then piece 6's overloads, whose ranks are over slice 1's conversions.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -2362,7 +2585,7 @@ Items 18 and 20 below.
 **Decided (owner, 2026-12-13): "yes enclosing block"**: a keyword walrus in a plain statement (no
 construct header around it) lives in the enclosing block. Item 22 below.
 
-**Open:** item 19 (item 21 closed by slice 8, 2026-12-13).
+**Open:** item 19 (item 21 closed by slice 8, 2026-12-13; items 23 and 24 decided 2027-01-01).
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -2449,3 +2672,18 @@ construct header around it) lives in the enclosing block. Item 22 below.
     statement, with no construct header around it, lives in the enclosing block, as put and recorded.
     The relayed "the statement itself otherwise", read literally, would have refused the 9 fixture
     walruses read in a later statement (none in an `.error` fixture); they keep running.
+23. **Decided 2027-01-01: (a), a store's narrowing follows the paths** ("yeah i think so"). (Piece 5, finding 5.)
+    After `if x is None: x = 1`, `x` is an `int`: as for an assignment and for a test, a narrowing holds after a
+    construct where every path into it brings one, and ends where any path ends it. It is the model's reading;
+    the compiler (#2488) and a sentence in type_narrowing.md are still to follow. The option not taken: (b) a store
+    narrows to the end of its block, and a store in an inner block always ends the outer one's narrowing. Both remove
+    the programs that compile and throw; only (a) lets the lazy-init shape of #2488 run.
+24. **Decided 2027-01-01: (a), the common type of `T` and `T | None` is `T | None`** ("yes", to that question as put).
+    (Piece 6, finding 1.) R-OP is ruled (owner, 2026-11-12: "`T | None` is loose", docs/design/nullability.md) and not
+    yet implemented for value types (#2674). It lets an `int | None` into an `int` slot, with a warning and a
+    `TypeError` on `None`; an `int` goes into an `int | None` slot already. R-W gives `a if c else b` the type of the
+    operand that accepts the other, and then both do. `T | None` is the one whose slot needs no check, so no value is
+    lost and nothing throws at the join. It is the model's reading, for value and reference types alike; the compiler
+    (which refuses `str` beside `str | None` today) and a sentence beside R-W are still to follow. The option not
+    taken: (b) neither, the compiler's rule today for two types that accept each other: refuse and ask for an
+    annotation, which would stop 8 shapes that run.

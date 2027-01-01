@@ -255,6 +255,11 @@ def measure_sharpy(program: str, sharpyc: Optional[Path] = None, files: Optional
         source.write_text(program, encoding="utf-8")
         _write_beside(Path(tmp), files, BESIDE_PROGRAM)
         code, out, err = _run([str(sharpyc), "run", str(source)], Path(tmp))
+    return observe_sharpy(code, out, err)
+
+
+def observe_sharpy(code: int, out: str, err: str) -> str:
+    """The observation one `sharpyc run` is: its exit code, its standard output and its standard error."""
     if RUN_BANNER not in out:
         error = SPY_ERROR_RE.search(out + "\n" + err)
         if error:
