@@ -84,12 +84,12 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             ["introduce"] = 16 * 10 * 8 - 3 * 10, // kinds x spellings x predecessors, less the function body's
             ["shadow"] = 16 * (18 + 3 * 2) + 2, // kinds x (over a const, over the three others), and a parameter's
             ["store"] = (2 * 23 + 10) * 4 - 2, // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
-            ["header"] = (57 * 2 + 1) * 2, // (reads x keywords, and the `var` read) x outers
-            ["parentheses"] = 2 * 11, // keywords x positions
+            ["header"] = (75 * 2 + 1 + 9 * 2) * 2, // (reads x keywords, the `var` read, and stores x keywords) x outers
+            ["parentheses"] = 2 * 11 * 2, // keywords x positions x (without its own parentheses, with them)
             ["outside"] = 2 * (13 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
-            ["definite"] = 26 * (11 + 10), // conditions x (bare reads, `let` reads)
+            ["definite"] = (2 + 2 * 4 * 2 + 2 * 2 * 6 * 2) * (11 + 10), // conditions x (bare reads, `let` reads)
             ["binding"] = 16 * 3 + 2 * 2, // binders x reads, and the uninitialized ones
-            ["argument"] = 4 * 7 + 12, // modes x hosts, and the cells of the call's own
+            ["argument"] = 4 * 7 + 12 + 3 + 2 * 4, // modes x hosts, the cells of the call's own, the calls that assign, and the operands that may not run
             ["unassigned"] = 66 + 2, // properties, and second forms
             ["declare"] = 11 + 3, // `var`, and the module's `let`
             ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12), // keywords x (name routes x stores, member routes x stores), less `var` through the re-exports
@@ -160,8 +160,9 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     /// <summary>
     /// <see cref="Pass"/>, or the cell's red outcome: the code of the first error the law does not give (<see cref="Unparsed"/> for any of
-    /// the parser's), <c>missing</c> (a refusal of two lines that names one), <c>ran</c> (accepted, against a refusal or with another
-    /// value), <c>csharp</c>, or <c>threw</c>. A refusal passes only as the law states it: every error's code at its line, no other, none missing.
+    /// the parser's), <c>missing</c> (a refusal the law gives is not given: of the program, or of one read in it), <c>ran</c> (with another
+    /// value than the law's), <c>csharp</c>, <c>threw</c> or <c>timeout</c>. A refusal passes only as the law states it: every error's code at
+    /// its line, one for each mark, no other, none missing.
     /// </summary>
     private string Judge(KeywordBindingCells.Cell cell, out string detail)
     {
@@ -173,7 +174,7 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
         {
             var twin = Execute(cell.Twin, cell);
             if (errors.Count > 0 || !result.Success)
-                return errors.Count > 0 && Codes(errors).SetEquals(Codes(Errors(twin))) ? Pass : Red(result, errors);
+                return errors.Count > 0 && errors.Select(At).SequenceEqual(Errors(twin).Select(At)) ? Pass : Red(result, errors);
             if (!twin.Success || Printed(twin) != Printed(result))
                 return "ran";
             var (expected, actual) = (Instrument.Comparable(twin.GeneratedCSharp!), Instrument.Comparable(result.GeneratedCSharp!));
@@ -186,28 +187,30 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
         if (cell.Refusals.Count > 0)
         {
             detail = $"the law refuses {string.Join(" ", cell.Refusals)}; the errors are {string.Join(" ", errors.Select(At))}. {detail}";
-            // An outcome names what is wrong, so the errors the law gives too are not it; with none left over, one is missing.
-            var others = errors.Where(e => !cell.Refusals.Contains(At(e))).ToList();
-            if (others.Count > 0 || errors.Count == 0)
+            // An outcome names what is wrong, so the errors the law gives too are not it; with none left over, one is missing. Each mark is
+            // one error: a second error of its line and code is another one.
+            var marks = cell.Refusals.ToList();
+            var others = errors.Where(e => !marks.Remove(At(e))).ToList();
+            if (others.Count > 0 || (errors.Count == 0 && !result.Success))
                 return Red(result, others);
-            return errors.Select(At).ToHashSet().IsSupersetOf(cell.Refusals) ? Pass : "missing";
+            return marks.Count == 0 ? Pass : "missing";
         }
 
-        return result.Success && Printed(result) == cell.Output ? Pass : Red(result, errors);
+        return result.Success && Printed(result) == cell.Output + "\n" ? Pass : Red(result, errors);
     }
 
     /// <summary>The outcome of a program in a syntax the parser does not know yet (SPY0100 to SPY0199), whichever way it stumbles.</summary>
     private const string Unparsed = "unparsed";
 
     private static string Red(ExecutionResult result, IReadOnlyList<CompilerDiagnostic> errors)
-        => errors.Count == 0 ? result.Success ? "ran" : "threw"
+        => errors.Count == 0 ? result.Success ? "ran" : result.TimedOut ? "timeout" : "threw"
             : errors[0].Code is { } code && code.StartsWith("SPY01", StringComparison.Ordinal) ? Unparsed : errors[0].Code ?? "?";
 
-    private static string Printed(ExecutionResult result) => result.StandardOutput.Trim().Replace("\r\n", "\n");
+    private static string Printed(ExecutionResult result) => result.StandardOutput.Replace("\r\n", "\n");
 
-    private static string At(CompilerDiagnostic error) => $"{error.Code}@{error.Line}";
-
-    private static HashSet<string?> Codes(IEnumerable<CompilerDiagnostic> errors) => errors.Select(e => e.Code).ToHashSet();
+    /// <summary>An error as a mark gives it, which stands in the cell's own source: an error of another module has that module's name too.</summary>
+    private static string At(CompilerDiagnostic error)
+        => Path.GetFileName(error.FilePath) is { Length: > 0 } file and not ("main.spy" or "test.spy") ? $"{file}:{error.Code}@{error.Line}" : $"{error.Code}@{error.Line}";
 
     private static List<CompilerDiagnostic> Errors(ExecutionResult result)
         => result.RawDiagnostics.Where(d => d.IsError).OrderBy(d => d.Line).ThenBy(d => d.Column).ToList();
