@@ -1,4 +1,6 @@
-<!-- DRAFT, not verified: revised by /create-plan on 2027-01-01 @ c1bea95a8 after pass 1; no /verify-plan pass has stamped this text. -->
+<!-- Verified by /verify-plan on 2027-01-01 @ d6ae7f916 -->
+<!-- Verification result: NEEDS REVISION -->
+<!-- Adequacy: CELL -->
 <!-- Scope: ONE-GROUP · Generator: built-first -->
 
 # P21b — bindings: `var`, an immutable `let`, the keyword walrus
@@ -77,7 +79,7 @@ Rung "language": no library can carry a keyword or a scope. **No new `SemanticIn
 **Acceptance:**
 - **A1.** `definite/bare`, `binding` (no keyword), `argument`, `unassigned` green; the #2144 rows deleted.
 - **A2.** `DefiniteAssignmentMatrixTests` (its three of SPY0621 included) and `scoping/later_module_read_top_bare_2425` unedited and green. Over the corpus: no program newly refused, no C# changed (prototype: 0 and 0).
-- **M1:** key by name → `binding/annotated/inner-read`, `binding/match/outer-read` red. **M2:** swap the states of `not` → `definite` red. **M3:** drop `BasicBlock.Definitions` → `definite/bare/nested-def` red. **M4:** credit `out` at the argument → `argument/same-call` red.
+- **M1:** key by name → `binding/for/inner-read`, `binding/match/outer-read` red. **M2:** swap the states of `not` → `definite` red. **M3:** drop `BasicBlock.Definitions` → `definite/bare/nested-def` red. **M4:** credit `out` at the argument → `argument/same-call` red.
 
 #### Tasks
 
@@ -171,3 +173,74 @@ Also refused, in no corpus program: a read of an unassigned local that ran on th
 ## Revision log
 
 - @ 34ecff302 — revised after the 1st pass (NEEDS REVISION, Dimensions 4, 5, 6, 7): D3, D5, D6, D7, D8; Q5 to Q7; the walrus' readers (T12), the second oracle (A9); mutations; stage 0 @ 949540c49.
+
+## Verification Summary
+
+**Result:** NEEDS REVISION (Dimensions 4, 6, 7), the second and last pass (R-LW): R1 to R6 below are for the owner
+**Adequacy:** CELL
+**Verified on:** 2027-01-01 @ d6ae7f916
+**Plan file:** `docs/process/plans/plan-892fe0.md`
+
+### Paraphrase
+- **Changes:** `var` becomes a keyword and `let` a fact of the symbol, so a second store to a `let` is refused in its own function, through a module and from a warm cache; a module `let` is accepted and emitted as today; definite assignment is asked of the binding; `(let x := e)` and `(var x := e)` bind in the construct whose header holds them; a generator keeps what its filter stores; a second module declaration is refused. · **Today:** all of these are refused, accepted silently or answered by name. · **Could not paraphrase:** none
+
+### Corrections Made
+- The stamp replaces the draft marker.
+- M1 named `binding/annotated/inner-read`, which stays green when the key is the name; it names `binding/for/inner-read`, which goes red.
+
+### Dimensions
+"Prototype" is the revision's patch; "corrected" is the same patch with R1, R2 and the two deferrable fixes. Every value is from `sharpyc run`; python is 3.15.3.
+
+1. **Structural accuracy:** pass with the M1 correction. `check_plan_refs.py --issues`: OK.
+2. **Conventions, 3. Architecture, 5. Completeness, 8. Blast radius, 9. Scope:** pass.
+4. **Correctness:** fail.
+   - **F1 (new, D8; silent).** In a fresh `while`'s `else`, a `continue` of the outer loop inside a `match` arm is lost: the flag's C# `break` leaves the switch. Prints `1 2`; python and the bare twin print `2`.
+   - **F2 (new, D8; silent).** A `break` there that a raising `finally` cancels leaves the flag set. Prints nothing; expected `1 2`.
+   - **F3 (new, D5).** `x: int`, `g = (i for i in [1] if x > 0)`, `x = 7`, `print(sum(g))` prints 1 today and in python, and is refused. The same text consumed before the store reads 0 silently, and the element is refused today (two cells of `DefiniteAssignmentMatrixTests`), so the refusal follows the tie-breaks. But it takes a right program away, and Testing Strategy says each such read "ran on the CLR default".
+   - **F4 (re-opened 4b, D5; silent).** "Or anywhere in the function" is neither the prototype's rule (some block assigns the name on every path) nor stage 0's, and it lets a keyword's own name through: `lambda: (1 if c() else (let x := 2)) + (lambda: x)()` prints 1, as do the same shape in a module value and a closure of a `while` pass that skipped its `(var x := …)` (0).
+   - **F5 (new, D5; deferrable).** `(p?.put)(out x)`: the parentheses hide the `?.`, so `x` is credited and prints 0; today SPY0600.
+   - **F6 (re-opened 4h, D7).** "An `out` binding in the same header is still bound outside it" fails for `while` and `for`: a read after the loop is SPY0908 (CS0103), today and on the prototype. No cell holds it.
+   - **F7 (re-opened 4e, D3).** An escaped `` `x` `` and `x` are two names to a walrus only: `` let `x` = 2 ``, `x = 3` writes the one binding today (prints 3) and is SPY0225 on the prototype.
+6. **Adequacy:** CELL; below.
+7. **Falsifiability:** warning; below.
+
+**For the owner** (adopting all six with the cuts leaves the body within the cap: 20,474 of 20,480 bytes)
+- **R1 (D8; F1, F2).** Last sentence: "A `break` or `continue` of that `else` belongs to an outer loop: it leaves by `goto`, to a label of its own behind this loop, so no `match` arm or cancelling `finally` misdirects it."
+- **R2 (D5; F4).** "A closure's read of an outer name is accepted if the name is assigned where the closure is made or, unless a keyword introduced it in an expression, on every path through some block of the function. A lambda's own names, and those of a value outside a function, are judged there, in order, by the same rule."
+- **R3 (F3, a choice).** (a, recommended) keep the refusal, and in Testing Strategy strike "that ran on the CLR default" and put after the parenthesis ", which ran on the CLR default, or rightly in a generator consumed after the assignment"; (b) judge all but the first iterable of a generator as a closure: keeps the program, lets the 0 through, and turns two pinned cells red, against A2.
+- **R4 (D7; F6).** "A bare walrus in the same header is still bound outside it, and an inline `out` as today (SPY0908 if read after a `while` or `for`)." The crash goes to the ledger.
+- **R5 (D3; F7).** "an escaped `` `x` `` and `x` stay two names to a walrus, one to a statement's store."
+- **R6 (Generator row).** Before "A refusal passes": "T1 closes two more: store positions (`module-store`) ← `UnpackingPosition` × the nodes with a target; `outside` hosts ← the expression properties outside a function body."
+- **Cuts that pay for them:** "(940 lines added in 55 product files)"; the "Generated artifacts touched" bullet (A10 and T14 say it); "The gate runs … sweeps."; the parenthesis after "by phase"; the paragraph "What the next plans get" (D1, D2 and T5 say it).
+- **Evidence:** stage 0 with 18 more cells for F1, F2, F4 and F5, and with the judge refusing a doubled error, plus `DefiniteAssignment*` and `ControlFlow*`: 3,850 passed, 0 failed on the corrected prototype; 13 of the 18 cells are red on the revision's. Over the 6,942 units the two give the same errors and the same C#.
+
+### Adequacy
+- **Contract:** named, one sentence, and it is the class.
+- **Axes:** open: `module-store` positions ← `UnpackingPosition` and the nodes with a target (a star's operand, `(_, *lib.rest) = …`, has no cell; the prototype refuses it); `outside` hosts ← the expression properties outside a function (an enum member's value has none; the prototype gives SPY0704). `NotReadWhereItStands["StarExpression.Operand"]` has a false reason: `(_, *ys[x]) = …` parses and reads `x`. The rest are tied to a roster.
+- **Cure:** seam and generated matrix. **Harness:** named, 12 rows drain. **Layer:** rung "language", justified.
+
+### Scope & convergence
+- **Group:** one · **Alone:** no, not required: 0 of the 4,225 units that compile on both sides change C# · **Gates:** 1, and it holds.
+- **Generator:** stage 0 with the pin inventory: 3,462/0/0 @ d6ae7f916 (measured); on the prototype with an empty allowlist 3,449/0/0.
+- **Not CONVERGED:** F1, F2 and F4 change predicates of D8 and D5, and R6 closes hand-listed axes; contract §12 defers neither.
+- **Trackers named:** #1974, #2144, #2435, #2844 · **Fidelity rows:** ruled, #1974.
+
+### Falsifiability
+- **Stage 0:** 19 of the 21 mutations were run again on the prototype, each restored and compared: M1 24 red, M2 80, M3 10, M4 7, M6 8, M7 4, M8 78, M9 5, M10 8, M11 1, M12 32, M13 6, M14 8, M15 46, M16 8, M17 60, M18 3, M19 18, M20 26. Exemption: not the subject. Positive control: yes; every refusal names its line.
+- **M5:** not runnable: T5 writes the classifier and its unit cases together. The guard is provable, and its roster of store forms is the rosters of `store` and `module-store`.
+- **M21:** no guard. With the keyword dropped in the unparser, the unparser, equality, formatter and stage-0 tests (22,128) show one red, which is there without the mutation (the two fixtures the plan respells). See Missing Steps.
+- **A refusal passes only with every code right at its line:** true, but two equal errors at one place pass as one; no cell has that today.
+
+### Warnings
+- D6's "SECOND declaration in the text" holds for variables and constants; `x: int = 1` above `def x()` stays SPY0204 at the variable. `_: int` twice in a module ran and is SPY0204.
+- A7's REPL clause: the earlier binding keeps its value (a closure of it reads 5), but a later `print(x)` reads the walrus' name, as in one block.
+- No task names `ValidationPipelineFactory.cs`, `AstHelper.cs`, `RoslynEmitter.Statements.cs` or `RoslynEmitter.Expressions.Literals.cs`, which the prototype edits.
+
+### Missing Steps Added
+- None to the body. Deferrable, each with its proof: F5 ← unwrap the callee in the walk's `?.` arm, proved by a cell `argument/same-call/conditional-access-parenthesized`; the judge compares errors by code, line and column, proved by stage 0 (no cell doubles one today); M21 ← a cell of `UnparserTests` per introducer.
+
+### Unchecked Claims
+- The full suite on the prototype (reds by design, `Sharpy.Core.Tests`, in-process isolation) was not run again, nor A10, nor the twins of A4, nor the movement counted in A9; the gate measures them.
+- 2,739 known-red cells: derived by the plan, not counted here.
+- **Churn:** none.
+- **Codex:** gpt-6.2-sol, read-only on the plan: 19 reported; 12 reproduced by `run`, 4 confirmed by reading, 1 wrong in the main, 1 settled by the owner's "same build", 1 not reproduced. What stands is above or in the ledger.
