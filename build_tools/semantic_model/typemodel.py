@@ -719,6 +719,12 @@ def accepts(source: Source, target: Ty, stage: str = "today", model: Optional[Mo
     return conversion(source, target, stage, BASE if model is None else model) is not None
 
 
+def refusal(source: Source, target: Ty, stage: str = "today", model: Optional[Model] = None) -> Optional[str]:
+    """The code an argument of the source is refused with where the target is expected; None where it is taken."""
+    fired = _apply(None, Facts(source, target, "arg", stage, BASE if model is None else model))
+    return next((str(v[1]) for _, v in fired if v[0] == "refuse"), None)
+
+
 def judge(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Judgement:
     f = facts(s, stage, model)
     return Judgement(s, _apply(s, f), stage, f)

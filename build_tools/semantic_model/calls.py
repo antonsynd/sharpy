@@ -69,13 +69,12 @@ ROUTES: Dict[str, Dict[str, bool]] = {
 }  # fmt: skip
 
 LEFT_OUT: Dict[str, str] = {
-    "`self.__init__`": "its callee is one of several constructors, so it is the overload slice's",
+    "`self.__init__`": "its callee is one of several constructors: overloads.py",
     "a value of function type": "function_types.md: a delegate has no parameter names, so a keyword is refused there "
     "(SPY0279), a rule of its own; its parameters are all positional",
     "a CLR member and a builtin": "the signature is C#'s, and the values it is called with are the library's",
     "the type of an argument": "slice 1 of piece 6, at its position `arg`",
-    "a second candidate": "an `empty` route has one, `()`, and the facts make an exception for it; the overload slice "
-    "chooses between candidates, and takes the exception out",
+    "a second candidate": "overloads.py; but an `empty` route has one, `()`, and the facts here make an exception for it",
     "the order the arguments are evaluated in": "a piece of its own",
     "two spreads of a kind, and three fixed parameters beside a `*rest`": "the bound",
     "`**kwargs`": "refused at every call (spread_operator.md)",

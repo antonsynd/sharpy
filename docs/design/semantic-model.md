@@ -1578,7 +1578,7 @@ which read the cache `measured/calls.json` in about 2 s and, marked `semantic_li
 
 Four documents answer: function_parameters.md (named arguments), flexible_arguments.md (`/` and `*`),
 function_variadic_arguments.md (`*rest`), spread_operator.md (`f(*xs)`); overload_resolution.md gives the codes. There is
-one callee and one type, `int`. Which overload is called, and what a type parameter stands for, are the next slices.
+one callee and one type, `int`. Which overload is called is slice 2, below; what a type parameter stands for is the next.
 
 ### The vocabulary
 
@@ -1665,6 +1665,90 @@ the order arguments are evaluated in. The compiler side is measured within the b
 three fixed parameters beside a `*rest`, are outside it. The first sets of shapes asked most routes for no lone spread, and then
 for no spread with a keyword, then for a spread with a keyword in front of a second parameter or written twice, and the
 prediction was wrong at each (the reviews of #3064).
+
+### Slice 2: which overload is called
+
+`overloads.py`, built 2027-01-01. Its gate is `pytest build_tools/tests/test_semantic_model_overloads.py
+build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/overloads.json` in about 15 s and, marked
+`semantic_live`, re-measure 122 shapes. Measured @ f10c971b with `python3 -m build_tools.semantic_model.measure_pieces overloads`.
+
+overload_resolution.md gives the two steps, which candidates could take the call and which of them is best;
+method_overloading.md says which may stand beside each other. The slice adds only the ranking: which argument fills which
+parameter is slice 1, and whether it converts is piece 6. Python has no overloads, and the page says "where Sharpy and C#
+could disagree, match C#", so Roslyn is the oracle.
+
+- **`CRITERIA`**, 9 rows, in order: three compare the two parameters one argument fills, and six the candidates as a whole.
+  Each is needed, and a test turns each two neighbours and each "only where the types are equal".
+- **`ROUTES`**, 15 callees. The claim is that they change nothing but this: a function's body allows one `def` of a name; an
+  operator reports SPY0222; and where the overloads stand in a class and its base, the derived class's are asked first (item 28).
+- **8 claims**: three about the declarations (SPY0204, SPY0355, SPY0701), the best candidate, no best one (SPY0353), and three
+  about a call nobody takes (the keyword's own code, the argument's own code, SPY0354).
+
+A shape is a route, the candidates as they are declared, and the arguments: 7,414 shapes, of two candidates each.
+
+| Against | Shapes | Agree |
+|---|---|---|
+| Roslyn, for what has a C# twin | 5,326 | 5,326: 4,427 run the same candidate, 899 are refused by both, as ambiguous and as one signature where the model says so |
+| `sharpyc` | 7,414 | 6,677, where each error code it reports is one the model allows |
+
+The 737 differences are fifteen defects, in `overloads_today.py`. It has the compiler's four steps: the declarations, the
+checker's pick, the C# call, and **C#, which picks again**. With all fifteen it predicts what `sharpyc` does for each of the
+7,414 shapes, to the last error code; with none it does what the model allows.
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `a-rest-is-no-part-of-a-signature` | `f(a: int)` and `f(*rest: int)` are refused as one signature | 384 | #2145 |
+| `a-repeat-has-three-codes` | a signature written twice is SPY0204 for a function, SPY0701 for an `__init__` or a `__call__` | 332 | #2145 |
+| `a-refused-declaration-cascades` | the call is asked against what is left of two refused overloads, and its errors are reported too | 248 | #2075 |
+| `an-interface-reads-no-types` | a call through an interface is ambiguous where two overloads take as many arguments | 65 | #2974 |
+| `an-interface-has-one-size` | a class does not implement an interface with overloads of different lengths (SPY0282) | 22 | #2974 |
+| `the-base-class-is-not-asked` | the overloads of a base class are not found where the derived class has one of the name (item 28) | 22 | #2974, the nearest |
+| `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `int?` overload, and C# does: another overload runs, or CS0121 | 68 | #2961 |
+| `a-call-names-the-first-overload` | the C# call has the parameter names of the overload declared first, if that has a `*rest` or a `*` | 16 | #2944 |
+| `csharp-knows-no-keyword-only` | C# lets a position fill a keyword-only parameter, so a right pick would not be enough | 18 | #2944 |
+| `a-position-fills-a-keyword-only` | so does the checker | 12 | #2969 |
+| `only-first-complaints-are-compared` | SPY0354 and a keyword's or an argument's own code stand for each other | 48 | #2969 |
+| `a-literal-takes-an-overloads-type` | `1.5` is taken for a `decimal` or a `float32` overload, and the C# literal is a `double`: CS1503 | 4 | #3011 |
+| `unsigned-ties-with-nullable` | a signed `T \| None` does not beat an unsigned type | 20 | #2806 |
+| `two-rests-tie` | a `*rest` counts as one parameter, and nothing ranks two of them | 10 | #2806 |
+| `one-indexer-for-two` | `__getitem__` for an `int` and for an `int \| None` is one indexer, the one declared last | 2 | #2941 |
+
+(Counted as in slice 1. No cell is in a tracker yet: each names the open issue of its class, or the nearest.)
+
+What it found:
+
+1. **Another overload runs: 20 shapes, and 13 wrong calls run.** The checker picks one, the call is written without saying
+   which, and C# picks again by its own conversions:
+
+   ```python
+   def show(x: int?) -> None:
+       print("maybe an int")
+   def show(x: object) -> None:
+       print("an object")
+
+   show(7)               # prints "maybe an int"; an `int` does not go into an `int?` by itself
+   ```
+
+   `total(7, 8)`, with `total(*xs: int)` beside `total(x: int, *, scale: int)`, runs the second: `8` fills `scale`.
+2. **Right calls that crash the compiler: 69 shapes.** With an `int64` and an `int?` overload, `f(7)` is ambiguous to C#. And
+   the order of two declarations decides whether a program compiles:
+
+   ```python
+   def log(code: int, *rest: int) -> None: ...
+   def log(text: str) -> None: ...
+
+   log("x")              # written F(code: "x"): SPY0908. With `log(text)` declared first it runs
+   ```
+3. **Right programs that are refused: 364 shapes**, 264 of them for a `*rest` beside parameters of the same types:
+   `area(r: int)` and `area(*sides: int)` cannot stand together, which C# allows.
+4. **overload_resolution.md is not C# in three places**, 30 shapes, though it says it matches it. It compares the declared
+   shapes (`T` against `int`) at each argument, before it asks which candidate needs no default, and C# after; it
+   counts a `*rest` as one parameter, and C# as the values it takes; and it has no rule for two `*rest` candidates, where C#
+   takes the one with more parameters. The model has C#'s order (item 29).
+5. **Two pages disagree about a base class's overloads** (item 28).
+
+Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters,
+CLR members and builtins (criterion 4 ranks only those), three candidates.
 
 ## Where the rulings leave the language
 
@@ -2569,11 +2653,10 @@ enumeration, a measurement, and a list of findings for the owner.
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
 | 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
-| 7. Calls (slice 1 done: which argument fills which parameter) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); rank | function_parameters, flexible_arguments, spread_operator, overload_resolution |
+| 7. Calls (slices 1 and 2 done: which argument fills which parameter, which overload) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2) | function_parameters, flexible_arguments, spread_operator, overload_resolution |
 
-Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; slices 1 of pieces 6 and 7
-were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's overloads, whose ranks are over piece
-6's conversions; then piece 3, which owns the closures and `defer` that piece 5 leaves out.
+Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; piece 6's slice 1 and piece 7
+were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's type inference; then piece 3, which owns the closures and `defer` that piece 5 leaves out.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -2601,7 +2684,7 @@ were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's
   `(var x := e)`) has no program today (SPY0100, SPY0104): slice 8's walrus-header shapes spell
   today's bare walrus, and as ruled their verdicts are the keyword forms' (one row per spelling).
   Slice 8 also stores in a binder's body (14 shapes), so REGIONS `rebindable` is measured.
-- **Only the first error code is measured**, as `ruling_evidence.py` reports it.
+- **Pieces 1 to 6 compare only the first error code**, as `ruling_evidence.py` reports it; piece 7 compares each.
 - **It is not a proof.** "Derivable" means derived for every shape within the bounds.
 
 ## Open for the owner
@@ -2809,3 +2892,12 @@ construct header around it) lives in the enclosing block. Item 22 below.
     it crashes the compiler (SPY0908, #2944). A list that only `*rest` takes runs. The compiler and a sentence in
     spread_operator.md are still to follow. The option not taken: (b) run it as Python does, with a `TypeError` where
     `xs` is too short.
+28. **Open: are a base class's overloads candidates?** (Piece 7, finding 5 of slice 2.) `class Writer` has `put(x: int)`,
+    `class Loud(Writer)` adds `put(x: str)`, and the call is `Loud().put(7)`. overload_resolution.md: "method resolution walks
+    the base-class chain to gather candidates". method_overloading.md: "overloads must be in the same class". The compiler
+    refuses it (SPY0220); C# runs the base class's. (a) They are, and the derived class's are asked first, as in C#: a base
+    `put(int)` runs only where no `put` of the derived class takes the call, so a derived `put(float)` takes `7`. (b) They
+    are not: a `put` in the derived class hides the base's, as in Python. The model has (a), by Axiom 1.
+29. **Open: overload_resolution.md's order of the criteria, where it is not C#'s.** (Piece 7, finding 4 of slice 2.) (a) The page
+    follows C# at the three places, as it says it does; today that is also what runs in all but the ten shapes of
+    `two-rests-tie`. (b) The page stands, and the C# call is written so that C# picks what the page says. The model has (a).
