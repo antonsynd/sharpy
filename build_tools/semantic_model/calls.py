@@ -187,6 +187,11 @@ def shapes() -> Iterator[Shape]:
                 yield Shape(route, params, gives, keys)
     for route, gives in itertools.product([r for r in ROUTES if r != "function"], SPREADS):
         yield Shape(route, three, gives, ())
+    two = (Param("plain", "a"), Param("plain", "b"), Param("rest", "rest"))
+    for route in ROUTES:
+        if route != "function":  # it has these already
+            yield from (Shape(route, two, ("*t",), (n,)) for n in "ab")
+        yield from (Shape(route, two[:1], (g,), ("a", "a")) for g in ("*t", "*l"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -339,7 +344,8 @@ class Facts:
     @property
     def miscounted(self) -> bool:
         """Fewer arguments than required parameters, or more than parameters. A spread of unknown length may be of
-        any: with it there are never too few. A name written twice is one argument."""
+        any: with it there are never too few. A name written twice is one argument: a mistake of the list itself, as in python
+        (a SyntaxError), and no sentence counts it."""
         params = self.shape.params
         counts = [self.model.gives[g]["count"] for g in self.shape.gives] + [1] * len(set(self.shape.names))
         least = sum(int(n or 0) for n in counts)

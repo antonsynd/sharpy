@@ -28,7 +28,7 @@ from build_tools.semantic_model.calls import (
     render,
     shapes,
 )
-from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, bind, csharp_order, lower, refused, today
+from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, bind, by_position, csharp_order, lower, many, refused, today
 from build_tools.semantic_model.calls_today import did as recorded
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.pieces import with_cell
@@ -50,11 +50,17 @@ def did(s) -> str:
     return SEEN[s.key()]["sharpy"]
 
 
+def agrees(s) -> bool:
+    """It runs and prints what the model says, or each code it reports is one the model allows."""
+    seen = recorded(SEEN[s.key()])
+    return seen in said(s) if seen.startswith("runs:") else {f"refused:{c}" for c in seen.split(",")} <= set(said(s))
+
+
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 8950
+    assert len(ALL) == len(BY_KEY) == 8996
     by = Counter(s.route for s in ALL)
-    assert by.pop("function") == 3824 and set(by) == set(ROUTES) - {"function"} and set(by.values()) == {466}
+    assert by.pop("function") == 3826 and set(by) == set(ROUTES) - {"function"} and set(by.values()) == {470}
     assert max(s.gives.count(g) for s in ALL for g in ("*t", "*l")) == 1  # a program declares one `t` and one `l`
     assert {p.kind for s in ALL for p in s.params} == set(KINDS) and {g for s in ALL for g in s.gives} == set(GIVES)
 
@@ -124,7 +130,7 @@ def test_the_compiler_is_the_model_with_its_defects():
     for s in ALL:
         right = today(s, ())
         assert right == said(s)[0] or {f"refused:{c}" for c in right.split(",")} <= set(said(s)), s.key()
-    # an entry's first code is one of its codes, so the two tests below count the same programs
+    # an entry's first code is one of its codes
     assert [k for k, v in SEEN.items() if "codes" in v and kind(v["sharpy"]).split(":")[1] not in v["codes"]] == []
 
 
@@ -136,10 +142,10 @@ def test_each_defect_is_needed():
         assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
     assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != recorded(SEEN[s.key()]) for s in ALL)
             for d in DEFECTS} == {
-        "missing-is-only-counted": 792, "a-position-fills-a-keyword-only": 224, "keywords-are-not-looked-at": 86,
-        "a-keyword-before-the-count": 378, "a-base-call-forgets-its-spread": 58, "a-list-counts-as-one": 1253,
-        "the-rest-fills-a-default": 127, "a-spread-is-not-its-items": 462, "super-names-no-argument": 157,
-        "a-base-call-loses-its-tuple": 15,
+        "missing-is-only-counted": 792, "a-position-fills-a-keyword-only": 224, "keywords-are-not-looked-at": 90,
+        "a-keyword-before-the-count": 378, "a-base-call-forgets-its-spread": 60, "a-list-counts-as-one": 1261,
+        "the-rest-fills-a-default": 127, "a-spread-is-not-its-items": 466, "super-names-no-argument": 158,
+        "a-base-call-loses-its-tuple": 17,
         "a-struct-wants-its-arguments": 11, "a-struct-skips-its-defaults": 6,
     }  # fmt: skip
 
@@ -154,19 +160,19 @@ def test_the_rest_fills_a_default_only_where_there_is_one():
 def test_the_compiler_side_names_no_row_but_the_spreads():
     """Kinds and routes are read by their properties there too; a tuple and a list are C# values of their own."""
     rows = set(KINDS) | set(ROUTES)
-    assert [(fn.__name__, s) for fn in (refused, csharp_order, lower, bind, today)
+    assert [(fn.__name__, s) for fn in (many, by_position, refused, csharp_order, lower, bind, today)
             for s in names_of(fn) if s in rows] == []  # fmt: skip
 
 
 def test_what_the_defects_do():
-    """The 2,070 differences from the model, by what the model says and what the compiler does."""
-    differs = Counter((kind(said(s)[0]).split(":")[0], kind(did(s))) for s in ALL if did(s) not in said(s))
+    """The 2,110 differences from the model, by what the model says and what the compiler does."""
+    differs = Counter((kind(said(s)[0]).split(":")[0], kind(did(s))) for s in ALL if not agrees(s))
     codes = Counter({k: n for k, n in differs.items() if k[1].startswith("refused:") and k[0] == "refused"})
-    assert sum(codes.values()) == 699  # refused, with a code the specification does not give
+    assert sum(codes.values()) == 733  # refused, with a code the specification does not give
     assert differs - codes == {
-        ("refused", "runs"): 178,  # wrong calls that run
+        ("refused", "runs"): 179,  # wrong calls that run
         ("runs", "runs"): 82,  # right calls that print another value
-        ("refused", "crashes:SPY0908"): 681, ("refused", "crashes:SPY0518"): 84,
+        ("refused", "crashes:SPY0908"): 686, ("refused", "crashes:SPY0518"): 84,
         ("runs", "crashes:SPY0908"): 249, ("runs", "crashes:SPY0518"): 86, ("runs", "refused:SPY0224"): 11,
     }  # fmt: skip
     # the wrong calls that run: most lack a required keyword-only parameter, on every route

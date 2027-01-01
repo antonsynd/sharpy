@@ -120,8 +120,8 @@ def by_position(p: Param) -> bool:
 def refused(s: Shape, m: Compiler) -> List[str]:
     """The codes of the checks. A list that nothing can take ends them."""
     does, f = m.steps[s.route], facts(s, model=m)
-    if does["measured"] and facts(s).uncounted and not any(map(many, s.params)):
-        return [OPEN]
+    if does["measured"] and facts(s).uncounted and not any(map(many, s.params)):  # a name is found twice before that
+        return [OPEN] + (["SPY0235"] if len(set(s.names)) < len(s.names) else [])
     skipped = {claim for step, claims in SKIPS.items() if not does[step] for claim in claims}
     if not does["matched"] and any(g != "v" for g in s.gives):
         skipped.add("filled-once")
@@ -167,8 +167,8 @@ def lower(s: Shape, m: Compiler, f: Facts) -> Union[List[Arg], str]:
         if p.name in keywords and not many(p):
             given[p.name] = keywords.pop(p.name)
         elif by_position(p) and not many(p) and used < len(values):
-            if values[used][0] != "v":  # a spread has no name: everything is written as it stands
-                return as_written
+            if values[used][0] != "v":  # a spread has no name: what is left is written as it stands
+                return unnamed(values) + list(keywords.items())
             given[p.name] = values[used][1][0]
             used += 1
     left = values[used:]

@@ -533,6 +533,9 @@ def test_a_host_failure_is_retried_and_never_an_observation(monkeypatch):
     # what the program itself prints is no failure of the host
     answers((0, measure.RUN_BANNER + "\nerror[SPY0913]\n", ""), ran)
     assert measure.measure_sharpy_stable("program") == "runs:error[SPY0913]\n"
+    # the program is not started: sharpyc says so after its banner (RunCommand.cs)
+    answers((1, measure.RUN_BANNER + "\n", "error[SPY0913]: no host"), ran)
+    assert measure.measure_sharpy_stable("program") == "runs:1\n"
 
 
 def with_target_crash(c) -> bool:
@@ -1063,6 +1066,7 @@ def test_what_the_host_failed_to_measure_is_measured_by_the_next_run(tmp_path, m
 
 def test_what_was_measured_before_a_failure_is_kept(tmp_path):
     import json
+    import threading
 
     from build_tools.ruling_evidence import EvidenceError
     from build_tools.semantic_model import measure
@@ -1075,7 +1079,23 @@ def test_what_was_measured_before_a_failure_is_kept(tmp_path):
     out = tmp_path / "cache.json"
     with pytest.raises(EvidenceError):
         measure.fill(out, {"observations": {}}, [0, 1, 2, 3], one, 1)
-    assert set(json.loads(out.read_text())["observations"]) == {"0", "1"}
+    assert set(json.loads(out.read_text())["observations"]) >= {"0", "1"}
+    # the one that ends after a worker failed is kept too: 0 fails once 1 has started, and 1 ends after that
+    started, failed = threading.Event(), threading.Event()
+
+    def other(n: int):
+        if n == 0:
+            started.wait(10)
+            failed.set()
+            raise EvidenceError("the host failed 3 times")
+        started.set()
+        failed.wait(10)
+        return str(n), {"sharpy": "runs:"}
+
+    out.unlink()
+    with pytest.raises(EvidenceError):
+        measure.fill(out, {"observations": {}}, [0, 1], other, 2)
+    assert set(json.loads(out.read_text())["observations"]) == {"1"}
 
 
 def test_servers_that_are_not_entered_are_stopped(monkeypatch):
