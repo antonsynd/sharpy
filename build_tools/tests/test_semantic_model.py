@@ -957,7 +957,8 @@ def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
 def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkeypatch, capsys):
     """A cache names one commit and one python. Each tool refuses, `--fresh` or not, a sharpyc that names
     another commit's sources or none and a python of another minor than the oracle's, and it does not relabel
-    the entries of another patch release. It refuses before it measures or writes."""
+    the entries of another patch release. A tree of other sources than the cache's is refused before that. It
+    refuses before it measures or writes; with the right tools it goes on to measure (the control)."""
     import json
 
     from build_tools.semantic_model import measure, measure_members, measure_pieces
@@ -984,21 +985,44 @@ def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkey
     before = json.dumps({"observations": kept, "compiler_sha": "c24da1c8", "python": f"{oracle}.1"})
     out.write_text(before, encoding="utf-8")
 
-    def refuses(stamp: str, version: str, why: str, *flags: str) -> None:
+    def run(stamp: str, version: str, *flags: str) -> int:
         for path, text in ((sharpyc, f"sharpyc 0.1.0{stamp}"), (python, f"Python {version}")):
             path.write_text(f"#!/bin/sh\necho {text}\n", encoding="utf-8")
             path.chmod(0o755)
-        assert main([*argv, "--python", str(python), *flags]) == 2
+        return main([*argv, "--python", str(python), *flags])
+
+    def refuses(stamp: str, version: str, why: str, *flags: str) -> None:
+        assert run(stamp, version, *flags) == 2
         assert why in capsys.readouterr().out
         assert out.read_text(encoding="utf-8") == before
 
     for flags in ([], ["--fresh"]):
         refuses("+0000000", f"{oracle}.1", "built from 0000000", *flags)
         refuses("", f"{oracle}.1", "it names no commit", *flags)
-        if tool != "types":  # which asks python nothing
+        if tool != "types":
             refuses("+c24da1c8", "3.12.0", "python is 3.12.0, and the oracle is", *flags)
+        with pytest.raises(pytest.fail.Exception, match="measured"):  # the types piece asks python nothing
+            run("+c24da1c8", "3.12.0" if tool == "types" else f"{oracle}.1", *flags)
     if tool != "types":
         refuses("+c24da1c8", f"{oracle}.99", f"this is {oracle}.99")
+    for module in (measure, measure_members, measure_pieces):  # a tree with an edit that is not committed
+        monkeypatch.setattr(module, "compiler_changed", lambda sha: ["src/X.cs"])
+    refuses("+c24da1c8", f"{oracle}.1", "measure everything with --fresh")
+    refuses("+c24da1c8", f"{oracle}.1", "commit them first", "--fresh")
+
+
+def test_a_host_failure_says_what_the_compiler_said(tmp_path, monkeypatch):
+    """SPY0902 is a catch-all, so the error that stops a measurement shows the compiler's own line."""
+    from build_tools.ruling_evidence import EvidenceError
+    from build_tools.semantic_model import measure_pieces
+
+    fake = tmp_path / "sharpyc"
+    fake.write_text("#!/bin/sh\necho 'error[SPY0902]: No space left on device'\nexit 1\n", encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: fake)
+    monkeypatch.setattr(measure_pieces.time, "sleep", lambda s: None)
+    with pytest.raises(EvidenceError, match="No space left on device"):
+        measure_pieces.observe("program")
 
 
 def test_what_global_and_nonlocal_are_for_today():
