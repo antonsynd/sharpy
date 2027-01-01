@@ -313,7 +313,40 @@ def render(s: Shape, py: bool = False) -> str:
     return _needs(text) + text
 
 
+def render_type(s: Shape) -> Optional[str]:
+    """For a common type, the same program with `t` stored where no value fits: the refusal names the type `t`
+    was given, which a printed value does not show (a `Derived` prints alike as a `Base`)."""
+    if not s.joins:
+        return None
+    first, print_t, rest = render(s).partition("    print(t")
+    return "class Hole:\n    pass\n" + first + "    hole: Hole = t\n" + print_t + rest
+
+
+TYPE_RE = re.compile(r"Cannot assign type '([^']+)' to variable of type 'Hole'")
+SAID = {"int": "int32", "float": "float64"}  # a type the compiler's messages name by its CLR width
+
+
+def named(s: Shape, t: Ty) -> str:
+    """The type of `t` in the program of a join whose common type is `t`, as the compiler's message writes it."""
+
+    def name(a: Ty) -> str:
+        return SAID.get(a.head, Ty(a.head, tuple(Ty(name(x)) for x in a.args)).spelled)
+
+    return f"list[{name(t)}]" if s.slot == "display" else name(t)
+
+
 # ---- C#: the relation the compiler's output is checked with (Axiom 1) --------------------------
+CLR = {"uint8": "System.Byte", "int": "System.Int32", "uint32": "System.UInt32", "int64": "System.Int64",
+       "uint64": "System.UInt64", "float32": "System.Single", "float": "System.Double", "decimal": "System.Decimal",
+       "bool": "System.Boolean", "str": "System.String", "object": "System.Object",
+       "loose": "System.Nullable`1", "list": "System.Collections.Generic.List`1"}  # fmt: skip
+
+
+def clr(t: Ty) -> str:
+    """What `typeof` prints for the type in the C# twin."""
+    return CLR.get(t.head, t.head) + (f"[{','.join(clr(a) for a in t.args)}]" if t.args else "")
+
+
 CS = {"uint8": "byte", "int": "int", "uint32": "uint", "int64": "long", "uint64": "ulong", "float32": "float",
       "float": "double", "decimal": "decimal", "bool": "bool", "str": "string", "object": "object", "Base": "Base",
       "Derived": "Derived", "Other": "Other", "IShape": "IShape", "Point": "Point", "Color": "Color"}  # fmt: skip
@@ -354,8 +387,9 @@ def render_cs(s: Shape) -> str:
 
     (a, first), (b, second) = expression(s.source, "s"), expression(s.target, "u")
     body = f"bool c = args.Length == 0; {second} var t = c ? {a} : {b};" if s.joins else f"{_cs(TYPES[s.target]['type'])} t = {a};"
-    return (CS_PRELUDE + "static class P { const int K = 7; const long W = 7; static void Main(string[] args) { "
-            + f"{first} {body} Console.WriteLine(1); }} }}\n")  # fmt: skip
+    name = "static Type Of<T>(T t) => typeof(T); " if s.joins else ""
+    return (CS_PRELUDE + "static class P { const int K = 7; const long W = 7; " + name + "static void Main(string[] args) { "
+            + f"{first} {body} Console.WriteLine({'Of(t)' if s.joins else 1}); }} }}\n")  # fmt: skip
 
 
 # --------------------------------------------------------------------------------------------

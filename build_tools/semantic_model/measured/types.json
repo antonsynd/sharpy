@@ -5047,285 +5047,293 @@
 "warnings": ""
 },
 "Base & Base @ conditional": {
-"csharp": "runs:1\n",
-"of": "16c714c1a6d5",
+"csharp": "runs:Base\n",
+"of": "2f4ff19addc8",
 "python": "no-twin",
 "sharpy": "runs:base\nbase\n",
+"type": "Base",
 "warnings": ""
 },
 "Base & Base @ display": {
-"of": "02529ec73228",
+"of": "07d79f7974fb",
 "python": "no-twin",
 "sharpy": "runs:base\nbase\n",
+"type": "list[Base]",
 "warnings": ""
 },
 "Base & Derived @ conditional": {
-"csharp": "runs:1\n",
-"of": "abe3bfa35c06",
+"csharp": "runs:Base\n",
+"of": "3103eadb74e4",
 "python": "no-twin",
 "sharpy": "runs:base\nderived\n",
+"type": "Base",
 "warnings": ""
 },
 "Base & Derived @ display": {
-"of": "2ae47aa31c17",
+"of": "160944752a18",
 "python": "no-twin",
 "sharpy": "runs:base\nderived\n",
+"type": "list[Base]",
 "warnings": ""
 },
 "Base & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "5336f24f1122",
+"of": "480861f232d0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & IShape @ display": {
 "codes": "SPY0227",
-"of": "de21194c38fc",
+"of": "22656577f237",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "a809652a924e",
+"csharp": "runs:Base\n",
+"of": "5e681a49379a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & None @ display": {
 "codes": "SPY0227",
-"of": "c6406bf364a2",
+"of": "c93582c7bfb2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f681d22916e7",
+"of": "8520ea644779",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & Point @ display": {
 "codes": "SPY0227",
-"of": "9eb5867e33a1",
+"of": "a32337d8657a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e50313d76f2b",
+"of": "58a16de633c7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & bool @ display": {
 "codes": "SPY0227",
-"of": "aa8feb9631db",
+"of": "5904b34368ec",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f0a6ba3d68bb",
+"of": "5e7b579eb328",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & decimal @ display": {
 "codes": "SPY0227",
-"of": "5c7a6f6daf0e",
+"of": "72ed539fccaf",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d3dbd313591f",
+"of": "b5aebdb476a5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & float @ display": {
 "codes": "SPY0227",
-"of": "7aad9621ebf9",
+"of": "195d98c8af8b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "569c075b8468",
+"of": "6dc120ce0757",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & float32 @ display": {
 "codes": "SPY0227",
-"of": "4e9e1daf5870",
+"of": "4946e7fc3213",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "62fe7e6d921d",
+"of": "3ba1afa94d26",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & int @ display": {
 "codes": "SPY0227",
-"of": "1455c303182e",
+"of": "1d28eae5ec9f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "252c1d0628b3",
+"of": "9f7b090e551d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & int64 @ display": {
 "codes": "SPY0227",
-"of": "f6255c3508d2",
+"of": "65198d81e17c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b3a89b331ada",
+"of": "e4660d41a0ac",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & list(int) @ display": {
 "codes": "SPY0227",
-"of": "7a1d4868c62d",
+"of": "e17a043c9eaf",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "07747c3a6e3d",
+"of": "233464ea3155",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "c521fea0d6f7",
+"of": "bc59bb629045",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & loose(Derived) @ conditional": {
-"of": "fe539fc2e3ec",
+"of": "097ff8bcba5b",
 "python": "no-twin",
 "sharpy": "runs:base\nderived\n",
+"type": "Base",
 "warnings": ""
 },
 "Base & loose(Derived) @ display": {
-"of": "7db9d0f68db9",
+"of": "1305171fd71f",
 "python": "no-twin",
 "sharpy": "runs:base\nderived\n",
+"type": "list[Base]",
 "warnings": ""
 },
 "Base & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f94fb05be4e2",
+"of": "a26d08d57dcd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "86122d08b2c3",
+"of": "4ce25bda92c6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "325f69914731",
+"of": "007f62c0612c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "21181a92b494",
+"of": "b779c781e507",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "f0103bc8ecc2",
+"csharp": "runs:System.Object\n",
+"of": "5c95490eb990",
 "python": "no-twin",
 "sharpy": "runs:base\nother\n",
+"type": "object",
 "warnings": ""
 },
 "Base & object @ display": {
-"of": "b29943f45971",
+"of": "a22cc2b751c9",
 "python": "no-twin",
 "sharpy": "runs:base\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "Base & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2f3c4cf4052c",
+"of": "42e46bc91592",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & str @ display": {
 "codes": "SPY0227",
-"of": "dd4c87ad1270",
+"of": "668b046b8962",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "3c27018eabf5",
+"of": "385f4ec0bf3c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Base & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "6b7fd3aa66b3",
+"of": "0a22d1eb6d22",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Base & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "591bbc7a3092",
+"of": "9bf99b960d08",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Base & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "1767ce1168f4",
+"of": "2345319d81da",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Base & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e53af2d3e562",
+"of": "3934508530ce",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & uint64 @ display": {
 "codes": "SPY0227",
-"of": "1eb665765726",
+"of": "fe476ace4765",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "0143b76cdeb9",
+"of": "513069ba0c41",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Base & uint8 @ display": {
 "codes": "SPY0227",
-"of": "4ac47563d843",
+"of": "2abc1074def3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -6592,285 +6600,293 @@
 "sharpy": "refused:SPY0220"
 },
 "Derived & Base @ conditional": {
-"csharp": "runs:1\n",
-"of": "6382301ca35a",
+"csharp": "runs:Base\n",
+"of": "f75296af6915",
 "python": "no-twin",
 "sharpy": "runs:derived\nbase\n",
+"type": "Base",
 "warnings": ""
 },
 "Derived & Base @ display": {
-"of": "6b264e7c08ed",
+"of": "716c57856e04",
 "python": "no-twin",
 "sharpy": "runs:derived\nbase\n",
+"type": "list[Base]",
 "warnings": ""
 },
 "Derived & Derived @ conditional": {
-"csharp": "runs:1\n",
-"of": "62bf2037de34",
+"csharp": "runs:Derived\n",
+"of": "2e87671dde2a",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "Derived",
 "warnings": ""
 },
 "Derived & Derived @ display": {
-"of": "9aa612881c77",
+"of": "77291b080041",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[Derived]",
 "warnings": ""
 },
 "Derived & IShape @ conditional": {
-"csharp": "runs:1\n",
-"of": "cdf25ef82d76",
+"csharp": "runs:IShape\n",
+"of": "af7a97cbb037",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "Derived & IShape @ display": {
-"of": "f35007b76984",
+"of": "1be0d14fa751",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "Derived & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "f3d62e212f3c",
+"csharp": "runs:Derived\n",
+"of": "bce0c8d931ac",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & None @ display": {
 "codes": "SPY0227",
-"of": "102b23d68846",
+"of": "35b989bf9e12",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "cb26cf113a0e",
+"of": "968381bf4e73",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & Point @ display": {
 "codes": "SPY0227",
-"of": "8dc592e15bb5",
+"of": "6d3dc6fa99a5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4bf1c170cc3d",
+"of": "38e36b9e99e8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & bool @ display": {
 "codes": "SPY0227",
-"of": "3312414a7c2a",
+"of": "6774e6ce7882",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f33f6740ba64",
+"of": "c2a6229572e1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & decimal @ display": {
 "codes": "SPY0227",
-"of": "3b8e7ac6f292",
+"of": "f7a2977d3545",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "40c41460e0e8",
+"of": "16e0b8ab5646",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & float @ display": {
 "codes": "SPY0227",
-"of": "53b34256f29e",
+"of": "b0b55371a260",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "a47fa817d70a",
+"of": "e7f19b897431",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & float32 @ display": {
 "codes": "SPY0227",
-"of": "93d8545eb58f",
+"of": "85b860b10377",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4db39d9dc96f",
+"of": "c0ce4e8cb408",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & int @ display": {
 "codes": "SPY0227",
-"of": "dd259649c232",
+"of": "f91c6f7c377b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "6a1accf196c7",
+"of": "a80d5721a0e8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & int64 @ display": {
 "codes": "SPY0227",
-"of": "950cf7ea6dfb",
+"of": "583b8207ea11",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4bedc82de77c",
+"of": "76dd1fb77225",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & list(int) @ display": {
 "codes": "SPY0227",
-"of": "0130fb6c11d6",
+"of": "6ce16e2d954f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3846b7b6e6be",
+"of": "a541434c8418",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "37d1be3b78a3",
+"of": "26cc547085d8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "f742a37a0162",
+"of": "4635fddb438d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "49176aec4e4e",
+"of": "565052991e32",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3e393bc59734",
+"of": "5c952a734fd9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "5b976929f04f",
+"of": "735ba6d6748e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3be5df02daa7",
+"of": "a35bd71b0336",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "adeb66697dcf",
+"of": "497295a7bbb2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "f4b1a3a9aedd",
+"csharp": "runs:System.Object\n",
+"of": "e3ca25ef25c4",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "object",
 "warnings": ""
 },
 "Derived & object @ display": {
-"of": "569afa2cf59f",
+"of": "6431976b5208",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "Derived & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "95af722b6a15",
+"of": "0f06cadb8607",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & str @ display": {
 "codes": "SPY0227",
-"of": "985fd278987d",
+"of": "f65e0c159591",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "2ce5e1d948d7",
+"of": "e10eeb54f12a",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Derived & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "07a896140f60",
+"of": "7d73b3357c20",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Derived & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "ceea355782db",
+"of": "5f05309e56b9",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Derived & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "fe97b9a95e4d",
+"of": "ef9d303be4f1",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Derived & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "829688671128",
+"of": "6ea3b4595be8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & uint64 @ display": {
 "codes": "SPY0227",
-"of": "8a812b7886b9",
+"of": "66fcec5a2fec",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ca76e91d4cdf",
+"of": "a82d9f3efe5c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Derived & uint8 @ display": {
 "codes": "SPY0227",
-"of": "0372c29918dd",
+"of": "61b64cb2bedd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -7886,283 +7902,293 @@
 "IShape & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c7c9ffa1adad",
+"of": "12a7fa608082",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & Base @ display": {
 "codes": "SPY0227",
-"of": "e42f3b50825d",
+"of": "3396420ea995",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & Derived @ conditional": {
-"csharp": "runs:1\n",
-"of": "672dc8bd4c5f",
+"csharp": "runs:IShape\n",
+"of": "15110a613cc5",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "IShape & Derived @ display": {
-"of": "a738f8e16655",
+"of": "e77c541d32e9",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "IShape & IShape @ conditional": {
-"csharp": "runs:1\n",
-"of": "fc3f10de4a07",
+"csharp": "runs:IShape\n",
+"of": "7a389ed030ea",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "IShape & IShape @ display": {
-"of": "a889c7d910d6",
+"of": "403fb23ce72a",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "IShape & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "c314158f9d14",
+"csharp": "runs:IShape\n",
+"of": "2a20ea88ea11",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & None @ display": {
 "codes": "SPY0227",
-"of": "96ed2f6f899c",
+"of": "a98b92297fd8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & Point @ conditional": {
-"csharp": "runs:1\n",
-"of": "81955c272b0f",
+"csharp": "runs:IShape\n",
+"of": "5ad0f98b96d6",
 "python": "no-twin",
 "sharpy": "runs:derived\npoint\n",
+"type": "IShape",
 "warnings": ""
 },
 "IShape & Point @ display": {
-"of": "3dfb54d24bbb",
+"of": "fa6f89f2623e",
 "python": "no-twin",
 "sharpy": "runs:derived\npoint\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "IShape & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9dcbb4321710",
+"of": "762c2e5dad3f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & bool @ display": {
 "codes": "SPY0227",
-"of": "9fbf00d0865c",
+"of": "5744cc4cdd4b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "247ab0e4469f",
+"of": "572a7ac6e839",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & decimal @ display": {
 "codes": "SPY0227",
-"of": "6e197f3de1ef",
+"of": "68a38fffbe8e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "870d29103407",
+"of": "ca3fea6c24e1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & float @ display": {
 "codes": "SPY0227",
-"of": "3a36fdcb5749",
+"of": "0096fd640e7d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "dda50e0e979f",
+"of": "4707cf2e10ba",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & float32 @ display": {
 "codes": "SPY0227",
-"of": "0851278e66a4",
+"of": "bf335ec602ca",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e7d94b6e5f8f",
+"of": "c5b7a81cc08e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & int @ display": {
 "codes": "SPY0227",
-"of": "792548061447",
+"of": "3b5818e9a7b6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "44582b894cd0",
+"of": "26ab97f42b10",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & int64 @ display": {
 "codes": "SPY0227",
-"of": "b8adcd13919c",
+"of": "226ffa16bf21",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e77648139f73",
+"of": "a06dfc752a97",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & list(int) @ display": {
 "codes": "SPY0227",
-"of": "36180567e4d2",
+"of": "a2bdfdbc9f0a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "afc13e693ecc",
+"of": "4a3987591203",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "92e73d777c49",
+"of": "301a9d8cfe19",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & loose(Derived) @ conditional": {
-"of": "f9b793b64049",
+"of": "5a10560dbdbf",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "IShape & loose(Derived) @ display": {
-"of": "478562000f73",
+"of": "c36cab4499ae",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "IShape & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "824fcbfbc193",
+"of": "88a62e8aabb2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "38c36955dd90",
+"of": "3ce3e9bda3c5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "379ab49705d3",
+"of": "8c354beb5d8d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "cf7d5c9950f8",
+"of": "9381f2842819",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "161565ace391",
+"csharp": "runs:System.Object\n",
+"of": "bc917447bf34",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "object",
 "warnings": ""
 },
 "IShape & object @ display": {
-"of": "a571ad21ec16",
+"of": "3d2b85233c22",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "IShape & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "324393a523d9",
+"of": "8ab6f4bee053",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & str @ display": {
 "codes": "SPY0227",
-"of": "4f1e870b0b88",
+"of": "a34edc034ff0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "a028970abd3f",
+"of": "71f67810bfde",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "IShape & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "bebf97554b44",
+"of": "f895cde2bf0b",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "IShape & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "b8692aacb1b3",
+"of": "5c3b935dcfc6",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "IShape & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "df30dabf4bf3",
+"of": "bfd00e429841",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "IShape & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e38e5f21dfde",
+"of": "00368c3674cc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & uint64 @ display": {
 "codes": "SPY0227",
-"of": "00faec9c2074",
+"of": "b5e45ce5a59e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c912662caa69",
+"of": "1b549367f905",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "IShape & uint8 @ display": {
 "codes": "SPY0227",
-"of": "065b4f2f50dc",
+"of": "76650bf30123",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -9177,271 +9203,271 @@
 },
 "None & Base @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "38ab3f1065ff",
+"csharp": "runs:Base\n",
+"of": "176b7c84a9f7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & Base @ display": {
 "codes": "SPY0227",
-"of": "ec44c517296b",
+"of": "ec72f63f286b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & Derived @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "2280b548414f",
+"csharp": "runs:Derived\n",
+"of": "6a57419d0ef9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & Derived @ display": {
 "codes": "SPY0227",
-"of": "a1432eb08c19",
+"of": "31d9211a8dda",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & IShape @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "257bbc798ef9",
+"csharp": "runs:IShape\n",
+"of": "f6f62587e6bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & IShape @ display": {
 "codes": "SPY0227",
-"of": "58d620df4342",
+"of": "5a3bc52c6d4c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b028d626d96e",
+"of": "c6b8bccb95d7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & Point @ display": {
 "codes": "SPY0227",
-"of": "869b366be879",
+"of": "d4fc7af51c11",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ecd1e5d2c57c",
+"of": "ee4892a94917",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & bool @ display": {
 "codes": "SPY0227",
-"of": "356b5ac45bdf",
+"of": "2468fa9f8ceb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7bbd74145080",
+"of": "2b6004e63428",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & decimal @ display": {
 "codes": "SPY0227",
-"of": "29d7cc76c5bc",
+"of": "878db700e0b8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7068cee131b5",
+"of": "1082c218f2b9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & float @ display": {
 "codes": "SPY0227",
-"of": "093b9ccc22f7",
+"of": "824fe7e67ffd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "95e2ca788301",
+"of": "678e484c0fe6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & float32 @ display": {
 "codes": "SPY0227",
-"of": "9c4b8878adf9",
+"of": "d2453d71592a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e601973fdff6",
+"of": "0eb258441516",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & int @ display": {
 "codes": "SPY0227",
-"of": "1993607a5c71",
+"of": "fcb116e8b7d5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "48899754386d",
+"of": "2c454cb34cff",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & int64 @ display": {
 "codes": "SPY0227",
-"of": "895297d5cb29",
+"of": "f570f212c9c7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & list(int) @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "9434093bf232",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int32]\n",
+"of": "02425be147ea",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & list(int) @ display": {
 "codes": "SPY0227",
-"of": "729c0eb66cdc",
+"of": "f8042a82dd92",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & list(int64) @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "20baa1a64375",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int64]\n",
+"of": "49bd6c6acf32",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "bb243741112b",
+"of": "93630fe3f055",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "bdd8065cba3c",
+"of": "bfb6cf0a8ae0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "d282567d6f35",
+"of": "aa35641b4639",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(int) @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "ea9c72066b3e",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "bfbadf76b3bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "0b3150cfe516",
+"of": "2c9b968a0e58",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(int64) @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "6fd212d6278b",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "88c70db97039",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "8d6f5a4b3e26",
+"of": "3261b47ae98e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & object @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "ea0c289207ac",
+"csharp": "runs:System.Object\n",
+"of": "9e8c868b8465",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & object @ display": {
 "codes": "SPY0227",
-"of": "e6222883b2c0",
+"of": "f72f931cdcd2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & str @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "f578e54e3a4d",
+"csharp": "runs:System.String\n",
+"of": "53d3a63cdfb8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & str @ display": {
 "codes": "SPY0227",
-"of": "55ab8b735f5e",
+"of": "cfe3370d09cc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & strict(int) @ conditional": {
 "codes": "SPY0227",
-"of": "a784d35b324c",
+"of": "0742dcae6ef7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & strict(int) @ display": {
 "codes": "SPY0227",
-"of": "56804d496fd2",
+"of": "b224b41e4f86",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & strict(int64) @ conditional": {
 "codes": "SPY0227",
-"of": "639e22021630",
+"of": "7f46cd9562f2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & strict(int64) @ display": {
 "codes": "SPY0227",
-"of": "2f3f76c0fcaf",
+"of": "c078eda269a5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "36db9e9e92b0",
+"of": "9fa2b0652b69",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & uint64 @ display": {
 "codes": "SPY0227",
-"of": "44008e7b7eff",
+"of": "4506bc5eb9e4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "45ad0a487f89",
+"of": "02464bfed594",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "None & uint8 @ display": {
 "codes": "SPY0227",
-"of": "88da9a188338",
+"of": "da413df3400b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -11688,283 +11714,289 @@
 "Point & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2b24f4de07c6",
+"of": "f4c9294840b3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & Base @ display": {
 "codes": "SPY0227",
-"of": "587e3d7df74c",
+"of": "d01c344ba2b2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "76e4c70fcc1b",
+"of": "8564750e4184",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & Derived @ display": {
 "codes": "SPY0227",
-"of": "17fc5335f915",
+"of": "6fbf70f7d2ce",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & IShape @ conditional": {
-"csharp": "runs:1\n",
-"of": "75dcb462b2f5",
+"csharp": "runs:IShape\n",
+"of": "9d8b292504b2",
 "python": "no-twin",
 "sharpy": "runs:point\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "Point & IShape @ display": {
-"of": "893e36ef4a50",
+"of": "f46c72d27fd3",
 "python": "no-twin",
 "sharpy": "runs:point\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "Point & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "87fc5bfbbdc8",
+"of": "7f12243d68ce",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & None @ display": {
 "codes": "SPY0227",
-"of": "af7dfc992999",
+"of": "802c39bc989d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & Point @ conditional": {
-"csharp": "runs:1\n",
-"of": "e9762ec8f5da",
+"csharp": "runs:Point\n",
+"of": "95411bc89fb8",
 "python": "no-twin",
 "sharpy": "runs:point\npoint\n",
+"type": "Point",
 "warnings": ""
 },
 "Point & Point @ display": {
-"of": "5fc3dd3fd529",
+"of": "16ee2b8cae86",
 "python": "no-twin",
 "sharpy": "runs:point\npoint\n",
+"type": "list[Point]",
 "warnings": ""
 },
 "Point & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2b43f02af034",
+"of": "4ca02a549af0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & bool @ display": {
 "codes": "SPY0227",
-"of": "1e183214a6cf",
+"of": "89c8e6e93eba",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "87a8dac78532",
+"of": "a52f720568a1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & decimal @ display": {
 "codes": "SPY0227",
-"of": "b2e536ae9e7d",
+"of": "514e9e3e91cd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d496cc151e8e",
+"of": "562cc0a01f46",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & float @ display": {
 "codes": "SPY0227",
-"of": "e7d9239b831d",
+"of": "277d5f142af0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "23325fd6c749",
+"of": "6c328bbd1faa",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & float32 @ display": {
 "codes": "SPY0227",
-"of": "dc81857f82fb",
+"of": "a0629173503e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "aebd18f15213",
+"of": "9b3db7b96bdd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & int @ display": {
 "codes": "SPY0227",
-"of": "5e489de2df1d",
+"of": "10c11605335f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "830f9a1c3709",
+"of": "7953c877d77f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & int64 @ display": {
 "codes": "SPY0227",
-"of": "1b109cb240ff",
+"of": "a83c16d49601",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9773fa14c134",
+"of": "d9c3c3710332",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & list(int) @ display": {
 "codes": "SPY0227",
-"of": "25498412159b",
+"of": "486e0714bd6d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3962f2256b9c",
+"of": "6861b2341d91",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "0c99dd4fd4b2",
+"of": "6c6840499d39",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "b546dada9ac2",
+"of": "6bdf9978a57a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "1b8aab27276a",
+"of": "3b912708124d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "13f6eb14e6fa",
+"of": "aa108a08ac09",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "989632e2b74b",
+"of": "5fcf127a265b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "0863db9e384c",
+"of": "22b8a7f612fe",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "528641dc3f4e",
+"of": "de4e995fa89b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "2a8dc5a768bc",
+"csharp": "runs:System.Object\n",
+"of": "2e5dd5211475",
 "python": "no-twin",
 "sharpy": "runs:point\nother\n",
+"type": "object",
 "warnings": ""
 },
 "Point & object @ display": {
-"of": "746bf14bfb15",
+"of": "7841339e1878",
 "python": "no-twin",
 "sharpy": "runs:point\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "Point & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8ebcff8509ad",
+"of": "f8d6961521a1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & str @ display": {
 "codes": "SPY0227",
-"of": "240ec17abcb7",
+"of": "bc3b75b35413",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "a6f5021af511",
+"of": "21d0612e6ae9",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Point & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "6b6c29ca01db",
+"of": "2c80a813eb39",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Point & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "bc1c0240b7ba",
+"of": "d69d329db9fa",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Point & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "d6d76afa5583",
+"of": "932500252e12",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "Point & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ba1e91ba2a19",
+"of": "64088ce6f8c0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & uint64 @ display": {
 "codes": "SPY0227",
-"of": "3f7f2e44ad1d",
+"of": "5acc0319d5f4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "78b5bf5d32c9",
+"of": "f210bfc401e1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "Point & uint8 @ display": {
 "codes": "SPY0227",
-"of": "174841279cac",
+"of": "544f18acd118",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -15223,283 +15255,287 @@
 "bool & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "1edd21fc875e",
+"of": "eafb3293bc72",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & Base @ display": {
 "codes": "SPY0227",
-"of": "69e558bdd18d",
+"of": "dec18ca67599",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e3ca83c2b078",
+"of": "c5e7b893bfc5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & Derived @ display": {
 "codes": "SPY0227",
-"of": "45a7e0cd6f1b",
+"of": "ba10d737799f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "1902ae6ef09f",
+"of": "bff6e44b7f0d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & IShape @ display": {
 "codes": "SPY0227",
-"of": "43de7c0b86cf",
+"of": "029454175ad1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8f9f49e57fc3",
+"of": "7a9e966fe295",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & None @ display": {
 "codes": "SPY0227",
-"of": "bcc35d30774e",
+"of": "6babbce48af4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ec2c4d10e3a2",
+"of": "dcb121020689",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & Point @ display": {
 "codes": "SPY0227",
-"of": "7f9a7b9594e9",
+"of": "bde3115d370c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & bool @ conditional": {
-"csharp": "runs:1\n",
-"of": "9f9425082552",
+"csharp": "runs:System.Boolean\n",
+"of": "05ea27145e31",
 "python": "no-twin",
 "sharpy": "runs:True\nTrue\n",
+"type": "bool",
 "warnings": ""
 },
 "bool & bool @ display": {
-"of": "9efb495c750e",
+"of": "115a075a2354",
 "python": "no-twin",
 "sharpy": "runs:True\nTrue\n",
+"type": "list[bool]",
 "warnings": ""
 },
 "bool & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c0dff207bd96",
+"of": "4078e20ca4cb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & decimal @ display": {
 "codes": "SPY0227",
-"of": "b234d988b168",
+"of": "f72063b1859e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3b7a24e6905b",
+"of": "62e8935fc9c6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & float @ display": {
 "codes": "SPY0227",
-"of": "c25d907ec823",
+"of": "c79e674c0f5e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "aee0d58f4263",
+"of": "3d68291f2e44",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & float32 @ display": {
 "codes": "SPY0227",
-"of": "d6763321b8d6",
+"of": "41e5a35597d0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ee9bd2b519e4",
+"of": "fd56b1f27e6a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & int @ display": {
 "codes": "SPY0227",
-"of": "b8dcf8c7cf0e",
+"of": "73848bfd46eb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8e84f36e8c76",
+"of": "0938c6a8c38a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & int64 @ display": {
 "codes": "SPY0227",
-"of": "107b711ebd23",
+"of": "50fb93c88ac9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "fab174a70fbd",
+"of": "8bdf41088da2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & list(int) @ display": {
 "codes": "SPY0227",
-"of": "b41efeee3044",
+"of": "9c1512adb704",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3854cfeb1a9f",
+"of": "1217df337e82",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "abec071bd15f",
+"of": "45f4f6dac521",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "b4d013f3749f",
+"of": "7bf241ceef6d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "f4037e05870c",
+"of": "ff37019f2a00",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "38d0d99f4258",
+"of": "34a58731739b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "c9a536400e64",
+"of": "7a48077a34bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "95cc83247eba",
+"of": "2bd09914b3d2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "eb3e71c3e39e",
+"of": "52b24e037a09",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "8cbc7b5c266e",
+"csharp": "runs:System.Object\n",
+"of": "dac6ba07b2dd",
 "python": "no-twin",
 "sharpy": "runs:True\nother\n",
+"type": "object",
 "warnings": ""
 },
 "bool & object @ display": {
-"of": "34f174b18a28",
+"of": "c478e45dec0c",
 "python": "no-twin",
 "sharpy": "runs:True\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "bool & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f50814cec8ef",
+"of": "45ef99fbdb03",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & str @ display": {
 "codes": "SPY0227",
-"of": "b9a56f30528a",
+"of": "7a1ad60c9bd4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "eeeb78490abe",
+"of": "f55e27d5c369",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "bool & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "2c1e5656be51",
+"of": "9b23e9900179",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "bool & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "6f438b92ad0b",
+"of": "5b05ad7f68f8",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "bool & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "c558d19f2183",
+"of": "39c5c4e3b6e1",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "bool & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "a22f936c453e",
+"of": "10b23871a5bf",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & uint64 @ display": {
 "codes": "SPY0227",
-"of": "e99f4d562468",
+"of": "ac9c1ba764dd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f66a4b3399a5",
+"of": "5a35422adc87",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "bool & uint8 @ display": {
 "codes": "SPY0227",
-"of": "2bb4be87e8f9",
+"of": "dac4c759921d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -18533,284 +18569,296 @@
 "decimal & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "100d1cfd3c3b",
+"of": "6dc20ec44b6f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & Base @ display": {
 "codes": "SPY0227",
-"of": "df8b0a807137",
+"of": "1e4b45e5b511",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "6fe02de08200",
+"of": "ff2ca7954831",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & Derived @ display": {
 "codes": "SPY0227",
-"of": "cb13593bcd96",
+"of": "d73a4e18d3b5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "721161bcc87f",
+"of": "dafabff5d1df",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & IShape @ display": {
 "codes": "SPY0227",
-"of": "8a5c2ea147c9",
+"of": "6a94a08b46a0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "30c4b71b3b3d",
+"of": "e97832bbe217",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & None @ display": {
 "codes": "SPY0227",
-"of": "137e12043075",
+"of": "b4bbec77e0d2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "853b05e7cfc2",
+"of": "3744c7792fec",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & Point @ display": {
 "codes": "SPY0227",
-"of": "fb1cb7f553e8",
+"of": "bff6ddd4504a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "10c25df8ad7e",
+"of": "225ddb7d2fcb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & bool @ display": {
 "codes": "SPY0227",
-"of": "873f64de8839",
+"of": "040dbb6bd4c5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "85a034f1498c",
+"csharp": "runs:System.Decimal\n",
+"of": "55344c1fe7f4",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "decimal",
 "warnings": ""
 },
 "decimal & decimal @ display": {
-"of": "e3bdf6c8de12",
+"of": "e263d2262a69",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "decimal & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "eba396c47e48",
+"of": "7bbf825f409a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & float @ display": {
 "codes": "SPY0227",
-"of": "c84917694832",
+"of": "01b4b44d9a8d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "83b2e3c9884c",
+"of": "b7d3fef2aca7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & float32 @ display": {
 "codes": "SPY0227",
-"of": "fe19bd18d1dd",
+"of": "61f875c7a5ac",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "b6f61e6189a4",
+"csharp": "runs:System.Decimal\n",
+"of": "6f0758e48deb",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "decimal",
 "warnings": ""
 },
 "decimal & int @ display": {
-"of": "03be9f321089",
+"of": "ea25f9bcb07e",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "decimal & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "f9de41e8752c",
+"csharp": "runs:System.Decimal\n",
+"of": "5a97cb862a4f",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "decimal",
 "warnings": ""
 },
 "decimal & int64 @ display": {
-"of": "7ab8eccf50de",
+"of": "648bcaf61348",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "decimal & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "944eced53eed",
+"of": "0d236934681e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & list(int) @ display": {
 "codes": "SPY0227",
-"of": "94d6d777f06d",
+"of": "123112c94cbb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ffbcc7e5f57c",
+"of": "544c263e0272",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "73e0929570d5",
+"of": "a5443ec87faa",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "184a97460349",
+"of": "a056c382e51c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "e6a523502bfb",
+"of": "206cec1a95a3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ed85b711758f",
+"of": "1c9ed1ffce5f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "0083718d7fe0",
+"of": "6e2aabb4cb54",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ecf96fe1bf53",
+"of": "6a9a8daa7d10",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "264284ab90ce",
+"of": "3cfc8a391ef5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "08e8c689047a",
+"csharp": "runs:System.Object\n",
+"of": "d754ec049f13",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "object",
 "warnings": ""
 },
 "decimal & object @ display": {
-"of": "560f7ee171a2",
+"of": "552d2b49cef6",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "decimal & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9cce5c150c62",
+"of": "d8f1004fff99",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & str @ display": {
 "codes": "SPY0227",
-"of": "6e92220234c1",
+"of": "f646e7667191",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "decimal & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "525d3b6e7c67",
+"of": "6dcb6ca1e6d1",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "decimal & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "b48721aa71c3",
+"of": "fe73b8bc41f5",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "decimal & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8ae04f8278bb",
+"of": "d64143270b48",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "decimal & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "712460c60f43",
+"of": "d0506c31aed8",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "decimal & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "bea53670540c",
+"csharp": "runs:System.Decimal\n",
+"of": "9accd8e54b60",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "decimal",
 "warnings": ""
 },
 "decimal & uint64 @ display": {
-"of": "93d9723e4175",
+"of": "652ac4167092",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "decimal & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "079c2dea6259",
+"csharp": "runs:System.Decimal\n",
+"of": "b0d0aff246b8",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "decimal",
 "warnings": ""
 },
 "decimal & uint8 @ display": {
-"of": "d9c7a24a25b2",
+"of": "be5523de00d9",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "decimal -> Base @ arg": {
@@ -19825,284 +19873,298 @@
 "float & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e5705618460b",
+"of": "ba732aff4d36",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & Base @ display": {
 "codes": "SPY0227",
-"of": "5817e2d9fd3b",
+"of": "dda47c1fa67d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "42acdba5d52c",
+"of": "fa931144d888",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & Derived @ display": {
 "codes": "SPY0227",
-"of": "fe45c1770988",
+"of": "de41ece9ba66",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7008da7d48a0",
+"of": "bae998e307f5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & IShape @ display": {
 "codes": "SPY0227",
-"of": "157a015e94ef",
+"of": "92a0df6296d3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c7d983aa69b0",
+"of": "d4aad831a075",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & None @ display": {
 "codes": "SPY0227",
-"of": "326944546098",
+"of": "3d2267152887",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "58087317fe0e",
+"of": "46ecb45d01cb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & Point @ display": {
 "codes": "SPY0227",
-"of": "37ac8faa86f1",
+"of": "b496ef090d27",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c9c53c7199c7",
+"of": "ce4dd38bee1a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & bool @ display": {
 "codes": "SPY0227",
-"of": "b092b903566b",
+"of": "f5fb3abde134",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d80c309f060f",
+"of": "70d403993a7a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & decimal @ display": {
 "codes": "SPY0227",
-"of": "2dc216d81f7c",
+"of": "0768278495e0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "7b38fc5f548f",
+"csharp": "runs:System.Double\n",
+"of": "a64f4bf9a7a2",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "float & float @ display": {
-"of": "d944f130df9f",
+"of": "a62689d819ba",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "fff31556aaf1",
+"csharp": "runs:System.Double\n",
+"of": "dd008cc660a6",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "float & float32 @ display": {
-"of": "62729557e615",
+"of": "d50a73300750",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "c7d434ab01dc",
+"csharp": "runs:System.Double\n",
+"of": "e8bb6b754cb6",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float64",
 "warnings": ""
 },
 "float & int @ display": {
-"of": "3cd280e7a4bc",
+"of": "b26c9ed50bae",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "6452fc2872cf",
+"csharp": "runs:System.Double\n",
+"of": "feb1ce1cb31e",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float64",
 "warnings": ""
 },
 "float & int64 @ display": {
-"of": "9e42ea54931b",
+"of": "377c26c2f74e",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "473d7e7605e6",
+"of": "272eca054f9a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & list(int) @ display": {
 "codes": "SPY0227",
-"of": "c377e5a39668",
+"of": "e9bbd296b400",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "65e88a064740",
+"of": "1b73311dfe82",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "b9d685f9189f",
+"of": "ec81edadd1d6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "1704fbdd897c",
+"of": "40921cce8555",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "e0e25b52573e",
+"of": "bfec0fe2d81a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c004816da00d",
+"of": "9fee889fa6d1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "43ec679f7a2d",
+"of": "a426d51825f3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d36585fa9e96",
+"of": "9f21bd5cbb98",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "67329abf16ea",
+"of": "41bcadc43e84",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "e42249570cf0",
+"csharp": "runs:System.Object\n",
+"of": "9a7c6b1173f4",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "object",
 "warnings": ""
 },
 "float & object @ display": {
-"of": "5ce5092d9ebb",
+"of": "6055c5adba33",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "float & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4490e46b367b",
+"of": "f3a27fb1f461",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & str @ display": {
 "codes": "SPY0227",
-"of": "dce845e712ca",
+"of": "a9993022f57f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "958d3e4ee82e",
+"of": "9250b17aa46a",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "156e38924ede",
+"of": "b8d4076738e7",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "7701fc69555d",
+"of": "73df16815fe9",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "4571bc4dcc4e",
+"of": "c8257b8dbd1c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "de61af64eef2",
+"csharp": "runs:System.Double\n",
+"of": "d0786eadf21a",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float64",
 "warnings": ""
 },
 "float & uint64 @ display": {
-"of": "af1f9ed0612a",
+"of": "d3caa5cdbaf5",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "f938025b0491",
+"csharp": "runs:System.Double\n",
+"of": "943eeb734f89",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float64",
 "warnings": ""
 },
 "float & uint8 @ display": {
-"of": "619ec18676eb",
+"of": "002673235b76",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float -> Base @ arg": {
@@ -21117,284 +21179,298 @@
 "float32 & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7c7f90c21c91",
+"of": "c63b8456e74c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & Base @ display": {
 "codes": "SPY0227",
-"of": "a6c76f4e72b5",
+"of": "1207b27c8899",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7776a5e38219",
+"of": "fc28f183417c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & Derived @ display": {
 "codes": "SPY0227",
-"of": "98ec5c4d1381",
+"of": "580a9f9dd4a0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "82dccd9d0503",
+"of": "5b5ab6a49e38",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & IShape @ display": {
 "codes": "SPY0227",
-"of": "33122990d62e",
+"of": "f62306a0c176",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c55601c972a8",
+"of": "5a479c482bb0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & None @ display": {
 "codes": "SPY0227",
-"of": "01050139e4c8",
+"of": "7c73dde0b0b4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "216deb1f278f",
+"of": "433c0405bfc5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & Point @ display": {
 "codes": "SPY0227",
-"of": "06a97415ae93",
+"of": "029193ad2125",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "20e4cd5c4a7e",
+"of": "be741664fc5a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & bool @ display": {
 "codes": "SPY0227",
-"of": "98917791a5a3",
+"of": "e0a78dfa474c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "23304823f433",
+"of": "d71ea654e19d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & decimal @ display": {
 "codes": "SPY0227",
-"of": "0316659d16fb",
+"of": "94dfdc17bfe9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "670880794688",
+"csharp": "runs:System.Double\n",
+"of": "4b3c6bb32d2b",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "float32 & float @ display": {
-"of": "677c38a70db2",
+"of": "fc361be9f502",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "float32 & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "2ad59a5fae64",
+"csharp": "runs:System.Single\n",
+"of": "bee9cf352469",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "float32",
 "warnings": ""
 },
 "float32 & float32 @ display": {
-"of": "26d819edd99a",
+"of": "3d3df7823b24",
 "python": "no-twin",
 "sharpy": "runs:1.5\n1.5\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "float32 & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "1b9a8a03cf0f",
+"csharp": "runs:System.Single\n",
+"of": "0680e0b6a449",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float32",
 "warnings": ""
 },
 "float32 & int @ display": {
-"of": "5a6a881e3bf0",
+"of": "a8caa07b65e7",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "float32 & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "f35b1c39d831",
+"csharp": "runs:System.Single\n",
+"of": "9a60630105eb",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float32",
 "warnings": ""
 },
 "float32 & int64 @ display": {
-"of": "3ab417c4f36f",
+"of": "49de300a2761",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "float32 & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "277df0c5736f",
+"of": "c8b3dc8d4ad6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & list(int) @ display": {
 "codes": "SPY0227",
-"of": "134fef04cda1",
+"of": "d8a4d2f31452",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7e73651ae828",
+"of": "7c273b83ef03",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "391d66d12ca2",
+"of": "8f692f494b5a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "e0a3fb8c6112",
+"of": "2790ef4d4e86",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "24358aae7da0",
+"of": "fe2c4f197cdb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "abbee4f94ae5",
+"of": "fde8acaea29b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "a0d9f37b01e4",
+"of": "d21bffac4b11",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "85a1db8c6e80",
+"of": "43ea62dc4d31",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "1fc70887d427",
+"of": "aea9841af04d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "0c8be14b033f",
+"csharp": "runs:System.Object\n",
+"of": "910b9fb78d17",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "object",
 "warnings": ""
 },
 "float32 & object @ display": {
-"of": "fb4842e47cb5",
+"of": "6f45e6358e64",
 "python": "no-twin",
 "sharpy": "runs:1.5\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "float32 & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7242cd109be7",
+"of": "45236524cf27",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & str @ display": {
 "codes": "SPY0227",
-"of": "a4fc5275f16a",
+"of": "01a5018dd953",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "float32 & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "7908fda4690a",
+"of": "9f4acc939f95",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float32 & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "3150e9fd1e31",
+"of": "88e3eea1e557",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float32 & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "3438f646d67a",
+"of": "2bdcb68e03b7",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float32 & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "ebe145424e48",
+"of": "062b400a2b57",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "float32 & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "8924f0b52d36",
+"csharp": "runs:System.Single\n",
+"of": "e7307a615149",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float32",
 "warnings": ""
 },
 "float32 & uint64 @ display": {
-"of": "c101ce1857ab",
+"of": "1b8facccbe2f",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "float32 & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "1bcd2ef8fef0",
+"csharp": "runs:System.Single\n",
+"of": "a55e278d6641",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "float32",
 "warnings": ""
 },
 "float32 & uint8 @ display": {
-"of": "8ab39a81a43e",
+"of": "f7bf4cf8a0b9",
 "python": "no-twin",
 "sharpy": "runs:1.5\n7.0\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "float32 -> Base @ arg": {
@@ -22409,284 +22485,306 @@
 "int & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c41cc5a2f5c4",
+"of": "97b99bb6a601",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & Base @ display": {
 "codes": "SPY0227",
-"of": "ae2476fc0dea",
+"of": "f9feadbd49df",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "dd91860834f2",
+"of": "3156e928f9cb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & Derived @ display": {
 "codes": "SPY0227",
-"of": "f4b69394f05c",
+"of": "d1af30d92a63",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "efc5fb8f7967",
+"of": "d7c25bbb7d9d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & IShape @ display": {
 "codes": "SPY0227",
-"of": "10c51d37f425",
+"of": "a3ef02a20f09",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e7b29a0ae5a2",
+"of": "c219228352bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & None @ display": {
 "codes": "SPY0227",
-"of": "d73252b0c13d",
+"of": "e9a01a5cf4e8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7c39cc09ea4b",
+"of": "6f9dd49c64df",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & Point @ display": {
 "codes": "SPY0227",
-"of": "683b0b1c7e43",
+"of": "9433d788e350",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "cbc8f8ea9dee",
+"of": "cd9ce46f2c6f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & bool @ display": {
 "codes": "SPY0227",
-"of": "c0e2e7ef2058",
+"of": "f86cf68d09c5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "bc1f2ba5bdc8",
+"csharp": "runs:System.Decimal\n",
+"of": "63dc949fa4f1",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "decimal",
 "warnings": ""
 },
 "int & decimal @ display": {
-"of": "1f74cd2dac46",
+"of": "b9ae02a20b10",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "int & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "89bc64568e09",
+"csharp": "runs:System.Double\n",
+"of": "b375a795a07f",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "int & float @ display": {
-"of": "be658fd333d3",
+"of": "ed3eef48f487",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "int & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "1b7f0b76bd76",
+"csharp": "runs:System.Single\n",
+"of": "5abc7fef0a04",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float32",
 "warnings": ""
 },
 "int & float32 @ display": {
-"of": "6fa5effe445d",
+"of": "dcec1526d8de",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "int & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "7a709d9b1c85",
+"csharp": "runs:System.Int32\n",
+"of": "44d9b241b1f9",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32",
 "warnings": ""
 },
 "int & int @ display": {
-"of": "230925832282",
+"of": "37f16533dbdc",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32]",
 "warnings": ""
 },
 "int & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "95e63f9be6d9",
+"csharp": "runs:System.Int64\n",
+"of": "2dcea5d60f61",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64",
 "warnings": ""
 },
 "int & int64 @ display": {
-"of": "afc564ac2df8",
+"of": "70cab8fe0ee6",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "int & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "941481485729",
+"of": "be9f8f33a0c6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & list(int) @ display": {
 "codes": "SPY0227",
-"of": "1acc89e3030b",
+"of": "4c4bdf9d4282",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "6c6079bbd673",
+"of": "b07633e93cf0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "de76fa6f0bf7",
+"of": "0731d4c6230a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "c4ca6ffce555",
+"of": "c52c78156db7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "7640ae0aea23",
+"of": "608b0bc6584a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & loose(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "3b20a0954f42",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "020765a6a71c",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32 | None",
 "warnings": ""
 },
 "int & loose(int) @ display": {
-"of": "f853a969031d",
+"of": "4340f93726a5",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32 | None]",
 "warnings": ""
 },
 "int & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "8497ebf8ec50",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "bf80133575c9",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "int & loose(int64) @ display": {
-"of": "d7430ef1220b",
+"of": "6f83d34dba54",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "int & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "9c07095df61d",
+"csharp": "runs:System.Object\n",
+"of": "bf3089e3fd6a",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "int & object @ display": {
-"of": "00da488b8961",
+"of": "f29ebf7119a0",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "int & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "512452792123",
+"of": "20798022b6e5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & str @ display": {
 "codes": "SPY0227",
-"of": "802d26f9fffe",
+"of": "676b6742a546",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & strict(int) @ conditional": {
-"of": "abca3849cef3",
+"of": "ef90fd35c0db",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32?",
 "warnings": ""
 },
 "int & strict(int) @ display": {
-"of": "90bd2be41324",
+"of": "238ba850772b",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32?]",
 "warnings": ""
 },
 "int & strict(int64) @ conditional": {
-"of": "ee78a4db75c8",
+"of": "46e7f744b0d8",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "int & strict(int64) @ display": {
-"of": "e998091086e4",
+"of": "32b68835e578",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "int & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e5eaa645b89e",
+"of": "71b1d2c59f1a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & uint64 @ display": {
 "codes": "SPY0227",
-"of": "5623d83133a3",
+"of": "2312572c3221",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "733f71eb3b44",
+"csharp": "runs:System.Int32\n",
+"of": "72ccb42907f5",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32",
 "warnings": ""
 },
 "int & uint8 @ display": {
-"of": "4ede71573d26",
+"of": "a57bbed555c1",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32]",
 "warnings": ""
 },
 "int -> Base @ arg": {
@@ -23701,284 +23799,302 @@
 "int64 & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d22d139746b0",
+"of": "1dc169af3709",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & Base @ display": {
 "codes": "SPY0227",
-"of": "7b88d86cc877",
+"of": "90ef5573b4e6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d421f3086cf0",
+"of": "392fdd05c899",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & Derived @ display": {
 "codes": "SPY0227",
-"of": "1ff48f9fb99d",
+"of": "e1981c5f7c30",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "939ffe57a15d",
+"of": "249a9b4e463c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & IShape @ display": {
 "codes": "SPY0227",
-"of": "8d0c3f5cbd4e",
+"of": "0fcaa05f8c8e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "868fc837a374",
+"of": "b974c8c0a88c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & None @ display": {
 "codes": "SPY0227",
-"of": "00a958988fb5",
+"of": "69222db23329",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "1a17bcc6a4d2",
+"of": "85bf099486a5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & Point @ display": {
 "codes": "SPY0227",
-"of": "42b228740dbb",
+"of": "f3fab127ec07",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "187d0c79988b",
+"of": "c85411ffd8cb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & bool @ display": {
 "codes": "SPY0227",
-"of": "fd0f22b3fd8a",
+"of": "a400efa4c36b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "b0e4abba2dbf",
+"csharp": "runs:System.Decimal\n",
+"of": "0928665aa622",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "decimal",
 "warnings": ""
 },
 "int64 & decimal @ display": {
-"of": "a9109a5fb041",
+"of": "bcb0d37f9495",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "int64 & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "636d3d1cc39f",
+"csharp": "runs:System.Double\n",
+"of": "48b9be1e66f7",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "int64 & float @ display": {
-"of": "9c72657ddc82",
+"of": "bf59ba9cd70f",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "int64 & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "c17ecd84b26f",
+"csharp": "runs:System.Single\n",
+"of": "39f52bcce855",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float32",
 "warnings": ""
 },
 "int64 & float32 @ display": {
-"of": "91571ada0e97",
+"of": "a0967263c719",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "int64 & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "d2d207f97316",
+"csharp": "runs:System.Int64\n",
+"of": "7698f479ea67",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64",
 "warnings": ""
 },
 "int64 & int @ display": {
-"of": "7229ba6079de",
+"of": "6d8914a9946b",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "int64 & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "8d9407da346d",
+"csharp": "runs:System.Int64\n",
+"of": "16797884861a",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64",
 "warnings": ""
 },
 "int64 & int64 @ display": {
-"of": "3be380748553",
+"of": "0b0564841dcf",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "int64 & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9404bc6e8ba1",
+"of": "23d333b9d4d4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & list(int) @ display": {
 "codes": "SPY0227",
-"of": "001538d6529b",
+"of": "b500505ee326",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2d34792b40e7",
+"of": "ada1f38cb384",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "7ba074583800",
+"of": "92d4d4a5a607",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "f545cd36270b",
+"of": "0593162ce48c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "d782950b41f2",
+"of": "ba759803aa93",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "27c10824cdf1",
+"of": "45aa1a225805",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "b4f308f70df0",
+"of": "00918066c10c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "78530b0f8026",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "3b78bd1679e2",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "int64 & loose(int64) @ display": {
-"of": "576c6ed886ab",
+"of": "791b5c89bbac",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "int64 & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "978dfca372f4",
+"csharp": "runs:System.Object\n",
+"of": "11573405530c",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "int64 & object @ display": {
-"of": "bd0a2ae2f81c",
+"of": "bfff00a69368",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "int64 & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b482cb0f3b58",
+"of": "2e50515906d3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & str @ display": {
 "codes": "SPY0227",
-"of": "8f182e53b0d8",
+"of": "f58285b17e68",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "63a48b920757",
+"of": "8856b7c3dda2",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "int64 & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "8d56712250ac",
+"of": "80de8c5c8b77",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "int64 & strict(int64) @ conditional": {
-"of": "7744081676c0",
+"of": "bac293521cb1",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "int64 & strict(int64) @ display": {
-"of": "b1c4a46d70f0",
+"of": "f05c2254aed0",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "int64 & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "96e949f07fcd",
+"of": "d719f1333781",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & uint64 @ display": {
 "codes": "SPY0227",
-"of": "5358f969d1e8",
+"of": "5af1ab58d024",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "int64 & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "b8a743353bc1",
+"csharp": "runs:System.Int64\n",
+"of": "f8a9664932a8",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64",
 "warnings": ""
 },
 "int64 & uint8 @ display": {
-"of": "a5074174040c",
+"of": "40bc1dfcca9d",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "int64 -> Base @ arg": {
@@ -25499,283 +25615,287 @@
 "list(int) & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "818c821362bd",
+"of": "57989c6d9c2b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & Base @ display": {
 "codes": "SPY0227",
-"of": "55fc1013838d",
+"of": "9c44f09ff9fd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "476c0b31261c",
+"of": "a6e9680e08cc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & Derived @ display": {
 "codes": "SPY0227",
-"of": "825cafa84ebd",
+"of": "737525d44168",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2236bd81f8ac",
+"of": "e149b32e3055",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & IShape @ display": {
 "codes": "SPY0227",
-"of": "d9ae44218980",
+"of": "9bd25cbae90b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "01a7c3feeaf4",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int32]\n",
+"of": "80b7c6262dbf",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & None @ display": {
 "codes": "SPY0227",
-"of": "4fcdaa47f217",
+"of": "8e653ca6e245",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "5c48f46d37a7",
+"of": "ae07201f5a09",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & Point @ display": {
 "codes": "SPY0227",
-"of": "bb177e89ac29",
+"of": "4fbf0d40e09b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ceda0d800e85",
+"of": "1108afa80dfe",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & bool @ display": {
 "codes": "SPY0227",
-"of": "1fbea8ec6bfb",
+"of": "d4910311c899",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c74caac0972b",
+"of": "8bf1d6ef6683",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & decimal @ display": {
 "codes": "SPY0227",
-"of": "fe46d11849c9",
+"of": "fbd651ad720c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d9a657414a06",
+"of": "c66fd990a98a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & float @ display": {
 "codes": "SPY0227",
-"of": "9004db9f14a9",
+"of": "5d51891394f2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4f39ac0af3f6",
+"of": "d9fb2ee3f3df",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & float32 @ display": {
 "codes": "SPY0227",
-"of": "44f4f112fe9e",
+"of": "091d518bff66",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8ebc47a8d201",
+"of": "4303ff889f85",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & int @ display": {
 "codes": "SPY0227",
-"of": "f5b9500e85d1",
+"of": "cfe9e68f9f49",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9c41dbae96a1",
+"of": "c2cd4d99eea5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & int64 @ display": {
 "codes": "SPY0227",
-"of": "2261afc7d167",
+"of": "7d8e990fbdeb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & list(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "b1f4652ca4d2",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int32]\n",
+"of": "46f623016162",
 "python": "no-twin",
 "sharpy": "runs:[7]\n[7]\n",
+"type": "list[int32]",
 "warnings": ""
 },
 "list(int) & list(int) @ display": {
-"of": "27ab85878c88",
+"of": "2e2ce5b0d2bf",
 "python": "no-twin",
 "sharpy": "runs:[7]\n[7]\n",
+"type": "list[list[int32]]",
 "warnings": ""
 },
 "list(int) & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "afb334187497",
+"of": "575e1f0af8ab",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "2bbbc72a84b3",
+"of": "01f8c531a00a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "1d0cb578593c",
+"of": "dfc9ad66c7ba",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "6f47fea88ff7",
+"of": "259aed15dce4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d70782be4f2a",
+"of": "f26b8c163a29",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "b7d5da02f6e2",
+"of": "ce1fd49f3141",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e3d4f426c243",
+"of": "b0cdbbd3258f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "0575eaaef42b",
+"of": "2e692d18d5a8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "a0846f069880",
+"csharp": "runs:System.Object\n",
+"of": "e265ca14c9ae",
 "python": "no-twin",
 "sharpy": "runs:[7]\nother\n",
+"type": "object",
 "warnings": ""
 },
 "list(int) & object @ display": {
-"of": "65a7372bc198",
+"of": "f000909fde4f",
 "python": "no-twin",
 "sharpy": "runs:[7]\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "list(int) & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "63055ed91ce7",
+"of": "c92ff31dd03b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & str @ display": {
 "codes": "SPY0227",
-"of": "4d613ba4a48b",
+"of": "331f18138916",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "9897a0141dd8",
+"of": "a069b8b89469",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int) & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "c9c9dd5add64",
+"of": "29f0bb0bf776",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int) & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "782d457f0d13",
+"of": "2c67da88fd8b",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int) & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "a143b633d601",
+"of": "534b2cae8a3c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int) & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "779d1af8eaef",
+"of": "2abdc77ab027",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & uint64 @ display": {
 "codes": "SPY0227",
-"of": "24b67b8658b2",
+"of": "7e9072404f15",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e142319bba5c",
+"of": "015b71d81016",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int) & uint8 @ display": {
 "codes": "SPY0227",
-"of": "510fc653a758",
+"of": "e0c9732eb2cd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -26791,283 +26911,287 @@
 "list(int64) & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e83db22b786f",
+"of": "90ec6a97b03e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & Base @ display": {
 "codes": "SPY0227",
-"of": "86b1c0853574",
+"of": "81f521709941",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ad6a6c8baa23",
+"of": "ad041e830f38",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & Derived @ display": {
 "codes": "SPY0227",
-"of": "2c49ac5499e2",
+"of": "8ca99ee62e78",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "91ed6a818eb9",
+"of": "0022d5b6284a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & IShape @ display": {
 "codes": "SPY0227",
-"of": "c9523441dbf2",
+"of": "7d6bf256a31e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "95f31e3203f9",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int64]\n",
+"of": "dd1ddae3811c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & None @ display": {
 "codes": "SPY0227",
-"of": "47451f414d46",
+"of": "22c0f0781dc6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f3a2584fc7cd",
+"of": "de726461cb7a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & Point @ display": {
 "codes": "SPY0227",
-"of": "c998d46e40e0",
+"of": "fbf07f4e0c91",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e2c80ee09a33",
+"of": "7907aa7dca5e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & bool @ display": {
 "codes": "SPY0227",
-"of": "ec0645773353",
+"of": "888d6565024a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e09052eba433",
+"of": "d9783231372e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & decimal @ display": {
 "codes": "SPY0227",
-"of": "5d729389bcbc",
+"of": "8350d7b54ef6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2c72a50283c5",
+"of": "6066f704b26a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & float @ display": {
 "codes": "SPY0227",
-"of": "efdebc99090b",
+"of": "d8335a515fa9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d60cf81ad791",
+"of": "69924fd4e97d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & float32 @ display": {
 "codes": "SPY0227",
-"of": "56cf1f6cc643",
+"of": "41fc37a3c118",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "72e2bcca110c",
+"of": "2b833082512a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & int @ display": {
 "codes": "SPY0227",
-"of": "b25b4213c086",
+"of": "ac5ad068a7dc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "df6af1d33edf",
+"of": "c6b8e83d5a28",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & int64 @ display": {
 "codes": "SPY0227",
-"of": "2b2e389de3b2",
+"of": "ecc64a9b2ab3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "10f45c3ae56f",
+"of": "11aae432a14f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & list(int) @ display": {
 "codes": "SPY0227",
-"of": "41aaa7db03f9",
+"of": "6eb446b7ea0f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & list(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "77511d49f3f3",
+"csharp": "runs:System.Collections.Generic.List`1[System.Int64]\n",
+"of": "b5e3b36f1784",
 "python": "no-twin",
 "sharpy": "runs:[7]\n[7]\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "list(int64) & list(int64) @ display": {
-"of": "ad287dc4ee49",
+"of": "1d1db82ffada",
 "python": "no-twin",
 "sharpy": "runs:[7]\n[7]\n",
+"type": "list[list[int64]]",
 "warnings": ""
 },
 "list(int64) & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "c1ef850ac385",
+"of": "6f152b5eac15",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "13f2af4ed89d",
+"of": "1c1bea851aa1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "a958532f2d10",
+"of": "641bdbb3f6b5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "88019b2bc7c6",
+"of": "9bf7d6a16e01",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "6b20848477b7",
+"of": "8ff02df68d98",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "d70a90f77947",
+"of": "8138b3b3888d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "4f2d97c7a829",
+"csharp": "runs:System.Object\n",
+"of": "b9ebe4821048",
 "python": "no-twin",
 "sharpy": "runs:[7]\nother\n",
+"type": "object",
 "warnings": ""
 },
 "list(int64) & object @ display": {
-"of": "dbd7bfbc5d53",
+"of": "5b0c4111dd7a",
 "python": "no-twin",
 "sharpy": "runs:[7]\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "list(int64) & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f80a91313e50",
+"of": "6456a7afb5a8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & str @ display": {
 "codes": "SPY0227",
-"of": "881ab5ac9e19",
+"of": "6e4481884e4e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "396ca571289c",
+"of": "73ae0ff63fb2",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int64) & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "75c5ab9f23bf",
+"of": "4def743324aa",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int64) & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8e4f4b5c9001",
+"of": "8a3d6d90f039",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int64) & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "a52f47e55eac",
+"of": "98e7582e46e3",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "list(int64) & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "64668e708ea6",
+"of": "aca4bc95837d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & uint64 @ display": {
 "codes": "SPY0227",
-"of": "8d3dcaed3788",
+"of": "0ed060d8d1c5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "108ea1986bd2",
+"of": "3a2de24265cb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "list(int64) & uint8 @ display": {
 "codes": "SPY0227",
-"of": "bd557f828da6",
+"of": "df165cadb158",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -28556,266 +28680,274 @@
 "sharpy": "refused:SPY0220"
 },
 "loose(Derived) & Base @ conditional": {
-"of": "53485894823a",
+"of": "b36a4e1fec59",
 "python": "no-twin",
 "sharpy": "runs:derived\nbase\n",
+"type": "Base",
 "warnings": ""
 },
 "loose(Derived) & Base @ display": {
-"of": "9df31e308218",
+"of": "4902bd0a5d13",
 "python": "no-twin",
 "sharpy": "runs:derived\nbase\n",
+"type": "list[Base]",
 "warnings": ""
 },
 "loose(Derived) & Derived @ conditional": {
 "codes": "SPY0227",
-"of": "241a2e94f11a",
+"of": "bc3b0d4e5a3d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & Derived @ display": {
 "codes": "SPY0227",
-"of": "999088627de1",
+"of": "f7ecc4dbe252",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & IShape @ conditional": {
-"of": "cb20295609de",
+"of": "234e666948ce",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "IShape",
 "warnings": ""
 },
 "loose(Derived) & IShape @ display": {
-"of": "592c918bb3b7",
+"of": "d5ffc3dc3199",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[IShape]",
 "warnings": ""
 },
 "loose(Derived) & None @ conditional": {
 "codes": "SPY0227",
-"of": "73241021497f",
+"of": "48fa08a41539",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & None @ display": {
 "codes": "SPY0227",
-"of": "f9afe156c97d",
+"of": "98aa86ddba00",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & Point @ conditional": {
 "codes": "SPY0227",
-"of": "c8c09e36ef41",
+"of": "ed2d8be74d7b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & Point @ display": {
 "codes": "SPY0227",
-"of": "1d9219ea7152",
+"of": "da0d58f94dd4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & bool @ conditional": {
 "codes": "SPY0227",
-"of": "231eab28f8b7",
+"of": "e749e10c0d53",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & bool @ display": {
 "codes": "SPY0227",
-"of": "4d91d199ad7b",
+"of": "3d4c9b1c1fa7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & decimal @ conditional": {
 "codes": "SPY0227",
-"of": "c458eff00b58",
+"of": "7ef8c0c45af1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & decimal @ display": {
 "codes": "SPY0227",
-"of": "2857b60b5c6b",
+"of": "4d0efdd4e6ae",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & float @ conditional": {
 "codes": "SPY0227",
-"of": "5c183f79bb36",
+"of": "44ec8dad3086",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & float @ display": {
 "codes": "SPY0227",
-"of": "b4ad746136f4",
+"of": "4c0c79215af6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & float32 @ conditional": {
 "codes": "SPY0227",
-"of": "4396aa3b653e",
+"of": "38b59488da9e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & float32 @ display": {
 "codes": "SPY0227",
-"of": "fc67f9b10d5b",
+"of": "bc023a62c253",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & int @ conditional": {
 "codes": "SPY0227",
-"of": "2f223215d9b9",
+"of": "470aa591ce2e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & int @ display": {
 "codes": "SPY0227",
-"of": "d3b6755d653b",
+"of": "e29663d6f881",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & int64 @ conditional": {
 "codes": "SPY0227",
-"of": "ece2e3bf41b3",
+"of": "99e1c5ac7243",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & int64 @ display": {
 "codes": "SPY0227",
-"of": "829a017cf11d",
+"of": "7f287317406b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & list(int) @ conditional": {
 "codes": "SPY0227",
-"of": "45c041f1dd1c",
+"of": "b1e455b14f0f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & list(int) @ display": {
 "codes": "SPY0227",
-"of": "9ab3d27281c1",
+"of": "408f188d59d4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & list(int64) @ conditional": {
 "codes": "SPY0227",
-"of": "8f9dd2808b42",
+"of": "7997c78c109a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "e54b0c20f884",
+"of": "7c1ed3b89d39",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & loose(Derived) @ conditional": {
-"of": "2de708f80afb",
+"of": "99cb939f2edc",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "Derived | None",
 "warnings": ""
 },
 "loose(Derived) & loose(Derived) @ display": {
-"of": "9f3d56b5ed6f",
+"of": "44e618401f04",
 "python": "no-twin",
 "sharpy": "runs:derived\nderived\n",
+"type": "list[Derived | None]",
 "warnings": ""
 },
 "loose(Derived) & loose(int) @ conditional": {
 "codes": "SPY0227",
-"of": "13436d30fc4a",
+"of": "b0c9e8c78bdd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "00b61c0fa9e9",
+"of": "767cde2720b8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & loose(int64) @ conditional": {
 "codes": "SPY0227",
-"of": "563a837f1274",
+"of": "696b295ffc2a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "da114189c4ac",
+"of": "70d1224bc027",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & object @ conditional": {
-"of": "4f63b9c11430",
+"of": "fd6d158395af",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "object",
 "warnings": ""
 },
 "loose(Derived) & object @ display": {
-"of": "67472d312701",
+"of": "d70ec191df28",
 "python": "no-twin",
 "sharpy": "runs:derived\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "loose(Derived) & str @ conditional": {
 "codes": "SPY0227",
-"of": "2c600994a71a",
+"of": "478a138180f5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & str @ display": {
 "codes": "SPY0227",
-"of": "a50ccb7b9a16",
+"of": "10b6f66cbfa4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "aa914ba13d6c",
+"of": "8465c4731e03",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(Derived) & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "d0445d6c5b4d",
+"of": "98f875ef9869",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(Derived) & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8e33d1ab1cad",
+"of": "2484c536a580",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(Derived) & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "1532c20ef87d",
+"of": "0af55eb73c52",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(Derived) & uint64 @ conditional": {
 "codes": "SPY0227",
-"of": "4a0cf85b8325",
+"of": "c91fdbc69739",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & uint64 @ display": {
 "codes": "SPY0227",
-"of": "d96b41932d16",
+"of": "1642fb937217",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & uint8 @ conditional": {
 "codes": "SPY0227",
-"of": "91a3ec579e18",
+"of": "50cf7c1b556a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(Derived) & uint8 @ display": {
 "codes": "SPY0227",
-"of": "b8e41f40513f",
+"of": "d73761a02aa5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -29800,284 +29932,294 @@
 "loose(int) & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "21335818e0ee",
+"of": "7308fc65ab89",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & Base @ display": {
 "codes": "SPY0227",
-"of": "75036ca2d853",
+"of": "848e9a58d3b3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "fdc5d60ca87f",
+"of": "c9d2c64d7ff7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & Derived @ display": {
 "codes": "SPY0227",
-"of": "887d2ebd0a97",
+"of": "ea0cc86cba09",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b2f0d6fb113e",
+"of": "dee49e543c6d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & IShape @ display": {
 "codes": "SPY0227",
-"of": "681e05af37d8",
+"of": "a38e102b460d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "c4e61a7a113d",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "1b9bf7145b96",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & None @ display": {
 "codes": "SPY0227",
-"of": "556296c54e95",
+"of": "7970d196dac5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e98390b807b8",
+"of": "88f6f0baaf62",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & Point @ display": {
 "codes": "SPY0227",
-"of": "0b130698824a",
+"of": "edcde72ab200",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3e3087e5d4ae",
+"of": "1858f8ceb592",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & bool @ display": {
 "codes": "SPY0227",
-"of": "2dc5b0f941e1",
+"of": "d13d61b3455f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "efcaa4f43f27",
+"of": "b470c013a260",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & decimal @ display": {
 "codes": "SPY0227",
-"of": "6d93ff868397",
+"of": "8d89ff57dc6e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "4007964f6dae",
+"of": "ead5ca98b745",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & float @ display": {
 "codes": "SPY0227",
-"of": "cb4cfb6900e8",
+"of": "9fba15c30f85",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ab564d37291e",
+"of": "3457964d455f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & float32 @ display": {
 "codes": "SPY0227",
-"of": "480c793aefef",
+"of": "cef47efca44c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "c1bc984b436d",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "0f9a76c09bea",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32 | None",
 "warnings": ""
 },
 "loose(int) & int @ display": {
-"of": "4582b0ea4c37",
+"of": "ede705ceb18b",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32 | None]",
 "warnings": ""
 },
 "loose(int) & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "bb359ce90a8c",
+"of": "c1affbec4c1a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & int64 @ display": {
 "codes": "SPY0227",
-"of": "0dd37c38ad4b",
+"of": "28efffb1201e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "860bbd05c486",
+"of": "512427d0960c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & list(int) @ display": {
 "codes": "SPY0227",
-"of": "260733d6d39e",
+"of": "78b11bfff585",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "89499e75c24d",
+"of": "bee229cb07f4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "86eec19ddc2f",
+"of": "208788d709f8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "c462daef7f9a",
+"of": "19c4e145436b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "92f09e61738b",
+"of": "3c2435133f32",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & loose(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "431fef1d8593",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "51570fa6f293",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32 | None",
 "warnings": ""
 },
 "loose(int) & loose(int) @ display": {
-"of": "972da51d2fb9",
+"of": "eac28fc5dcfd",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32 | None]",
 "warnings": ""
 },
 "loose(int) & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "1ebc1b3e2dab",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "9c106eb62d87",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int) & loose(int64) @ display": {
-"of": "7a51dd877f05",
+"of": "84193b780181",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int) & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "68b8141a8d33",
+"csharp": "runs:System.Object\n",
+"of": "7c2262e30b80",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "loose(int) & object @ display": {
-"of": "ff53ff7037b7",
+"of": "37e9fbdff44b",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "loose(int) & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "c576b6318029",
+"of": "60a7e4224034",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & str @ display": {
 "codes": "SPY0227",
-"of": "6352ffdf1341",
+"of": "2178bc5f2e0b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "5177b849504b",
+"of": "24e9f62b5ee3",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int) & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "30af6e933363",
+"of": "27394ff1c20e",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int) & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "344dea3178b5",
+"of": "fdda859d2af4",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int) & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "329e899c0085",
+"of": "50e96202ee47",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int) & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "dc1925dad9f0",
+"of": "e1f8b1e9d9f0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & uint64 @ display": {
 "codes": "SPY0227",
-"of": "1eac5e5f9d25",
+"of": "886dac8e303d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int) & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "84364c4bb3db",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "fcbeeba2631b",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32 | None",
 "warnings": ""
 },
 "loose(int) & uint8 @ display": {
-"of": "fd31fb2a70ac",
+"of": "b9be3ac6c848",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32 | None]",
 "warnings": ""
 },
 "loose(int) -> Base @ arg": {
@@ -31092,284 +31234,296 @@
 "loose(int64) & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d56b59a7998e",
+"of": "7edcdf83e4a1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & Base @ display": {
 "codes": "SPY0227",
-"of": "671df30c3909",
+"of": "df44e1f643a2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "51464c7249fc",
+"of": "bb75a2deab59",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & Derived @ display": {
 "codes": "SPY0227",
-"of": "17298dd31a9a",
+"of": "534aa8e3713c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "652b9187c4ac",
+"of": "cb1125a279e9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & IShape @ display": {
 "codes": "SPY0227",
-"of": "94096a64dfa1",
+"of": "2a6af45d814c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "2a37cdb9f6e7",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "060b484cc731",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & None @ display": {
 "codes": "SPY0227",
-"of": "a78e992672df",
+"of": "be48ab744ed8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "5fe23f7799ea",
+"of": "b237fe81a975",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & Point @ display": {
 "codes": "SPY0227",
-"of": "a63b4b0bfc99",
+"of": "618883083dfc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f4551e479d35",
+"of": "3dd534f0ad03",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & bool @ display": {
 "codes": "SPY0227",
-"of": "0825fb2d2f00",
+"of": "3abeec9dc6d5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b93c416d3094",
+"of": "db812020d53c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & decimal @ display": {
 "codes": "SPY0227",
-"of": "a5ca847fe059",
+"of": "0c8a4f9333ef",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8f0cec62acb5",
+"of": "895ca44c16c4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & float @ display": {
 "codes": "SPY0227",
-"of": "a15d9f0371e5",
+"of": "67b66b601d8e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "073f4d407eee",
+"of": "ab64f6c20fe9",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & float32 @ display": {
 "codes": "SPY0227",
-"of": "c270494cb814",
+"of": "77c25b3a5f04",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "ee96b3092c52",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "9afd142c5335",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int64) & int @ display": {
-"of": "cde329e83fdb",
+"of": "e5cb8be77d37",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int64) & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "2e5b12356c7f",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "ab0d93261827",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int64) & int64 @ display": {
-"of": "562325baf1b7",
+"of": "b235b5b920ea",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int64) & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "bc65645e56f1",
+"of": "e1bf9acc9146",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & list(int) @ display": {
 "codes": "SPY0227",
-"of": "d10564610f9f",
+"of": "4cea084f76bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "54f38922d178",
+"of": "e0f1b56629d3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "672732329696",
+"of": "f556e3cb2e65",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "bfd158305e32",
+"of": "2f74ee989105",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "f939cf50a12a",
+"of": "c2a3e4b39046",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & loose(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "541c97511f1f",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "c1a0b7fd6824",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int64) & loose(int) @ display": {
-"of": "a3a77d706edb",
+"of": "419f8a53fdce",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int64) & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "ef04f15f3581",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "7088c5131184",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int64) & loose(int64) @ display": {
-"of": "dbbf7aeeea43",
+"of": "1876b9e095c7",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int64) & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "aa7d97ff2f98",
+"csharp": "runs:System.Object\n",
+"of": "dd2349e82f33",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "loose(int64) & object @ display": {
-"of": "ab81997bbb31",
+"of": "a3fcea4b478d",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "loose(int64) & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "28a6b2949142",
+"of": "50e0d1098665",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & str @ display": {
 "codes": "SPY0227",
-"of": "d639552e6614",
+"of": "68099d7491f6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "f7aa1924d659",
+"of": "00f1c04615ec",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int64) & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "417a16576e91",
+"of": "354025b696ac",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int64) & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "88e1c16390dd",
+"of": "a026f105fd05",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int64) & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "04b9f3bd497d",
+"of": "44754e1a74a3",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "loose(int64) & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7246bd664d47",
+"of": "f491fed1d07a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & uint64 @ display": {
 "codes": "SPY0227",
-"of": "9057030f29e4",
+"of": "6ee7720342fd",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "loose(int64) & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "2b25388f8c97",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "8b2fe9b691f4",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "loose(int64) & uint8 @ display": {
-"of": "1728c55cadf1",
+"of": "c0078ad6b6bc",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "loose(int64) -> Base @ arg": {
@@ -32382,286 +32536,324 @@
 "sharpy": "refused:SPY0220"
 },
 "object & Base @ conditional": {
-"csharp": "runs:1\n",
-"of": "7a79412c19c0",
+"csharp": "runs:System.Object\n",
+"of": "f25837ba060e",
 "python": "no-twin",
 "sharpy": "runs:other\nbase\n",
+"type": "object",
 "warnings": ""
 },
 "object & Base @ display": {
-"of": "1c7988bf2634",
+"of": "94e04218d5a8",
 "python": "no-twin",
 "sharpy": "runs:other\nbase\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & Derived @ conditional": {
-"csharp": "runs:1\n",
-"of": "301a6bd87147",
+"csharp": "runs:System.Object\n",
+"of": "028ccc1f64b9",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "object",
 "warnings": ""
 },
 "object & Derived @ display": {
-"of": "c779ac7d2880",
+"of": "dab92e5a846b",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & IShape @ conditional": {
-"csharp": "runs:1\n",
-"of": "5278a8fd0a2d",
+"csharp": "runs:System.Object\n",
+"of": "4f06a8efcc86",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "object",
 "warnings": ""
 },
 "object & IShape @ display": {
-"of": "51d3b3c03e5f",
+"of": "ca4a3711a2da",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "efbd44dce231",
+"csharp": "runs:System.Object\n",
+"of": "ffa2e961ee33",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & None @ display": {
 "codes": "SPY0227",
-"of": "ab37374f0d30",
+"of": "b32db3e040fe",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & Point @ conditional": {
-"csharp": "runs:1\n",
-"of": "a1789626bb94",
+"csharp": "runs:System.Object\n",
+"of": "1afa1f61f95a",
 "python": "no-twin",
 "sharpy": "runs:other\npoint\n",
+"type": "object",
 "warnings": ""
 },
 "object & Point @ display": {
-"of": "230194949888",
+"of": "45e1626e5c6f",
 "python": "no-twin",
 "sharpy": "runs:other\npoint\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & bool @ conditional": {
-"csharp": "runs:1\n",
-"of": "0504180ebb51",
+"csharp": "runs:System.Object\n",
+"of": "e5eb06bbfd66",
 "python": "no-twin",
 "sharpy": "runs:other\nTrue\n",
+"type": "object",
 "warnings": ""
 },
 "object & bool @ display": {
-"of": "b117c7ae4651",
+"of": "e113fd526a38",
 "python": "no-twin",
 "sharpy": "runs:other\nTrue\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "cf19cbc5dafc",
+"csharp": "runs:System.Object\n",
+"of": "de56668af5e9",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "object",
 "warnings": ""
 },
 "object & decimal @ display": {
-"of": "bb56dcc7f2a1",
+"of": "2a13c5e713c2",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "df7ef5efb170",
+"csharp": "runs:System.Object\n",
+"of": "e02540b9c778",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "object",
 "warnings": ""
 },
 "object & float @ display": {
-"of": "0fdd83a0af89",
+"of": "5918c77d096d",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "d4190517fdbe",
+"csharp": "runs:System.Object\n",
+"of": "c2c9a340b155",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "object",
 "warnings": ""
 },
 "object & float32 @ display": {
-"of": "f2f68c0340d3",
+"of": "75d17ef4cae5",
 "python": "no-twin",
 "sharpy": "runs:other\n1.5\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "533d3650da20",
+"csharp": "runs:System.Object\n",
+"of": "93caa8fc6038",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & int @ display": {
-"of": "50ecd1e7b4af",
+"of": "bab618ebc95e",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "181914cfa887",
+"csharp": "runs:System.Object\n",
+"of": "48adbe79bcea",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & int64 @ display": {
-"of": "fd6c6ad0e269",
+"of": "280345da66c1",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & list(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "dc57b9fbb76c",
+"csharp": "runs:System.Object\n",
+"of": "0d32ed36edd0",
 "python": "no-twin",
 "sharpy": "runs:other\n[7]\n",
+"type": "object",
 "warnings": ""
 },
 "object & list(int) @ display": {
-"of": "13f6f6299ffa",
+"of": "365886973663",
 "python": "no-twin",
 "sharpy": "runs:other\n[7]\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & list(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "34c3bd1c5389",
+"csharp": "runs:System.Object\n",
+"of": "291904c2fc10",
 "python": "no-twin",
 "sharpy": "runs:other\n[7]\n",
+"type": "object",
 "warnings": ""
 },
 "object & list(int64) @ display": {
-"of": "206403007665",
+"of": "f6e667f690f4",
 "python": "no-twin",
 "sharpy": "runs:other\n[7]\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & loose(Derived) @ conditional": {
-"of": "0d48afdecf99",
+"of": "7a4a79ee500d",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "object",
 "warnings": ""
 },
 "object & loose(Derived) @ display": {
-"of": "4f595b274c4b",
+"of": "b12dabe80da0",
 "python": "no-twin",
 "sharpy": "runs:other\nderived\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & loose(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "967ca5301383",
+"csharp": "runs:System.Object\n",
+"of": "b77b3a9022e7",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & loose(int) @ display": {
-"of": "a074113638f2",
+"of": "2ba0cff10575",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "e724c4d51977",
+"csharp": "runs:System.Object\n",
+"of": "0e88a953ea9c",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & loose(int64) @ display": {
-"of": "f0c4b214bbeb",
+"of": "d61bdd549e11",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "dfff7ff9c30d",
+"csharp": "runs:System.Object\n",
+"of": "95a3e6036663",
 "python": "no-twin",
 "sharpy": "runs:other\nother\n",
+"type": "object",
 "warnings": ""
 },
 "object & object @ display": {
-"of": "9e27d63ff828",
+"of": "24420211cb8f",
 "python": "no-twin",
 "sharpy": "runs:other\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & str @ conditional": {
-"csharp": "runs:1\n",
-"of": "c7f049c16df4",
+"csharp": "runs:System.Object\n",
+"of": "cf36dc18a972",
 "python": "no-twin",
 "sharpy": "runs:other\na\n",
+"type": "object",
 "warnings": ""
 },
 "object & str @ display": {
-"of": "4136e304d486",
+"of": "f837ed411f78",
 "python": "no-twin",
 "sharpy": "runs:other\na\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & strict(int) @ conditional": {
 "codes": "SPY0227",
-"of": "192a1347e2c7",
+"of": "4ee3ac585b42",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & strict(int) @ display": {
 "codes": "SPY0227",
-"of": "554d0157286e",
+"of": "7d452bc091f5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & strict(int64) @ conditional": {
 "codes": "SPY0227",
-"of": "e528095191a2",
+"of": "142ca345a676",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & strict(int64) @ display": {
 "codes": "SPY0227",
-"of": "b7984653ce77",
+"of": "1c3e8512a5d2",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "object & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "5555e1377514",
+"csharp": "runs:System.Object\n",
+"of": "6c14b9f61ecf",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & uint64 @ display": {
-"of": "d05c386bc7f0",
+"of": "0eac6be5eba1",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "932bac01f22d",
+"csharp": "runs:System.Object\n",
+"of": "21b213761971",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "object",
 "warnings": ""
 },
 "object & uint8 @ display": {
-"of": "51cbe368c398",
+"of": "bb69bcee32b1",
 "python": "no-twin",
 "sharpy": "runs:other\n7\n",
+"type": "list[object]",
 "warnings": ""
 },
 "object -> Base @ arg": {
@@ -33676,283 +33868,287 @@
 "str & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "36a5b13e2e2b",
+"of": "5b02aa343fe8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & Base @ display": {
 "codes": "SPY0227",
-"of": "549363abb382",
+"of": "2db5500ee8aa",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "551753be4944",
+"of": "a69edf6d54ef",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & Derived @ display": {
 "codes": "SPY0227",
-"of": "bc7fb1ae04a9",
+"of": "2980d665a535",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "acf9c0606e3c",
+"of": "89c698383c08",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & IShape @ display": {
 "codes": "SPY0227",
-"of": "e17a3702b60f",
+"of": "58367f0ed2d0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & None @ conditional": {
 "codes": "SPY0227",
-"csharp": "runs:1\n",
-"of": "db054713065c",
+"csharp": "runs:System.String\n",
+"of": "6a7191f6d825",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & None @ display": {
 "codes": "SPY0227",
-"of": "c128fd6426e6",
+"of": "e635267982db",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "55ad86c68fc4",
+"of": "206a62d47dd0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & Point @ display": {
 "codes": "SPY0227",
-"of": "716c49afb680",
+"of": "1e182176240d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b6f7d2fb3ef7",
+"of": "596103c14ee1",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & bool @ display": {
 "codes": "SPY0227",
-"of": "ed32b6c086f5",
+"of": "aead7f481b06",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & decimal @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "876145313d86",
+"of": "7f26cf634a55",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & decimal @ display": {
 "codes": "SPY0227",
-"of": "128b3a5e1682",
+"of": "d3d8cb4e3d08",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & float @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "6c0648f73e28",
+"of": "be3f62e8cee4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & float @ display": {
 "codes": "SPY0227",
-"of": "b5b594d7a167",
+"of": "7d1d7509aeb3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & float32 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "af9c524a6473",
+"of": "cf96e065d415",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & float32 @ display": {
 "codes": "SPY0227",
-"of": "8618006ce172",
+"of": "7f26acbac914",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2b8b8b648e0e",
+"of": "43616957dd4b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & int @ display": {
 "codes": "SPY0227",
-"of": "9aec98ed9de0",
+"of": "15e6fc8e8d12",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "177eb8e50b6d",
+"of": "305a026909a7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & int64 @ display": {
 "codes": "SPY0227",
-"of": "d4e17145c7b6",
+"of": "be5fad3e363f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "2cc1da2c32b1",
+"of": "39c85140f04c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & list(int) @ display": {
 "codes": "SPY0227",
-"of": "54502eaf243f",
+"of": "cb9c1ce1bb2a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d34da03e9467",
+"of": "8410766c3d2c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "aab6accd994f",
+"of": "ea501fa78e10",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "d4f47851a1bb",
+"of": "5f7a0f4c0a20",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "ad22902ab4bc",
+"of": "ef804a8636bc",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "b84cd4c9f6d1",
+"of": "40284d86c902",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "ae9531a962ba",
+"of": "6ce74a14d60f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "82e7464c20b9",
+"of": "301c2aa009e3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "607d4ab3145b",
+"of": "cbee5d5a2d10",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "03c9ce3d93ba",
+"csharp": "runs:System.Object\n",
+"of": "191e735d0acf",
 "python": "no-twin",
 "sharpy": "runs:a\nother\n",
+"type": "object",
 "warnings": ""
 },
 "str & object @ display": {
-"of": "be241ba18764",
+"of": "8afd5930b18e",
 "python": "no-twin",
 "sharpy": "runs:a\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "str & str @ conditional": {
-"csharp": "runs:1\n",
-"of": "3b38cc2f1ebc",
+"csharp": "runs:System.String\n",
+"of": "625209488bb9",
 "python": "no-twin",
 "sharpy": "runs:a\na\n",
+"type": "str",
 "warnings": ""
 },
 "str & str @ display": {
-"of": "daa163ad15e2",
+"of": "b260ec813e0c",
 "python": "no-twin",
 "sharpy": "runs:a\na\n",
+"type": "list[str]",
 "warnings": ""
 },
 "str & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "64bf28d3ee69",
+"of": "f5861a6a59f1",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "str & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "8f80f9644dc5",
+"of": "4410c95e1672",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "str & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "88113bbec911",
+"of": "c4f1e0ba2831",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "str & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "1b86b051df10",
+"of": "8cc8845649d1",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "str & uint64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "bd026bf4c905",
+"of": "d2b636416992",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & uint64 @ display": {
 "codes": "SPY0227",
-"of": "69d43331c5cb",
+"of": "75b5bb28d536",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & uint8 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "03eb42c5b5a5",
+"of": "e32565f52cb0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "str & uint8 @ display": {
 "codes": "SPY0227",
-"of": "8305bb251e24",
+"of": "f545de062c01",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
@@ -35411,266 +35607,272 @@
 },
 "strict(int) & Base @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "96c1dc7b16ad",
+"of": "2d7001b6392c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & Base @ display": {
 "codes": "CS1950,SPY0908",
-"of": "c33953bf2766",
+"of": "4561cebab4ac",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & Derived @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "83190d2d9e38",
+"of": "75b40ddae10d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & Derived @ display": {
 "codes": "CS1950,SPY0908",
-"of": "8c5858ec3085",
+"of": "32cb301b92f4",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & IShape @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "361f4990ab19",
+"of": "b10df6fdb93e",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & IShape @ display": {
 "codes": "CS1950,SPY0908",
-"of": "0e44537365af",
+"of": "a67773267e6f",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & None @ conditional": {
 "codes": "SPY0227",
-"of": "4f79ae8c1496",
+"of": "ba50b708b087",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & None @ display": {
 "codes": "SPY0227",
-"of": "6a4245607bc1",
+"of": "27a776b77faf",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & Point @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "6bcd601af8c4",
+"of": "44af6f5ce798",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & Point @ display": {
 "codes": "CS1950,SPY0908",
-"of": "a93f3f999a10",
+"of": "a0443a61fac8",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & bool @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "be99c80c6e51",
+"of": "6ac4b9e56122",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & bool @ display": {
 "codes": "CS1950,SPY0908",
-"of": "546c11a35af8",
+"of": "f40278aeb304",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & decimal @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "0f3ab1260615",
+"of": "5f97696cbbda",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & decimal @ display": {
 "codes": "CS1950,SPY0908",
-"of": "11071f56a27d",
+"of": "78fef31b805d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & float @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "f6465794ce33",
+"of": "2097b7aa11db",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & float @ display": {
 "codes": "CS1950,SPY0908",
-"of": "52193a7d497e",
+"of": "f40c91189ebc",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & float32 @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "552b15c2136c",
+"of": "1f421be7752b",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & float32 @ display": {
 "codes": "CS1950,SPY0908",
-"of": "550f908cd88b",
+"of": "b15b867d0955",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & int @ conditional": {
-"of": "e29aa2aeab68",
+"of": "2b3332a67afa",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32?",
 "warnings": ""
 },
 "strict(int) & int @ display": {
-"of": "6eb2f84e0bee",
+"of": "e9d4a98989ec",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32?]",
 "warnings": ""
 },
 "strict(int) & int64 @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "4f30d77d70f9",
+"of": "eb5eb86ab239",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & int64 @ display": {
 "codes": "CS1950,SPY0908",
-"of": "d9ca51a09c04",
+"of": "6261e2cb8e5d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & list(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "72019a395a7e",
+"of": "647b4cb12b63",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & list(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "b4f2fec471e1",
+"of": "6dbb6912aec4",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & list(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "dbd4daac84c9",
+"of": "13f36027ec87",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & list(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "a10d426aa7de",
+"of": "987c260c1c0a",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(Derived) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "3d887180e33c",
+"of": "0168b31b0e55",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(Derived) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "169b98ea6623",
+"of": "7b7d0a3b8495",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "3e06632234f4",
+"of": "d5a99d8e7e49",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "4f09cfba405c",
+"of": "aaa08f25599d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "9bd48dd41a08",
+"of": "f7a712370783",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & loose(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "526aad470286",
+"of": "f7be82baadc9",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & object @ conditional": {
 "codes": "SPY0227",
-"of": "f68d248be83a",
+"of": "155f7c447023",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & object @ display": {
 "codes": "SPY0227",
-"of": "eafdfe7a9949",
+"of": "f79e044b310b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & str @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "9d2dc0879727",
+"of": "e6672175641f",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & str @ display": {
 "codes": "CS1950,SPY0908",
-"of": "b63aef26989d",
+"of": "31e6cfa987da",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & strict(int) @ conditional": {
-"of": "062c49828569",
+"of": "6255e5ea30d7",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32?",
 "warnings": ""
 },
 "strict(int) & strict(int) @ display": {
-"of": "64d79adb2e5e",
+"of": "aa10234094fb",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32?]",
 "warnings": ""
 },
 "strict(int) & strict(int64) @ conditional": {
 "codes": "SPY0227",
-"of": "8fb7b5c46173",
+"of": "2677506de4bb",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & strict(int64) @ display": {
 "codes": "SPY0227",
-"of": "2e34d9fca50e",
+"of": "0af07e4c2fa5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int) & uint64 @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "984b32fdb001",
+"of": "51642d73d243",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & uint64 @ display": {
 "codes": "CS1950,SPY0908",
-"of": "2f44c218df10",
+"of": "1961bb1d25bb",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int) & uint8 @ conditional": {
-"of": "301a5879eb60",
+"of": "1ca5cf51de11",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32?",
 "warnings": ""
 },
 "strict(int) & uint8 @ display": {
-"of": "afa00c34340f",
+"of": "63006d7083c9",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32?]",
 "warnings": ""
 },
 "strict(int) -> Base @ arg": {
@@ -36653,266 +36855,274 @@
 },
 "strict(int64) & Base @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "b53031f869e8",
+"of": "536a48211ecd",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & Base @ display": {
 "codes": "CS1950,SPY0908",
-"of": "5d0fd3b4d29a",
+"of": "1ac731535109",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & Derived @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "5fcdab4cf467",
+"of": "036f11715737",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & Derived @ display": {
 "codes": "CS1950,SPY0908",
-"of": "30585919884f",
+"of": "7bfd1cebf137",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & IShape @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "1e82955bf216",
+"of": "75f0b81be12c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & IShape @ display": {
 "codes": "CS1950,SPY0908",
-"of": "6b18931c400e",
+"of": "e1dd2b61f3d5",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & None @ conditional": {
 "codes": "SPY0227",
-"of": "9b20a99c983e",
+"of": "2b2033eccbfa",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & None @ display": {
 "codes": "SPY0227",
-"of": "1135dfb226fd",
+"of": "7bcce31c903d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & Point @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8388e9d968c9",
+"of": "dfb84a46dcda",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & Point @ display": {
 "codes": "CS1950,SPY0908",
-"of": "112c20a304c9",
+"of": "701da9cb280d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & bool @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "1ca704b8c94f",
+"of": "766d213e44f5",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & bool @ display": {
 "codes": "CS1950,SPY0908",
-"of": "46ada03ff11e",
+"of": "78c8165359e6",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & decimal @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "b1efcab25354",
+"of": "5bf498128ed3",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & decimal @ display": {
 "codes": "CS1950,SPY0908",
-"of": "fcb1e15be400",
+"of": "1dc61fe95077",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & float @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8f098cf17d80",
+"of": "eaed672d2c5c",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & float @ display": {
 "codes": "CS1950,SPY0908",
-"of": "06b8834d91ad",
+"of": "7d59c6733528",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & float32 @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "e28edc2b2042",
+"of": "3817883ba0d6",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & float32 @ display": {
 "codes": "CS1950,SPY0908",
-"of": "384889c7b7aa",
+"of": "b2dfc5dce58a",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & int @ conditional": {
-"of": "16851d43d60d",
+"of": "f1cb85f29cda",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "strict(int64) & int @ display": {
-"of": "f25e9968d964",
+"of": "fb381a84f284",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "strict(int64) & int64 @ conditional": {
-"of": "851b1eead26b",
+"of": "7f80f79eb2a8",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "strict(int64) & int64 @ display": {
-"of": "b8b713cdf685",
+"of": "de3a6d5b312e",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "strict(int64) & list(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "1cdcbd9f061e",
+"of": "970f1b31e9b7",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & list(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "47d32619e848",
+"of": "fd97d848b059",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & list(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "f59f6694b97a",
+"of": "77dfb680df96",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & list(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "17943c412cc5",
+"of": "dc84725fd534",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(Derived) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "4e082668773a",
+"of": "0956be700d79",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(Derived) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "ab0cd2a78736",
+"of": "d160d9313f76",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "e30401f27a67",
+"of": "846bec46f70e",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "f13dc2f0a5d1",
+"of": "65fd975b8f48",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "8244f9d4b7d0",
+"of": "b41d2fe8c8ca",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & loose(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "9fba250cfc63",
+"of": "f90fecb4b861",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & object @ conditional": {
 "codes": "SPY0227",
-"of": "3bec5bbdde4b",
+"of": "6db4a0f1db4c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & object @ display": {
 "codes": "SPY0227",
-"of": "628a7281bf82",
+"of": "27f7806dd744",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & str @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "35aae3260cb3",
+"of": "96d180a04212",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & str @ display": {
 "codes": "CS1950,SPY0908",
-"of": "740dd6704d0a",
+"of": "570e5d88236f",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & strict(int) @ conditional": {
 "codes": "SPY0227",
-"of": "2b0d9b4a7a64",
+"of": "c12e41897130",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & strict(int) @ display": {
 "codes": "SPY0227",
-"of": "22da1b9fc5ed",
+"of": "d1ce3113d5d5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "strict(int64) & strict(int64) @ conditional": {
-"of": "ebef5a6d066d",
+"of": "db4e8362eb18",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "strict(int64) & strict(int64) @ display": {
-"of": "b22779ba08f9",
+"of": "ff77bdd72f08",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "strict(int64) & uint64 @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "01b0461ef467",
+"of": "48fd9fbdb1df",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & uint64 @ display": {
 "codes": "CS1950,SPY0908",
-"of": "054e7ff3303e",
+"of": "0bf18fbed521",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "strict(int64) & uint8 @ conditional": {
-"of": "65f2be119bcb",
+"of": "d5e34a60bc38",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "strict(int64) & uint8 @ display": {
-"of": "04dba6b9b42b",
+"of": "751789562516",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "strict(int64) -> Base @ arg": {
@@ -38655,284 +38865,296 @@
 "uint64 & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f8e6610e0eb7",
+"of": "00869e26a469",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & Base @ display": {
 "codes": "SPY0227",
-"of": "64ffd85c59f1",
+"of": "0584c82ee5e7",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "dde176678d9a",
+"of": "5cb2d4aa1d6f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & Derived @ display": {
 "codes": "SPY0227",
-"of": "6e31e48feaa4",
+"of": "936b685c2829",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "3b4a20f5ecf7",
+"of": "7fa9797dd9c3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & IShape @ display": {
 "codes": "SPY0227",
-"of": "57494f5cd0a6",
+"of": "41d779d3fa34",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "436c4c8dc889",
+"of": "bad08aa5696e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & None @ display": {
 "codes": "SPY0227",
-"of": "f7c651930776",
+"of": "883bd8574b0d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8f087eb5303b",
+"of": "84c2f5eb505a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & Point @ display": {
 "codes": "SPY0227",
-"of": "ccaf2de0c60d",
+"of": "114945de5534",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "36b1d2a29884",
+"of": "ab93aefae75d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & bool @ display": {
 "codes": "SPY0227",
-"of": "7e54587a5103",
+"of": "1539452d33b4",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "ecbacf09ebc9",
+"csharp": "runs:System.Decimal\n",
+"of": "f6828b6e23d1",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "decimal",
 "warnings": ""
 },
 "uint64 & decimal @ display": {
-"of": "c8ef5962d8f6",
+"of": "78915087fbf1",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "uint64 & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "c7d53f7c59ec",
+"csharp": "runs:System.Double\n",
+"of": "f0372bb7a70f",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "uint64 & float @ display": {
-"of": "aa21c0becefb",
+"of": "33a197567176",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "uint64 & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "af3334245a55",
+"csharp": "runs:System.Single\n",
+"of": "bbd3689a7700",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float32",
 "warnings": ""
 },
 "uint64 & float32 @ display": {
-"of": "6d0d6e1006a7",
+"of": "997498e51afc",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "uint64 & int @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "10251f57aaa2",
+"of": "820c93475190",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & int @ display": {
 "codes": "SPY0227",
-"of": "4ff4484004ca",
+"of": "b41eacf57eed",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & int64 @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "d76f53e97cc3",
+"of": "662ec4f98c12",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & int64 @ display": {
 "codes": "SPY0227",
-"of": "1acf7fede5bd",
+"of": "51b637b9fb31",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "02e623f8860f",
+"of": "af40361a9186",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & list(int) @ display": {
 "codes": "SPY0227",
-"of": "274d486ef4b8",
+"of": "5d9a217b2759",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "a7daa4615964",
+"of": "ebc5d940cb50",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "ef5aee6ef4a5",
+"of": "7564ed2d2cd0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "5a130c1b9b68",
+"of": "771bdd40a4ab",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "799db582982c",
+"of": "e2c842edef2b",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "e23ce6371893",
+"of": "f2a8980b9926",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(int) @ display": {
 "codes": "SPY0227",
-"of": "be3f631924d6",
+"of": "79b8b568d20f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "bb32e0705b3d",
+"of": "51a51834a687",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & loose(int64) @ display": {
 "codes": "SPY0227",
-"of": "7102114876cb",
+"of": "da33f6db0b03",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "e153cc096d25",
+"csharp": "runs:System.Object\n",
+"of": "879d62b0a24b",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "uint64 & object @ display": {
-"of": "a9382c68ca57",
+"of": "1a264575ff59",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "uint64 & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "f531563d8308",
+"of": "e55e0876ec6e",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & str @ display": {
 "codes": "SPY0227",
-"of": "c646e156e297",
+"of": "0c3349e56678",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint64 & strict(int) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "691779403ba5",
+"of": "a0b51d1f3f1d",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "uint64 & strict(int) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "a010dd851f60",
+"of": "52a9322505df",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "uint64 & strict(int64) @ conditional": {
 "codes": "CS0173,SPY0908",
-"of": "ddc9db6746c0",
+"of": "552780fd18d0",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "uint64 & strict(int64) @ display": {
 "codes": "CS1950,SPY0908",
-"of": "39f3ff8c446e",
+"of": "92d9d8b698a5",
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
 "uint64 & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "6240cb2870df",
+"csharp": "runs:System.UInt64\n",
+"of": "7d5c74a8950d",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "uint64",
 "warnings": ""
 },
 "uint64 & uint64 @ display": {
-"of": "ee652e3caf6d",
+"of": "28266d236f5a",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[uint64]",
 "warnings": ""
 },
 "uint64 & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "9711698ff99b",
+"csharp": "runs:System.UInt64\n",
+"of": "548f0d5d6780",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "uint64",
 "warnings": ""
 },
 "uint64 & uint8 @ display": {
-"of": "431bef65f7c2",
+"of": "3a878a924623",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[uint64]",
 "warnings": ""
 },
 "uint64 -> Base @ arg": {
@@ -39947,284 +40169,308 @@
 "uint8 & Base @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9aeea23c5389",
+"of": "225fbdd612f5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & Base @ display": {
 "codes": "SPY0227",
-"of": "45561eb96ecc",
+"of": "444d5e7a33fa",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & Derived @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "059c88dfb4fb",
+"of": "4a3553571bd6",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & Derived @ display": {
 "codes": "SPY0227",
-"of": "efa9d3da2520",
+"of": "53e6ee086de5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & IShape @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "8e4d66db1629",
+"of": "851b0fc20bf8",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & IShape @ display": {
 "codes": "SPY0227",
-"of": "6c9fce360e2b",
+"of": "dac3ef640c82",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & None @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "33fab184d97e",
+"of": "1604a72015d5",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & None @ display": {
 "codes": "SPY0227",
-"of": "728424f3a5aa",
+"of": "3444796ab234",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & Point @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "ace406df4c85",
+"of": "c5a04fab936c",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & Point @ display": {
 "codes": "SPY0227",
-"of": "41574ebc5a8a",
+"of": "b5e226ad287d",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & bool @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "7cc291ca880f",
+"of": "f1cc50905774",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & bool @ display": {
 "codes": "SPY0227",
-"of": "31c3d1c619d7",
+"of": "ca8df6dcf10f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & decimal @ conditional": {
-"csharp": "runs:1\n",
-"of": "2b73fb93c58a",
+"csharp": "runs:System.Decimal\n",
+"of": "242fdb10b564",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "decimal",
 "warnings": ""
 },
 "uint8 & decimal @ display": {
-"of": "ef1ec72edb30",
+"of": "b95ccbcc7132",
 "python": "no-twin",
 "sharpy": "runs:7\n1.5\n",
+"type": "list[decimal]",
 "warnings": ""
 },
 "uint8 & float @ conditional": {
-"csharp": "runs:1\n",
-"of": "12879e296a0e",
+"csharp": "runs:System.Double\n",
+"of": "6a108d3e6253",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float64",
 "warnings": ""
 },
 "uint8 & float @ display": {
-"of": "03de255186e6",
+"of": "61ef21033c40",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float64]",
 "warnings": ""
 },
 "uint8 & float32 @ conditional": {
-"csharp": "runs:1\n",
-"of": "8adcff3190e6",
+"csharp": "runs:System.Single\n",
+"of": "cd7303c8dbb8",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "float32",
 "warnings": ""
 },
 "uint8 & float32 @ display": {
-"of": "69e5640eb2a7",
+"of": "d5a86a830547",
 "python": "no-twin",
 "sharpy": "runs:7.0\n1.5\n",
+"type": "list[float32]",
 "warnings": ""
 },
 "uint8 & int @ conditional": {
-"csharp": "runs:1\n",
-"of": "7b6224d1b92c",
+"csharp": "runs:System.Int32\n",
+"of": "aa4a659c1bce",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32",
 "warnings": ""
 },
 "uint8 & int @ display": {
-"of": "122fcfff83de",
+"of": "8d84476c3848",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32]",
 "warnings": ""
 },
 "uint8 & int64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "9e250e7780b2",
+"csharp": "runs:System.Int64\n",
+"of": "817e2620cce9",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64",
 "warnings": ""
 },
 "uint8 & int64 @ display": {
-"of": "15673dbe6b08",
+"of": "b0635d1d8d16",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64]",
 "warnings": ""
 },
 "uint8 & list(int) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "9df9ee914892",
+"of": "bcdbd988479a",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & list(int) @ display": {
 "codes": "SPY0227",
-"of": "2bf07c52d4f7",
+"of": "45896f321762",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & list(int64) @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "38e6d046303b",
+"of": "e32ad5607925",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & list(int64) @ display": {
 "codes": "SPY0227",
-"of": "fe2777d65f51",
+"of": "8e109c6fb85f",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & loose(Derived) @ conditional": {
 "codes": "SPY0227",
-"of": "6b91b0ab7fe5",
+"of": "99cda55f1ae0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & loose(Derived) @ display": {
 "codes": "SPY0227",
-"of": "078d7bc23cce",
+"of": "0b063bc3f2a3",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & loose(int) @ conditional": {
-"csharp": "runs:1\n",
-"of": "831e3c82cc56",
+"csharp": "runs:System.Nullable`1[System.Int32]\n",
+"of": "89f1a8adc592",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32 | None",
 "warnings": ""
 },
 "uint8 & loose(int) @ display": {
-"of": "6b97582266e8",
+"of": "9a124e4d66c7",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32 | None]",
 "warnings": ""
 },
 "uint8 & loose(int64) @ conditional": {
-"csharp": "runs:1\n",
-"of": "67bd0fce2663",
+"csharp": "runs:System.Nullable`1[System.Int64]\n",
+"of": "eca39e295de0",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64 | None",
 "warnings": ""
 },
 "uint8 & loose(int64) @ display": {
-"of": "ec99b17917b7",
+"of": "112e60939713",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64 | None]",
 "warnings": ""
 },
 "uint8 & object @ conditional": {
-"csharp": "runs:1\n",
-"of": "aadcc9cd4c4b",
+"csharp": "runs:System.Object\n",
+"of": "8d03fbbbb73c",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "object",
 "warnings": ""
 },
 "uint8 & object @ display": {
-"of": "ed08e5452758",
+"of": "b8354d9a7128",
 "python": "no-twin",
 "sharpy": "runs:7\nother\n",
+"type": "list[object]",
 "warnings": ""
 },
 "uint8 & str @ conditional": {
 "codes": "SPY0227",
 "csharp": "refused:CS0173",
-"of": "02219fd3bd51",
+"of": "da30ae6cf6d0",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & str @ display": {
 "codes": "SPY0227",
-"of": "13f914b2521b",
+"of": "06aad9db5c08",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
 },
 "uint8 & strict(int) @ conditional": {
-"of": "97ab255b2633",
+"of": "65eee63be49d",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int32?",
 "warnings": ""
 },
 "uint8 & strict(int) @ display": {
-"of": "71c4b03a9847",
+"of": "51ce48b92039",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int32?]",
 "warnings": ""
 },
 "uint8 & strict(int64) @ conditional": {
-"of": "e471be2da8ba",
+"of": "fec1648d1360",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "int64?",
 "warnings": ""
 },
 "uint8 & strict(int64) @ display": {
-"of": "3ec8ce6babdf",
+"of": "1c267579ecd9",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[int64?]",
 "warnings": ""
 },
 "uint8 & uint64 @ conditional": {
-"csharp": "runs:1\n",
-"of": "8fcc13787d6f",
+"csharp": "runs:System.UInt64\n",
+"of": "af87b72a63ba",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "uint64",
 "warnings": ""
 },
 "uint8 & uint64 @ display": {
-"of": "854813ea3c58",
+"of": "7f41b00aa37e",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[uint64]",
 "warnings": ""
 },
 "uint8 & uint8 @ conditional": {
-"csharp": "runs:1\n",
-"of": "d64c9f1891bd",
+"csharp": "runs:System.Byte\n",
+"of": "d71de13a571a",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "uint8",
 "warnings": ""
 },
 "uint8 & uint8 @ display": {
-"of": "af311903efbd",
+"of": "0384295990d3",
 "python": "no-twin",
 "sharpy": "runs:7\n7\n",
+"type": "list[uint8]",
 "warnings": ""
 },
 "uint8 -> Base @ arg": {

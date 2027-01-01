@@ -28,10 +28,10 @@ DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "binding.json"
 
 # The infrastructure codes (SPY0900-SPY0999) that say the machine failed, not the compiler or the
 # program: a cancelled compile, an unreadable file, a reference or package that could not be fetched,
-# no dotnet host (DiagnosticCodes.cs). Measured under load, SPY0913 came back for programs that run.
+# no dotnet host, an assembly that could not be written (SPY0902) (DiagnosticCodes.cs). Measured under load, SPY0913 came back for programs that run.
 # The others in the range (SPY0908 a C# compile error behind the lowering, SPY0909 an internal error,
 # ...) are the compiler's own and are observations.
-HOST_FAILURES = frozenset({"SPY0901", "SPY0903", "SPY0910", "SPY0911", "SPY0913"})
+HOST_FAILURES = frozenset({"SPY0901", "SPY0902", "SPY0903", "SPY0910", "SPY0911", "SPY0913"})
 
 
 def host_failure(observation: str) -> bool:

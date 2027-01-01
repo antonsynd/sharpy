@@ -30,9 +30,11 @@ from build_tools.semantic_model.typemodel import (
     TYPES,
     Source,
     accepts,
+    clr,
     compiler,
     flips,
     judge,
+    named,
     no_csharp,
     predict,
     render,
@@ -202,6 +204,15 @@ def test_the_compiler_is_the_model_with_four_cells_changed():
                     "two-that-accept-each-other": 16}  # fmt: skip
 
 
+def test_the_compiler_gives_a_join_the_type_of_the_model():
+    """A printed value does not show its static type, so each common-type program that runs is asked for it: the
+    compiler's own name of the type of `t` is the model's common type."""
+    joins = [s for s in ALL if s.joins and SEEN[s.key()]["sharpy"].startswith("runs:")]
+    assert {s.key() for s in joins} == {key for key, seen in SEEN.items() if "type" in seen} and len(joins) == 246
+    assert [(s.key(), SEEN[s.key()]["type"]) for s in joins
+            if SEEN[s.key()]["type"] != named(s, judge(s, "today", COMPILER).facts.common)] == []  # fmt: skip
+
+
 def test_what_the_divergences_do():
     differs: Counter = Counter()
     for s in ALL:
@@ -220,16 +231,19 @@ def test_roslyn_differs_where_sharpy_says_it_does():
     a reference type holds no `None`, `None` has no common type with anything, and an unsuffixed float
     literal takes the slot's type."""
     differs: dict = {}
-    agree = 0
+    agree = typed = 0
     for s in ALL:
         if no_csharp(s) is None:
             said, did = _kind(predict(judge(s))).split(":")[0], _kind(SEEN[s.key()]["csharp"]).split(":")[0]
+            if said == did == "runs" and s.joins:  # the twin prints the type C# gave the conditional
+                assert SEEN[s.key()]["csharp"] == f"runs:{clr(judge(s).facts.common)}\n", s.key()
+                typed += 1
             if said == did:
                 agree += 1
             else:
                 rule = "none" if "None" in (s.source, s.target) else s.source
                 differs[said, rule, s.joins] = differs.get((said, rule, s.joins), 0) + 1
-    assert agree == 1533
+    assert (agree, typed) == (1533, 104)
     assert differs == {("refused", "none", False): 16, ("refused", "none", True): 18, ("runs", "1.5", False): 2}
 
 

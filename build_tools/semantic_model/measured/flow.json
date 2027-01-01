@@ -4,1092 +4,1092 @@
 "assigned @ for(-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "75c42bca92c1",
-"python": "raises:NameError",
+"of": "ea6ab8eb0696",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(?b+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c902f39fed24",
+"of": "6d3c9019a6b7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(?c+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4b4b3b2341a8",
+"of": "88c43babe401",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e520ac50673a",
-"python": "raises:NameError",
+"of": "6a0dae2594a4",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(c)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b4d3529bfac8",
-"python": "raises:NameError",
+"of": "ed954960f9c2",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(b))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "08b3697c67b4",
-"python": "raises:NameError",
+"of": "8391b9f8c268",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e728788c37d7",
+"of": "0786e3e291d3",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(c))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a2870c442463",
-"python": "raises:NameError",
+"of": "02f754a6e28e",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "502ef2090b2d",
+"of": "4dc62bc4c5ee",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(r))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7578f9f08055",
-"python": "raises:NameError",
+"of": "29f86f522a42",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "54a421d55df1",
+"of": "0ed2164452c4",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2fc531e233c6",
+"of": "6ad11a25eb0f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c4fa8e7566dd",
+"of": "39f62592f55c",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(x))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "13ab4f437900",
-"python": "raises:NameError",
+"of": "3082ed7c29e8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(for(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c875adbfefbf",
+"of": "846c7cc47a79",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(b))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9b84bff139df",
-"python": "raises:NameError",
+"of": "823c4e1b353f",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4521ff6754bf",
+"of": "d7e17f755c4b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(c))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "630f11156354",
-"python": "raises:NameError",
+"of": "fbdab91e9628",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2d5d43a0378f",
+"of": "75870c7f50fd",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(r))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2e8faaa3d56b",
-"python": "raises:NameError",
+"of": "944a96a8ce6d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4c1c79515a73",
+"of": "5a062440ca84",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "87ac21661e0a",
+"of": "151b581ab9ff",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "fccdaba36895",
+"of": "c85458b9e4dc",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(x))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0136af4bfc46",
-"python": "raises:NameError",
+"of": "8fcf29362735",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(if(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "54d0c5ae937c",
+"of": "183647edb2e8",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(b/-))/out": {
 "codes": "SPY0600",
-"of": "877d348a96b2",
-"python": "raises:NameError",
+"of": "d798bacae515",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(b/-)+s)/out": {
 "codes": "SPY0600",
-"of": "a43e85f6ed76",
+"of": "9f2fe1cb6dd3",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(b/s))/out": {
 "codes": "SPY0600",
-"of": "98e308ad907b",
+"of": "55383a6877c6",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(b/s)+s)/out": {
 "codes": "SPY0600",
-"of": "2808269f5369",
+"of": "40d9a4bb4678",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6265857ade2e",
-"python": "raises:NameError",
+"of": "c0bd9f3ab244",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a12f6be16ee1",
+"of": "e0eeff74d5b7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f4e8be3cad42",
+"of": "1c24586e549b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "8620a247c395",
+"of": "862e353272e4",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6b4c7635eb4e",
-"python": "raises:NameError",
+"of": "69a0729f75c0",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d6cbca0d7707",
+"of": "9d24535bf39a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1fcce043e6d7",
+"of": "d83b83895d94",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ef4c3559068c",
+"of": "e8e883d3595d",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "30e2ec55aeb9",
+"of": "e9032dad1f29",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2a87092dc773",
+"of": "ff9f34bd80b1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "11e83d85e72f",
+"of": "333d2115379b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6bf300aa3485",
+"of": "b5477dd8b1d3",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4c51d351135d",
-"python": "raises:NameError",
+"of": "20fd63f8c3bf",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "3eefe991df6b",
+"of": "3b073dcfa8a6",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b57ae9e8c01e",
+"of": "8e3ff8a8d962",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(match(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "25f67fd15283",
+"of": "5a28294ba960",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "3071d4e1a6af",
-"python": "raises:NameError",
+"of": "828bf72474a8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "bd5a666bd9b6",
+"of": "75c3d40f822f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(s+?b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "db26e11d0c67",
+"of": "df6285f554f7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(s+b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "367fe88e6c80",
+"of": "4899a191bd6f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(s+c)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d9bdbba8b608",
+"of": "36abca36b54d",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(b/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7d262f0ee46e",
-"python": "raises:NameError",
+"of": "c90ba4b0421c",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(b/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f692febb28d6",
+"of": "449aa534087f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(b/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "97f150f571a2",
+"of": "29a8c1ff43be",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(b/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0693308bbd1b",
+"of": "18697f1e681b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7b0edcf5cd8b",
-"python": "raises:NameError",
+"of": "e2847c8412d6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5900b7355a92",
+"of": "ff10bfe2c39b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cef5a1879848",
+"of": "032a5a73a56a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "95331b5ef408",
+"of": "50829e1a8614",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0be95a70f841",
-"python": "raises:NameError",
+"of": "85495d895db5",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6a4326d103bc",
+"of": "1c02d559118a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4c75ba5c90e3",
+"of": "f5e333192e1a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "63edfac058e3",
+"of": "081851baf415",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cac081de6506",
+"of": "4781fffec2b7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6ba8ecdb52a6",
+"of": "d278ff6565ed",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7e2f6a095d0c",
+"of": "8694d02566cb",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "8f5394a77fa1",
+"of": "def8a9eb8dae",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "dc1ac0d1b9ed",
-"python": "raises:NameError",
+"of": "2a2bc62963e8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "feb5485e5dfb",
+"of": "661cf6b0792c",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "052d2eda50b5",
+"of": "2dded041df9c",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-except(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c71abc72129c",
+"of": "8dd28a6c3885",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(b/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7e16628461e7",
-"python": "raises:NameError",
+"of": "8531121089d1",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(b/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "eb092c3d64eb",
+"of": "79990a005b48",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(b/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0fa69eeae541",
+"of": "3093aa2d1cf2",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(b/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "aa5cf31f0f87",
+"of": "6301ef072319",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b9b0b2c2c8af",
-"python": "raises:NameError",
+"of": "f0b0e35738fa",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b5b5d4808c76",
+"of": "446e31114cae",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f950a407450c",
+"of": "a816bf1ac279",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1b1e8cbee173",
+"of": "9ce149212174",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0e586b19c620",
-"python": "raises:NameError",
+"of": "e6c377824cfa",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7752d3d4512d",
+"of": "19fcad9c2426",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "528e83c91153",
+"of": "52ebbe48c34a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "715f8ba76fb5",
+"of": "15b5fc7be43d",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "de9755dc716c",
+"of": "024279773df7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "bee3ac864526",
+"of": "4b7d713bd2a2",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "efca862749c0",
+"of": "5f80b02ac4fd",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "25925f2beb5c",
+"of": "c6225d2f25a0",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ec9866189263",
-"python": "raises:NameError",
+"of": "78c1c7e3772a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0f9d2508184c",
+"of": "0cb1a24091c9",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "367d7cf70474",
+"of": "06baa39df294",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(try-finally(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5f57a8e0c417",
+"of": "b9d368d577ae",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(b))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "adfa640bea4b",
-"python": "raises:NameError",
+"of": "b1bd8975b408",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "114ad1d9c3f4",
+"of": "902debe1e4de",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(c))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "30a368ba5281",
-"python": "raises:NameError",
+"of": "726c27a1d533",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a31bcaa483f1",
+"of": "128d7f0e44aa",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(r))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "40e03465d515",
-"python": "raises:NameError",
+"of": "a2fadf6f15d2",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a27f42d7e033",
+"of": "bbbde50d06f1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "80734163aa29",
+"of": "3cca38675dbd",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9b308c52ea5c",
+"of": "da2faa4acbcd",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(x))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d97d28fd064e",
-"python": "raises:NameError",
+"of": "a6b07a271490",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d7b82e5376df",
+"of": "9e814d0ac022",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(b))/out": {
 "codes": "SPY0600",
-"of": "d14100e217df",
-"python": "raises:NameError",
+"of": "c9769d621fad",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(b)+s)/out": {
 "codes": "SPY0600",
-"of": "46f7eb895d00",
+"of": "76e15eece7f3",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(c))/out": {
 "codes": "SPY0600",
-"of": "d2f46ef74fcd",
-"python": "raises:NameError",
+"of": "a7e724e24ff6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(c)+s)/out": {
 "codes": "SPY0600",
-"of": "be0ba2a6f280",
+"of": "0aa088567537",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(r))/out": {
 "codes": "SPY0600",
-"of": "8ae9504480b9",
-"python": "raises:NameError",
+"of": "2ebf4dcaba36",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(r)+s)/out": {
 "codes": "SPY0600",
-"of": "90976e66f75a",
+"of": "a5596b57c8a7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(s))/out": {
 "codes": "SPY0600",
-"of": "83ec5f7d1d7d",
+"of": "89b1fe467b7e",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(s)+s)/out": {
 "codes": "SPY0600",
-"of": "f37de12e67a9",
+"of": "03811376bfe1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(x))/out": {
 "codes": "SPY0600",
-"of": "bd2817bddf54",
-"python": "raises:NameError",
+"of": "000bb8d57817",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(with-swallow(x)+s)/out": {
 "codes": "SPY0600",
-"of": "7e7f55a02da4",
+"of": "bd87af8fbeda",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for(x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "60d901b0fc3e",
-"python": "raises:NameError",
+"of": "7fd9a790aabe",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(-/-)/else": {
 "codes": "SPY0600",
-"of": "f5762334cf7e",
-"python": "raises:NameError",
+"of": "6caea559cba9",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(-/-)/out": {
 "codes": "SPY0600",
-"of": "e2398a0302c2",
-"python": "raises:NameError",
+"of": "dfb6e71ab347",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(-/r)/out": {
-"of": "7617eb54580e",
+"of": "46ad33d071a6",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(-/s)/out": {
-"of": "1ee7c893eda6",
+"of": "312d90174fa1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(-/x)/out": {
-"of": "4adf6293b6ad",
+"of": "164b0d486887",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(?b+s/-)/else": {
 "codes": "SPY0600",
-"of": "ba8ccc0bf953",
+"of": "7c3293c9f635",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?b+s/-)/out": {
 "codes": "SPY0600",
-"of": "1257b8896f47",
+"of": "d0fcee5c3657",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?b+s/r)/out": {
 "codes": "SPY0600",
-"of": "16b69470c369",
+"of": "17ea2dfed738",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?b+s/s)/out": {
 "codes": "SPY0600",
-"of": "6a5a1a4962b6",
+"of": "1a44e1fcd03a",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?b+s/x)/out": {
 "codes": "SPY0600",
-"of": "7d4a14afda08",
+"of": "e75c8db31cd6",
 "python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?c+s/-)/else": {
 "codes": "SPY0600",
-"of": "3f139b25cb49",
+"of": "d4a9c06c9dfd",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?c+s/-)/out": {
 "codes": "SPY0600",
-"of": "f6d97b9dc624",
+"of": "57fa11d6c530",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(?c+s/r)/out": {
-"of": "dfb5798db8ff",
+"of": "06210de38599",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(?c+s/s)/out": {
-"of": "7c60abd87320",
+"of": "d0e67bc8b6c9",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(?c+s/x)/out": {
-"of": "ce011b17bfee",
+"of": "2a9cee8c3acf",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(b/-)/else": {
 "codes": "SPY0600",
-"of": "fcabadfcdca3",
-"python": "raises:NameError",
+"of": "2d8358ba1aad",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(b/-)/out": {
 "codes": "SPY0600",
-"of": "9126b46a1e8d",
-"python": "raises:NameError",
+"of": "ff5b9596a424",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(b/r)/out": {
 "codes": "SPY0600",
-"of": "b39d8b194bbd",
-"python": "raises:NameError",
+"of": "3d56631995e6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(b/s)/out": {
 "codes": "SPY0600",
-"of": "012486757544",
+"of": "3123351bc177",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(b/x)/out": {
 "codes": "SPY0600",
-"of": "2534b4c8bf71",
-"python": "raises:NameError\nleft\n",
+"of": "346a967f5d47",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(c/-)/else": {
 "codes": "SPY0600",
-"of": "1ee1d20b1e7c",
-"python": "raises:NameError",
+"of": "44c1eecbae42",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(c/-)/out": {
 "codes": "SPY0600",
-"of": "0600a88d535f",
-"python": "raises:NameError",
+"of": "715bff788de3",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(c/r)/out": {
-"of": "946abbf43de6",
+"of": "cb262e5dc1e3",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(c/s)/out": {
-"of": "907986a6788a",
+"of": "652c6e0519a8",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(c/x)/out": {
-"of": "0f9d98d92605",
+"of": "5665588e922c",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(r/-)/else": {
 "codes": "SPY0600",
-"of": "aed281b5d8b7",
-"python": "raises:NameError",
+"of": "28970e59130f",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(r/-)/out": {
 "codes": "SPY0600",
-"of": "a7acdf2bfa54",
-"python": "raises:NameError",
+"of": "8f0b4d6c0c0b",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(r/r)/out": {
-"of": "13fb93c8dd0e",
+"of": "5cc9804db01e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(r/s)/out": {
-"of": "3fae9a0d3560",
+"of": "63bce7cb72fc",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ for-else(r/x)/out": {
-"of": "cc693f043920",
+"of": "3a1738806544",
 "python": "runs:left\n",
 "sharpy": "runs:left\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(s+?b/-)/else": {
 "codes": "SPY0600",
-"of": "2f97425be54a",
+"of": "8d127dd2304e",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+?b/-)/out": {
 "codes": "SPY0600",
-"of": "033d894e3073",
+"of": "3e74b25604cc",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+?b/r)/out": {
-"of": "2986a1f04a2f",
+"of": "431d111a1b23",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+?b/s)/out": {
-"of": "84ad7660eced",
+"of": "f556cdc6db29",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+?b/x)/out": {
-"of": "64316d1e84b4",
+"of": "762156fae669",
 "python": "runs:left\nat 1\nleft\n",
 "sharpy": "runs:left\nat 1\nleft\n",
 "warnings": ""
 },
 "assigned @ for-else(s+b/-)/else": {
 "codes": "SPY0600",
-"of": "63b19d3e42af",
+"of": "f9721dc2061f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+b/-)/out": {
 "codes": "SPY0600",
-"of": "f40e18d346db",
+"of": "f7def6d477a7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+b/r)/out": {
-"of": "db807847e532",
+"of": "ca8dca2e3814",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+b/s)/out": {
-"of": "1929410e5bc9",
+"of": "056b431cb666",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+b/x)/out": {
-"of": "3f9d05331e45",
+"of": "b5447ce19a48",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+c/-)/else": {
 "codes": "SPY0600",
-"of": "83d9f54af82d",
+"of": "4c0267f7f49d",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+c/-)/out": {
 "codes": "SPY0600",
-"of": "e5da1bc1254e",
+"of": "49edca4867f6",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s+c/r)/out": {
-"of": "28d9c0a1270d",
+"of": "96dc268f495e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(s+c/s)/out": {
-"of": "5a41f0fda0e5",
+"of": "3d9719a4be8f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s+c/x)/out": {
-"of": "6f9ae2131003",
+"of": "dadfa6522a13",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(s/-)/else": {
 "codes": "SPY0600",
-"of": "3c1f7e9c5fe2",
+"of": "47462240883e",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s/-)/out": {
 "codes": "SPY0600",
-"of": "e3dc8fb1da00",
+"of": "39196e27cd02",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(s/r)/out": {
-"of": "c5500eeb66e7",
+"of": "7649e16b5d97",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(s/s)/out": {
-"of": "870d669f5eb6",
+"of": "ed8ede47ef17",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ for-else(s/x)/out": {
-"of": "2225aa7d7cf1",
+"of": "2728b291e090",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(x/-)/else": {
 "codes": "SPY0600",
-"of": "b05b700fa33c",
-"python": "raises:NameError",
+"of": "9b6687957ffa",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(x/-)/out": {
 "codes": "SPY0600",
-"of": "4325f0f8efc4",
-"python": "raises:NameError",
+"of": "2ec52488585b",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ for-else(x/r)/out": {
-"of": "9ddbe51b512c",
+"of": "29ea1c6294d1",
 "python": "runs:left\nleft\n",
 "sharpy": "runs:left\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ for-else(x/s)/out": {
-"of": "3ec8dcf6c1c0",
+"of": "de1ee370bdfe",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ for-else(x/x)/out": {
-"of": "94119823cc69",
+"of": "bb74d0a234c2",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -1097,83 +1097,83 @@
 "assigned @ if(-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b6d80a248fd3",
-"python": "raises:NameError",
+"of": "1f8af03d112d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if(r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "02f779358382",
-"python": "raises:NameError",
+"of": "deb85c7b7a16",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if(s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "74773e8949b8",
+"of": "9411f07492cc",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if(x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "fa6d0849a2d1",
-"python": "raises:NameError\nleft\n",
+"of": "08cd3fca1dd1",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a1cae47d197f",
-"python": "raises:NameError",
+"of": "c4875d8ee310",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(-/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cfcd90813631",
-"python": "raises:NameError",
+"of": "39e4e711b1bf",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(-/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "337e9e0e55d1",
+"of": "716461bf5f60",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(-/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "fa48d5cb70ad",
-"python": "raises:NameError",
+"of": "468ed0e4e669",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(r/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1d7c5ea65b39",
-"python": "raises:NameError",
+"of": "4df4073867b8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(r/r)/out": {
 "csharp": "runs:",
-"of": "a4e471d966e6",
+"of": "6d5952eee476",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ if-else(r/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "bcb274d10cb5",
+"of": "eef1a4202dc6",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ if-else(r/x)/out": {
 "csharp": "runs:left\nleft\n",
-"of": "1a600955e048",
+"of": "31021c46da26",
 "python": "runs:left\nleft\n",
 "sharpy": "runs:left\nleft\n",
 "warnings": "SPY0450"
@@ -1181,27 +1181,27 @@
 "assigned @ if-else(s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e9290074a180",
+"of": "fb2ad2309810",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(s/r)/out": {
 "csharp": "runs:at 1\n",
-"of": "d19a562a2cd4",
+"of": "38bcd483bde6",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ if-else(s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "883829709811",
+"of": "88d0d77ed2c6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ if-else(s/x)/out": {
 "csharp": "runs:at 1\nleft\nleft\n",
-"of": "4cbadd0df348",
+"of": "81f945464263",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
@@ -1209,27 +1209,27 @@
 "assigned @ if-else(x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a48c60ce61e9",
-"python": "raises:NameError\nleft\n",
+"of": "18405e93e556",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ if-else(x/r)/out": {
 "csharp": "runs:left\n",
-"of": "dc3d872e2f21",
+"of": "40f48a7c528f",
 "python": "runs:left\n",
 "sharpy": "runs:left\n",
 "warnings": "SPY0450"
 },
 "assigned @ if-else(x/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "c92531a33629",
+"of": "a18e851f6c5c",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ if-else(x/x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "707094878fce",
+"of": "b7de9072d45e",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -1237,55 +1237,55 @@
 "assigned @ match(-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "978a9e9560a5",
-"python": "raises:NameError",
+"of": "9db07745dfbf",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(-/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ed2ef8c36878",
-"python": "raises:NameError",
+"of": "295c96e44af5",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(-/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "20424c837a41",
+"of": "e40f92bee6e0",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(-/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "84e81239a48b",
-"python": "raises:NameError",
+"of": "8502272d0a7f",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(r/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a09381208e68",
-"python": "raises:NameError",
+"of": "6119c282bdbc",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(r/r)/out": {
 "csharp": "runs:",
-"of": "5dc398b5f900",
+"of": "d5666a81edee",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ match(r/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "56c990d7bbb2",
+"of": "05f51b06d3af",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ match(r/x)/out": {
 "csharp": "runs:left\nleft\n",
-"of": "51fa69b45158",
+"of": "c3ef58e69082",
 "python": "runs:left\nleft\n",
 "sharpy": "runs:left\nleft\n",
 "warnings": "SPY0450"
@@ -1293,27 +1293,27 @@
 "assigned @ match(s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "91fb731ce8f2",
+"of": "241a1e5fe21d",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(s/r)/out": {
 "csharp": "runs:at 1\n",
-"of": "7cb44ee9fec9",
+"of": "4b317a90f23b",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ match(s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "9d7f5fc3a0ca",
+"of": "05a3faa57562",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ match(s/x)/out": {
 "csharp": "runs:at 1\nleft\nleft\n",
-"of": "6f8f5c43ab72",
+"of": "ccd33aed0664",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
@@ -1321,27 +1321,27 @@
 "assigned @ match(x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "23622a002738",
-"python": "raises:NameError\nleft\n",
+"of": "08f970d2369e",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match(x/r)/out": {
 "csharp": "runs:left\n",
-"of": "0b0d96781104",
+"of": "8aa474f4a0b6",
 "python": "runs:left\n",
 "sharpy": "runs:left\n",
 "warnings": "SPY0450"
 },
 "assigned @ match(x/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "033da7449d7c",
+"of": "43cb4c40afb7",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ match(x/x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "552dadb912eb",
+"of": "da3c183c228a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -1349,181 +1349,181 @@
 "assigned @ match-open(-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e53106e4645e",
-"python": "raises:NameError",
+"of": "1de5e6113405",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(-/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "37c5c05a00ac",
-"python": "raises:NameError",
+"of": "81948d54d86f",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(-/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "65ad32b8ba2b",
+"of": "8a6016cfdc71",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(-/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "88225b07c93b",
-"python": "raises:NameError",
+"of": "240149efe428",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(r/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0054cd0a687c",
-"python": "raises:NameError",
+"of": "915ca19d44c2",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(r/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7e920cc6ae0c",
-"python": "raises:NameError",
+"of": "11116c95e240",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(r/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a9199df14437",
+"of": "971c8300d6d7",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(r/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c6d9f3a6bff8",
-"python": "raises:NameError\nleft\n",
+"of": "c8047d8b6d99",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9d734aabf6ac",
+"of": "99313704a8aa",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(s/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e41f18772673",
+"of": "e4da4c7c1919",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(s/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "836af374bb3e",
+"of": "d20f754d7176",
 "python": "raises:UnboundLocalError\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(s/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "56986be78127",
+"of": "977dde548be4",
 "python": "raises:UnboundLocalError\nat 1\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "546edc3a31cb",
-"python": "raises:NameError\nleft\n",
+"of": "75ad3cfa5b3f",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(x/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "54078d2803ee",
-"python": "raises:NameError\nleft\n",
+"of": "56b2d024f77b",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(x/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cc17935cbef5",
+"of": "378d2f0915d1",
 "python": "raises:UnboundLocalError\nleft\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ match-open(x/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "85278b6e178b",
-"python": "raises:NameError\nleft\nleft\n",
+"of": "359550e8da29",
+"python": "raises:UnboundLocalError\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "65626b531b16",
+"of": "bcb058c581ca",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "395ae2de0879",
-"python": "raises:NameError",
+"of": "81cc82b95e74",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(-/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a7de1aa6d3eb",
-"python": "raises:NameError",
+"of": "1da41e6d62dd",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(-/s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "90394af6e742",
+"of": "e038208c0f81",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(-/x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "774da09c757d",
-"python": "raises:NameError",
+"of": "97cb2972e9b9",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(?x+s/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "348f7fe73fcb",
+"of": "89868efc0e21",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(?x+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1ca24edb34b1",
+"of": "6c479cd4ad5a",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(?x+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "d4d31238ba1f",
+"of": "be11ef592e18",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(?x+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "2876f8880352",
+"of": "a574f729d004",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(?x+s/x)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "6fac423c6351",
+"of": "6136c3818d52",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
@@ -1531,13 +1531,13 @@
 "assigned @ try-except(for(r)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c61456874459",
+"of": "b42979ecdd9b",
 "python": "runs:at 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(r)+s/r)/out": {
 "csharp": "runs:at 1\n",
-"of": "1c402f62d529",
+"of": "ce272b036d40",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
@@ -1545,27 +1545,27 @@
 "assigned @ try-except(for(r)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b73813925419",
-"python": "raises:NameError",
+"of": "45bc2fb86c13",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(r)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "aeb6672d0d5e",
-"python": "raises:NameError",
+"of": "0815d469a67c",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "bf5d9d0703ad",
+"of": "574f3861a8d0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "b5bca9b785e6",
+"of": "73309f26a01c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1573,27 +1573,27 @@
 "assigned @ try-except(for(s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cfaf632f5e56",
+"of": "8b8623b0a22e",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(s)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e3337f9d5da0",
+"of": "061d57432992",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(x)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "755dbdbe1414",
+"of": "0a9b82ff7714",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(x)+s/r)/out": {
 "csharp": "runs:at 1\n",
-"of": "8b8cd8ff1fad",
+"of": "efecad9cd532",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
@@ -1601,27 +1601,27 @@
 "assigned @ try-except(for(x)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7f9335b3bb89",
-"python": "raises:NameError",
+"of": "815a97749107",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(for(x)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0f60a74b606b",
-"python": "raises:NameError",
+"of": "bea553d99a16",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(r)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d8afde00e3a9",
+"of": "9651416d5178",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(r)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "514c48864d3d",
+"of": "794e489516c9",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1629,27 +1629,27 @@
 "assigned @ try-except(if(r)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "63fa04cb6894",
-"python": "raises:NameError",
+"of": "dcb0889e330a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(r)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6c17067b164c",
-"python": "raises:NameError",
+"of": "9430b596b3ff",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "73a604bfecde",
+"of": "dca31fd8d050",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "01a18952dae4",
+"of": "afafeed34b74",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1657,27 +1657,27 @@
 "assigned @ try-except(if(s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e123734dcdb7",
+"of": "116849f42fe9",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(s)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "3b1d1c0ad628",
+"of": "d3320ebcfc63",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(x)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "267eb93cfa80",
+"of": "edb2ed5dbc23",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(x)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "ff68e72b1e2a",
+"of": "df22b7361f00",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1685,27 +1685,27 @@
 "assigned @ try-except(if(x)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "fee244b58d73",
-"python": "raises:NameError",
+"of": "e0641a869ea8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(if(x)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d9b8c932a8c7",
-"python": "raises:NameError",
+"of": "dbf2f56c0d80",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "bf4f17913529",
+"of": "9393feb58898",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "bff0fda5a85c",
+"of": "a3630e5a7974",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1713,27 +1713,27 @@
 "assigned @ try-except(match(r/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "dbfa49ff7925",
-"python": "raises:NameError",
+"of": "00f604aab9aa",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0c0e8ca7f538",
-"python": "raises:NameError",
+"of": "576b86e59db8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "926f85a5761f",
+"of": "2ae5523401ea",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "c0e7ed3b443d",
+"of": "75d2606abfda",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1741,13 +1741,13 @@
 "assigned @ try-except(match(r/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "330665900ea7",
+"of": "9eef8c2c717d",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(r/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "2a1ca891f4e0",
+"of": "f8419b79a0c6",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1755,13 +1755,13 @@
 "assigned @ try-except(match(s/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6f9386dc6d5b",
+"of": "a95bef31cffd",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(s/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e1a422b46152",
+"of": "53f1151f436b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1769,27 +1769,27 @@
 "assigned @ try-except(match(s/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f4572131202b",
+"of": "74a685f004a3",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(s/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e361ba0144fb",
+"of": "12ff4cd34c53",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(s/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "677f9e58166b",
+"of": "ec6aab461a40",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(s/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "9298a37ef13b",
+"of": "1852e4155474",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1797,13 +1797,13 @@
 "assigned @ try-except(match(s/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f0985642606e",
+"of": "eedc14e255d4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(s/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6266c957fe8f",
+"of": "1aaf4344bb74",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1811,13 +1811,13 @@
 "assigned @ try-except(match(x/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6563a5022f9b",
+"of": "cec1fa82e6fc",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(x/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "a8adedbf6425",
+"of": "a698b5103108",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1825,27 +1825,27 @@
 "assigned @ try-except(match(x/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d4e5e6971762",
-"python": "raises:NameError",
+"of": "11cbdff78f55",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(x/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "24761bc89aa0",
-"python": "raises:NameError",
+"of": "796080e84dd6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(x/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b844c7c183ea",
+"of": "7ccac186b3d9",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(x/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "077ee48662d3",
+"of": "bb35f4536a1c",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1853,13 +1853,13 @@
 "assigned @ try-except(match(x/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "03766849ce68",
+"of": "587e2760e2aa",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(match(x/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "d00c7df132e9",
+"of": "006cbd2e48f8",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -1867,34 +1867,34 @@
 "assigned @ try-except(r/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5dafd50ed564",
+"of": "67574a49ecc0",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(r/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b11e9f9c053e",
+"of": "9b7cb43d7f3f",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(r/r)/out": {
 "csharp": "runs:",
-"of": "e79fe7bb6f50",
+"of": "5adba5a244f0",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except(r/s)/out": {
 "csharp": "runs:",
-"of": "ae2f0d3f5bab",
+"of": "fdbad2bf0a12",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except(r/x)/out": {
 "csharp": "runs:",
-"of": "2914d5916c6b",
+"of": "ec05ecf7b1f3",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -1902,34 +1902,34 @@
 "assigned @ try-except(s+x/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9f1478ef3171",
+"of": "7981b1c9563f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(s+x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f031f1469936",
+"of": "019a0387e126",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(s+x/r)/out": {
 "csharp": "runs:",
-"of": "605d6c14e855",
+"of": "f73a3e12573b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except(s+x/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "60a059a221f3",
+"of": "5df074e7f2ed",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(s+x/x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b836dbdc544b",
+"of": "65bfcba7915b",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -1937,34 +1937,34 @@
 "assigned @ try-except(s/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5523df0eaaac",
+"of": "31c6eb3b74c9",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "657195e2c676",
+"of": "15dc5c3e4bed",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "de6451842714",
+"of": "15f03c25fb1c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "70e0217fcfa1",
+"of": "468695a887d1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(s/x)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e12aa38a7969",
+"of": "035245b5c97c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -1972,13 +1972,13 @@
 "assigned @ try-except(try-except(r/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "8abd3b8543cc",
+"of": "156cd40fb0f2",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(r/-)+s/r)/out": {
 "csharp": "runs:",
-"of": "3d17c92da64a",
+"of": "64fecfb90879",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
@@ -1986,27 +1986,27 @@
 "assigned @ try-except(try-except(r/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6c8fa2c7b03f",
+"of": "b0625a0ee7dd",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(r/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4db6222b5c4c",
+"of": "d592c001f865",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(r/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a5b08c9b1ed9",
+"of": "af42f8c37a9d",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(r/s)+s/r)/out": {
 "csharp": "runs:",
-"of": "2b06cd839e9b",
+"of": "cd669f89a1d1",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
@@ -2014,13 +2014,13 @@
 "assigned @ try-except(try-except(r/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "223708be3ffa",
+"of": "9f7e403380cc",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(r/s)/r)/out": {
 "csharp": "runs:",
-"of": "5a0d1b5ece5e",
+"of": "97f225a28003",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
@@ -2028,13 +2028,13 @@
 "assigned @ try-except(try-except(s/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ef4f0d9fe839",
+"of": "d4171ae9fd70",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(s/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6d73d8876ece",
+"of": "562564b79a20",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2042,27 +2042,27 @@
 "assigned @ try-except(try-except(s/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ba4f2af4a122",
+"of": "2544e5103f0d",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(s/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "14e041216bc6",
+"of": "9c8b6dbb1d2b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(s/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0df14f37734c",
+"of": "252bb1fcb2bf",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(s/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "3f13280a39df",
+"of": "752b0c7f9c80",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2070,13 +2070,13 @@
 "assigned @ try-except(try-except(s/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "fb2ec4fe2507",
+"of": "6bcc6e71ef28",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(s/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "b3664c7e24a5",
+"of": "0889a67e4dad",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2084,13 +2084,13 @@
 "assigned @ try-except(try-except(x/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d9162b1de325",
+"of": "8e8c405f779e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(x/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "37e07bda42fd",
+"of": "882bdcceea34",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2098,27 +2098,27 @@
 "assigned @ try-except(try-except(x/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5acc8d3050c1",
-"python": "raises:NameError",
+"of": "aa4b8141890f",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(x/-)/r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2cadc6953636",
-"python": "raises:NameError",
+"of": "c7816a81c3c3",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(x/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b42b6ea4cf08",
+"of": "7c267ea54497",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(x/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "119739e3bae4",
+"of": "96abc35de353",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2126,13 +2126,13 @@
 "assigned @ try-except(try-except(x/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "0e744fabbf5c",
+"of": "f418049c2029",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-except(x/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "8fe19546da4e",
+"of": "cdbd0b1bdd1f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2140,13 +2140,13 @@
 "assigned @ try-except(try-finally(r/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d6c4ffc93a55",
+"of": "781949553449",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(r/-)+s/r)/out": {
 "csharp": "runs:",
-"of": "36d6abef445f",
+"of": "45b8a7851c35",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2154,13 +2154,13 @@
 "assigned @ try-except(try-finally(r/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f0d008cc0821",
+"of": "c4c22a68e7ac",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(r/-)/r)/out": {
 "csharp": "runs:",
-"of": "27c3534c18d1",
+"of": "f585fb2b2b8b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2168,13 +2168,13 @@
 "assigned @ try-except(try-finally(r/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9f0c84861c0d",
+"of": "4eeea3b13be5",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(r/s)+s/r)/out": {
 "csharp": "runs:",
-"of": "c2fcf0d49d14",
+"of": "e7985321f7cd",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2182,13 +2182,13 @@
 "assigned @ try-except(try-finally(r/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b38aeb7325f5",
+"of": "170fe2515aae",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(r/s)/r)/out": {
 "csharp": "runs:",
-"of": "a6231c469424",
+"of": "180c4edd8b53",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2196,13 +2196,13 @@
 "assigned @ try-except(try-finally(s/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d9ca4d602c6c",
+"of": "8fd10aafe833",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(s/-)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "cc91eb65d8cf",
+"of": "bdb57ea49774",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2210,13 +2210,13 @@
 "assigned @ try-except(try-finally(s/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "36f95330ad08",
+"of": "d8d9b26711f7",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(s/-)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "022023a0c69b",
+"of": "116b79c4139c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2224,13 +2224,13 @@
 "assigned @ try-except(try-finally(s/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "5eae202a3605",
+"of": "5df10f9f889c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(s/s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "24c56e4a8dde",
+"of": "4f78d46e8d1e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2238,13 +2238,13 @@
 "assigned @ try-except(try-finally(s/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "03e6817225b4",
+"of": "dcf0f0465675",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(s/s)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "f6fe20be6c4f",
+"of": "b66060b13d0e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2252,13 +2252,13 @@
 "assigned @ try-except(try-finally(x/-)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "944249ec6cf6",
+"of": "9215ff640ac0",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(x/-)+s/r)/out": {
 "csharp": "runs:",
-"of": "2c35d18f3e5c",
+"of": "816a360c9c90",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2266,13 +2266,13 @@
 "assigned @ try-except(try-finally(x/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d3bdc8c163e2",
-"python": "raises:NameError",
+"of": "490188f5aea3",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(x/-)/r)/out": {
 "csharp": "runs:",
-"of": "4e314037e2c2",
+"of": "60dc09f15eee",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2280,13 +2280,13 @@
 "assigned @ try-except(try-finally(x/s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "af704489db59",
+"of": "61a65a8daa47",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(x/s)+s/r)/out": {
 "csharp": "runs:",
-"of": "548c4a5e8d9f",
+"of": "841772f563fe",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2294,13 +2294,13 @@
 "assigned @ try-except(try-finally(x/s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d37dc63354f6",
+"of": "61dd3f95aed4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(try-finally(x/s)/r)/out": {
 "csharp": "runs:",
-"of": "f2fee413ce9e",
+"of": "c0b6f203f8ba",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2308,13 +2308,13 @@
 "assigned @ try-except(with(r)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d177052b3b49",
+"of": "c27a14eea8ab",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(r)+s/r)/out": {
 "csharp": "runs:",
-"of": "e96d0b2ea6d1",
+"of": "64dcb1acd24f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2322,13 +2322,13 @@
 "assigned @ try-except(with(r)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1602150f86a5",
+"of": "85eec5528819",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(r)/r)/out": {
 "csharp": "runs:",
-"of": "805c9cc41bd0",
+"of": "41f233cd07ea",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2336,13 +2336,13 @@
 "assigned @ try-except(with(s)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "952aa84a4565",
+"of": "ff929e0eebc0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(s)+s/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "53ccbc82e183",
+"of": "8d3dc3bddb70",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2350,13 +2350,13 @@
 "assigned @ try-except(with(s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "299e06fd9605",
+"of": "62d8940374c4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(s)/r)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "c5ef78d22b85",
+"of": "6a8134ae808f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -2364,13 +2364,13 @@
 "assigned @ try-except(with(x)+s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "af7e5474cf4d",
+"of": "b9f55f756631",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(x)+s/r)/out": {
 "csharp": "runs:",
-"of": "9b4c6b073983",
+"of": "ee74af5aab4e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -2378,876 +2378,876 @@
 "assigned @ try-except(with(x)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b72844d6085c",
-"python": "raises:NameError",
+"of": "948df39bea84",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with(x)/r)/out": {
 "csharp": "runs:",
-"of": "bc3a02a44261",
+"of": "77133311a6e3",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except(with-swallow(r)+s/-)/out": {
 "codes": "SPY0600",
-"of": "e6942ba2162b",
+"of": "6c55810c126e",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(r)+s/r)/out": {
-"of": "10254c2457a5",
+"of": "95f6083fcb5a",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except(with-swallow(r)/-)/out": {
 "codes": "SPY0600",
-"of": "ab27ce4bec01",
+"of": "bafadcb3e21b",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(r)/r)/out": {
-"of": "217e0847ca4d",
+"of": "2c959bea7072",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except(with-swallow(s)+s/-)/out": {
 "codes": "SPY0600",
-"of": "e9ac7481d759",
+"of": "62c8bc7f4d70",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(s)+s/r)/out": {
-"of": "47c8ad87f376",
+"of": "5e89fc62d745",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(with-swallow(s)/-)/out": {
 "codes": "SPY0600",
-"of": "50abcbd6f3f2",
+"of": "7fb61459477f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(s)/r)/out": {
-"of": "5cd10db38904",
+"of": "b3df1dba4870",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(with-swallow(x)+s/-)/out": {
 "codes": "SPY0600",
-"of": "b8479974199f",
+"of": "1fc3ff45f5dc",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(x)+s/r)/out": {
-"of": "a11148ed2810",
+"of": "d37bca772d0b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(with-swallow(x)/-)/out": {
 "codes": "SPY0600",
-"of": "2fc744e58314",
-"python": "raises:NameError",
+"of": "f5b9315e4796",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(with-swallow(x)/r)/out": {
-"of": "d721776ef17e",
-"python": "raises:NameError",
+"of": "ebc7038a22db",
+"python": "raises:UnboundLocalError",
 "sharpy": "raises:UnboundLocalError",
 "warnings": ""
 },
 "assigned @ try-except(x/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1d2007730fad",
-"python": "raises:NameError",
+"of": "bcf63e370a25",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b1a696c800b3",
-"python": "raises:NameError",
+"of": "04e272bfa8c5",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except(x/r)/out": {
 "csharp": "runs:",
-"of": "2fee25556040",
+"of": "60b01d34d0b5",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except(x/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "acb800ada8e1",
+"of": "f417b222f44b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except(x/x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b75869640cc2",
+"of": "ffe796fc07ae",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(-/-/-)/else": {
 "codes": "SPY0600",
-"of": "acdf40c64709",
-"python": "raises:NameError",
+"of": "a85b2c423e76",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/-/-)/handler": {
 "codes": "SPY0600",
-"of": "105fe912638a",
+"of": "bcbf82dbf247",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/-/-)/out": {
 "codes": "SPY0600",
-"of": "057aa42589b2",
-"python": "raises:NameError",
+"of": "de6055469713",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/-/r)/out": {
 "codes": "SPY0600",
-"of": "5b936a28440f",
+"of": "3c1a1d11dcce",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/-/s)/out": {
 "codes": "SPY0600",
-"of": "766c7d495cab",
+"of": "e048dddf09d6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/-/x)/out": {
 "codes": "SPY0600",
-"of": "2d8b11b7cb88",
+"of": "b3336ab98224",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/r/-)/else": {
 "codes": "SPY0600",
-"of": "549a31116f63",
-"python": "raises:NameError",
+"of": "55feb6af9a60",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/r/-)/out": {
 "codes": "SPY0600",
-"of": "c7bf343a5ec4",
-"python": "raises:NameError",
+"of": "b25d1a9624ee",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/r/r)/out": {
-"of": "96e0bc2244af",
+"of": "f8055a0894fd",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(-/r/s)/out": {
-"of": "02c7dc1909b4",
+"of": "67d3b8ca5590",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(-/r/x)/out": {
-"of": "9aa41fb11523",
+"of": "630cea7b6a82",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(-/s/-)/else": {
 "codes": "SPY0600",
-"of": "d854e7e0c217",
+"of": "5c2546d216d9",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/s/-)/out": {
 "codes": "SPY0600",
-"of": "57fe2f7c6c0a",
+"of": "51ba3f6ef299",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/s/r)/out": {
-"of": "cc9bbaba6c6d",
+"of": "4894ee076ada",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except-else(-/s/s)/out": {
-"of": "570106095121",
+"of": "f50e442ea897",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(-/s/x)/out": {
-"of": "e5bbad5c6fc7",
+"of": "b789780cd43f",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ try-except-else(-/x/-)/else": {
 "codes": "SPY0600",
-"of": "9993bf60422e",
-"python": "raises:NameError",
+"of": "db4e8d0998d5",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/x/-)/out": {
 "codes": "SPY0600",
-"of": "750b8f5dd3c8",
-"python": "raises:NameError",
+"of": "2148709a383d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(-/x/r)/out": {
-"of": "584ae1dc60cc",
+"of": "17d0d267653b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(-/x/s)/out": {
-"of": "e65d15f2f196",
+"of": "2aa0d5abb06f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(-/x/x)/out": {
-"of": "7bdd9356241d",
+"of": "b859afe86ed4",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(?x+s/-/-)/else": {
-"of": "87cddf3d71b6",
+"of": "8c9afa51ec70",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/-/-)/handler": {
 "codes": "SPY0600",
-"of": "c330ffe832ba",
+"of": "a40948f59e22",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(?x+s/-/-)/out": {
 "codes": "SPY0600",
-"of": "087b44e5e5c1",
+"of": "b20209f0580d",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(?x+s/-/r)/out": {
 "codes": "SPY0600",
-"of": "a21bfb19f5ec",
+"of": "3f8962402f15",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(?x+s/-/s)/out": {
 "codes": "SPY0600",
-"of": "2492b90ff764",
+"of": "957651194fb2",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(?x+s/-/x)/out": {
 "codes": "SPY0600",
-"of": "8236f6560335",
+"of": "dfa407492973",
 "python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(?x+s/r/-)/else": {
-"of": "6fcfbcf09d66",
+"of": "efd2cd966305",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/r/-)/out": {
-"of": "5bffe5c454ac",
+"of": "2758d0187ea9",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/r/r)/out": {
-"of": "f136c50a4dca",
+"of": "a00b06bd0b0c",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(?x+s/r/s)/out": {
-"of": "4c3fe9cf6409",
+"of": "c530d12a9060",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/r/x)/out": {
-"of": "b1c4964902b8",
+"of": "64dc6a4588e8",
 "python": "runs:left\nleft\n",
 "sharpy": "runs:left\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(?x+s/s/-)/else": {
-"of": "ffdad4dcc69c",
+"of": "54e9853a7719",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/s/-)/out": {
-"of": "d7af83df402e",
+"of": "dbbb77775e42",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/s/r)/out": {
-"of": "dff3c5e1af7f",
+"of": "a70cabc0171a",
 "python": "runs:at 1\n",
 "sharpy": "raises:InvalidOperationException",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/s/s)/out": {
-"of": "cf096ad56eb4",
+"of": "4687afda7d40",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/s/x)/out": {
-"of": "ac5fff4eaa5f",
+"of": "a4b278a32787",
 "python": "runs:left\nat 1\nleft\n",
 "sharpy": "runs:left\nat 1\nleft\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/x/-)/else": {
-"of": "753776052728",
+"of": "9488c5761564",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/x/-)/out": {
-"of": "fe39fe452193",
+"of": "a6161555b9a7",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/x/r)/out": {
-"of": "28e5d7654a78",
+"of": "fc0fd2e03f03",
 "python": "runs:left\n",
 "sharpy": "runs:left\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(?x+s/x/s)/out": {
-"of": "48c5106ef7ab",
+"of": "342f6c68c1b3",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(?x+s/x/x)/out": {
-"of": "bcec24925846",
+"of": "dc1859182496",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/-/-)/else": {
-"of": "149f8640bf9f",
+"of": "5815a215665e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/-/-)/handler": {
 "codes": "SPY0600",
-"of": "06e59c6c1043",
+"of": "9614405e47ca",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(r/-/-)/out": {
 "codes": "SPY0600",
-"of": "f4f8902e79d4",
+"of": "b76091ed04c8",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(r/-/r)/out": {
 "codes": "SPY0600",
-"of": "287180d50501",
+"of": "5892b4463716",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(r/-/s)/out": {
 "codes": "SPY0600",
-"of": "af6bc0aa3b12",
+"of": "b688b83e866a",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(r/-/x)/out": {
 "codes": "SPY0600",
-"of": "d253d114ba7f",
+"of": "00a4193e2004",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(r/r/-)/else": {
-"of": "fd460e964b3d",
+"of": "7d6b7d57355a",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/r/-)/out": {
-"of": "48e93ef7a0e5",
+"of": "940b01ef0a2b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/r/r)/out": {
-"of": "825406de6902",
+"of": "667eab7f80ed",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/r/s)/out": {
-"of": "fd7112f7e0f2",
+"of": "c929adb08ba8",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/r/x)/out": {
-"of": "64c3321f99da",
+"of": "0fb1039bd74f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/s/-)/else": {
-"of": "1bb4a66efdd9",
+"of": "6a33fcb0bdd5",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/s/-)/out": {
-"of": "367bd4c0ab52",
+"of": "7bee13dc856e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/s/r)/out": {
-"of": "c28c7c4eacd1",
+"of": "683d735255db",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/s/s)/out": {
-"of": "464a3b568dca",
+"of": "4362e6d22ab3",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/s/x)/out": {
-"of": "9d56e02e1be2",
+"of": "05a4ebc283ad",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/x/-)/else": {
-"of": "7291943dfc08",
+"of": "f0a60b63dfec",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/x/-)/out": {
-"of": "307e8087831a",
+"of": "f34698359351",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/x/r)/out": {
-"of": "d583aaf3385e",
+"of": "7f8e6bc7711d",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/x/s)/out": {
-"of": "ff8eb27abfe1",
+"of": "78be6b0144f9",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(r/x/x)/out": {
-"of": "0b805d03f971",
+"of": "87f2bc22d2f3",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/-/-)/else": {
-"of": "8480b82bca13",
+"of": "08f6de33b054",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/-/-)/handler": {
 "codes": "SPY0600",
-"of": "efe936d512e3",
+"of": "b9fbdc84f31c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s+x/-/-)/out": {
 "codes": "SPY0600",
-"of": "7d2f8f358558",
+"of": "037c0b3b7ac4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s+x/-/r)/out": {
 "codes": "SPY0600",
-"of": "ddc906fd671f",
+"of": "d129a59230bb",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s+x/-/s)/out": {
 "codes": "SPY0600",
-"of": "03ec6373f81f",
+"of": "9d8ff1811e19",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s+x/-/x)/out": {
 "codes": "SPY0600",
-"of": "ab6edd6129d7",
+"of": "8d4b4a9613cc",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s+x/r/-)/else": {
-"of": "ea9411f71abd",
+"of": "18f5fa189294",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/r/-)/out": {
-"of": "7c1844b11b2f",
+"of": "239f78dcaa25",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/r/r)/out": {
-"of": "2f664c6f9c9d",
+"of": "4d27623406bd",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/r/s)/out": {
-"of": "081a662fb035",
+"of": "0cce46b38552",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/r/x)/out": {
-"of": "ea3f76636184",
+"of": "088e6a9e855f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/s/-)/else": {
-"of": "9b222f0c393d",
+"of": "9e6a6209cff5",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/s/-)/out": {
-"of": "b79cc2492947",
+"of": "ed43ce0b7975",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/s/r)/out": {
-"of": "dddfa50ff1fa",
+"of": "7602b1d73f82",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "raises:InvalidOperationException",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/s/s)/out": {
-"of": "2f97dca006b2",
+"of": "8b5e67785174",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/s/x)/out": {
-"of": "36cda7f067ed",
+"of": "4280e3f4b8e3",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/x/-)/else": {
-"of": "43c1d9046702",
+"of": "e52bf1c6902e",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/x/-)/out": {
-"of": "d9e9d4b38e92",
+"of": "8b9c6bb3dc23",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/x/r)/out": {
-"of": "b512db4eb01f",
+"of": "6baf95032586",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/x/s)/out": {
-"of": "736f1f69e66f",
+"of": "6e46eb123ca6",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s+x/x/x)/out": {
-"of": "d887fb8efb53",
+"of": "0c6b87c30597",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s/-/-)/else": {
-"of": "a5e8a83d09fb",
+"of": "49c3809d4107",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/-/-)/handler": {
 "codes": "SPY0600",
-"of": "138311c35271",
+"of": "3570a1ca4476",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s/-/-)/out": {
 "codes": "SPY0600",
-"of": "5543d3100806",
+"of": "8b081f0ea1a8",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s/-/r)/out": {
 "codes": "SPY0600",
-"of": "070a37bbb9c4",
+"of": "96d239cfcf62",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s/-/s)/out": {
 "codes": "SPY0600",
-"of": "9aeaeac764d1",
+"of": "3606440bd0b9",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s/-/x)/out": {
 "codes": "SPY0600",
-"of": "5835a2149413",
+"of": "fe7748de091b",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(s/r/-)/else": {
-"of": "4d0b3334fdb4",
+"of": "02e4db696882",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/r/-)/out": {
-"of": "2278c8357c9f",
+"of": "f8c90bf7898a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/r/r)/out": {
-"of": "323372fc35bc",
+"of": "5ac14f74794d",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s/r/s)/out": {
-"of": "eeb7cec5a2c1",
+"of": "48df51981e00",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/r/x)/out": {
-"of": "1ea475f40757",
+"of": "f1df81fb1afe",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s/s/-)/else": {
-"of": "fb896d08767b",
+"of": "1a85e44b4d71",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/s/-)/out": {
-"of": "596023c1bd5a",
+"of": "5f3e0dbd3e5e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/s/r)/out": {
-"of": "55e27a7dad67",
+"of": "094133c49012",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except-else(s/s/s)/out": {
-"of": "26c98836fade",
+"of": "8a5d6c8e3cba",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/s/x)/out": {
-"of": "513289a40a26",
+"of": "df8dac382467",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/x/-)/else": {
-"of": "ae7be297b8c8",
+"of": "273644238924",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/x/-)/out": {
-"of": "76a7ade74287",
+"of": "3f0b85bdbf4b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/x/r)/out": {
-"of": "0cf7b02f1787",
+"of": "90a92ded0b06",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(s/x/s)/out": {
-"of": "e9765cca1a5d",
+"of": "f32d09b70fd8",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-else(s/x/x)/out": {
-"of": "2ad87830e424",
+"of": "1fd76ab2c444",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/-/-)/else": {
-"of": "982eba7dbee0",
+"of": "987346e1220a",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/-/-)/handler": {
 "codes": "SPY0600",
-"of": "0bff21003355",
-"python": "raises:NameError",
+"of": "fb11f5bde19a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(x/-/-)/out": {
 "codes": "SPY0600",
-"of": "454820273920",
-"python": "raises:NameError",
+"of": "c16d77fad915",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(x/-/r)/out": {
 "codes": "SPY0600",
-"of": "c85b0a58a384",
-"python": "raises:NameError",
+"of": "84b748fffebd",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(x/-/s)/out": {
 "codes": "SPY0600",
-"of": "527c098db60f",
+"of": "e0d0e1207ac0",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(x/-/x)/out": {
 "codes": "SPY0600",
-"of": "d6f01fc06628",
-"python": "raises:NameError",
+"of": "d69df0dd875d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-else(x/r/-)/else": {
-"of": "caa24b7c436a",
+"of": "9623e1b8da31",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/r/-)/out": {
-"of": "dcf9ca3a3fb0",
+"of": "cafd7da0dc54",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/r/r)/out": {
-"of": "5914cba15c94",
+"of": "e3f3e9e80068",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/r/s)/out": {
-"of": "ba640729d55a",
+"of": "d78e9833597c",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/r/x)/out": {
-"of": "f95236875bab",
+"of": "c0b09a0be5db",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/s/-)/else": {
-"of": "57d2cd00b668",
+"of": "e8f3d9feb685",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/s/-)/out": {
-"of": "46d1a30bca2e",
+"of": "7baa3674bf21",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/s/r)/out": {
-"of": "45022754415d",
+"of": "308afb143ac0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "raises:InvalidOperationException",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/s/s)/out": {
-"of": "eb804bb4b7db",
+"of": "bd955a7dfbc4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/s/x)/out": {
-"of": "98638a915fdc",
+"of": "866dfb32b5e1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/x/-)/else": {
-"of": "3d94ea2c34f1",
+"of": "f0a26d3d234b",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/x/-)/out": {
-"of": "79e5fa863c42",
+"of": "021a4f963231",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/x/r)/out": {
-"of": "d27f9167ee38",
+"of": "f3237d307054",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/x/s)/out": {
-"of": "39c78b83786d",
+"of": "c0b6204b7a28",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-else(x/x/x)/out": {
-"of": "982d3f6d922f",
+"of": "e34c0fefef2d",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -3255,27 +3255,27 @@
 "assigned @ try-except-finally(-/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f3439bbe79ff",
-"python": "raises:NameError",
+"of": "2d8133ff5d69",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e48466693b24",
+"of": "283a756d2741",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7570729b63a2",
-"python": "raises:NameError",
+"of": "b1eec610fad4",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "753c12f17aaa",
+"of": "c01aab0b7cc0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3283,20 +3283,20 @@
 "assigned @ try-except-finally(-/r/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "34543e226560",
-"python": "raises:NameError",
+"of": "cf0208f582d3",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/r/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d0d52775fad1",
-"python": "raises:NameError",
+"of": "ac94671344dd",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/r/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "81ecbc847506",
+"of": "0016d2b7cc88",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3304,20 +3304,20 @@
 "assigned @ try-except-finally(-/s/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "92ba19de0d47",
+"of": "d9365978a374",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/s/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e6292da4c22f",
+"of": "366e1f0648c8",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "081e8e424bb7",
+"of": "0a35d737ee9a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3325,20 +3325,20 @@
 "assigned @ try-except-finally(-/x/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "28454fe0fdcd",
-"python": "raises:NameError",
+"of": "0baf5f2a9b53",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/x/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "05fde39e3d5b",
-"python": "raises:NameError",
+"of": "38236f13eee0",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(-/x/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "8af2dcad3fd4",
+"of": "fec68a9a8b43",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3346,90 +3346,90 @@
 "assigned @ try-except-finally(?x+s/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ce6ecfded9d4",
+"of": "b33c8d90e302",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(?x+s/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "816d4bc0eacb",
+"of": "b5c8acad8284",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(?x+s/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "20df4921d4ec",
+"of": "7325ca21102b",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(?x+s/-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "c5aed228c9a7",
+"of": "90a616261df0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "8540283844da",
+"of": "00d7a4bedbaf",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "runs:at 1\nat 0\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/r/-)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "956e3ec1e504",
+"of": "b01bc24d3c01",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/r/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "bd91ad5166b4",
+"of": "a561f5f652ec",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "872db8d3078b",
+"of": "cf5ed0a9fac6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "02dfc6f50bff",
+"of": "81c7ffb67cda",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6f770b50ff66",
+"of": "a6c14929caa6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "f656b208d39f",
+"of": "b817a8d6d3c5",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "runs:at 1\nat 0\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/x/-)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "ec18ea19a481",
+"of": "d20255a4267a",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(?x+s/x/s)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "6f57acea5dc8",
+"of": "f6d1b5003c57",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
@@ -3437,90 +3437,90 @@
 "assigned @ try-except-finally(r/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c3c606c99239",
-"python": "raises:NameError",
+"of": "1144d03030bd",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(r/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d14a14f431f8",
+"of": "3eeb726c6133",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(r/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1bc7c9d73889",
+"of": "c17d4b654c8e",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(r/-/s)/out": {
 "csharp": "runs:",
-"of": "9e0fe19268ce",
+"of": "ea2e6d7d8866",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except-finally(r/r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "faaa289835ef",
-"python": "raises:NameError",
+"of": "cc00ad51eae1",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nat 0\nat 0\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(r/r/-)/out": {
 "csharp": "runs:",
-"of": "e0304d7c3a1f",
+"of": "d5292d223c3c",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(r/r/s)/out": {
 "csharp": "runs:",
-"of": "80e2a7bf794f",
+"of": "a52aaf4015cb",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(r/s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "117f1ffb3fa1",
+"of": "19914dcdfa96",
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nat 0\nat 0\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(r/s/-)/out": {
 "csharp": "runs:",
-"of": "7237d29b36c7",
+"of": "b448f233d88f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except-finally(r/s/s)/out": {
 "csharp": "runs:",
-"of": "45ce6c6e08fc",
+"of": "cf852ecec14d",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-except-finally(r/x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "6f43e400f968",
-"python": "raises:NameError",
+"of": "de044ae48278",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nat 0\nat 0\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(r/x/-)/out": {
 "csharp": "runs:",
-"of": "db7f483edcc3",
+"of": "a6f6660bd04a",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(r/x/s)/out": {
 "csharp": "runs:",
-"of": "f5d44f0ac83e",
+"of": "631769739107",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
@@ -3528,90 +3528,90 @@
 "assigned @ try-except-finally(s+x/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c0ebec6c891c",
+"of": "6c266ff0b991",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s+x/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9d7fc961ce96",
+"of": "78932e519d40",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s+x/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "757c08f6c9ce",
+"of": "25ee8cd2f14b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s+x/-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "87bd97e58a4e",
+"of": "4e7b828aa23c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s+x/r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "43071386f463",
+"of": "b792c4a02bac",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(s+x/r/-)/out": {
 "csharp": "runs:",
-"of": "a4c411060296",
+"of": "f736ebd35d25",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(s+x/r/s)/out": {
 "csharp": "runs:",
-"of": "6d202256f23d",
+"of": "5a0943b242f4",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(s+x/s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "55654cdd6667",
+"of": "932143ff0e26",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s+x/s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6182b4faa951",
+"of": "f25107e61ddd",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s+x/s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "7dfa31452bbb",
+"of": "61ca96cefcf1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s+x/x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "91fd13169b7d",
+"of": "3acd5a6a2560",
 "python": "runs:at 1\nleft\nat 1\nleft\nat 1\nleft\n",
 "sharpy": "runs:at 1\nleft\nat 1\nleft\nat 1\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(s+x/x/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "46036a0cca94",
+"of": "2db87c7d0e72",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(s+x/x/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "1f522a7ddefb",
+"of": "c2ae085a2502",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -3619,90 +3619,90 @@
 "assigned @ try-except-finally(s/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6536899747f5",
+"of": "fec8b6c5ca0b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "2ddd5ceb5420",
+"of": "bd770f4d51e8",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "86db91522e3a",
+"of": "6986a0854d25",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(s/-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "8d8a1dfda119",
+"of": "b2ea500fd2cc",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "6db9608c27d7",
+"of": "ff5d2e8a96ef",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/r/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "3fef397101f2",
+"of": "7205ba76be75",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/r/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "132733aa8ef9",
+"of": "a33249f81060",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "57a0c7b9dd07",
+"of": "d21a5592f916",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "97383498ad03",
+"of": "26ae5215a7d2",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "fb998ee02f33",
+"of": "d0ee0f4ac646",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "3e0562800f66",
+"of": "3da08afadebd",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/x/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "fd506416dab4",
+"of": "a158d26ffdbc",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(s/x/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "7b9279fb7035",
+"of": "9706656f5f6c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3710,90 +3710,90 @@
 "assigned @ try-except-finally(x/-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "8d48a9925c40",
-"python": "raises:NameError",
+"of": "51b9db99cc0b",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(x/-/-)/handler": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "8d376933ca57",
-"python": "raises:NameError",
+"of": "8dcda2d5d074",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(x/-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b817b65d6b61",
-"python": "raises:NameError",
+"of": "4a2df3965306",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-except-finally(x/-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "44a7c8e9056e",
+"of": "b27e04d96f01",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(x/r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "6b6564c4df4b",
-"python": "raises:NameError",
+"of": "b36254ce8c46",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nat 0\nat 0\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(x/r/-)/out": {
 "csharp": "runs:",
-"of": "373c93e2e755",
+"of": "91e92fd8ecfb",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(x/r/s)/out": {
 "csharp": "runs:",
-"of": "174ff5d3005d",
+"of": "dc1a8d96b216",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(x/s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "5317954c8e2a",
+"of": "07a7ab8c2172",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(x/s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e21b64e0bff2",
+"of": "647551d982e3",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(x/s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "7894740c2a61",
+"of": "f98384430fe4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-except-finally(x/x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "5806308a945e",
-"python": "raises:NameError",
+"of": "d884ff7ac975",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nleft\nat 0\nleft\nat 0\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(x/x/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "3d2cd0a34146",
+"of": "0faeb2d9b393",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-except-finally(x/x/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "56587e10af63",
+"of": "2af5c684fcd1",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -3801,55 +3801,55 @@
 "assigned @ try-finally(-/-)/final": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c2fa3b3cdb3d",
-"python": "raises:NameError",
+"of": "c0daff92592a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(-/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "3ff69042ebb9",
-"python": "raises:NameError",
+"of": "871e116f85ac",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(-/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "b4b3617c5349",
+"of": "ffe1f5d24608",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(?x+s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "208bc2d4375c",
+"of": "7468e2df2867",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "runs:at 1\nat 0\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(?x+s/-)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "465b5c679aa8",
+"of": "4f5128ccddfb",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(?x+s/s)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "e311f7d1ced6",
+"of": "4272cebe56f3",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(r)+s/-)/out": {
 "csharp": "runs:at 1\n",
-"of": "8f0d903454d3",
+"of": "8ccfccc19251",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(r)+s/s)/out": {
 "csharp": "runs:at 1\n",
-"of": "b9a47b512024",
+"of": "69dbb402459d",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
@@ -3857,27 +3857,27 @@
 "assigned @ try-finally(for(r)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b4061204ce0f",
-"python": "raises:NameError",
+"of": "11d941fc0f58",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(for(r)/s)/out": {
 "csharp": "runs:at 1\n",
-"of": "6acbb48a0a10",
+"of": "c20e8ee5a915",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "964fa0204f83",
+"of": "69402fb6c24f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e1925781c60e",
+"of": "446c6dd83423",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3885,27 +3885,27 @@
 "assigned @ try-finally(for(s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "3d9e400f06cb",
+"of": "9d1797c6bee7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(for(s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "c861bbe6a98e",
+"of": "ba2bf3b9e228",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(x)+s/-)/out": {
 "csharp": "runs:at 1\nleft\nleft\n",
-"of": "452c474a9345",
+"of": "42a35e0db8da",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ try-finally(for(x)+s/s)/out": {
 "csharp": "runs:at 1\nleft\nleft\n",
-"of": "a5398ecbca7f",
+"of": "1b6cd6cc0c32",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
@@ -3913,27 +3913,27 @@
 "assigned @ try-finally(for(x)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "7d504341b0fa",
-"python": "raises:NameError",
+"of": "fb54c2c92c69",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(for(x)/s)/out": {
 "csharp": "runs:at 1\nleft\nleft\n",
-"of": "61a41acdb484",
+"of": "71914b47f97e",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(r)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "09d1cf97bd21",
+"of": "0f861da6a90b",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(r)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "94cf5de94a2e",
+"of": "a91e2d456a5c",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -3941,27 +3941,27 @@
 "assigned @ try-finally(if(r)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "bb10505e15fa",
-"python": "raises:NameError",
+"of": "0a8b3e8cc68e",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(if(r)/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "4654399f3945",
+"of": "b4a046d6eb10",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "0fba00515dbe",
+"of": "407408eb2e21",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e2552adb4ca8",
+"of": "a83c5edaf079",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -3969,27 +3969,27 @@
 "assigned @ try-finally(if(s)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "1666edc9eb2e",
+"of": "897dddc76c18",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(if(s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e0673792d4a7",
+"of": "d88999dc8c07",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(x)+s/-)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "d4e2e5058079",
+"of": "2b9b77f9d684",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(if(x)+s/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "a876d5b2b2ee",
+"of": "b914092c5063",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
@@ -3997,27 +3997,27 @@
 "assigned @ try-finally(if(x)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "4aeb5f5557b8",
-"python": "raises:NameError\nleft\n",
+"of": "cdf838b1e488",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(if(x)/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "c40ebbe16028",
+"of": "7e551fcc7a1d",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/-)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "31284f1d3bf2",
+"of": "625df819efc4",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/-)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "b61cc1df29dc",
+"of": "636ea7026f02",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
@@ -4025,55 +4025,55 @@
 "assigned @ try-finally(match(r/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "c11c5969a215",
-"python": "raises:NameError",
+"of": "35fea6a6dd87",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(match(r/-)/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "519e236a43fb",
+"of": "71e1d3d73280",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "c64103836137",
+"of": "fc5fd5377b93",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "3e72dece6bed",
+"of": "2df4a809adb2",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/s)/-)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "ad67097b9a2f",
+"of": "30a5189a9062",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(r/s)/s)/out": {
 "csharp": "runs:at 1\nat 1\n",
-"of": "9d7d82ea88ae",
+"of": "ac6092c6c19e",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/-)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "9968904151c2",
+"of": "1840014c9b30",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/-)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e4f28d529480",
+"of": "f8ba6240f4b2",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -4081,55 +4081,55 @@
 "assigned @ try-finally(match(s/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f96b8665dc7b",
+"of": "61d6e4ddc449",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(match(s/-)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "4df4f07716a2",
+"of": "2b1668e84829",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "c1c86396340e",
+"of": "aa286251505a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "35af4d1ef001",
+"of": "432924474051",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/s)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "574c335f7381",
+"of": "ba24590d19aa",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(s/s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "16d628ab26a8",
+"of": "b5b4399dca37",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/-)+s/-)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "b61c13e71489",
+"of": "c4867e635cf8",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/-)+s/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "471bec1613ca",
+"of": "9c57adb2cfa4",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
@@ -4137,118 +4137,118 @@
 "assigned @ try-finally(match(x/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "04236e67b6c7",
-"python": "raises:NameError\nleft\n",
+"of": "61589ddea403",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(match(x/-)/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "fd3255423b60",
+"of": "a7b65a0ece89",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/s)+s/-)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "56dad91b9aa7",
+"of": "f17c6730edab",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/s)+s/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "92118b2450a7",
+"of": "9436a3c65bef",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/s)/-)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "23c7500026bc",
+"of": "af8bef7a0f8e",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(match(x/s)/s)/out": {
 "csharp": "runs:left\nat 1\nat 1\n",
-"of": "0e925a0872aa",
+"of": "2445d01d1f3e",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(r/-)/final": {
 "csharp": "refused:CS0165",
-"of": "228a72febd15",
-"python": "raises:NameError",
+"of": "ea4b643ba747",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nat 0\nat 0\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(r/-)/out": {
 "csharp": "runs:",
-"of": "36948816144f",
+"of": "4daa57fcc415",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(r/s)/out": {
 "csharp": "runs:",
-"of": "a876a355db0a",
+"of": "092628cb0d51",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(s+x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "5e505d6e2030",
+"of": "822277b31ec0",
 "python": "runs:at 1\nleft\nat 1\nleft\nat 1\nleft\n",
 "sharpy": "runs:at 1\nleft\nat 1\nleft\nat 1\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(s+x/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "cdecb5818491",
+"of": "12e9d31202d0",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(s+x/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "98c25574a586",
+"of": "b5a46345e47a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(s/-)/final": {
 "csharp": "refused:CS0165",
-"of": "91b8622a289a",
+"of": "108f6cb0fb26",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "40c13eb10033",
+"of": "6b8f1d3ccc1c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6eccdcf9f0b4",
+"of": "54f2276d1ea0",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/-)+s/-)/out": {
 "csharp": "runs:",
-"of": "20a32075df4f",
+"of": "a0f6bed3b179",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/-)+s/s)/out": {
 "csharp": "runs:",
-"of": "2abd4c5546fb",
+"of": "a10efd6adad5",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
@@ -4256,55 +4256,55 @@
 "assigned @ try-finally(try-except(r/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b0b75755ea14",
+"of": "8201380de553",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(try-except(r/-)/s)/out": {
 "csharp": "runs:",
-"of": "4f619993184d",
+"of": "e035dd1b271e",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/s)+s/-)/out": {
 "csharp": "runs:",
-"of": "ff2e118b3532",
+"of": "743bf2760d41",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/s)+s/s)/out": {
 "csharp": "runs:",
-"of": "9ec63efb09ab",
+"of": "a1d964d00fd6",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/s)/-)/out": {
 "csharp": "runs:",
-"of": "66a4f3a9c152",
+"of": "1707d3542046",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(r/s)/s)/out": {
 "csharp": "runs:",
-"of": "836705d73625",
+"of": "d6fff1983b7a",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/-)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "8a3eca770d1b",
+"of": "b9da883f15a4",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/-)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "aefca3fc717d",
+"of": "52cd367b2a8a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -4312,55 +4312,55 @@
 "assigned @ try-finally(try-except(s/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "55ed9c0f688e",
+"of": "368dc6d3d81e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(try-except(s/-)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "cff03dec47aa",
+"of": "e95056837113",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "30c3fd683f6d",
+"of": "4ff79cee2737",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "e74e3bb1bde9",
+"of": "6690e7d51629",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/s)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "f7d4c25da5ed",
+"of": "23662c196c6d",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(s/s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "b9ab7ae66951",
+"of": "f6bcfc315fb6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/-)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "5bfbaabeeb25",
+"of": "903bce5f557e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/-)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "cd1173c5b8ef",
+"of": "ead120a7351e",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
@@ -4368,386 +4368,386 @@
 "assigned @ try-finally(try-except(x/-)/-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "e60628cde241",
-"python": "raises:NameError",
+"of": "f0f0ddf7fcf5",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ try-finally(try-except(x/-)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "fe6575e59a47",
+"of": "dd5480f4968c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6690c77181a4",
+"of": "6470a053586b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "05392c0d027a",
+"of": "a1533fa2086c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/s)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "75dfe588da2b",
+"of": "0ecd40dc3017",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-except(x/s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "f066ed6ba80e",
+"of": "aa2c3325c922",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(r/-)+s/-)/out": {
 "csharp": "runs:",
-"of": "9414abb466f9",
+"of": "efbb529f7192",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/-)+s/s)/out": {
 "csharp": "runs:",
-"of": "3be28d31bea6",
+"of": "6a122b1bf9b6",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/-)/-)/out": {
 "csharp": "runs:",
-"of": "ef456ff4eba8",
+"of": "7f067d9ca3fe",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/-)/s)/out": {
 "csharp": "runs:",
-"of": "7d548938ff50",
+"of": "b0bc91ac68c8",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/s)+s/-)/out": {
 "csharp": "runs:",
-"of": "15070211a5e3",
+"of": "ef3e459777bd",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/s)+s/s)/out": {
 "csharp": "runs:",
-"of": "fe7316f67c15",
+"of": "e3bd9078f835",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/s)/-)/out": {
 "csharp": "runs:",
-"of": "65da03fbe33e",
+"of": "4deabd7dd205",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(r/s)/s)/out": {
 "csharp": "runs:",
-"of": "99595d13ec5c",
+"of": "ad6070486909",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(s/-)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "50ac568e46f2",
+"of": "2c475a656fa6",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/-)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6fa7b6870732",
+"of": "a1c1c7e45ec2",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/-)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "85e60ad62c91",
+"of": "ef0cf817c5a1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/-)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "ed81badffc77",
+"of": "6bee16629d4a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "22d08bf1f038",
+"of": "263b023f6668",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "2ef930d635d6",
+"of": "2fffc152a963",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/s)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "c33408946d5f",
+"of": "68045668632d",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(s/s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "5bd9dc715c6e",
+"of": "37b7b00234da",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(try-finally(x/-)+s/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "2573d13e619c",
+"of": "8a115d46bdd4",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/-)+s/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "5e6cd03c9c6d",
+"of": "9fca7d06666c",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/-)/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "57ef7057fad7",
+"of": "abafdc7d2b62",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/-)/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e0ddb2775a21",
+"of": "fad93abc7e52",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/s)+s/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "a921b5196558",
+"of": "053cca35abcd",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/s)+s/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "621a8c3bf2bc",
+"of": "a629c91f691e",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/s)/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "567752a6b946",
+"of": "6f14305624aa",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(try-finally(x/s)/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b9acdad068af",
+"of": "4cb66a6324fd",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(r)+s/-)/out": {
 "csharp": "runs:",
-"of": "eea7c2b27a0a",
+"of": "00b784e71d4f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(r)+s/s)/out": {
 "csharp": "runs:",
-"of": "2293ac3d598e",
+"of": "7c1d791be967",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(r)/-)/out": {
 "csharp": "runs:",
-"of": "bd791b74953a",
+"of": "61915b6c2a9f",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(r)/s)/out": {
 "csharp": "runs:",
-"of": "e4bf98abe31c",
+"of": "c906353cb5db",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(s)+s/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "83e5ee0c2aea",
+"of": "e66361d09f82",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with(s)+s/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "ba3ae4fc4c9c",
+"of": "87d21da3f800",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with(s)/-)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "17c3846d0855",
+"of": "91aefe18490c",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with(s)/s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "a17a50894133",
+"of": "d163cda19336",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with(x)+s/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "0ae23f16cf8f",
+"of": "43c26d4e0a10",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(x)+s/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "0a0142a747e8",
+"of": "d63548524f5a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(x)/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e523ec6b8174",
+"of": "f4788220fc19",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with(x)/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b21b27c66e8a",
+"of": "aefa8325edd8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(with-swallow(r)+s/-)/out": {
-"of": "3375daf4fe39",
+"of": "f02d2d86db43",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(r)+s/s)/out": {
-"of": "2984b954d8b6",
+"of": "95632025b43b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(r)/-)/out": {
-"of": "0754d6656248",
+"of": "6807723efd53",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(r)/s)/out": {
-"of": "4c44b016fc28",
+"of": "badc2e36004b",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(s)+s/-)/out": {
-"of": "ec004be9944c",
+"of": "1c7b504e87d9",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(s)+s/s)/out": {
-"of": "04f8cc1d8632",
+"of": "90b8a84e72db",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(s)/-)/out": {
-"of": "dd142638f8fc",
+"of": "1476c342f5e7",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(s)/s)/out": {
-"of": "9cb1340df1ed",
+"of": "8ed2af02746a",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(x)+s/-)/out": {
-"of": "d34037cbfe5f",
+"of": "c6a36b2f4295",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(x)+s/s)/out": {
-"of": "53240fcb1002",
+"of": "42e59f466607",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(x)/-)/out": {
-"of": "9b9666af232a",
-"python": "raises:NameError",
+"of": "02ca29e49205",
+"python": "raises:UnboundLocalError",
 "sharpy": "raises:UnboundLocalError",
 "warnings": ""
 },
 "assigned @ try-finally(with-swallow(x)/s)/out": {
-"of": "d44f276257d5",
+"of": "3e9b5a6e3a52",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ try-finally(x/-)/final": {
 "csharp": "refused:CS0165",
-"of": "7b0a26753cbf",
-"python": "raises:NameError",
+"of": "8b3af56211c0",
+"python": "raises:UnboundLocalError",
 "sharpy": "runs:at 0\nleft\nat 0\nleft\nat 0\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(x/-)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "88d0e1dd156b",
+"of": "7ce6a4f4afea",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ try-finally(x/s)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "33bd0c4b4192",
+"of": "a56f2e00e51f",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -4755,406 +4755,406 @@
 "assigned @ while(-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "f5e757d9ca64",
-"python": "raises:NameError",
+"of": "441d15aad95a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(?b+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "516d413e17bb",
+"of": "3484e9b141f1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(?c+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "87d94d63693e",
+"of": "31c7e1d7b5c1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "9d2604489ed3",
-"python": "raises:NameError",
+"of": "5a211ee66f33",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(c)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "03602b9bc6e4",
-"python": "raises:NameError",
+"of": "46abe97b947a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(r)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "6c0e3716b517",
-"python": "raises:NameError",
+"of": "ba1e2c86e543",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "ca767ecca8d1",
+"of": "cb602e838c59",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(s+?b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d857ab7227f1",
+"of": "30aecb332b8b",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(s+b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "614964567c53",
+"of": "71143952b068",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(s+c)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "90b62f9567a3",
+"of": "2ba71c785c93",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while(x)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "cf8ed317495f",
-"python": "raises:NameError",
+"of": "43da197089e1",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(-/-)/else": {
 "codes": "SPY0600",
-"of": "7a6f5fc1a837",
-"python": "raises:NameError",
+"of": "42b6e69a23bb",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(-/-)/out": {
 "codes": "SPY0600",
-"of": "7058521d9857",
-"python": "raises:NameError",
+"of": "8f60c035cd06",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(-/r)/out": {
-"of": "c5e2c9da0da6",
+"of": "b29c72567530",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(-/s)/out": {
-"of": "9ca7c5f0086a",
+"of": "7b175b5d3b68",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(-/x)/out": {
-"of": "7fb432008175",
+"of": "b23c878ba513",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(?b+s/-)/else": {
 "codes": "SPY0600",
-"of": "fcf9abe680ee",
+"of": "2ad2650cc504",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?b+s/-)/out": {
 "codes": "SPY0600",
-"of": "4201f77f6d99",
+"of": "2a070f42a725",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?b+s/r)/out": {
 "codes": "SPY0600",
-"of": "1d9ade049a47",
+"of": "34ad05ac45f7",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?b+s/s)/out": {
 "codes": "SPY0600",
-"of": "daab35df37ef",
+"of": "652ef6c76474",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?b+s/x)/out": {
 "codes": "SPY0600",
-"of": "635fe3dc19d5",
+"of": "6e9b231a4466",
 "python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?c+s/-)/else": {
 "codes": "SPY0600",
-"of": "e41977890189",
+"of": "249d1d588819",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?c+s/-)/out": {
 "codes": "SPY0600",
-"of": "e34dba8b37bd",
+"of": "44695ecd5469",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(?c+s/r)/out": {
-"of": "a358a7a33198",
+"of": "fd6496810c63",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(?c+s/s)/out": {
-"of": "66f0870a6601",
+"of": "9c1e5a8b2bc1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(?c+s/x)/out": {
-"of": "2fc8fc25836e",
+"of": "e4e574a8d56c",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(b/-)/else": {
 "codes": "SPY0600",
-"of": "a15f5a1d9a7e",
-"python": "raises:NameError",
+"of": "ed5afd943e5a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(b/-)/out": {
 "codes": "SPY0600",
-"of": "82566cb9e188",
-"python": "raises:NameError",
+"of": "41de1d242c99",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(b/r)/out": {
 "codes": "SPY0600",
-"of": "fe03365ed381",
-"python": "raises:NameError",
+"of": "bb8017fc2505",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(b/s)/out": {
 "codes": "SPY0600",
-"of": "e096b9b8a5a2",
+"of": "d89e14ab53f4",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(b/x)/out": {
 "codes": "SPY0600",
-"of": "9939cbfded34",
-"python": "raises:NameError\nleft\n",
+"of": "071f78fe9ee8",
+"python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(c/-)/else": {
 "codes": "SPY0600",
-"of": "d8f0535dda96",
-"python": "raises:NameError",
+"of": "0ef7c87e835e",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(c/-)/out": {
 "codes": "SPY0600",
-"of": "86cc1e3f23e0",
-"python": "raises:NameError",
+"of": "3eb855eb12c6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(c/r)/out": {
-"of": "8e5002aed6ef",
+"of": "2a20d5800852",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(c/s)/out": {
-"of": "36ba42b90f21",
+"of": "4791ae67b58b",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(c/x)/out": {
-"of": "752fbba26780",
+"of": "a367605d2be3",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(r/-)/else": {
 "codes": "SPY0600",
-"of": "09c108fed60e",
-"python": "raises:NameError",
+"of": "4360c7d801e4",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(r/-)/out": {
 "codes": "SPY0600",
-"of": "19558e4a1fda",
-"python": "raises:NameError",
+"of": "dadb32d90d42",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(r/r)/out": {
-"of": "7503917e87da",
+"of": "e0665e91d30c",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(r/s)/out": {
-"of": "bf182d211caa",
+"of": "524436b40c75",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ while-else(r/x)/out": {
-"of": "fb3206a7b9b1",
+"of": "6e604b50ca25",
 "python": "runs:left\n",
 "sharpy": "runs:left\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(s+?b/-)/else": {
 "codes": "SPY0600",
-"of": "981e5ccb234d",
+"of": "62ccee988184",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+?b/-)/out": {
 "codes": "SPY0600",
-"of": "97831bba7ec9",
+"of": "2288cd8ca4d3",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+?b/r)/out": {
-"of": "86fd594ca826",
+"of": "fadc6b6495d6",
 "python": "runs:at 1\n",
 "sharpy": "runs:at 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+?b/s)/out": {
-"of": "6be3d39a3bf1",
+"of": "012455a9b305",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+?b/x)/out": {
-"of": "6739a431c047",
+"of": "ecff39b5fded",
 "python": "runs:left\nat 1\nleft\n",
 "sharpy": "runs:left\nat 1\nleft\n",
 "warnings": ""
 },
 "assigned @ while-else(s+b/-)/else": {
 "codes": "SPY0600",
-"of": "45574288cf3d",
+"of": "9708294b9f01",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+b/-)/out": {
 "codes": "SPY0600",
-"of": "9167e4bc182f",
+"of": "a9dd220937e9",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+b/r)/out": {
-"of": "78b4ef626105",
+"of": "8d1c394d3d50",
 "python": "runs:at 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+b/s)/out": {
-"of": "ca565903c52b",
+"of": "fb721c4d7158",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+b/x)/out": {
-"of": "3c2690101fdd",
+"of": "53c7c6eafab3",
 "python": "runs:left\nat 1\nat 1\n",
 "sharpy": "runs:left\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+c/-)/else": {
 "codes": "SPY0600",
-"of": "bd2da727290a",
+"of": "a747731bb4ef",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+c/-)/out": {
 "codes": "SPY0600",
-"of": "03b19877cc79",
+"of": "2bc55645f067",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s+c/r)/out": {
-"of": "b24d811cf76a",
+"of": "1fc2e3f3d4fd",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(s+c/s)/out": {
-"of": "1da5b70f49d3",
+"of": "3dd9e5924392",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s+c/x)/out": {
-"of": "1afa282e8ebb",
+"of": "ea7fcc26ae5e",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(s/-)/else": {
 "codes": "SPY0600",
-"of": "4041fbc1de6e",
+"of": "bebcf267a993",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s/-)/out": {
 "codes": "SPY0600",
-"of": "4a4ced153a61",
+"of": "922124a2deec",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(s/r)/out": {
-"of": "4df8776f709f",
+"of": "1ebf37d9dd10",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(s/s)/out": {
-"of": "e94a7b058a02",
+"of": "6de20af13e17",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ while-else(s/x)/out": {
-"of": "24e81c74f0a2",
+"of": "d70c720d74c3",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(x/-)/else": {
 "codes": "SPY0600",
-"of": "2cf122d59d99",
-"python": "raises:NameError",
+"of": "7b4bad1e728d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(x/-)/out": {
 "codes": "SPY0600",
-"of": "a3ccd6251739",
-"python": "raises:NameError",
+"of": "38bd7685bea6",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-else(x/r)/out": {
-"of": "5f7844e7e365",
+"of": "ed0c0fb3b7b2",
 "python": "runs:left\nleft\n",
 "sharpy": "runs:left\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ while-else(x/s)/out": {
-"of": "1a4895dec6c9",
+"of": "f4d36386f3b6",
 "python": "runs:at 1\nleft\nleft\n",
 "sharpy": "runs:at 1\nleft\nleft\n",
 "warnings": ""
 },
 "assigned @ while-else(x/x)/out": {
-"of": "99b170128d96",
+"of": "3f4ede859e85",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
@@ -5162,841 +5162,841 @@
 "assigned @ while-true(-)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "873651e19e8d",
+"of": "2e8e581c49b8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(?b+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "478ef3ecb420",
+"of": "c304bf88f34a",
 "python": "raises:UnboundLocalError\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(?c+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "5c8fc2dc6dbb",
+"of": "469741a00469",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(b)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "d0cf848d6f6a",
-"python": "raises:NameError",
+"of": "4f8476ff8358",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(c)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "92496cc86bee",
+"of": "3688c80e350d",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(b))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "eb5fa849e22d",
+"of": "bdaa97e71868",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "86fb0d09effc",
+"of": "d777d7840368",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(c))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e2d08d89675d",
+"of": "1cf15e554a21",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "6855c296bb77",
+"of": "306cd11f622f",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(r))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\n",
-"of": "0ce3f8618585",
+"of": "b1363acb3edc",
 "python": "runs:left\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\n",
-"of": "13dd48358a06",
+"of": "8804cb2f2753",
 "python": "runs:left\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e2eeee38d041",
+"of": "23e4725cb736",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "74ea7be93436",
+"of": "3ee756209f91",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(x))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "db5420998cd2",
+"of": "217b5bf304b1",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(for(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "d37119871e52",
+"of": "5f4999e10d7c",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(b))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b706cd51fc2c",
-"python": "raises:NameError",
+"of": "286824e1d4e8",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "b65d6fb9b16b",
+"of": "79d9b0f498ea",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(c))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "bd30cf88654f",
+"of": "3c3e847ae4e7",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "ca253576975f",
+"of": "bc08af36787c",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(r))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "eab6a6373946",
+"of": "6c4cfc80c065",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "528d6e0222a9",
+"of": "fdcef64faddf",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "67c6f305d4da",
+"of": "243d2a6a139b",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "2a5de73524ec",
+"of": "12252e22d9c6",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(x))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "8adcc50172bd",
+"of": "255af241dade",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(if(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "547d677b15a7",
+"of": "bef11224fe27",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(b/-))/out": {
 "codes": "SPY0600",
-"of": "9cc62ddfd91a",
-"python": "raises:NameError",
+"of": "cf46131e005a",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(b/-)+s)/out": {
 "codes": "SPY0600",
-"of": "c012a2c0f0d5",
+"of": "7a285cad90be",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(b/s))/out": {
 "codes": "SPY0600",
-"of": "2447bf6449c3",
+"of": "52df8c14c928",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(b/s)+s)/out": {
 "codes": "SPY0600",
-"of": "8a46336d1195",
+"of": "45d17a5077bf",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "841ca6391b50",
+"of": "57ed44179324",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b8c033e373d3",
+"of": "07e76e73af1d",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "2872b5bb040b",
+"of": "a38100f1d5a5",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "91cb16bcdf0f",
+"of": "b65a23d26171",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "01c4b2d6c468",
+"of": "5a78d7fdfb85",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "6e2f9f93da04",
+"of": "0a22b301440c",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "5df416788f30",
+"of": "86a91ca18a5f",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\n",
-"of": "42107d7a7042",
+"of": "dbfbb1a69ca6",
 "python": "runs:left\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "de4637764fb7",
+"of": "cfa8569e7b3f",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "4451362d69f3",
+"of": "31ba5fd29b9b",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "c492b0977e25",
+"of": "08645585db08",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "0c184a42b590",
+"of": "31ed2eb2d50a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "52fac2007f7d",
+"of": "8332f836f141",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "0e9754d22017",
+"of": "6c3007bc7f98",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "1143db6ad411",
+"of": "f7e870239617",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(match(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "7a7949054dc6",
+"of": "9890eaf0f5d8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(r)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "7d631bb185b6",
+"of": "c9208fd3dbae",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "10b714d5e22c",
+"of": "679301826440",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(s+?b)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nat 1\nleft\n",
-"of": "20c22dfe673b",
+"of": "5ff56d544d37",
 "python": "runs:left\nat 1\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(s+b)/out": {
 "codes": "SPY0600",
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "9cc2408c6789",
+"of": "f266f1358cf9",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(s+c)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "5ef9603a0038",
+"of": "45dded9d74a8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(b/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "70352b9cbca5",
-"python": "raises:NameError",
+"of": "f2339f6fff0c",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(b/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "774d744ee06b",
+"of": "7dfa41c6e21f",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(b/s))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "22d81fa74587",
+"of": "c2d621e4b3f0",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(b/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "68188bbc2d80",
+"of": "71d1b5ccbe9d",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "7d2daa3f4f14",
+"of": "53feb9496fad",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "4377759c9caa",
+"of": "b7edf27e95ea",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "4e15140356e1",
+"of": "12dff178882a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "91e2e8acf7c3",
+"of": "bbd5c9a96bc3",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "8ad0a08c083a",
+"of": "658817eb61db",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "14aa72dc77fe",
+"of": "273e7a343ac9",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "9a40554a9c71",
+"of": "f1bba4826bc3",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "3fc5d11c034e",
+"of": "ab9aa66ca07a",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b39968893ca5",
+"of": "859f2eff4b1a",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "7af30c9411dd",
+"of": "47f80d6b9c53",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "f8325195e3fe",
+"of": "23d314cddff4",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "392e9eb16bf3",
+"of": "fc5dac36f186",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "7f4ac217faff",
+"of": "5260114bc9db",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "1cb63c5ae998",
+"of": "900abc29e8d0",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "24ace616e4c0",
+"of": "c5a1c65c65c6",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-except(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "b33bff66a8dc",
+"of": "872957ccf9a3",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(b/-))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "71ab332e8510",
-"python": "raises:NameError",
+"of": "9d647e0f9ab7",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(b/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "91f2899b6f61",
+"of": "a60cdd9a2cc1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(b/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "bff43f1748b4",
+"of": "0c8a1609fd48",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(b/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "6c5889f34729",
+"of": "b63efc36dc0f",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(c/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e53c660b1aa7",
+"of": "ef8e19c2b9c0",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(c/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "942cf1f8aedb",
+"of": "69d28cb44de8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(c/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "75d612536f1b",
+"of": "e98c51398666",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(c/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "3738b6a6b3b5",
+"of": "35233ed25033",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(r/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "f71a45de92f9",
+"of": "b33649fabc4f",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(r/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "20128a032447",
+"of": "5f3534bbc64e",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(r/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "dc5241733cd6",
+"of": "68fac88c031f",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(r/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "b239df5d5808",
+"of": "54f44da717ed",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(s/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "4eff0e2bfb96",
+"of": "ff3aed1f53db",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(s/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "133f50700318",
+"of": "e0b0d90e4efc",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(s/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "4ef2c4fe365c",
+"of": "28619b5b6de3",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(s/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "2d8f7381ce7b",
+"of": "b70f88416de4",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(x/-))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "a8749617e469",
+"of": "068ab631c478",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(x/-)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "9a2a347a6ea6",
+"of": "2af740f2be97",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(x/s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "53e5247245df",
+"of": "afb8808b2dee",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(try-finally(x/s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "249fda19b546",
+"of": "3ace2f544423",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(b))/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "a780a3d2a22d",
-"python": "raises:NameError",
+"of": "4955f3e2d3a2",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(b)+s)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "18cd9bc59f0b",
+"of": "56a38fb76f2a",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(c))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "366ee32cfd08",
+"of": "3fa192c5dc57",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(c)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "51fad6378d29",
+"of": "9f74f821ad18",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(r))/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "c47ca6dd51a4",
+"of": "854b2520f08e",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(r)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:",
-"of": "77adc2abb788",
+"of": "ac7cdf82af3c",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(s))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "e990e3992257",
+"of": "36f515855378",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(s)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "7cdd0a3617d5",
+"of": "9b06a91e9eac",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(x))/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "5d37b05fe8fa",
+"of": "470d1ddac21f",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with(x)+s)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "3dbaf3b34903",
+"of": "c0f7cf6cdbfc",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(b))/out": {
 "codes": "SPY0600",
-"of": "b87e0b39f56e",
-"python": "raises:NameError",
+"of": "609ae80b202d",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(b)+s)/out": {
 "codes": "SPY0600",
-"of": "ff5d9f780283",
+"of": "c190908e5563",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(c))/out": {
 "codes": "SPY0600",
-"of": "a0c55f82bd4c",
+"of": "84b3cfafdff2",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(c)+s)/out": {
 "codes": "SPY0600",
-"of": "b9560207b15c",
+"of": "ff8612892545",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(r))/out": {
 "codes": "SPY0600",
-"of": "2298f8697c68",
+"of": "fb5bf0c162ce",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(r)+s)/out": {
 "codes": "SPY0600",
-"of": "4c0fac0b7382",
+"of": "bd71f3dceec1",
 "python": "runs:",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(s))/out": {
 "codes": "SPY0600",
-"of": "3f05b29dceab",
+"of": "cd7fa6d6a7e9",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(s)+s)/out": {
 "codes": "SPY0600",
-"of": "8ae2134b2f0f",
+"of": "13eb1e1daeb8",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(x))/out": {
 "codes": "SPY0600",
-"of": "d4394ea1e768",
+"of": "2e3845bf6834",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(with-swallow(x)+s)/out": {
 "codes": "SPY0600",
-"of": "ce4e047c5f1f",
+"of": "057ea89af449",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ while-true(x)/out": {
 "codes": "SPY0600",
 "csharp": "runs:left\nleft\nleft\n",
-"of": "600020d23fae",
+"of": "02816d4b5f61",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ with(-)/out": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
-"of": "52df36a83f26",
-"python": "raises:NameError",
+"of": "229dfd4a37dd",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ with(?x+s)/out": {
 "csharp": "runs:at 1\nleft\nat 1\n",
-"of": "2bf40df3317f",
+"of": "59d45415333c",
 "python": "runs:at 1\nleft\nat 1\n",
 "sharpy": "runs:at 1\nleft\nat 1\n",
 "warnings": ""
 },
 "assigned @ with(r)/out": {
 "csharp": "runs:",
-"of": "78010640e43a",
+"of": "9c8fd6073feb",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": "SPY0450"
 },
 "assigned @ with(s)/out": {
 "csharp": "runs:at 1\nat 1\nat 1\n",
-"of": "a28fe88610fc",
+"of": "ba00a5cd1393",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ with(s+x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "cefbb5e895fa",
+"of": "4f9d6e4989a6",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ with(x)/out": {
 "csharp": "runs:left\nleft\nleft\n",
-"of": "20dd780c174c",
+"of": "46cbb3ef7016",
 "python": "runs:left\nleft\nleft\n",
 "sharpy": "runs:left\nleft\nleft\n",
 "warnings": "SPY0450"
 },
 "assigned @ with-swallow(-)/out": {
 "codes": "SPY0600",
-"of": "396f9c553c44",
-"python": "raises:NameError",
+"of": "4250d24adfc4",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "assigned @ with-swallow(?x+s)/out": {
-"of": "5af060986494",
+"of": "cca556cf97f7",
 "python": "raises:UnboundLocalError\nat 1\n",
 "sharpy": "raises:UnboundLocalError\nat 1\n",
 "warnings": ""
 },
 "assigned @ with-swallow(r)/out": {
-"of": "f4d3addaf9ea",
+"of": "850fa5673902",
 "python": "runs:",
 "sharpy": "runs:",
 "warnings": ""
 },
 "assigned @ with-swallow(s)/out": {
-"of": "6406890ebb4e",
+"of": "5e1ab5232935",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ with-swallow(s+x)/out": {
-"of": "a35c78bb521b",
+"of": "c9a4eb3fd2a1",
 "python": "runs:at 1\nat 1\nat 1\n",
 "sharpy": "runs:at 1\nat 1\nat 1\n",
 "warnings": ""
 },
 "assigned @ with-swallow(x)/out": {
-"of": "451f1363eb51",
-"python": "raises:NameError",
+"of": "29215128f56e",
+"python": "raises:UnboundLocalError",
 "sharpy": "raises:UnboundLocalError",
 "warnings": ""
 },

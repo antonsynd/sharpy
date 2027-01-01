@@ -563,15 +563,15 @@ FIRST, STORED = (
 class _Run:
     """One call of the program's function: `x`'s value, and what was printed."""
 
-    def __init__(self, s: Shape, k: int, x: object, default: object = UNSET):
-        self.s, self.k, self.row, self.out = s, k, FACTS[s.fact], []
+    def __init__(self, s: Shape, k: int, x: object, default: object = UNSET, none: bool = False):
+        self.s, self.k, self.row, self.out, self.none = s, k, FACTS[s.fact], [], none
         self.x = {"assigned": default, "stored": STORED}.get(s.fact, x)
         self.missed = (
             False  # a read found no value: unassigned, or None in an `int`'s place
         )
 
     def read(self) -> None:
-        if self.x is UNSET or self.x is None:
+        if self.x is UNSET or self.x is None and not self.none:
             self.missed = True
             raise _Leave("missed")
         self.out.append(f"at {self.x}")
@@ -662,13 +662,14 @@ def calls(s: Shape) -> List[Tuple[int, object]]:
     return [(k, x) for x in values for k in range(3)]
 
 
-def execute(s: Shape, default: object = UNSET) -> Tuple[List[str], int, int]:
+def execute(s: Shape, default: object = UNSET, none: bool = False) -> Tuple[List[str], int, int]:
     """(the lines printed by calls that do not miss, up to the first that does; the calls made; how many
-    of all the calls read `x` without a value)."""
+    of all the calls read `x` without a value). With `none` a read of `None` is no miss: it prints it, as
+    python does."""
     lines: List[str] = []
     missed = made = 0
     for k, x in calls(s):
-        r = _Run(s, k, x, default)
+        r = _Run(s, k, x, default, none)
         end = "end"
         try:
             if s.fact in ("guarded", "guarded-strict") and r.x is None:
@@ -801,8 +802,8 @@ def render(s: Shape, py: bool = False, spelling: str = "keywordless") -> str:
     if py:
         params = params.replace("int?", "int | None")
     body: List[str] = []
-    if s.fact == "assigned" and not py:
-        body.append("var x: int" if spelling == "var" else "x: int")
+    if s.fact == "assigned":  # python too: the annotation makes `x` a local even where no arm assigns it
+        body.append("var x: int" if spelling == "var" and not py else "x: int")
     if s.fact.startswith("guarded"):
         body += ["if x is None:", "    return"]
     if s.fact == "stored":
@@ -1205,8 +1206,8 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "reached (SPY0600, SPY0266) and is not reported unreachable",
                (("constructs", "while-true", "edges", CONSTRUCTS["while-true"]["edges"] + ("head>out",)),)),
     Divergence("only-the-end-runs-finally", "#3059",
-               "a `finally` is entered from the end of the arms and from nowhere else: a `return`, `raise`, `break` "
-               "or `continue` passes it by, and so does an exception no handler names",
+               "the analysis enters a `finally` from the end of the arms and from nowhere else: it lets a `return`, "
+               "`raise`, `break` or `continue` pass it by, and an exception no handler names (each runs it)",
                tuple(("constructs", c, "through", ("next",)) for c in CONSTRUCTS if CONSTRUCTS[c]["final"])),
     Divergence("a-store-is-not-on-the-path", "#2488",
                "a store's narrowing is kept by the block it stands in, not by the paths: one in an arm neither makes "

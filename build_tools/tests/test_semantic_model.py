@@ -503,6 +503,7 @@ def test_the_cache_covers_every_config():
     # a host failure (no dotnet host, a package not fetched, ...) is the machine's, never an observation
     assert not [k for k, v in SEEN.items() if host_failure(v["sharpy"])]
     assert not [k for k, v in CACHE["excluded"].items() if host_failure(v)]
+    assert host_failure("crashes:SPY0902")  # the assembly could not be written
     assert host_failure("crashes:SPY0913") and not host_failure("crashes:SPY0908")
 
 

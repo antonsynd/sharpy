@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import types
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -37,6 +38,8 @@ from build_tools.semantic_model.flow import (
     warns,
 )
 from build_tools.semantic_model.measure import host_failure, load
+
+REPO = Path(__file__).resolve().parents[2]
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -193,10 +196,19 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
     changed, or the observation of one of the two guards. Nothing else differs, and a program that
     compiles draws the unreachable-code warning exactly where that graph has a statement no path reaches."""
     assert [(s.key(), SEEN[s.key()]["sharpy"]) for s in ALL if SEEN[s.key()]["sharpy"] not in today(s)] == []
-    assert [s.key() for s in ALL if "warnings" in SEEN[s.key()]
-            and (UNREACHABLE in SEEN[s.key()]["warnings"]) != warns(judge(s, "today", COMPILER))] == []  # fmt: skip
-    # two observations are allowed for a narrowed read the compiler's graph does not reach, and nowhere else
-    assert sum(len(today(s)) > 1 for s in ALL) == 294
+    compiled = [s for s in ALL if SEEN[s.key()]["sharpy"].startswith(("runs:", "raises:"))]
+    assert {s.key() for s in compiled} == {key for key, seen in SEEN.items() if "warnings" in seen}
+    assert [s.key() for s in compiled if (UNREACHABLE in SEEN[s.key()]["warnings"]) != warns(judge(s, "today", COMPILER))] == []  # fmt: skip
+    # two observations are allowed for a guarded read the compiler's graph does not reach, and nowhere else;
+    # a run does reach it, with a `None`, in 12 of them, and there the compiler's answer is pinned by name
+    two = [s for s in ALL if len(today(s)) > 1]
+    assert Counter(_kind(SEEN[s.key()]["sharpy"]).split(":")[0] for s in two) == {"refused": 190, "runs": 100, "raises": 4}
+    reached = {s.key(): _kind(SEEN[s.key()]["sharpy"]) for s in two if execute(s)[2]}
+    assert len(reached) == 12
+    assert {key for key, kind in reached.items() if kind != "refused:SPY0220"} == {
+        "guarded @ try-except(with-swallow(x)+s/r)/out", "guarded @ try-finally(with-swallow(x)+s/-)/out",
+        "guarded @ try-finally(with-swallow(x)/s)/out", "guarded @ try-finally(with-swallow(x)+s/s)/out",
+    }  # fmt: skip
 
 
 def test_each_divergence_is_needed():
@@ -245,8 +257,18 @@ def test_python_prints_what_the_model_says_runs():
     runs = [s for s in ALL if predict(judge(s)).startswith("runs:")]
     assert len(runs) == 2265
     assert [s.key() for s in runs if SEEN[s.key()]["python"] != predict(judge(s))] == []
-    raised = {_kind(SEEN[s.key()]["python"]) for s in ALL}
-    assert raised == {"runs", "raises:NameError", "raises:UnboundLocalError"}
+
+
+def test_python_does_what_the_executor_says():
+    """Every shape, the refused ones too: python prints the lines of the runs, a `None` as it is, up to the first
+    read of a local nothing assigned, which is an `UnboundLocalError`."""
+    answers: Counter = Counter()
+    for s in ALL:
+        lines, _, missed = execute(s, none=True)
+        said = ("raises:UnboundLocalError\n" if missed else "runs:") + "".join(line + "\n" for line in lines)
+        assert SEEN[s.key()]["python"].rstrip("\n") == said.rstrip("\n"), s.key()
+        answers["raises" if missed else "runs"] += 1
+    assert answers == {"runs": 4103, "raises": 329}
 
 
 def test_roslyn_gives_every_twin_the_answer_of_the_model():
@@ -282,18 +304,41 @@ def test_what_the_rulings_change():
 
 
 def test_a_cache_is_of_one_python(tmp_path, monkeypatch, capsys):
-    """Entries kept from another python are not relabelled: the tool refuses before it measures or writes."""
+    """Python is the oracle's minor, and entries kept from another patch release are not relabelled: the tool
+    refuses before it measures or writes."""
+    oracle = (REPO / ".python-version").read_text(encoding="utf-8").split()[0]
     other = tmp_path / "python"
-    other.write_text("#!/bin/sh\necho Python 3.12.0\n", encoding="utf-8")
-    other.chmod(0o755)
     cache = tmp_path / "flow.json"
     cache.write_bytes(measure_pieces.cache_path("flow").read_bytes())
     before = cache.read_bytes()
     monkeypatch.setattr(measure_pieces, "cache_path", lambda name: cache)
     monkeypatch.setattr(measure_pieces, "compiler_changed", lambda sha: [])
-    assert measure_pieces.main(["flow", "--python", str(other)]) == 2
-    assert "this is 3.12.0" in capsys.readouterr().out
-    assert cache.read_bytes() == before
+    monkeypatch.setattr(measure_pieces, "built_from", lambda: "c24da1c8")
+    monkeypatch.setattr(measure_pieces, "Servers", None)  # measuring would fail here
+    for version, flags, why in (
+        ("3.12.0", ["--fresh"], "python is 3.12.0, and the oracle is"),
+        (f"{oracle}.99", [], f"this is {oracle}.99"),
+    ):
+        other.write_text(f"#!/bin/sh\necho Python {version}\n", encoding="utf-8")
+        other.chmod(0o755)
+        assert measure_pieces.main(["flow", "--python", str(other), *flags]) == 2
+        assert why in capsys.readouterr().out
+        assert cache.read_bytes() == before
+
+
+def test_a_binary_of_other_sources_is_not_measured_with(tmp_path, monkeypatch, capsys):
+    """The cache names a commit, so the sharpyc that is run must have been built from it, `--fresh` or not."""
+    monkeypatch.setattr(measure_pieces, "cache_path", lambda name: tmp_path / "none.json")
+    monkeypatch.setattr(measure_pieces, "Servers", None)
+    fake = tmp_path / "sharpyc"
+    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: fake)
+    for version, why in (("0.1.0+0000000", "built from 0000000"), ("0.1.0", "it names no commit")):
+        fake.write_text(f"#!/bin/sh\necho sharpyc {version}\n", encoding="utf-8")
+        fake.chmod(0o755)
+        for flags in ([], ["--fresh"]):
+            assert measure_pieces.main(["types", *flags]) == 2
+            assert why in capsys.readouterr().out
+    assert not (tmp_path / "none.json").exists()
 
 
 # ---- the cache against the compiler under test ---------------------------------------------------

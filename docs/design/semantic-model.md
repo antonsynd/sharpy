@@ -1349,7 +1349,7 @@ whose member already has its value or is refused. The C# twins are not measured 
 ## Piece 5: control flow inside a function
 
 Slice 1 (`flow.py`, built 2027-01-01 at the owner's request, in R-TO's order after piece 4). Its gate is
-`pytest build_tools/tests/test_semantic_model_flow.py` (18 tests; 17 read the cache
+`pytest build_tools/tests/test_semantic_model_flow.py` (20 tests; 19 read the cache
 `measured/flow.json` in about 10 s, 1 marked `semantic_live` re-measures 106 shapes with a plain `sharpyc run`).
 Measured @ c24da1c8 against CPython 3.15.3 and Roslyn with `python3 -m
 build_tools.semantic_model.measure_pieces flow` (about 5 min from nothing).
@@ -1402,7 +1402,7 @@ with their reasons (`test_every_cell_moves_a_shape_or_says_why`).
 
 | Against | Shapes | Agree |
 |---|---|---|
-| CPython, for what the model says runs | 2,265 | 2,265, output and all |
+| CPython, output and all | 4,432 | 4,432 as `execute()` says (329 raise `UnboundLocalError`); the 2,265 the model runs print the same |
 | Roslyn, for what has a C# twin (assignment and return) | 756 | 756: 362 run alike, 294 are CS0165, 100 are CS0161 |
 | `sharpyc` | 4,432 | 2,930 |
 
@@ -1413,6 +1413,7 @@ changed. Two are lowering defects behind a right analysis. With the eight, the m
 after the classes were written, and were predicted before they were measured. For 294 shapes, a read
 no path reaches of a value a guard above the construct narrowed, the prediction allows two answers, refused or not: which
 one depends on the compiler's blocks, which the model does not have. 190 of the 1,502 are predicted only so loosely.
+A run does reach 12 of these reads, with a `None`: 8 are refused and 4 throw, which the gate pins by name.
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
@@ -1420,7 +1421,7 @@ one depends on the compiler's blocks, which the model does not have. 190 of the 
 | `an-unreachable-read` | a narrowed read no path reaches is refused; where a guard above the construct narrowed it, only if no edge enters its block; where a store above it did, it is accepted | 382 | #2488 |
 | `endless-loop-ends` | `while True:` has a way past its test | 117 | #2956, #3052 |
 | `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | #3060 |
-| `only-the-end-runs-finally` | a `return`, `raise`, `break` or `continue` does not reach the `finally` | 34 | #3059 |
+| `only-the-end-runs-finally` | the analysis lets a `return`, `raise`, `break` or `continue` pass the `finally` by, which runs it | 34 | #3059 |
 | `a-swallowed-exception-is-no-path` | narrowing does not see the path a swallowing manager adds | 28 | #3060 |
 | `else-that-leaves-is-cs0161` | a loop's or a `try`'s `else` that always leaves: CS0161 behind SPY0908 | 18 | #3061 |
 | `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | #3061 |
@@ -1491,7 +1492,7 @@ and a `match` that covers its type without a wildcard.
 
 Slice 1 (`typemodel.py`, built 2027-01-01 at the owner's request, ahead of piece 3): may a value of type S
 stand where a T is expected, and what type do two values have in common. Its gate is `pytest
-build_tools/tests/test_semantic_model_types.py` (19 tests; 18 read the cache `measured/types.json` in about
+build_tools/tests/test_semantic_model_types.py` (20 tests; 19 read the cache `measured/types.json` in about
 4 s, 1 marked `semantic_live` re-measures 125 shapes). Measured @ c24da1c8 with `python3 -m
 build_tools.semantic_model.measure_pieces types`. Python has no twin: it checks no declared type ("No twin, no
 vote"), so Roslyn is the second oracle.
@@ -1520,8 +1521,8 @@ or two sources and a join: 6,611 shapes. 27 claims, 3 of them unwritten (below);
 
 | Against | Shapes | Agree |
 |---|---|---|
-| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value |
-| Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2) |
+| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value; and the type it infers, for the 246 common-type programs that run |
+| Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2). Where both run, the conditional has the same type (104) |
 
 Two laws that no claim states follow from them and hold at both stages (`test_the_relation_is_an_order`): a type converts
 to itself, and two conversions in a row are one. And the compiler keeps the one the model is built on:
