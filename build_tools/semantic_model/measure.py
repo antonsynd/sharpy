@@ -135,16 +135,17 @@ def fill(path: Path, cache: dict, todo: Iterable[Any], one: Callable[[Any], Tupl
     start, running = time.time(), []
     try:
         with ThreadPoolExecutor(jobs) as pool:
-            running = [pool.submit(one, x) for x in todo]
             try:
+                for x in todo:
+                    running.append(pool.submit(one, x))
                 for n, ended in enumerate(as_completed(running), 1):
                     cache["observations"].update([ended.result()])
                     if n % every == 0:
                         save(path, cache)
                         print(f"{n}/{len(running)} {time.time() - start:.0f}s", flush=True)
-            finally:
-                for each in running:
-                    each.cancel()  # of one that ended, nothing
+            except BaseException:
+                pool.shutdown(cancel_futures=True)  # what runs ends, and the rest is not begun
+                raise
     except BaseException:  # what was measured is kept, where a worker failed too
         measured = [each.result() for each in running if each.done() and not each.cancelled() and not each.exception()]
         if measured:
@@ -191,6 +192,9 @@ def unfinished(done: dict) -> int:
 CODE_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
 
 
+OWN_LINE_RE = re.compile(r"^error\[(SPY\d{4})\]", re.M)
+
+
 def codes_in(text: str) -> str:
     """Every error code a compile reported, sorted and comma-separated: the SPY codes of a refusal, and behind
     an internal error (SPY0908) the C# compiler's own. An observation keeps only the first code, which lets a claim that
@@ -210,9 +214,11 @@ def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> 
             code, out, err = run(argv, Path(tmp))
         text = out + "\n" + err
         _, banner, printed = out.partition(RUN_BANNER)
-        # after the banner only the start of the program can fail, which sharpyc says itself, and nothing is printed
-        asked = err if banner and not printed.strip() and code else "" if banner else text
-        if not set(codes_in(asked).split(",")) & HOST_FAILURES:
+        if not banner:
+            asked = codes_in(text).split(",")
+        else:  # only the start of the program can fail: sharpyc says so itself, on a line of its own, and nothing is printed
+            asked = OWN_LINE_RE.findall(err) if code and not printed.strip() else []
+        if not set(asked) & HOST_FAILURES:
             return code, out, err
         said = [line.strip() for line in text.splitlines() if CODE_RE.search(line)][:3]
         time.sleep(1 + attempt)

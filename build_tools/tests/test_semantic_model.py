@@ -536,6 +536,9 @@ def test_a_host_failure_is_retried_and_never_an_observation(monkeypatch):
     # the program is not started: sharpyc says so after its banner (RunCommand.cs)
     answers((1, measure.RUN_BANNER + "\n", "error[SPY0913]: no host"), ran)
     assert measure.measure_sharpy_stable("program") == "runs:1\n"
+    # an exception of the program that quotes the code is the program's
+    answers((134, measure.RUN_BANNER + "\n", "Unhandled exception. System.Exception: error[SPY0913]\n"), ran)
+    assert measure.measure_sharpy_stable("program") == "raises:Exception"
 
 
 def with_target_crash(c) -> bool:
@@ -1096,6 +1099,23 @@ def test_what_was_measured_before_a_failure_is_kept(tmp_path):
     with pytest.raises(EvidenceError):
         measure.fill(out, {"observations": {}}, [0, 1], other, 2)
     assert set(json.loads(out.read_text())["observations"]) == {"1"}
+
+    # the run is stopped while the work is still handed out: what ended is kept
+    def stopped():
+        yield 0
+        kept.wait(10)
+        raise KeyboardInterrupt
+
+    kept = threading.Event()
+
+    def quick(n: int):
+        threading.Timer(0.2, kept.set).start()
+        return str(n), {"sharpy": "runs:"}
+
+    out.unlink()
+    with pytest.raises(KeyboardInterrupt):
+        measure.fill(out, {"observations": {}}, stopped(), quick, 1)
+    assert set(json.loads(out.read_text())["observations"]) == {"0"}
 
 
 def test_servers_that_are_not_entered_are_stopped(monkeypatch):
