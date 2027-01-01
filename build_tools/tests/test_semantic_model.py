@@ -966,8 +966,8 @@ def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkey
     repo = Path(measure.__file__).resolve().parents[2]
     oracle = (repo / ".python-version").read_text(encoding="utf-8").split()[0]
     out, sharpyc, python = tmp_path / "cache.json", tmp_path / "sharpyc", tmp_path / "python"
-    for module in (measure, measure_members, measure_pieces):  # the tree is clean and is the cache's compiler
-        monkeypatch.setattr(module, "compiler_changed", lambda sha: ["src/X.cs"] if sha == "0000000" else [])
+    # the tree is clean and is the cache's compiler
+    monkeypatch.setattr(measure, "compiler_changed", lambda sha: ["src/X.cs"] if sha == "0000000" else [])
     monkeypatch.setattr(measure, "sharpyc_path", lambda: sharpyc)
     monkeypatch.setattr(measure, "measure_sharpy_stable", lambda p: pytest.fail("measured"))
     monkeypatch.setattr(measure_members, "one", lambda *a: pytest.fail("measured"))
@@ -1005,8 +1005,8 @@ def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkey
             run("+c24da1c8", "3.12.0" if tool == "types" else f"{oracle}.1", *flags)
     if tool != "types":
         refuses("+c24da1c8", f"{oracle}.99", f"this is {oracle}.99")
-    for module in (measure, measure_members, measure_pieces):  # a tree with an edit that is not committed
-        monkeypatch.setattr(module, "compiler_changed", lambda sha: ["src/X.cs"])
+    # a tree with an edit that is not committed
+    monkeypatch.setattr(measure, "compiler_changed", lambda sha: ["src/X.cs"])
     refuses("+c24da1c8", f"{oracle}.1", "measure everything with --fresh")
     refuses("+c24da1c8", f"{oracle}.1", "commit them first", "--fresh")
 
@@ -1014,15 +1014,70 @@ def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkey
 def test_a_host_failure_says_what_the_compiler_said(tmp_path, monkeypatch):
     """SPY0902 is a catch-all, so the error that stops a measurement shows the compiler's own line."""
     from build_tools.ruling_evidence import EvidenceError
-    from build_tools.semantic_model import measure_pieces
+    from build_tools.semantic_model import measure, measure_pieces
 
     fake = tmp_path / "sharpyc"
     fake.write_text("#!/bin/sh\necho 'error[SPY0902]: No space left on device'\nexit 1\n", encoding="utf-8")
     fake.chmod(0o755)
-    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: fake)
-    monkeypatch.setattr(measure_pieces.time, "sleep", lambda s: None)
+    monkeypatch.setattr(measure, "sharpyc_path", lambda: fake)
+    monkeypatch.setattr(measure.time, "sleep", lambda s: None)
     with pytest.raises(EvidenceError, match="No space left on device"):
         measure_pieces.observe("program")
+
+
+def test_what_the_host_failed_to_measure_is_measured_by_the_next_run(tmp_path, monkeypatch, capsys):
+    """An `unmeasured:` entry is no observation: the tool says so and fails, and the next run asks again."""
+    import json
+
+    from build_tools.ruling_evidence import EvidenceError
+    from build_tools.semantic_model import measure, measure_members
+
+    for tool, every in ((measure, "configs"), (measure_members, "shapes")):
+        shape, out, asked = next(iter(getattr(tool, every)())), tmp_path / f"{every}.json", []
+
+        def sharpy(program: str) -> str:
+            asked.append(program)
+            if len(asked) == 1:
+                raise EvidenceError("the host failed 3 times")
+            return "runs:"
+
+        monkeypatch.setattr(tool, every, lambda: iter([shape]))
+        monkeypatch.setattr(tool, "opening", lambda *a: {"compiler_sha": "x", "python": "y"})
+        monkeypatch.setattr(tool, "EXCLUDED", {}, raising=False)
+        monkeypatch.setattr(tool, "measure_sharpy_stable", sharpy)
+        monkeypatch.setattr(tool, "measure_python", lambda *a: "runs:")
+        monkeypatch.setattr(tool, "codes_of", lambda program: "", raising=False)
+        argv = ["--out", str(out)]
+        assert tool.main(argv) == 1 and "1 could not be measured" in capsys.readouterr().out
+        assert tool.main(argv) == 0 and len(asked) == 2
+        assert json.loads(out.read_text())["observations"][shape.key()]["sharpy"] == "runs:"
+        assert tool.main(argv) == 0 and len(asked) == 2  # the control: what is measured is not asked again
+
+
+def test_a_server_that_does_not_start_stops_the_others(monkeypatch):
+    from build_tools.semantic_model import measure_pieces
+
+    started: list = []
+
+    class Server:
+        def __init__(self, *args, **kwargs):
+            if started:
+                raise OSError("no more processes")
+            started.append(self)
+            self.did: list = []
+
+        def terminate(self):
+            self.did.append("terminate")
+
+        def wait(self):
+            self.did.append("wait")
+
+    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: "sharpyc")
+    monkeypatch.setattr(measure_pieces.subprocess, "Popen", Server)
+    with pytest.raises(OSError, match="no more processes"):
+        with measure_pieces.Servers(2):
+            pytest.fail("entered")
+    assert [s.did for s in started] == [["terminate", "wait"]]
 
 
 def test_what_global_and_nonlocal_are_for_today():

@@ -8,6 +8,7 @@ again where one is built (marker semantic_live).
 
 from __future__ import annotations
 
+
 import types
 from collections import Counter
 from dataclasses import replace
@@ -35,6 +36,8 @@ from build_tools.semantic_model.members import (
     render,
     shapes,
 )
+
+from .semantic_model_support import names_of, need_a_compiler, strings_of
 
 REPO = Path(__file__).resolve().parents[2]
 ALL = list(shapes())
@@ -133,26 +136,6 @@ def test_every_claim_decides_a_shape():
             )
 
 
-def _strings(code: types.CodeType) -> set:
-    found = {c for c in code.co_consts if isinstance(c, str)}
-    for c in code.co_consts:
-        if isinstance(c, types.CodeType):
-            found |= _strings(c)
-        elif isinstance(c, (tuple, frozenset)):
-            found |= {x for x in c if isinstance(x, str)}
-    return found
-
-
-def _names(fn) -> set:
-    """Every string a function can compare a row's name with: its code's constants, and its defaults
-    (a guard written `lambda s, f, hosts=("class",): s.host in hosts` names a row too)."""
-    found = _strings(fn.__code__)
-    for default in (fn.__defaults__ or ()) + tuple((fn.__kwdefaults__ or {}).values()):
-        found |= {x for x in (default if isinstance(default, (tuple, list, set, frozenset)) else (default,))
-                  if isinstance(x, str)}  # fmt: skip
-    return found
-
-
 def test_no_claim_names_a_row():
     """A guard reads a property of a row and never a row's name, so a sentence that treats one kind,
     receiver, site, host or path specially has to say which property it means. The helpers the guards
@@ -189,16 +172,16 @@ def test_no_claim_names_a_row():
             "writes",
         )
     ]
-    named = {(who, s) for who, fn in codes for s in _names(fn) if s in rows}
+    named = {(who, s) for who, fn in codes for s in names_of(fn) if s in rows}
     # `_claim`'s wrapper reads `exists`; a claim's own lambda is the closure it wraps
     wrapped = {(c.id, s) for c in CLAIMS if c.guard.__closure__ for cell in c.guard.__closure__
-               if isinstance(cell.cell_contents, types.FunctionType) for s in _names(cell.cell_contents) if s in rows}  # fmt: skip
+               if isinstance(cell.cell_contents, types.FunctionType) for s in names_of(cell.cell_contents) if s in rows}  # fmt: skip
     assert named | wrapped == set()
     # the controls: a guard that named a row in its body, in a tuple or in a default would be found
-    assert "const" in _names(lambda s, f: s.kind != "const")
-    assert "struct" in _names(lambda s, f: s.host in ("class", "struct"))
-    assert "struct" in _names(lambda s, f, hosts=("class", "struct"): s.host in hosts)
-    assert "let" in _strings((lambda s, f: s.kind == "let").__code__) and "let" in rows
+    assert "const" in names_of(lambda s, f: s.kind != "const")
+    assert "struct" in names_of(lambda s, f: s.host in ("class", "struct"))
+    assert "struct" in names_of(lambda s, f, hosts=("class", "struct"): s.host in hosts)
+    assert "let" in strings_of((lambda s, f: s.kind == "let").__code__) and "let" in rows
 
 
 # Cells whose flip moves no shape at either stage, each with its reason. Every other boolean cell of the
@@ -506,19 +489,13 @@ def test_the_member_cache_is_what_this_compiler_does():
     stale, so `python3 -m build_tools.semantic_model.measure_members --fresh` and judge what moved."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from build_tools.ruling_evidence import EvidenceError
     from build_tools.semantic_model.measure import measure_sharpy_stable
 
     sample = sorted(ALL, key=lambda s: s.key())[::LIVE_EVERY]
     assert {s.kind for s in sample} == set(members.MEMBER_KINDS) and {
         s.site for s in sample
     } == set(members.SITES)
-    try:
-        measure_sharpy_stable(render(sample[0]))
-    except EvidenceError as exc:
-        if "no built compiler" in str(exc):
-            pytest.skip(str(exc))
-        raise
+    need_a_compiler()
     with ThreadPoolExecutor(4) as pool:
         live = list(pool.map(lambda s: measure_sharpy_stable(render(s)), sample))
         not_running = [s for s in sample if "codes" in SEEN[s.key()]]

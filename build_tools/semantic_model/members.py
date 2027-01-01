@@ -35,7 +35,7 @@ import itertools
 from dataclasses import dataclass, field
 from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
-from .binding import STAGES, Claim, Resolution, Verdict, refuse, run, value_at
+from .binding import STAGES, Claim, Resolution, Verdict, fire, refuse, run, value_at
 
 FIRST_VALUE = 10  # the initializer's, or the `__init__` assignment's
 STORE_VALUE = (
@@ -685,17 +685,11 @@ class Judgement:
 
 def judge(s: Shape, stage: str = "today", model: Optional[Model] = None,
           resolutions: Optional[List[Resolution]] = None) -> Judgement:  # fmt: skip
-    """Apply every claim of `model` in force at `stage`; `resolutions` replaces the model's when given.
-    The claims that fired are read once, before any loser is removed (binding.judge's rule)."""
+    """Apply every claim of `model` in force at `stage`; `resolutions` replaces the model's when given."""
     model = BASE if model is None else model
     f = facts(s, stage, model)
-    live = STAGES[stage]
-    fired = [(c, c.verdict(s, f)) for c in model.claims if c.stage in live and s.use in c.uses and c.guard(s, f)]
-    ids = {c.id for c, _ in fired}
-    for r in model.resolutions if resolutions is None else resolutions:
-        if r.loser in ids and ids & set(r.winners):
-            fired = [(c, v) for c, v in fired if c.id != r.loser]
-    return Judgement(s, fired, stage)
+    settled = model.resolutions if resolutions is None else resolutions
+    return Judgement(s, fire(model.claims, stage, s.use, s, f, settled), stage)
 
 
 # --------------------------------------------------------------------------------------------

@@ -29,9 +29,8 @@ cell changed.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import (
-    Callable,
     Dict,
     FrozenSet,
     Iterator,
@@ -43,11 +42,10 @@ from typing import (
     Union,
 )
 
-from .binding import STAGES, Claim, Resolution, Verdict, refuse, run, value_at
-
-
-def _stage(today: object, ruled: object) -> Dict[str, object]:
-    return {"today": today, "ruled": ruled}
+from . import pieces
+from .binding import Claim, Verdict, fire, refuse, run
+from .csharp import _braced, _ind
+from .pieces import Divergence
 
 
 # --------------------------------------------------------------------------------------------
@@ -94,7 +92,7 @@ def _bodies(bodies: Sequence[Body]) -> str:
 #   through   the ways out that run it: the arms' end (`next`), and a `return`, `raise`, `break` or `continue`
 #   swallows  the manager may swallow the body's exception, so `body~out` exists but the read after is
 #             checked at run time, not refused (context_managers.md, #1839)
-#   test      the edges the header's test takes when it is true and when it is false (the `tested` fact)
+#   test      the edges the header's test takes when it is true and when it is false (a `by_test` fact)
 #   loop      it is a loop (its arms may `break` and `continue`)
 # --------------------------------------------------------------------------------------------
 def _c(
@@ -164,43 +162,38 @@ def _alphabet(construct: str, arm: str) -> Tuple[Body, ...]:
 #              leave from) or "none"
 #   vacuous    a read no path reaches has it (no path reaches the read without it)
 #   swallow    it takes the edge a swallowing manager adds
-#   tested     the construct's own test is about `x`: its true edge ends the fact, its false edge makes it
+#   by_test    the construct's own test is about `x`: its true edge ends the fact, its false edge makes it
 #   slot       the declared type of `x`; "" where the function has none (`returns`)
-#   code       what a read without the fact is refused with; "" where it is not
+#   above      what stands above the construct: "bare" (`x: int`, never given a value), "guard" (`if x is None:
+#              return`), "store" (`x = 1`), or "" (nothing)
+#   writes     an `s` stores a value ("value") or the slot's `None`
 #   loose      the slot is a `T | None` (as ruled it is read without a narrowing, R-OP)
 #   strict     the slot is a `T?`: a store of `Some(1)` ends a narrowing ("a store of a call result
 #              (including `Some(…)` and `None()`) ... ends the narrowing")
 # --------------------------------------------------------------------------------------------
-def _f(
-    entry,
-    store,
-    slot,
-    code,
-    raise_="every",
-    tested=False,
-    loose=False,
-    strict=False,
-):
-    return {"entry": entry, "store": store, "slot": slot, "code": code, "raise_": raise_,
-            "vacuous": True, "swallow": True, "tested": tested, "loose": loose, "strict": strict}  # fmt: skip
+def _f(entry, store, slot, above="", writes="none", by_test=False, loose=False, strict=False):
+    return {"entry": entry, "store": store, "slot": slot, "above": above, "writes": writes, "raise_": "every", "vacuous": True,
+            "swallow": True, "by_test": by_test, "loose": loose, "strict": strict}  # fmt: skip
 
 
 FACTS: Dict[str, Dict[str, object]] = {
     # `x: int`, never given a value above the construct
-    "assigned": _f(False, "gen", "int", "SPY0600"),
+    "assigned": _f(False, "gen", "int", above="bare", writes="value"),
     # a parameter narrowed by `if x is None: return` above; the store is `x = None` / `x = None()`
-    "guarded": _f(True, "kill", "int | None", "SPY0220", loose=True),
-    "guarded-strict": _f(True, "kill", "int?", "SPY0220", strict=True),
+    "guarded": _f(True, "kill", "int | None", above="guard", loose=True),
+    "guarded-strict": _f(True, "kill", "int?", above="guard", strict=True),
     # a parameter narrowed by `x = 1` above; the store is `x = None`
-    "stored": _f(True, "kill", "int | None", "SPY0220", loose=True),
+    "stored": _f(True, "kill", "int | None", above="store", loose=True),
     # a parameter not narrowed above; the store is `x = 1`, which narrows
-    "filled": _f(False, "gen", "int | None", "SPY0220", loose=True),
+    "filled": _f(False, "gen", "int | None", writes="value", loose=True),
     # a parameter the construct's own test asks about (`if x is None:`); the store is `x = 1` / `x = Some(1)`
-    "tested": _f(False, "gen", "int | None", "SPY0220", tested=True, loose=True),
-    "tested-strict": _f(False, "kill", "int?", "SPY0220", tested=True, strict=True),
+    "tested": _f(False, "gen", "int | None", writes="value", by_test=True, loose=True),
+    "tested-strict": _f(False, "kill", "int?", writes="value", by_test=True, strict=True),
     # no variable: whether the end of a function that returns an `int` is reached
-    "returns": _f(False, "", "", ""),
+    "returns": _f(False, "", ""),
 }
+
+NARROWED = tuple(f for f, row in FACTS.items() if row["loose"] or row["strict"])
 
 # What the slice does not vary, each with its reason (the next slices' list).
 LEFT_OUT: Dict[str, str] = {
@@ -272,7 +265,7 @@ def _nested() -> Iterator[Tuple[str, Tuple[Body, ...]]]:
 
 def _applies(fact: str, construct: str, bodies: Sequence[Body]) -> bool:
     row = FACTS[fact]
-    if row["tested"] and not CONSTRUCTS[construct]["test"]:
+    if row["by_test"] and not CONSTRUCTS[construct]["test"]:
         return False
     return bool(row["store"]) or not any(_holds_store(b) for b in bodies)
 
@@ -293,7 +286,7 @@ def shapes() -> Iterator[Shape]:
             for bodies in itertools.product(*(_alphabet(name, a) for a in arms)):
                 if _applies(fact, name, bodies):
                     yield Shape(fact, name, bodies)
-            if fact == "returns" or FACTS[fact]["tested"]:
+            if fact == "returns" or FACTS[fact]["by_test"]:
                 continue
             # a read inside an arm that another arm precedes: the arm itself does nothing else
             for i, arm in enumerate(arms):
@@ -303,7 +296,7 @@ def shapes() -> Iterator[Shape]:
                     *(_alphabet(name, a) for a in arms[:i])
                 ):
                     yield Shape(fact, name, before + ((),) * (len(arms) - i), arm)
-        if FACTS[fact]["tested"] or FACTS[fact]["strict"]:
+        if FACTS[fact]["by_test"] or FACTS[fact]["strict"]:
             continue
         for name, bodies in _nested():
             if _applies(fact, name, bodies):
@@ -318,7 +311,6 @@ class Model:
     constructs: Mapping[str, Mapping[str, object]]
     facts: Mapping[str, Mapping[str, object]]
     claims: Tuple[Claim, ...] = ()
-    resolutions: Tuple[Resolution, ...] = ()
 
 
 @dataclass
@@ -356,7 +348,7 @@ def graph(s: Shape, model: Optional["Model"] = None) -> Graph:
     g = Graph()
     for _ in range(3):
         g.node()
-    after = g.node("read" if s.at == "out" and s.fact != "returns" else "")
+    after = g.node("read" if s.at == "out" and model.facts[s.fact]["slot"] else "")
     if g.events[after]:
         g.reads.append(after)
         g.written["read"] = [after]
@@ -413,7 +405,7 @@ def _place(g, model, s, name, bodies, start, after, leave, place) -> None:
     if row["swallows"]:
         g.swallowed.append(nodes["out"])
     ends: Dict[str, int] = {"in": start, "head": nodes.get("head", start)}
-    spans: Dict[str, Tuple[int, int]] = {}
+    spans: Dict[str, List[int]] = {}  # the points of an arm an exception may leave from
     for i, arm in enumerate(arms):
         if arm == final:
             continue
@@ -424,15 +416,14 @@ def _place(g, model, s, name, bodies, start, after, leave, place) -> None:
         ends[arm] = _body(
             g, model, s, name, i, bodies[i], nodes[arm], goes, place
         )
-        spans[arm] = (low, len(g.events))
+        spans[arm] = [nodes[arm], *range(low, len(g.events))]
     for edge in row["edges"]:
         raises = "~" in edge
         a, b = edge.split("~" if raises else ">")
         if not raises:
             test = model.constructs[name]["test"]
             tested = (
-                s.fact != "returns"
-                and model.facts[s.fact]["tested"]
+                model.facts[s.fact]["by_test"]
                 and not place
                 and edge in test
             )
@@ -445,12 +436,12 @@ def _place(g, model, s, name, bodies, start, after, leave, place) -> None:
             )
             continue
         # an exception may leave from before the arm's first statement, or from between any two
-        for n in [nodes[a]] + list(range(*spans[a])):
+        for n in spans[a]:
             g.edges.append((n, nodes[b], "raise"))
     if final:
         for arm in spans:
             # an exception no handler names leaves through the `finally` too
-            for n in [nodes[arm]] + list(range(*spans[arm])):
+            for n in spans[arm]:
                 g.edges.append((n, through(leave["x"], "x"), "raise"))
 
 
@@ -517,9 +508,9 @@ def reached(g: Graph, swallow: bool = True) -> FrozenSet[int]:
     return frozenset(seen)
 
 
-def holds(g: Graph, row: Mapping[str, object], swallow: bool = True) -> Dict[int, bool]:
-    """node -> the fact holds there, before its own event, on every path that reaches it."""
-    live = reached(g, swallow)
+def holds(g: Graph, row: Mapping[str, object], swallow: bool, live: FrozenSet[int]) -> Dict[int, bool]:
+    """node -> the fact holds there, before its own event, on every path that reaches it. `live` is
+    `reached(g, swallow)`."""
     skip = set() if swallow else set(g.swallowed)
     into: Dict[int, List[Tuple[int, str]]] = {}
     for a, b, kind in g.edges:
@@ -560,12 +551,18 @@ FIRST, STORED = (
 )  # the argument's value, and what a store that makes the fact hold writes
 
 
+# Which `k` takes the first arm of an `if` or a `match`: 0, but in a `for` over `range(k)`, which 0 does not
+# enter, 1, so that each arm is run by some call.
+FIRST_ARM = {"for": 1, "for-else": 1}
+
+
 class _Run:
     """One call of the program's function: `x`'s value, and what was printed."""
 
     def __init__(self, s: Shape, k: int, x: object, default: object = UNSET, none: bool = False):
         self.s, self.k, self.row, self.out, self.none = s, k, FACTS[s.fact], [], none
-        self.x = {"assigned": default, "stored": STORED}.get(s.fact, x)
+        self.x = {"bare": default, "store": STORED}.get(self.row["above"], x)
+        self.first = 0  # the `k` that takes the first arm of an `if` or a `match` (FIRST_ARM)
         self.missed = (
             False  # a read found no value: unassigned, or None in an `int`'s place
         )
@@ -583,28 +580,25 @@ class _Run:
             if isinstance(e, Nest):
                 self.construct(e.construct, e.bodies, False)
             elif e == "s":
-                self.x = (
-                    STORED
-                    if self.row["store"] == "gen" or self.s.fact == "tested-strict"
-                    else None
-                )
+                self.x = STORED if self.row["writes"] == "value" else None
             elif not e.startswith("?") or self.k == 1:
                 raise _Leave(e[-1])
 
     def construct(self, name: str, bodies: Sequence[Body], top: bool) -> None:
-        tested = top and self.row["tested"]
+        tested = top and self.row["by_test"]
         arm = lambda i: self.body(bodies[i], CONSTRUCTS[name]["arms"][i] if top else "")  # noqa: E731
         if name in ("if", "if-else"):
-            if self.x is None if tested else self.k == 0:
+            if self.x is None if tested else self.k == self.first:
                 arm(0)
             elif name == "if-else":
                 arm(1)
         elif name in ("match", "match-open"):
-            if self.k == 0:
+            if self.k == self.first:
                 arm(0)
             elif name == "match" or self.k == 1:
                 arm(1)
         elif CONSTRUCTS[name]["loop"]:
+            self.first = FIRST_ARM.get(name, self.first)
             self.loop(name, arm, len(bodies) == 2, tested)
         elif name in ("with", "with-swallow"):
             try:
@@ -658,39 +652,38 @@ class _Run:
 
 def calls(s: Shape) -> List[Tuple[int, object]]:
     """The calls a shape's program makes: every k, and for a tested `x` every k with None and with a value."""
-    values = (None, FIRST) if FACTS[s.fact]["tested"] else (FIRST,)
+    values = (None, FIRST) if FACTS[s.fact]["by_test"] else (FIRST,)
     return [(k, x) for x in values for k in range(3)]
 
 
-def execute(s: Shape, default: object = UNSET, none: bool = False) -> Tuple[List[str], int, int]:
-    """(the lines printed by calls that do not miss, up to the first that does; the calls made; how many
-    of all the calls read `x` without a value). With `none` a read of `None` is no miss: it prints it, as
+def execute(s: Shape, default: object = UNSET, none: bool = False) -> Tuple[List[str], int]:
+    """(the lines printed by calls that do not miss, up to the first that does; how many of all the calls
+    read `x` without a value). With `none` a read of `None` is no miss: it prints it, as
     python does."""
     lines: List[str] = []
-    missed = made = 0
+    missed, row = 0, FACTS[s.fact]
     for k, x in calls(s):
         r = _Run(s, k, x, default, none)
         end = "end"
         try:
-            if s.fact in ("guarded", "guarded-strict") and r.x is None:
+            if row["above"] == "guard" and r.x is None:
                 raise _Leave("r")
             r.construct(s.construct, s.bodies, True)
-            if s.at == "out" and s.fact != "returns":
+            if s.at == "out" and row["slot"]:
                 r.read()
         except _Leave as left:
             end = {"r": "return", "x": "left"}.get(left.how, left.how)
         if not missed:
-            made += 1
             lines += r.out
             if not r.missed:
-                if s.fact == "returns":
+                if not row["slot"]:
                     lines.append(
                         {"return": "ret 1", "left": "left", "end": "ret None"}[end]
                     )
                 elif end == "left":
                     lines.append("left")
         missed += r.missed
-    return lines, made, missed
+    return lines, missed
 
 
 # --------------------------------------------------------------------------------------------
@@ -714,27 +707,18 @@ SPY_ARGS = ", exc_type: object?, exc_val: Exception?, exc_tb: object?"
 PY_ARGS = ", exc_type, exc_val, exc_tb"
 
 
-def _uses_manager(name: str, bodies: Sequence[Body]) -> bool:
-    return name.startswith("with") or any(
-        isinstance(e, Nest) and _uses_manager(e.construct, e.bodies) for b in bodies for e in b)  # fmt: skip
-
-
-def _ind(lines: List[str], by: int = 1) -> List[str]:
-    return ["    " * by + line for line in lines]
-
-
 class _Writer:
     """The Sharpy or python text of a shape (`py` says which)."""
 
     def __init__(self, s: Shape, py: bool):
         self.s, self.py, self.row, self.turns = s, py, FACTS[s.fact], 0
+        self.first = 0  # _Run's
         strict = bool(self.row["strict"]) and not py
         self.none = "None()" if strict else "None"
-        filled = self.row["store"] == "gen" or s.fact == "tested-strict"
-        self.stored = ("Some(1)" if strict else "1") if filled else self.none
+        self.stored = ("Some(1)" if strict else "1") if self.row["writes"] == "value" else self.none
 
     def read(self) -> List[str]:
-        if self.s.fact == "assigned":
+        if self.row["above"] == "bare":
             return ['print("at", x)']
         return ["n: int = x", 'print("at", n)']
 
@@ -746,24 +730,25 @@ class _Writer:
             elif e == "s":
                 out.append(f"x = {self.stored}")
             else:
-                leave = {"r": "return 1" if self.s.fact == "returns" else "return", "x": 'raise ValueError("a")',
+                leave = {"r": "return" if self.row["slot"] else "return 1", "x": 'raise ValueError("a")',
                          "b": "break", "c": "continue"}[e[-1]]  # fmt: skip
                 out += ["if k == 1:", "    " + leave] if e.startswith("?") else [leave]
         return out or ["pass"]
 
     def construct(self, name: str, bodies: Sequence[Body], top: bool) -> List[str]:
         row = CONSTRUCTS[name]
+        self.first = FIRST_ARM.get(name, self.first)
         arms = [self.body(b, a if top else "") for a, b in zip(row["arms"], bodies)]
-        tested = top and self.row["tested"]
+        tested = top and self.row["by_test"]
         if row["loop"]:
             return self.loop(name, arms, tested)
         heads = {
-            "if": ["if x is None:" if tested else "if k == 0:", "else:"],
+            "if": ["if x is None:" if tested else f"if k == {self.first}:", "else:"],
             "try": ["try:"] + {"try-except": ["except ValueError:"], "try-except-else": ["except ValueError:", "else:"],
                                "try-finally": ["finally:"],
                                "try-except-finally": ["except ValueError:", "finally:"]}.get(name, []),
             "with": ["with Swallow():" if name == "with-swallow" else "with Plain():"],
-            "match": ["case 0:", "case _:" if name == "match" else "case 1:"],
+            "match": [f"case {self.first}:", "case _:" if name == "match" else "case 1:"],
         }[name.split("-")[0]]  # fmt: skip
         lines = [line for head, arm in zip(heads, arms) for line in [head] + _ind(arm)]
         return ["match k:"] + _ind(lines) if name.startswith("match") else lines
@@ -798,22 +783,22 @@ def render(s: Shape, py: bool = False, spelling: str = "keywordless") -> str:
     `assigned` shape `var x: int`: the program a `ruled` verdict is about (binding.SPELLING)."""
     w, row = _Writer(s, py), FACTS[s.fact]
     slot = str(row["slot"])
-    params = "k: int" + (f", x: {slot}" if slot and s.fact != "assigned" else "")
+    params = "k: int" + (f", x: {slot}" if slot and row["above"] != "bare" else "")
     if py:
         params = params.replace("int?", "int | None")
     body: List[str] = []
-    if s.fact == "assigned":  # python too: the annotation makes `x` a local even where no arm assigns it
+    if row["above"] == "bare":  # python too: the annotation makes `x` a local even where no arm assigns it
         body.append("var x: int" if spelling == "var" and not py else "x: int")
-    if s.fact.startswith("guarded"):
+    if row["above"] == "guard":
         body += ["if x is None:", "    return"]
-    if s.fact == "stored":
+    if row["above"] == "store":
         body.append("x = 1")
     body += w.construct(s.construct, s.bodies, True)
-    if s.at == "out" and s.fact != "returns":
+    returns = not slot
+    if s.at == "out" and not returns:
         body += w.read()
-    returns = s.fact == "returns"
     out = ["from __future__ import annotations"] if py else []
-    if _uses_manager(s.construct, s.bodies):
+    if any(c.startswith("with") for c in _all_constructs(s)):
         out += MANAGERS.format(args=PY_ARGS if py else SPY_ARGS, plain=PY_ARGS if py else "").splitlines()
     out += [f"def f({params}) -> {'int' if returns else 'None'}:"] + _ind(body)
     out += ["def main() -> None:"]
@@ -824,7 +809,7 @@ def render(s: Shape, py: bool = False, spelling: str = "keywordless") -> str:
     }
     for value in dict.fromkeys(x for _, x in calls(s)):
         call = (
-            "f(k)" if s.fact in ("assigned", "returns") else f"f(k, {spelled[value]})"
+            "f(k)" if returns or row["above"] == "bare" else f"f(k, {spelled[value]})"
         )
         out += _ind(["for k in range(3):", "    try:", "        " + (f'print("ret", {call})' if returns else call),
                      "    except ValueError:", '        print("left")'])  # fmt: skip
@@ -841,7 +826,7 @@ CS_NONE = {
     "a `break` in a `switch` leaves the `switch`": lambda s: _match_breaks(
         s.bodies, False
     ),
-    "a narrowing": lambda s: s.fact not in ("assigned", "returns"),
+    "a narrowing": lambda s: s.fact in NARROWED,
 }
 
 
@@ -865,9 +850,13 @@ def no_csharp(s: Shape) -> Optional[str]:
     return next((why for why, test in CS_NONE.items() if test(s)), None)
 
 
+def probe(s: Shape) -> None:
+    """No shape asks the compiler a second question."""
+
+
 def render_cs(s: Shape) -> str:
-    turns = itertools.count(1)
-    returns = s.fact == "returns"
+    turns, first = itertools.count(1), [0]
+    returns = not FACTS[s.fact]["slot"]
 
     def body(b: Body, top: str = "") -> List[str]:
         out = ['Console.WriteLine("at " + x);'] if top and top == s.at else []
@@ -886,22 +875,20 @@ def render_cs(s: Shape) -> str:
                 )
         return out
 
-    def block(head: str, lines: List[str]) -> List[str]:
-        return [head, "{"] + _ind(lines) + ["}"]
-
     def construct(name: str, bodies: Sequence[Body], top: bool) -> List[str]:
+        first[0] = FIRST_ARM.get(name, first[0])
         arms = [
             body(b, a if top else "") for a, b in zip(CONSTRUCTS[name]["arms"], bodies)
         ]
         i = f"i{next(turns)}"
         if name.startswith("if"):
-            return block("if (k == 0)", arms[0]) + (
-                block("else", arms[1]) if len(arms) == 2 else []
+            return _braced(f"if (k == {first[0]})", arms[0]) + (
+                _braced("else", arms[1]) if len(arms) == 2 else []
             )
         if name.startswith("match"):
             lines: List[str] = []
             for label, arm in zip(
-                ("case 0:", "default:" if name == "match" else "case 1:"), arms
+                (f"case {first[0]}:", "default:" if name == "match" else "case 1:"), arms
             ):
                 ends = bool(arm) and arm[-1].split()[0].rstrip(";") in (
                     "return",
@@ -909,42 +896,42 @@ def render_cs(s: Shape) -> str:
                     "continue",
                 )
                 lines += [label] + _ind(arm + ([] if ends else ["break;"]))
-            return block("switch (k)", lines)
+            return _braced("switch (k)", lines)
         if name == "for":
-            return block(f"foreach (var {i} in Enumerable.Range(0, k))", arms[0])
+            return _braced(f"foreach (var {i} in Enumerable.Range(0, k))", arms[0])
         if name.startswith("while"):
             guard = (
-                block(f"if ({i} > {TURNS})", ['throw new ArgumentException("turns");'])
+                _braced(f"if ({i} > {TURNS})", ['throw new ArgumentException("turns");'])
                 if name == "while-true"
                 else []
             )
             test = "true" if name == "while-true" else f"{i} < k"
-            return [f"int {i} = 0;"] + block(
+            return [f"int {i} = 0;"] + _braced(
                 f"while ({test})", [f"{i} += 1;"] + guard + arms[0]
             )
         if name == "with":
-            return block("using (new MemoryStream())", arms[0])
+            return _braced("using (new MemoryStream())", arms[0])
         heads = (
             ["try"]
             + (["catch (ArgumentException)"] if "except" in name else [])
             + (["finally"] if "finally" in name else [])
         )
-        return [line for head, arm in zip(heads, arms) for line in block(head, arm)]
+        return [line for head, arm in zip(heads, arms) for line in _braced(head, arm)]
 
     lines = ([] if returns else ["int x;"]) + construct(s.construct, s.bodies, True)
     if s.at == "out" and not returns:
         lines.append('Console.WriteLine("at " + x);')
     call = 'Console.WriteLine("ret " + f(k));' if returns else "f(k);"
-    main = block(
+    main = _braced(
         "for (int k = 0; k < 3; k++)",
-        block("try", [call])
-        + block("catch (ArgumentException)", ['Console.WriteLine("left");']),
+        _braced("try", [call])
+        + _braced("catch (ArgumentException)", ['Console.WriteLine("left");']),
     )
-    text = block(f"static {'int' if returns else 'void'} f(int k)", lines) + block(
+    text = _braced(f"static {'int' if returns else 'void'} f(int k)", lines) + _braced(
         "static void Main()", main
     )
     usings = ["using System;", "using System.IO;", "using System.Linq;"]
-    return "\n".join(usings + block("static class P", text)) + "\n"
+    return "\n".join(usings + _braced("static class P", text)) + "\n"
 
 
 # --------------------------------------------------------------------------------------------
@@ -957,35 +944,39 @@ class Facts:
     model: Model = field(repr=False)
     held: bool = False  # the fact holds at the read on every path, one through a swallowing manager included
     held_else: bool = False  # it holds on every path but those
-    live: bool = True  # some path reaches the read
     ends: bool = False  # some path reaches the end of the function's body
     dead: bool = False  # some statement is reached by no path
 
     def fact(self, prop: str) -> object:
-        return value_at(self.model.facts[self.shape.fact][prop], self.stage)
+        return self.model.facts[self.shape.fact][prop]
 
     @property
     def reads(self) -> bool:
         return bool(self.fact("slot"))
 
 
-def _dead(g: Graph) -> bool:
-    live = reached(g)
+def _dead(g: Graph, live: FrozenSet[int]) -> bool:
     return any(not any(n in live for n in copies) for copies in g.written.values())
 
 
 def facts(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Facts:
     model = BASE if model is None else model
     g = graph(s, model)
-    row = {k: value_at(v, stage) for k, v in model.facts[s.fact].items()}
+    row = model.facts[s.fact]
+
+    live = reached(g)
 
     def held(swallow: bool) -> bool:
-        at = holds(g, row, swallow)
+        if not g.reads:
+            return bool(row["vacuous"])
+        at = holds(g, row, swallow, live if swallow else reached(g, False))
         here = [at[n] for n in g.reads if n in at]
         return all(here) if here else bool(row["vacuous"])
 
-    return Facts(s, stage, model, held=held(bool(row["swallow"])), held_else=held(False),
-                 live=any(n in reached(g) for n in g.reads), ends=END in reached(g), dead=_dead(g))  # fmt: skip
+    takes = bool(row["swallow"]) or not g.swallowed
+    first = held(takes)  # with no swallowing manager the two questions are one
+    return Facts(s, stage, model, held=first, held_else=held(False) if takes and g.swallowed else first,
+                 ends=END in live, dead=_dead(g, live))  # fmt: skip
 
 
 # --------------------------------------------------------------------------------------------
@@ -1001,7 +992,7 @@ END_ = ("end",)
 
 
 def _narrowing(f: Facts) -> bool:
-    return f.reads and bool(f.fact("loose") or f.fact("strict"))
+    return bool(f.fact("loose") or f.fact("strict"))
 
 
 def _assigning(f: Facts) -> bool:
@@ -1025,7 +1016,7 @@ CLAIMS: List[Claim] = [
         lambda s, f: _assigning(f) and not f.held and not f.held_else,
         lambda s, f: refuse("SPY0600"),
         stage="now",
-        issue="#2785",
+        issue="#1974",
     ),
     Claim(
         "read-checked-at-run-time",
@@ -1036,7 +1027,7 @@ CLAIMS: List[Claim] = [
         lambda s, f: _assigning(f) and not f.held and f.held_else,
         lambda s, f: run("value"),
         stage="now",
-        issue="#2785",
+        issue="#1974",
     ),
     Claim(
         "read-default",
@@ -1047,7 +1038,7 @@ CLAIMS: List[Claim] = [
         lambda s, f: _assigning(f) and not f.held,
         lambda s, f: run("value"),
         stage="pending",
-        issue="#2785",
+        issue="#1974",
     ),
     Claim(
         "read-narrowed",
@@ -1063,7 +1054,7 @@ CLAIMS: List[Claim] = [
         f"{RY} R-OP: a `T?` is refused until narrowed; the code is the slot's type error (SPY0220)",
         READ,
         lambda s, f: bool(f.fact("strict")) and not f.held,
-        lambda s, f: refuse(str(f.fact("code"))),
+        lambda s, f: refuse("SPY0220"),
     ),
     Claim(
         "read-not-narrowed-loose",
@@ -1071,7 +1062,7 @@ CLAIMS: List[Claim] = [
         f"{TN}: `n: int = d` is SPY0220 once the narrowing has ended; for a `T | None` of a value type: {MEASURED}",
         READ,
         lambda s, f: bool(f.fact("loose")) and not f.held,
-        lambda s, f: refuse(str(f.fact("code"))),
+        lambda s, f: refuse("SPY0220"),
         stage="now",
         issue="#2674",
     ),
@@ -1103,9 +1094,7 @@ CLAIMS: List[Claim] = [
         lambda s, f: refuse("SPY0266"),
     ),
 ]
-RESOLUTIONS: List[Resolution] = []
-
-BASE = Model(CONSTRUCTS, FACTS, tuple(CLAIMS), tuple(RESOLUTIONS))
+BASE = Model(CONSTRUCTS, FACTS, tuple(CLAIMS))
 
 
 @dataclass
@@ -1129,12 +1118,7 @@ def judge(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Judg
     model = BASE if model is None else model
     f = facts(s, stage, model)
     use = "read" if f.reads else "end"
-    fired = [
-        (c, c.verdict(s, f))
-        for c in model.claims
-        if c.stage in STAGES[stage] and use in c.uses and c.guard(s, f)
-    ]
-    return Judgement(s, fired, stage, f)
+    return Judgement(s, fire(model.claims, stage, use, s, f), stage, f)
 
 
 # What a read that finds no value raises: an unassigned local checked at run time, a None in an `int`.
@@ -1150,7 +1134,7 @@ def predict(j: Judgement) -> str:
         return f"refused:{v[1]}"
     # a read the rule proved is not checked at run time: were the proof wrong, it would read the default too
     rests = any(c.id in ("read-default", "read-assigned") for c, _ in j.fired)
-    lines, _, missed = execute(j.shape, DEFAULT if rests else UNSET)
+    lines, missed = execute(j.shape, DEFAULT if rests else UNSET)
     printed = "".join(line + "\n" for line in lines)
     if missed:
         how = NULLABLE if j.stage == "today" and (j.facts.fact("loose") or j.facts.fact("strict")) else MISSED[j.stage]
@@ -1169,30 +1153,15 @@ def warns(j: Judgement) -> bool:
 def with_cell(
     table: str, row: str, prop: str, value: object, model: Optional[Model] = None
 ) -> Model:
-    model = BASE if model is None else model
-    rows = getattr(model, table)
-    return replace(model, **{table: {**rows, row: {**rows[row], prop: value}}})
+    return pieces.with_cell(BASE if model is None else model, table, row, prop, value)
 
 
 # --------------------------------------------------------------------------------------------
-# Where the compiler is not the model. A class is the cells the compiler has instead, so `COMPILER` is
-# the model with all of them changed, and predicts what each shape does today; or it is a guard with the
-# observation the defect gives, where the analysis is right and the lowering is not.
+# Where the compiler is not the model (pieces.Divergence).
 # --------------------------------------------------------------------------------------------
-@dataclass(frozen=True)
-class Divergence:
-    id: str
-    issue: str  # its open tracker
-    what: str
-    cells: Tuple[Tuple[str, str, str, object], ...] = ()
-    guard: Optional[Callable[[Shape, Facts], bool]] = None
-    seen: str = ""  # what every shape the guard holds does
-
-
 EITHER = "either"  # the answer depends on the compiler's blocks, which the model does not have: both are allowed
-NARROWED = tuple(f for f, row in FACTS.items() if row["loose"] or row["strict"])
-STORED_ = tuple(f for f in NARROWED if FACTS[f]["store"] == "gen" or f == "stored")
-TESTS = tuple(f for f in NARROWED if f not in ("stored", "filled"))
+STORED_ = tuple(f for f in NARROWED if FACTS[f]["store"] == "gen" or FACTS[f]["above"] == "store")
+TESTS = tuple(f for f in NARROWED if FACTS[f]["above"] == "guard" or FACTS[f]["by_test"])
 
 
 def _arm(s: Shape, name: str) -> Body:
@@ -1222,8 +1191,8 @@ DIVERGENCES: Tuple[Divergence, ...] = (
     Divergence("an-unreachable-read", "#2488",
                "a narrowed read no path reaches is refused where no edge enters its block; a narrowing made by a guard "
                "above the construct is kept in a block after that one, and one made by a store above it is kept in both",
-               tuple(("facts", f, "vacuous", EITHER if f.startswith("guarded") else False)
-                     for f in NARROWED if f != "stored")),
+               tuple(("facts", f, "vacuous", EITHER if FACTS[f]["above"] == "guard" else False)
+                     for f in NARROWED if FACTS[f]["above"] != "store")),
     Divergence("else-return-throws", "#3061",
                "a `try` whose `else` holds a `return` ends with `throw new InvalidOperationException(\"unreachable\")`, "
                "which runs when a handler falls through",
@@ -1241,12 +1210,7 @@ DIVERGENCES: Tuple[Divergence, ...] = (
 
 
 def compiler(without: str = "") -> Model:
-    """The model with every cell of DIVERGENCES changed (but those of the class `without`)."""
-    model = BASE
-    for d in DIVERGENCES:
-        for cell in d.cells if d.id != without else ():
-            model = with_cell(*cell, model=model)
-    return model
+    return pieces.compiler(BASE, DIVERGENCES, without)
 
 
 COMPILER = compiler()
@@ -1261,10 +1225,7 @@ def today(s: Shape, model: Optional[Model] = None, without: str = "") -> FrozenS
     out = set()
     for vacuous in answers:
         j = judge(s, "today", with_cell("facts", s.fact, "vacuous", vacuous, model))
-        seen = predict(j)
-        if not seen.startswith("refused:"):
-            seen = next((d.seen for d in DIVERGENCES if d.guard and d.id != without and d.guard(s, j.facts)), seen)
-        out.add(seen)
+        out.add(pieces.lowered(DIVERGENCES, s, j.facts, predict(j), without))
     return frozenset(out)
 
 
@@ -1297,8 +1258,3 @@ def flips() -> Iterator[Tuple[Tuple[str, str, str, str], Model]]:
             for other in {"gen", "kill", ""} - {row["store"]}:
                 yield ("facts", name, "store", other), with_cell("facts", name, "store", other)
         yield ("facts", name, "raise_", "none"), with_cell("facts", name, "raise_", "none")
-
-
-def uses(s: Shape, table: str, row: str) -> bool:
-    """A shape the row can move: it has the construct, or is about the fact."""
-    return s.fact == row if table == "facts" else row in _all_constructs(s)

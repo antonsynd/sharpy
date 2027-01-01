@@ -1349,8 +1349,9 @@ whose member already has its value or is refused. The C# twins are not measured 
 ## Piece 5: control flow inside a function
 
 Slice 1 (`flow.py`, built 2027-01-01 at the owner's request, in R-TO's order after piece 4). Its gate is
-`pytest build_tools/tests/test_semantic_model_flow.py` (19 tests; 18 read the cache
-`measured/flow.json` in about 10 s, 1 marked `semantic_live` re-measures 106 shapes with a plain `sharpyc run`).
+`pytest build_tools/tests/test_semantic_model_flow.py build_tools/tests/test_semantic_model_pieces.py`, which read the cache
+`measured/flow.json` in about 10 s; the second file holds the gates pieces 5 and 6 share, and its tests marked
+`semantic_live` re-measure a sample (106 shapes of this piece) with a plain `sharpyc run`.
 Measured @ c24da1c8 against CPython 3.15.3 and Roslyn with `python3 -m
 build_tools.semantic_model.measure_pieces flow` (about 5 min from nothing).
 
@@ -1375,7 +1376,7 @@ A shape is a fact, a construct, what each arm does (nothing, a store, a `return`
 a `continue`, either of these under `if k == 1:`, and pairs of them), and the place of the read: after
 the construct or at the start of an arm. One construct also stands in an arm of another, so that an exit
 crosses it. 4,432 shapes. The program of a shape calls the function for k = 0, 1 and 2, so what it prints
-shows which paths read what.
+shows which paths read what (inside a `for` over `range(k)`, `k == 1` takes the first arm: 0 would never enter the loop).
 
 Two statements of the constructs are held to each other. `graph()` is built from the tables; `execute()`
 says what each run does and never sees the graph. Where the graph says a fact holds, no run reads without
@@ -1432,8 +1433,8 @@ and model agree and the other classes alone would say otherwise.)
 
 ### What it found
 
-1. **Wrong programs that compile: 494 shapes.** 400 throw `InvalidOperationException` ("Nullable object
-   must have a value") and 94 run. Most are one cell: a store in an arm does not end the narrowing a
+1. **Wrong programs that compile: 494 shapes.** 402 throw `InvalidOperationException` ("Nullable object
+   must have a value") and 92 run. Most are one cell: a store in an arm does not end the narrowing a
    store above made.
 
    ```python
@@ -1445,7 +1446,7 @@ and model agree and the other classes alone would say otherwise.)
    ```
 
    The other cause is a `finally` or a swallowed exception that the paths do not see.
-2. **A value nobody wrote: 10 of the 94.** A `finally` reads a local the `try` had not assigned yet. Python raises
+2. **A value nobody wrote: 10 of the 92.** A `finally` reads a local the `try` had not assigned yet. Python raises
    `UnboundLocalError`, C# refuses the program (CS0165), and Sharpy prints `0`.
 
    ```python
@@ -1477,8 +1478,8 @@ and model agree and the other classes alone would say otherwise.)
    written for the next statement. The model reads it as every other fact is read, on every path, and the
    owner decided so (item 23).
 
-As ruled, 1,768 shapes change: 418 reads of an unassigned local give the default (R-RT), 557 reads of a
-`T | None` run and 793 raise `TypeError` (R-OP). Findings 1 and 2 change with them: `count` above would raise `TypeError` with a
+As ruled, 1,768 shapes change: 418 reads of an unassigned local give the default (R-RT), 553 reads of a
+`T | None` run and 797 raise `TypeError` (R-OP). Findings 1 and 2 change with them: `count` above would raise `TypeError` with a
 warning, and `size` would print `0` by rule if it is written `var size: int`.
 
 ### Limits
@@ -1492,8 +1493,8 @@ and a `match` that covers its type without a wildcard.
 
 Slice 1 (`typemodel.py`, built 2027-01-01 at the owner's request, ahead of piece 3): may a value of type S
 stand where a T is expected, and what type do two values have in common. Its gate is `pytest
-build_tools/tests/test_semantic_model_types.py` (22 tests; 21 read the cache `measured/types.json` in about
-4 s, 1 marked `semantic_live` re-measures 125 shapes). Measured @ c24da1c8 with `python3 -m
+build_tools/tests/test_semantic_model_types.py build_tools/tests/test_semantic_model_pieces.py`, which read the cache
+`measured/types.json` in about 4 s and, marked `semantic_live`, re-measure 125 shapes. Measured @ c24da1c8 with `python3 -m
 build_tools.semantic_model.measure_pieces types`. Python has no twin: it checks no declared type ("No twin, no
 vote"), so Roslyn is the second oracle.
 
@@ -1522,21 +1523,22 @@ or two sources and a join: 6,611 shapes. 27 claims, 3 of them unwritten (below);
 | Against | Shapes | Agree |
 |---|---|---|
 | `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value. Of the 246 common-type programs that run, 226 get the type the model names; to the other 20 it gives none (`a-common-type-wraps`) |
-| Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2). Where both run, the conditional has the same type (104) |
+| Roslyn, at a declaration and a conditional | 1,569 | 1,532; the 37 others are four rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2), an unsuffixed `int64` literal goes into a `uint32` it fits (1). Where both run, the conditional has the same type (104) |
 
 Two laws that no claim states follow from them and hold at both stages (`test_the_relation_is_an_order`): a type converts
 to itself, and two conversions in a row are one. And the compiler keeps the one the model is built on:
 **of the 651 pairs asked at all seven positions, each is accepted at all or at none** (the 1,088 others are asked
 at a declaration only).
 
-The 171 differences are four cells:
+The 171 differences are four cells, and one defect of the lowering that follows from two of them:
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `a-common-type-wraps` | a `T?` is the common type of itself and any other value: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 |
+| `a-common-type-wraps` | a `T?` is the common type of itself and any other value but a bare `None`: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 |
 | `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None`; and `object` and `int?`, where the `int?` accepts the `object` by the class above | 16 | #2674; #2961 for `object` |
 | `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS0029 behind SPY0908 | 8 | #2961 |
 | `none-is-an-object` | `o: object = None` runs; type_hierarchy.md: "`None` is assignable to `object?` but not to `object`" | 7 | #2674 |
+| `csharp-makes-no-such-optional` | a program the first or the third cell accepts where `Optional<T>` has no conversion from the value: the CS0173, CS1950, CS0029 and CS1503 above, behind SPY0908 | 132 | #2961 |
 
 (The counts are the shapes left unexplained without the class, and add up to more than 171: the 8 shapes of `object` beside a
 `T?` need both join classes, and so do 4 of `int?` beside `int64?`, where compiler and model both refuse.)

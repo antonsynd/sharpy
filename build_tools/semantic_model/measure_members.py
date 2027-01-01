@@ -9,37 +9,22 @@ code of a shape that does not run}; `python` is `no-twin` where members.python_t
 from __future__ import annotations
 
 import argparse
-import json
-import re
-import subprocess
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from build_tools.ruling_evidence import EvidenceError, measure_python, sharpyc_path
+from build_tools.ruling_evidence import EvidenceError, measure_python
 
-from .measure import compiler_changed, load, measure_sharpy_stable, refusal
+from .measure import codes_in, load, measure_sharpy_stable, opening, run_sharpyc, save, unfinished, unmeasured
 from .members import python_twin, render, shapes
 
 DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "members.json"
 
 
-CODE_RE = re.compile(r"error\[(SPY\d{4})\]|\((CS\d{4}):")
-
-
 def codes_of(program: str) -> str:
-    """Every error code one compile reports, sorted and comma-separated: the SPY codes of a refusal, and
-    behind an internal error (SPY0908) the C# compiler's own. `measure_sharpy` keeps only the first
-    code, which lets a claim that over-predicts a second one pass, and cannot tell two defects that
-    both end in SPY0908 apart."""
-    with tempfile.TemporaryDirectory(prefix="member-codes-") as tmp:
-        source = Path(tmp) / "main.spy"
-        source.write_text(program, encoding="utf-8")
-        done = subprocess.run([str(sharpyc_path()), "run", str(source)], cwd=tmp, capture_output=True, text=True,
-                              timeout=300)  # fmt: skip
-    found = {a or b for a, b in CODE_RE.findall(done.stdout + "\n" + done.stderr)}
-    return ",".join(sorted(found))
+    """Every error code one compile of the program reports (measure.codes_in)."""
+    _, out, err = run_sharpyc(program)
+    return codes_in(out + "\n" + err)
 
 
 def one(shape, python):
@@ -68,37 +53,22 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     cache = {"observations": {}} if args.fresh else load(args.out)
     done = cache["observations"]
-    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    recorded = str(cache.get("compiler_sha")) if done else sha
-    changed = compiler_changed(recorded)
-    if changed:
-        print(f"the compiler's sources differ from {recorded} ({', '.join(changed[:5])}); "
-              + ("measure everything with --fresh" if done else "commit them first"), flush=True)  # fmt: skip
+    origin = opening(cache, done, args.python)
+    if origin is None:
         return 2
-    cache["compiler_sha"] = recorded
-    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
-    why = refusal(version, str(cache.get("python")) if done else "")
-    if why:
-        print(why, flush=True)
-        return 2
-    cache["python"] = version
+    cache.update(origin)
     cache.pop("excluded", None)
-    todo = [s for s in shapes() if s.key() not in done
+    todo = [s for s in shapes() if s.key() not in done or unmeasured(done[s.key()])
             or not done[s.key()]["sharpy"].startswith("runs:") and "codes" not in done[s.key()]]  # fmt: skip
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-
-    def save() -> None:
-        args.out.write_text(json.dumps(cache, indent=0, sort_keys=True) + "\n", encoding="utf-8")
-
     with ThreadPoolExecutor(args.jobs) as pool:
         for n, (key, seen) in enumerate(pool.map(lambda s: one(s, args.python), todo), 1):
             done[key] = seen
             if n % 50 == 0:
-                save()
+                save(args.out, cache)
                 print(f"{n}/{len(todo)}", flush=True)
-    save()
-    return 0
+    save(args.out, cache)
+    return unfinished(done)
 
 
 if __name__ == "__main__":
