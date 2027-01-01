@@ -1569,6 +1569,91 @@ No overload is picked: the next slice ranks the conversions this one decides. Le
 A value is asked about with one value of its type, so a check that fails on `None` at run time is not exercised here
 (piece 5's `guarded` shapes do).
 
+## Piece 7: calls
+
+Slice 1 (`calls.py`, built 2027-01-01 at the owner's request, ahead of piece 3): which argument of a call fills which
+parameter. Its gate is `pytest build_tools/tests/test_semantic_model_calls.py build_tools/tests/test_semantic_model_pieces.py`,
+which read the cache `measured/calls.json` in about 2 s and, marked `semantic_live`, re-measure 99 shapes. Measured @
+c24da1c8 with `python3 -m build_tools.semantic_model.measure_pieces calls`.
+
+Four documents answer: function_parameters.md (named arguments), flexible_arguments.md (`/` and `*`),
+function_variadic_arguments.md (`*rest`), spread_operator.md (`f(*xs)`); overload_resolution.md gives the codes. There is
+one callee and one type, `int`. Which overload is called, and what a type parameter stands for, are the next slices.
+
+### The vocabulary
+
+- **`KINDS`**, 4 rows: a parameter before `/`, a plain one, `*rest`, one after `*`. May a position fill it, may its
+  name, does it take many.
+- **`GIVES`**, 3 rows: a value, a spread of a tuple (its length is known), a spread of a list (it is not).
+- **`ROUTES`**, 12 callees: a function, a nested one, a method through six receivers, a constructor, `super().__init__`,
+  `__call__`. A route has one property: a struct may be made of nothing (`Vector()`). Otherwise the claim is that the
+  route changes nothing.
+
+A shape is a route, a parameter list and an argument list: 5,244 shapes. The facts are one walk over the arguments. 10
+claims, 2 of them unwritten (a repeated keyword, a list's length), and three resolutions, all from one sentence: the
+count is checked before a keyword is bound. Two refusals never clash, as a call can be wrong twice and the compiler
+reports the one it meets first. Each of the 33 cells moves a shape.
+
+### Results
+
+| Against | Shapes | Agree |
+|---|---|---|
+| CPython | 5,244 | 5,136, output and all where both run. The 108 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (68); `*rest` can be filled by its name, as in C# (24); a struct made of nothing (16) |
+| Roslyn, for what has a C# twin | 364 | 364: 102 run alike, 262 are refused by both |
+| `sharpyc` | 5,244 | 4,427 |
+
+The 817 differences are nine defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
+lowering to a C# call, whose signature has another order than the Sharpy one. **With all nine it predicts what `sharpyc` does for
+each of the 5,244 shapes, the printed values too; with none it is the model.**
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `missing-is-only-counted` | a call with enough arguments is not asked whether each required parameter got one | 365 | #2969 |
+| `a-keyword-before-the-count` | a call through a member reports the keyword before the count (another code, still a refusal) | 142 | #2969 |
+| `a-position-fills-a-keyword-only` | so it does, in a call through a member | 109 | #2969 |
+| `keywords-are-not-looked-at` | a static method and `super().m` check no keyword | 40 | #2969 |
+| `a-spread-beside-a-value` | a spread that is not the only argument crashes | 133 | #2944 |
+| `a-list-counts-as-one` | a spread of a list stands for one parameter | 120 | #2944 |
+| `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 119 | #2944 |
+| `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order | 46 | #2944 |
+| `a-struct-wants-its-arguments` | `Vector()` is refused beside a written `__init__` | 11 | #2023 |
+
+(The counts are the shapes left unexplained without the defect; some shapes need two.)
+
+### What it found
+
+1. **Right calls that print another value: 62 shapes.** Each has a `*rest` and a parameter left to its default:
+
+   ```python
+   def log(*parts: int, level: int = 0) -> None:
+       print(parts, level)
+
+   log(7)                # prints [] 7, and should print [7] 0
+   ```
+2. **Wrong calls that run: 128 shapes.** 100 of them lack a required keyword-only parameter, and a positional value
+   goes there without a word. After a `*rest` (55) that happens on every route, a plain function too:
+
+   ```python
+   def send(*to: int, retries: int) -> None:
+       print(to, retries)
+
+   send(7)               # prints [] 7, and should be refused: `retries` is not given
+   ```
+
+   In the other 28, a position fills a defaulted keyword-only parameter of a method, or a keyword nobody checked is accepted.
+3. **Calls that crash the compiler: 467 shapes.** 98 are right calls, each with a spread, a
+   `super()` or a default left out before a `*rest`; the other 369 should be refused with a code.
+4. **`f(rest=88)` is accepted** and gives `rest` a list of one item, as C#'s `params` does. Python has no such
+   keyword. No sentence says which; the model follows C# (item 25).
+5. **A struct's `C()` runs no `__init__`**, also where each of its parameters has a default. That is what structs.md
+   says for a written `__init__`, but a struct with a defaulted property and none written gets its defaults (item 26).
+
+### Limits
+
+One callee. The values are `int`s, so a wrong type is piece 6's question. Left out, with reasons, in `calls.LEFT_OUT`:
+`self.__init__` (always a set of constructors, so the overload slice's), function values, CLR members, a pipe,
+the order arguments are evaluated in.
+
 ## Where the rulings leave the language
 
 Every ruling to 2026-12-13 landed together (`ruled`): R-KX with its nested half; the parameters
@@ -2471,11 +2556,12 @@ enumeration, a measurement, and a list of findings for the owner.
 | 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
-| 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type, overloads | number, head, slot, join (slice 1); rank | nullable_types, generics, overload_resolution |
+| 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
+| 7. Calls (slice 1 done: which argument fills which parameter) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); rank | function_parameters, flexible_arguments, spread_operator, overload_resolution |
 
-Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; slice 1 of piece 6 was built
-ahead of piece 3 at the owner's request (2027-01-01). Next: piece 3, which owns the closures and `defer` that
-piece 5 leaves out; then piece 6's overloads, whose ranks are over slice 1's conversions.
+Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; slices 1 of pieces 6 and 7
+were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's overloads, whose ranks are over piece
+6's conversions; then piece 3, which owns the closures and `defer` that piece 5 leaves out.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -2689,3 +2775,12 @@ construct header around it) lives in the enclosing block. Item 22 below.
     (which refuses `str` beside `str | None` today) and a sentence beside R-W are still to follow. The option not
     taken: (b) neither, the compiler's rule today for two types that accept each other: refuse and ask for an
     annotation, which would stop 8 shapes that run.
+25. **Open: may `*rest` be filled by its name?** (Piece 7, finding 4.) `f(rest=88)` runs today and makes `rest` a list
+    of one item. C# fills a `params` parameter by name; Python refuses the keyword; no sentence says. Options: (a) keep it,
+    as C# does, with a sentence in function_variadic_arguments.md (the model's reading); (b) refuse it (SPY0234).
+26. **Open: does `C()` on a struct run an `__init__` whose parameters all have defaults?** (Piece 7, finding 5.)
+    `struct W` with `__init__(self, x: float = 3.0)`: `W().x` is `0.0` today, silently. structs.md says the implicit
+    parameterless constructor "still exists" beside a written one, and C# picks it; the same file says that a
+    struct with only a defaulted property applies its defaults (`H().x` is 3). Options: (a) the empty constructor
+    always, as C# (the model's reading, and #2023's contract); (b) where every parameter has a default, the written
+    `__init__` runs, and the empty one only where it could not.

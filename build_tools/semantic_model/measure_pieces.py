@@ -1,6 +1,6 @@
-"""Measure the shapes of pieces 5 (flow.py) and 6 (typemodel.py) against the built compiler, python and Roslyn.
+"""Measure the shapes of pieces 5 (flow.py), 6 (typemodel.py) and 7 (calls.py) against the built compiler, python and Roslyn.
 
-    python3 -m build_tools.semantic_model.measure_pieces flow|types [--jobs N] [--python EXE] [--fresh]
+    python3 -m build_tools.semantic_model.measure_pieces flow|types|calls [--jobs N] [--python EXE] [--fresh]
 
 The cache (`measured/<piece>.json`) maps a shape's key to {"sharpy": observation, "codes": every error code
 of a program that does not run, "warnings": the SPY codes a program that compiles warns with, "python":
@@ -34,7 +34,7 @@ from build_tools import ruling_evidence as evidence
 from .measure import codes_in, load, opening, run_sharpyc, save
 
 MEASURED = Path(__file__).resolve().parent / "measured"
-PIECES = {"flow": "flow", "types": "typemodel"}
+PIECES = {"flow": "flow", "types": "typemodel", "calls": "calls"}
 WARNING_RE = re.compile(r"warning\[(SPY\d{4})\]")
 
 

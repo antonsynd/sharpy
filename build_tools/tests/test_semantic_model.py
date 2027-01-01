@@ -953,7 +953,7 @@ def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
     assert asked == [("old",), (head,)]
 
 
-@pytest.mark.parametrize("tool", ["binding", "members", "flow", "types"])
+@pytest.mark.parametrize("tool", ["binding", "members", "flow", "types", "calls"])
 def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkeypatch, capsys):
     """A cache names one commit and one python. Each tool refuses, `--fresh` or not, a sharpyc that names
     another commit's sources or none and a python of another minor than the oracle's, and it does not relabel
