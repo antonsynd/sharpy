@@ -1745,7 +1745,7 @@ What it found:
    shapes (`T` against `int`) at each argument, before it asks which candidate needs no default, and C# after; it
    counts a `*rest` as one parameter, and C# as the values it takes; and it has no rule for two `*rest` candidates, where C#
    takes the one with more parameters. The model has C#'s order (item 29).
-5. **Two pages disagree about a base class's overloads** (item 28).
+5. **Two pages disagree about a base class's overloads**; the owner decided that they are candidates (item 28).
 
 Left out, with reasons, in `overloads.LEFT_OUT`: a lambda argument, a type parameter of the class, two type parameters,
 CLR members and builtins (criterion 4 ranks only those), three candidates.
@@ -2892,12 +2892,13 @@ construct header around it) lives in the enclosing block. Item 22 below.
     it crashes the compiler (SPY0908, #2944). A list that only `*rest` takes runs. The compiler and a sentence in
     spread_operator.md are still to follow. The option not taken: (b) run it as Python does, with a `TypeError` where
     `xs` is too short.
-28. **Open: are a base class's overloads candidates?** (Piece 7, finding 5 of slice 2.) `class Writer` has `put(x: int)`,
-    `class Loud(Writer)` adds `put(x: str)`, and the call is `Loud().put(7)`. overload_resolution.md: "method resolution walks
-    the base-class chain to gather candidates". method_overloading.md: "overloads must be in the same class". The compiler
-    refuses it (SPY0220); C# runs the base class's. (a) They are, and the derived class's are asked first, as in C#: a base
-    `put(int)` runs only where no `put` of the derived class takes the call, so a derived `put(float)` takes `7`. (b) They
-    are not: a `put` in the derived class hides the base's, as in Python. The model has (a), by Axiom 1.
+28. **Decided 2027-01-01: (a), a base class's overloads are candidates, and the derived class's are asked first** ("yes", to
+    that question as put). (Piece 7, finding 5 of slice 2.) `class Writer` has `put(x: int)`, `class Loud(Writer)` adds
+    `put(x: str)`, and `Loud().put(7)` runs the base class's, as in C#: a base overload is called only where none of the
+    derived class takes the call, so a derived `put(float)` takes `7`. overload_resolution.md says "method resolution walks the
+    base-class chain to gather candidates", without the order; method_overloading.md's "overloads must be in the same class" is
+    to give way. The compiler (which refuses the call, SPY0220) and both sentences are still to follow. The option not
+    taken: (b) a `put` in the derived class hides the base's, as in Python.
 29. **Open: overload_resolution.md's order of the criteria, where it is not C#'s.** (Piece 7, finding 4 of slice 2.) (a) The page
     follows C# at the three places, as it says it does; today that is also what runs in all but the ten shapes of
     `two-rests-tie`. (b) The page stands, and the C# call is written so that C# picks what the page says. The model has (a).
