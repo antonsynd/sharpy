@@ -502,11 +502,16 @@ def judge_push(part: Part, args: list[str], change: Change, before: Before) -> V
             return Verdict("deny", "\n".join(["Not pushed:", *problems, HOW]))
     if push.pairs and before.skip:
         return push_alone()
-    sources = [*(source for source, _ in push.pairs if source), *change.brought]
     skips = set()
-    if push.pairs and sources:  # the lines that no remote branch has yet
-        new = ("log", "--ignore-missing", "--format=%B", *dict.fromkeys(sources))
-        skips = skips_of([git(*new, "--not", "--remotes", "--")])
+    if push.pairs:  # the lines that the remote does not have yet
+        sources = [source for source, _ in push.pairs if source]
+        for at, source in enumerate(sources):
+            if source == change.branch or not resolve(source):  # the command makes or moves it
+                sources[at] = change.tip
+        new = ("log", "--ignore-missing", "--format=%B%x00", *dict.fromkeys(sources))
+        landed = [f"--remotes=*/{branch}" for branch in INTEGRATION]  # on any remote
+        new = (*new, *change.brought, "--not", f"--remotes={remote}", *landed, "--")
+        skips = skips_of(git(*new).split("\0")) if sources else skips
     return confirm(skips) or unread_push(part, args)
 
 

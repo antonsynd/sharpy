@@ -487,6 +487,7 @@ class Push(Case):
             "git push -u origin topic",
             "echo git push origin HEAD:mainline",
             "git commit -m x && git push origin topic # not to mainline",
+            "git merge -m 'two words' mainline && git push origin topic",
             "git checkout -b next && git commit -m x && git push -u origin HEAD",
             "git push https://github.com/me/other.git HEAD:mainline",
             "gh api repos/me/thing/git/refs/heads/mainline",
@@ -572,6 +573,16 @@ class Push(Case):
             "for i in 1 2; do git push -u origin topic && break; done",
         ):
             self.assertEqual(self.hook(command), "ask", command)
+        self.assertEqual(self.hook("git push origin --delete gone"), "")
+        for command in (
+            "git switch -c next && git push -u origin next",
+            "git checkout -b next && git commit -m x && git push -u origin next",
+            "git branch next && git push origin next",
+            "git switch -C mainline && git push origin mainline:next",
+        ):
+            self.assertEqual(self.hook(command), "ask", command)
+        self.git("update-ref", "refs/remotes/second/topic", "topic")  # another remote has it
+        self.assertEqual(self.hook("git push origin topic"), "ask")
         self.git("switch", "-q", "-c", "other", "origin/mainline")
         (self.work / "other").write_text("a file with the name of a branch")
         self.assertEqual(self.hook("git push origin other"), "")
@@ -582,6 +593,10 @@ class Push(Case):
         self.git("push", "-q", "origin", "topic")
         self.commit("more", "b.txt")
         self.assertEqual(self.hook("git push origin topic"), "")
+        self.git("remote", "add", "fork", str(self.root / "fork.git"))
+        self.assertEqual(self.hook("git push fork topic"), "ask")
+        self.git("update-ref", "refs/remotes/origin/mainline", "topic")  # it landed
+        self.assertEqual(self.hook("git push fork topic"), "")
 
     def test_a_commit_and_a_push_to_mainline_in_one_command(self) -> None:
         self.assertEqual(self.hook("git commit -m x && git push origin HEAD:mainline"), "deny")
@@ -634,6 +649,12 @@ class Push(Case):
             decision, reason = self.hook_event("Bash", {"command": command})
             self.assertEqual(decision, "ask", command)
             self.assertEqual(reason.splitlines()[1:], [line], command)
+
+    def test_a_fence_hides_nothing_in_another_message(self) -> None:
+        self.commit("an example\n\n```\nnot closed", "a.txt")
+        self.commit("work\n\nReview-Skip: simplify; owner: no need", "b.txt")
+        self.commit("more\n\n```\nnot closed", "c.txt")
+        self.assertEqual(self.hook("git push"), "ask")
 
     def test_what_only_quotes_a_skip_is_none(self) -> None:
         (self.work / "case.py").write_text('M = "x\\n\\nReview-Skip: simplify; owner: no need"\n')
