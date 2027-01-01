@@ -29,8 +29,9 @@ from .pieces import Divergence, compiler
 #   ordered   the arguments are put into the order of the C# signature, by name
 #   written   a default is written out where values for `*rest` follow
 #   expanded  a spread is its items, wherever it stands
+#   held      the variable a spread tuple is put in is one the call can see
 #   called    the written `__init__` runs wherever it can
-STEPS = ("placed", "asked", "looked", "counted", "measured", "ordered", "written", "expanded", "called")
+STEPS = ("placed", "asked", "looked", "counted", "measured", "ordered", "written", "expanded", "held", "called")
 SKIPS: Dict[str, Tuple[str, ...]] = {  # the claims a check that is not made leaves out
     "placed": ("no-place-left",),
     "asked": ("required-is-given",),
@@ -78,14 +79,17 @@ DEFECTS: Tuple[Divergence, ...] = (
                "`*rest` fill it",
                _not("written", *ROUTES)),
     Divergence("a-spread-is-not-its-items", "#2944",
-               "a spread is right only where it is the whole argument list, or all that `*rest` gets. One that a fixed "
-               "parameter takes from is written as it stands, and one beside a value is combined with it or refused: "
-               "SPY0518, CS1929, CS1503",
+               "a spread beside another argument: refused (SPY0518) where there is no `*rest` and no keyword-only "
+               "parameter; written as it stands where a fixed parameter takes from it; and in `*rest` a tuple beside a "
+               "value is CS1929 or CS1503, where a list is right",
                _not("expanded", *ROUTES)),
     Divergence("super-names-no-argument", "#2944",
                "`super().m(...)` and `super().__init__(...)` are lowered as they are written, in the Sharpy order, to "
-               "a signature in the C# order; a spread there is SPY0518",
+               "a signature in the C# order; a spread beside another argument there is SPY0518",
                _not("ordered", "super", "super-init")),
+    Divergence("a-base-call-loses-its-tuple", "#2944",
+               "`super().__init__(*t)` with a tuple puts it in a variable that the C# `: base(...)` cannot see: CS0103",
+               _not("held", "super-init")),
     Divergence("a-struct-wants-its-arguments", "#2023",
                "`V()` is refused where the written `__init__` has a required parameter",
                (("routes", "struct", "empty", False),)),
@@ -127,7 +131,7 @@ Arg = Tuple[str, object]
 def csharp_order(s: Shape) -> List[Param]:
     """The parameters as the C# signature has them: required, optional, `params`; in each what a position may
     fill first."""
-    return sorted(s.params, key=lambda p: (many(p), p.optional, not by_position(p)))
+    return sorted(s.params, key=lambda p: (many(p), p.optional))
 
 
 def lower(s: Shape, m: Compiler, f: Facts) -> Union[List[Arg], str]:
@@ -144,8 +148,10 @@ def lower(s: Shape, m: Compiler, f: Facts) -> Union[List[Arg], str]:
 
     mixed = len(values) > 1 and any(g != "v" for g, _ in values)
     plain = all(by_position(p) and not many(p) for p in s.params)  # nothing to put into another order
-    if not does["ordered"] and any(g != "v" for g, _ in values) or plain and mixed and any(g == "*l" for g, _ in values):
+    if mixed and (plain or not does["ordered"]):
         return "SPY0518"
+    if not does["held"] and any(g == "*t" for g, _ in values):
+        return "CS0103,SPY0908"
     as_written = unnamed(values) + list(keywords.items())
     if not does["ordered"] or plain:
         return as_written
@@ -174,6 +180,7 @@ def bind(signature: Sequence[Param], args: Sequence[Arg]) -> Union[Dict[str, obj
     """What C# gives each parameter, or the code of its refusal: a type that does not fit is found last."""
     names = [p.name for p in signature]
     fixed = [p.name for p in signature if not many(p)]
+    last = next((p.name for p in signature if many(p)), "")
     got: Dict[str, object] = {}
     rest: List[object] = []
     moved = False  # a named argument stands out of its position
@@ -182,7 +189,7 @@ def bind(signature: Sequence[Param], args: Sequence[Arg]) -> Union[Dict[str, obj
         if name:
             if name not in names:
                 return "CS1739"
-            if name in got:
+            if name in got or name == last and rest:
                 return "CS1744"
             moved = moved or names.index(name) != i
             got[name] = value
@@ -191,13 +198,13 @@ def bind(signature: Sequence[Param], args: Sequence[Arg]) -> Union[Dict[str, obj
         elif i < len(fixed):
             fits = fits and not isinstance(value, tuple)
             got[fixed[i]] = value
-        elif len(fixed) == len(names):
+        elif not last or last in got:
             return "CS1501"
         else:
             rest.append(value)
     fits = fits and not (len(rest) > 1 and any(isinstance(x, tuple) for x in rest))
-    rest = [got["rest"]] if "rest" in got else rest  # both, CS1744, is refused by a check
-    got["rest"] = rest[0] if rest and isinstance(rest[0], tuple) else tuple(rest)
+    rest = [got[last]] if last in got else rest
+    got[last] = rest[0] if rest and isinstance(rest[0], tuple) else tuple(rest)
     if any(p.name not in got and not p.optional for p in signature):
         return "CS7036"
     return {**DEFAULTS, **got} if fits else "CS1503"
@@ -212,7 +219,7 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
         return ",".join(sorted(set(codes)))
     if f.empty:
         return ran(f)
-    if not m.steps[s.route]["called"] and not s.gives and not s.names:
+    if not m.steps[s.route]["called"] and s.params and not s.gives and not s.names:
         return "runs:"  # `new C()`
     args = lower(s, m, facts(s))
     got = args if isinstance(args, str) else bind(csharp_order(s), args)

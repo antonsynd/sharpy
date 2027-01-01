@@ -77,6 +77,7 @@ LEFT_OUT: Dict[str, str] = {
     "a second candidate": "an `empty` route has one, `()`, and the facts make an exception for it; the overload slice "
     "chooses between candidates, and takes the exception out",
     "the order the arguments are evaluated in": "a piece of its own",
+    "two spreads of a kind, and three fixed parameters beside a `*rest`": "the bound: each pair of the three is asked",
     "`**kwargs`": "refused at every call (spread_operator.md)",
     "a positional argument after a keyword one": "the parser refuses it (SPY0109); no shape is written with one",
     "a pipe and a partial application": "each rewrites a call into one of these first",
@@ -154,10 +155,10 @@ def _has(params: Tuple[Param, ...], keys: Tuple[str, ...]) -> bool:
 
 
 def _few(params: Tuple[Param, ...]) -> bool:
-    """The parameter lists every route is asked with: a plain `a`, or none, beside one other parameter."""
+    """The parameter lists every route is asked with: none, one, or a required parameter beside another one; the last
+    two without a positional-only one."""
     fixed = [p for p in params if p.kind != "rest"]
-    return len(params) <= 2 and bool(fixed) and (fixed[0].kind != "only" or len(params) == 1) and (
-        len(fixed) < 2 or not fixed[0].optional)  # fmt: skip
+    return len(params) <= 2 and (len(params) < 2 or fixed[0].kind != "only") and (len(fixed) < 2 or not fixed[0].optional)
 
 
 def shapes() -> Iterator[Shape]:
@@ -172,14 +173,18 @@ def shapes() -> Iterator[Shape]:
             if _has(params, keys):
                 yield Shape("function", params, gives, keys)
     for params in parameter_lists(3, False, ("plain", "named")):
-        for gives, keys in argument_lists("abc", 4):
+        for gives, keys in [*argument_lists("abc", 4), *((g, ()) for g in SPREADS)]:
             yield Shape("function", params, gives, keys)
+    three = tuple(Param("plain", n) for n in "abc")
     for route, params in itertools.product([r for r in ROUTES if r != "function"], filter(_few, small)):
         names = "".join(p.name for p in params if p.kind != "rest")
         for gives, keys in argument_lists(names, 2):
             yield Shape(route, params, gives, keys)
-        for gives, keys in ((("v", "*t"), ()), (("v", "*l"), ()), (("v",), ("z",)), ((), ("a", "a"))):
-            yield Shape(route, params, gives, keys)
+        for gives, keys in [*((g, ()) for g in SPREADS), (("v",), ("z",)), ((), ("a", "a")), ((), ("rest",)), (("v",), ("rest",))]:
+            if "rest" not in keys or _has(params, keys):
+                yield Shape(route, params, gives, keys)
+    for route, gives in itertools.product([r for r in ROUTES if r != "function"], SPREADS):
+        yield Shape(route, three, gives, ())
 
 
 # --------------------------------------------------------------------------------------------
@@ -436,7 +441,8 @@ CLAIMS: List[Claim] = [
           f"{MEASURED}: a keyword is written twice; python refuses it too, as a SyntaxError",
           BIND, lambda s, f: f.repeated, lambda s, f: refuse(TWICE), unwritten=True),
     Claim("a-list-has-no-length", "A2",
-          f"{MEASURED}: a spread of a list, whose length the compiler does not know, stands only where `*rest` takes it",
+          f"{OR} names a check of a \"spread-into-non-variadic\", and its code is measured. That a fixed parameter before "
+          "`*rest` does not take from a list either is the model's reading: open item 27",
           BIND, lambda s, f: f.uncounted, lambda s, f: refuse(OPEN), unwritten=True),
 ]  # fmt: skip
 RESOLUTIONS: List[Resolution] = [

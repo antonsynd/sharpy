@@ -1573,7 +1573,7 @@ A value is asked about with one value of its type, so a check that fails on `Non
 
 Slice 1 (`calls.py`, built 2027-01-01 at the owner's request, ahead of piece 3): which argument of a call fills which
 parameter. Its gate is `pytest build_tools/tests/test_semantic_model_calls.py build_tools/tests/test_semantic_model_pieces.py`,
-which read the cache `measured/calls.json` in about 2 s and, marked `semantic_live`, re-measure 99 shapes. Measured @
+which read the cache `measured/calls.json` in about 2 s and, marked `semantic_live`, re-measure 124 shapes. Measured @
 c24da1c8 with `python3 -m build_tools.semantic_model.measure_pieces calls`.
 
 Four documents answer: function_parameters.md (named arguments), flexible_arguments.md (`/` and `*`),
@@ -1589,8 +1589,8 @@ one callee and one type, `int`. Which overload is called, and what a type parame
   `__call__`. A route has one property: a struct may be made of nothing where its `__init__` needs something (`Vector()`). Otherwise the claim is that the
   route changes nothing.
 
-A shape is a route, a parameter list and an argument list: 5,244 shapes. The facts are one walk over the arguments. 10
-claims, 2 of them unwritten (a repeated keyword, a list's length), and three resolutions, all from one sentence: the
+A shape is a route, a parameter list and an argument list: 6,522 shapes. The facts are one walk over the arguments. 10
+claims, 2 of them unwritten (a repeated keyword, a spread list), and three resolutions, all from one sentence: the
 count is checked before a keyword is bound. Two refusals never clash, as a call can be wrong twice and the compiler
 reports the one it meets first. Each of the 33 cells moves a shape.
 
@@ -1598,35 +1598,36 @@ reports the one it meets first. Each of the 33 cells moves a shape.
 
 | Against | Shapes | Agree |
 |---|---|---|
-| CPython | 5,244 | 5,141, output and all where both run. The 103 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (68); `*rest` can be filled by its name, as in C# (24); a struct made of nothing (11) |
+| CPython | 6,522 | 6,262, output and all where both run. The 260 others are three rules Sharpy writes of its own: a list's length is not known, so `f(*xs)` into fixed parameters is refused (170, item 27); `*rest` can be filled by its name, as in C# (79); a struct made of nothing (11) |
 | Roslyn, for what has a C# twin | 364 | 364: 102 run alike, 262 are refused by both |
-| `sharpyc` | 5,244 | 4,365 |
+| `sharpyc` | 6,522 | 5,184 |
 
-The 879 differences are ten defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
+The 1,338 differences are eleven defects, in `calls_today.py`. It follows the compiler's two steps, the checks and the
 lowering to a C# call, whose signature has another order than the Sharpy one. What the compiler does on the way is a table, `STEPS`, in which the
-model has every cell right on every route, and a defect is the cells the compiler has instead. **With all ten it predicts what `sharpyc`
-does for each of the 5,244 shapes: the printed values, and every error code, the C# compiler's behind a crash too. With
+model has every cell right on every route, and a defect is the cells the compiler has instead. **With all eleven it predicts what `sharpyc`
+does for each of the 6,522 shapes: the printed values, and every error code, the C# compiler's behind a crash too. With
 none it does what the model allows.**
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `missing-is-only-counted` | a call with enough arguments is not asked whether each required parameter got one | 574 | #2969 |
-| `a-keyword-before-the-count` | a call through a member reports the keyword before the count (another code, still a refusal) | 140 | #2969 |
-| `a-position-fills-a-keyword-only` | so it does, in a call through a member | 119 | #2969 |
-| `keywords-are-not-looked-at` | a static method and `super().m` check no keyword | 44 | #2969 |
-| `a-list-counts-as-one` | a spread of a list is counted as one argument, and stands for one parameter | 242 | #2944 |
-| `a-spread-is-not-its-items` | a spread is right only as the whole argument list, or as all that `*rest` gets; else it crashes, or is bound as it is written | 141 | #2944 |
-| `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 99 | #2944 |
-| `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order | 46 | #2944 |
+| `missing-is-only-counted` | a call with enough arguments is not asked whether each required parameter got one | 709 | #2969 |
+| `a-keyword-before-the-count` | a call through a member reports the keyword before the count (another code, still a refusal) | 150 | #2969 |
+| `a-position-fills-a-keyword-only` | so it does, in a call through a member | 196 | #2969 |
+| `keywords-are-not-looked-at` | a static method and `super().m` check no keyword | 54 | #2969 |
+| `a-list-counts-as-one` | a spread of a list is counted as one argument, and stands for one parameter | 526 | #2944 |
+| `a-spread-is-not-its-items` | a spread beside another argument: a crash where there is no `*rest`, and for a tuple beside a value in `*rest` (a list is right there); written as it stands where a fixed parameter takes from it | 280 | #2944 |
+| `the-rest-fills-a-default` | the first values meant for `*rest` fill a parameter left to its default | 127 | #2944 |
+| `super-names-no-argument` | the arguments of a `super()` call are not put into the C# order, and a spread beside another one crashes | 81 | #2944 |
+| `a-base-call-loses-its-tuple` | `super().__init__(*t)` with a tuple is CS0103: the C# `: base(...)` cannot see the variable | 11 | #2944 |
 | `a-struct-wants-its-arguments` | `Vector()` is refused beside a written `__init__` | 11 | #2023 |
-| `a-struct-skips-its-defaults` | `Scale()` runs no `__init__`, though each of its parameters has a default | 5 | #2023 |
+| `a-struct-skips-its-defaults` | `Scale()` runs no `__init__`, though each of its parameters has a default | 6 | #2023 |
 
 (The counts are the shapes left unexplained without the defect, a missing second code included; some shapes need two.)
 
 ### What it found
 
-1. **Right calls that print another value: 67 shapes.** 62 have a `*rest` and a parameter left to its default
-   (finding 5 is the other 5):
+1. **Right calls that print another value: 78 shapes.** 72 have a `*rest` and a parameter left to its default
+   (finding 5 is the other 6):
 
    ```python
    def log(*parts: int, level: int = 0) -> None:
@@ -1634,8 +1635,8 @@ none it does what the model allows.**
 
    log(7)                # prints [] 7, and should print [7] 0
    ```
-2. **Wrong calls that run: 128 shapes.** 100 of them lack a required keyword-only parameter, and a positional value
-   goes there without a word. After a `*rest` (55) that happens on every route, a plain function too:
+2. **Wrong calls that run: 166 shapes.** 131 of them lack a required keyword-only parameter, and a positional value
+   goes there without a word. After a `*rest` (66) that happens on every route, a plain function too:
 
    ```python
    def send(*to: int, retries: int) -> None:
@@ -1644,19 +1645,23 @@ none it does what the model allows.**
    send(7)               # prints [] 7, and should be refused: `retries` is not given
    ```
 
-   In the other 28, a position fills a defaulted keyword-only parameter of a method, or a keyword nobody checked is accepted.
-3. **Calls that crash the compiler: 467 shapes.** 98 are right calls, each with a spread, a
-   `super()` or a default left out before a `*rest`; the other 369 should be refused with a code.
+   In the other 35, a position fills a defaulted keyword-only parameter of a method, or a keyword nobody checked is accepted.
+3. **Calls that crash the compiler: 789 shapes.** 197 are right calls, each with a spread, a
+   `super()` or a default left out before a `*rest`; the other 592 should be refused with a code.
 4. **`f(rest=88)` is accepted** and gives `rest` a list of one item, as C#'s `params` does. Python has no such
    keyword. No sentence says which; the owner decided for C# (item 25).
 5. **A struct's `C()` runs no `__init__`**, also where each of its parameters has a default: a field whose default is
    `3.0` is `0.0`. C# does the same; the owner decided that the `__init__` runs (item 26).
+6. **A list spread over a fixed parameter and a `*rest`** (`f(*xs)` into `a, *rest`) has no sentence. The compiler
+   crashes or gives the code of another mistake; Python runs it where the list is long enough (item 27).
 
 ### Limits
 
 One callee. The values are `int`s, so a wrong type is piece 6's question. Left out, with reasons, in `calls.LEFT_OUT`:
 `self.__init__` (always a set of constructors, so the overload slice's), function values, CLR members, a pipe,
-the order arguments are evaluated in.
+the order arguments are evaluated in. The compiler side is measured within the bound and no further: two spreads of a kind, and
+three fixed parameters beside a `*rest`, are outside it. The first set of shapes asked most routes for no lone spread,
+and the prediction was wrong there (the review of #3064).
 
 ## Where the rulings leave the language
 
@@ -2787,7 +2792,7 @@ construct header around it) lives in the enclosing block. Item 22 below.
     there's no pitfalls") and is left out, as it has three. For `*rest: object`, or `*rest: T`, a list is itself one
     value, and the call runs so today: it would change meaning without a word, and C# gives an `int[]` as one value and a
     `string[]` as two (measured). C# hands over the caller's own array, so a store in the function reaches the caller. And `f(*xs, k=5)`
-    says it already, without either doubt.
+    says it already, without either doubt (as specified; for `*rest: object` a `list[int]` is one value there today, #2944).
 26. **Decided 2027-01-01: (b), `C()` on a struct runs an `__init__` whose parameters all have defaults** ("i imagine
     it shouldn't skip it"). (Piece 7, finding 5.) With `__init__(self, factor: float = 3.0)`, `Scale().factor` is `0.0`
     today, silently; `Scale(factor=3.0)`, a class, and python give `3.0`. C# gives 0 too, so this departs from C#, for
@@ -2795,3 +2800,8 @@ construct header around it) lives in the enclosing block. Item 22 below.
     It is the model's reading; the compiler and a sentence in structs.md, which states the same for a
     struct with no written `__init__` (`H()`), are still to follow. What C# makes without a call, such as the elements of
     a new array, stays zero. The option not taken: (a) the empty constructor always, as C#.
+27. **Open: may a list be spread over a fixed parameter and a `*rest`?** (Piece 7, finding 6.) `def f(a: int, *rest: int)`
+    and `f(*xs)`: whether `a` gets a value depends on the length of `xs`, which is known only at run time. Today it crashes the
+    compiler (SPY0908, #2944). Python runs it, and raises a `TypeError` where `xs` is empty. Options: (a) refuse it
+    (SPY0357), as where there is no `*rest`: a compile error over a run-time one (the model's reading); (b) run it as
+    Python does, with the `TypeError`.

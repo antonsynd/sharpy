@@ -1061,6 +1061,23 @@ def test_what_the_host_failed_to_measure_is_measured_by_the_next_run(tmp_path, m
         assert tool.main(argv) == 0 and len(asked) == 2  # the control: what is measured is not asked again
 
 
+def test_what_was_measured_before_a_failure_is_kept(tmp_path):
+    import json
+
+    from build_tools.ruling_evidence import EvidenceError
+    from build_tools.semantic_model import measure
+
+    def one(n: int):
+        if n == 2:
+            raise EvidenceError("the host failed 3 times")
+        return str(n), {"sharpy": "runs:"}
+
+    out = tmp_path / "cache.json"
+    with pytest.raises(EvidenceError):
+        measure.fill(out, {"observations": {}}, [0, 1, 2, 3], one, 1)
+    assert set(json.loads(out.read_text())["observations"]) == {"0", "1"}
+
+
 def test_servers_that_are_not_entered_are_stopped(monkeypatch):
     """One does not start, or the wait for them is interrupted: `with` calls no `__exit__` then."""
     from build_tools.semantic_model import measure_pieces

@@ -132,13 +132,18 @@ def save(path: Path, cache: dict) -> None:
 def fill(path: Path, cache: dict, todo: Iterable[Any], one: Callable[[Any], Tuple[str, Dict[str, str]]],
          jobs: int, every: int = 50) -> None:  # fmt: skip
     """Measure each of `todo` with `one`, which gives its key and its entry, into the cache, saved as they come."""
-    todo, start = list(todo), time.time()
-    with ThreadPoolExecutor(jobs) as pool:
-        for n, (key, seen) in enumerate(pool.map(one, todo), 1):
-            cache["observations"][key] = seen
-            if n % every == 0:
-                save(path, cache)
-                print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+    todo, start, n = list(todo), time.time(), 0
+    try:
+        with ThreadPoolExecutor(jobs) as pool:
+            for n, (key, seen) in enumerate(pool.map(one, todo), 1):
+                cache["observations"][key] = seen
+                if n % every == 0:
+                    save(path, cache)
+                    print(f"{n}/{len(todo)} {time.time() - start:.0f}s", flush=True)
+    except BaseException:  # what was measured before a failure is kept
+        if n:
+            save(path, cache)
+        raise
     save(path, cache)
 
 

@@ -28,7 +28,7 @@ from build_tools.semantic_model.calls import (
     render,
     shapes,
 )
-from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, csharp_order, lower, refused, today
+from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, bind, csharp_order, lower, refused, today
 from build_tools.semantic_model.calls_today import did as recorded
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.pieces import with_cell
@@ -52,9 +52,9 @@ def did(s) -> str:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 5244
+    assert len(ALL) == len(BY_KEY) == 6522
     by = Counter(s.route for s in ALL)
-    assert by.pop("function") == 3088 and set(by) == set(ROUTES) - {"function"} and set(by.values()) == {196}
+    assert by.pop("function") == 3244 and set(by) == set(ROUTES) - {"function"} and set(by.values()) == {298}
     assert max(s.gives.count(g) for s in ALL for g in ("*t", "*l")) == 1  # a program declares one `t` and one `l`
     assert {p.kind for s in ALL for p in s.params} == set(KINDS) and {g for s in ALL for g in s.gives} == set(GIVES)
 
@@ -117,7 +117,7 @@ def test_an_order_of_keywords_changes_nothing():
 
 
 # ---- the model against the compiler --------------------------------------------------------------
-def test_the_compiler_is_the_model_with_ten_defects():
+def test_the_compiler_is_the_model_with_its_defects():
     """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes, to the last error code; with
     none of them it does what the model allows."""
     assert [(s.key(), today(s)) for s in ALL if today(s) != recorded(SEEN[s.key()])] == []
@@ -129,17 +129,17 @@ def test_the_compiler_is_the_model_with_ten_defects():
 
 
 def test_each_defect_is_needed():
-    """The shapes each explains, which the other nine do not. A fix of the compiler takes its count to nought
+    """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought
     in a new measurement, and the row is deleted. Each names its open tracker and the cells the compiler has."""
     assert [d.id for d in DEFECTS if not re.fullmatch(r"#\d+", d.issue) or not d.cells or d.guard] == []
     for d in DEFECTS:  # no cell restates the model's
         assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
     assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != recorded(SEEN[s.key()]) for s in ALL)
             for d in DEFECTS} == {
-        "missing-is-only-counted": 574, "a-position-fills-a-keyword-only": 119, "keywords-are-not-looked-at": 44,
-        "a-keyword-before-the-count": 140, "a-list-counts-as-one": 242, "the-rest-fills-a-default": 99,
-        "a-spread-is-not-its-items": 141, "super-names-no-argument": 46, "a-struct-wants-its-arguments": 11,
-        "a-struct-skips-its-defaults": 5,
+        "missing-is-only-counted": 709, "a-position-fills-a-keyword-only": 196, "keywords-are-not-looked-at": 54,
+        "a-keyword-before-the-count": 150, "a-list-counts-as-one": 526, "the-rest-fills-a-default": 127,
+        "a-spread-is-not-its-items": 280, "super-names-no-argument": 81, "a-base-call-loses-its-tuple": 11,
+        "a-struct-wants-its-arguments": 11, "a-struct-skips-its-defaults": 6,
     }  # fmt: skip
 
 
@@ -153,28 +153,28 @@ def test_the_rest_fills_a_default_only_where_there_is_one():
 def test_the_compiler_side_names_no_row_but_the_spreads():
     """Kinds and routes are read by their properties there too; a tuple and a list are C# values of their own."""
     rows = set(KINDS) | set(ROUTES)
-    assert [(fn.__name__, s) for fn in (refused, csharp_order, lower, today)
+    assert [(fn.__name__, s) for fn in (refused, csharp_order, lower, bind, today)
             for s in names_of(fn) if s in rows] == []  # fmt: skip
 
 
 def test_what_the_defects_do():
-    """The 879 differences from the model, by what the model says and what the compiler does."""
+    """The 1,338 differences from the model, by what the model says and what the compiler does."""
     differs = Counter((kind(said(s)[0]).split(":")[0], kind(did(s))) for s in ALL if did(s) not in said(s))
     codes = Counter({k: n for k, n in differs.items() if k[1].startswith("refused:") and k[0] == "refused"})
-    assert sum(codes.values()) == 206  # refused, with a code the specification does not give
+    assert sum(codes.values()) == 294  # refused, with a code the specification does not give
     assert differs - codes == {
-        ("refused", "runs"): 128,  # wrong calls that run
-        ("runs", "runs"): 67,  # right calls that print another value
-        ("refused", "crashes:SPY0908"): 341, ("refused", "crashes:SPY0518"): 28,
-        ("runs", "crashes:SPY0908"): 86, ("runs", "crashes:SPY0518"): 12, ("runs", "refused:SPY0224"): 11,
+        ("refused", "runs"): 166,  # wrong calls that run
+        ("runs", "runs"): 78,  # right calls that print another value
+        ("refused", "crashes:SPY0908"): 532, ("refused", "crashes:SPY0518"): 60,
+        ("runs", "crashes:SPY0908"): 139, ("runs", "crashes:SPY0518"): 58, ("runs", "refused:SPY0224"): 11,
     }  # fmt: skip
     # the wrong calls that run: most lack a required keyword-only parameter, on every route
     wrong = [s for s in ALL if said(s)[0].startswith("refused:") and did(s).startswith("runs:")]
     lacking = [s for s in wrong if any(p.kind == "named" and not p.optional and p.name not in s.names for p in s.params)]
-    assert len(lacking) == 100 and {s.route for s in lacking} == set(ROUTES)
+    assert len(lacking) == 131 and {s.route for s in lacking} == set(ROUTES)
     # the values nobody asked for: a struct that skips its `__init__`, or a `*rest` and a parameter left to its default
     other = [s for s in ALL if said(s)[0].startswith("runs:") and did(s).startswith("runs:") and did(s) not in said(s)]
-    assert sum(did(s) == "runs:" for s in other) == 5
+    assert sum(did(s) == "runs:" for s in other) == 6
     # a struct made of nothing runs no `__init__`, so nothing is printed: no measurement says so yet (#2023)
     nothing = [s for s in ALL if facts(s).empty]
     assert len(nothing) == 11 and {(said(s), did(s)) for s in nothing} == {(("runs:",), "refused:SPY0224")}
@@ -193,7 +193,7 @@ def test_python_binds_each_call_as_the_model_does():
         if twin != said(s)[0] and (twin.startswith("runs:") or said(s)[0].startswith("runs:")):
             differs["a struct made of nothing" if f.empty else "a list has no length" if f.uncounted
                     else "`rest=` by name" if "rest" in s.names else s.key()] += 1  # fmt: skip
-    assert differs == {"a struct made of nothing": 11, "a list has no length": 68, "`rest=` by name": 24}
+    assert differs == {"a struct made of nothing": 11, "a list has no length": 170, "`rest=` by name": 79}
 
 
 def test_roslyn_binds_each_call_as_the_model_does():
