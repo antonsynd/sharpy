@@ -114,7 +114,7 @@ _EVERY = ("uint8", "int", "int64", "uint64", "float32", "float", "decimal", "boo
           "IShape", "Point", "loose(int)", "loose(int64)", "loose(Derived)", "strict(int)", "strict(int64)",
           "list(int)", "list(int64)")  # fmt: skip
 _ONCE = ("uint32", "Other", "Color", "loose(Base)", "strict(Derived)", "strict(Base)", "list(object)", "list(Derived)",
-         "list(Base)", "tuple(int,int)", "tuple(int64,int64)", "Seq(Derived)", "Seq(Base)")  # fmt: skip
+         "list(Base)", "tuple(int,int)", "tuple(int64,int64)", "Seq(Derived)", "Seq(Base)", "Seq(Point)", "Seq(IShape)", "Seq(object)")  # fmt: skip
 TYPES: Dict[str, Dict[str, object]] = {
     **{name: {"type": ty(name), "every": True} for name in _EVERY},
     **{name: {"type": ty(name), "every": False} for name in _ONCE},
@@ -455,13 +455,18 @@ class Facts:
 
     def stands(self, a: Ty, b: Ty) -> bool:
         """A reference of type `a` is one of type `b` as it is: the type itself, a base, a base's argument that
-        may vary."""
+        may vary. Only a reference varies (C# §18.2.3.3): an `IEnumerable[int]` is no `IEnumerable[object]`."""
         if a == b:
             return True
         if a.head != b.head and b.head not in self.head(a, "bases"):
             return False
         return len(a.args) == len(b.args) and (not b.args or self.head(b, "args") == "out" and all(
-            self.stands(x, y) for x, y in zip(a.args, b.args)))  # fmt: skip
+            x == y or not self.is_value(x) and (bool(self.head(y, "top")) or self.stands(x, y))
+            for x, y in zip(a.args, b.args)))  # fmt: skip
+
+    def is_value(self, t: Ty) -> bool:
+        """A value type, and so the `T | None` of one (`Nullable<T>`)."""
+        return self.is_value(t.args[0]) if self.head(t, "loose") else bool(self.head(t, "value"))
 
     @property
     def derives(self) -> bool:
@@ -803,8 +808,8 @@ def flips() -> Iterator[Tuple[Tuple[str, str, str, str], Model]]:
     """Every cell of the tables a claim reads, changed one at a time: ((table, row, property, which), the
     model). A boolean is turned, a base taken out, an integer's sign or a number's place among the widths of
     its family changed, a number moved to another family, what the arguments allow given each other value.
-    Not turned: a cell no claim reads (the sign of a float, whether a type that no `T | None` of the slice
-    holds is a value type), and a wrapper made of a type with no payload."""
+    Not turned: a cell no claim reads (the sign of a float, whether a type is a value type where no
+    `T | None` or `IEnumerable[T]` of the slice holds it), and a wrapper made of a type with no payload."""
     widths = {f: [r["bits"] for r in NUMERIC.values() if r["family"] == f] for f in ("integer", "binary", "decimal")}
     for name, row in NUMERIC.items():
         if row["family"] == "integer":
@@ -815,7 +820,7 @@ def flips() -> Iterator[Tuple[Tuple[str, str, str, str], Model]]:
         for family in widths:
             if family != row["family"]:
                 yield ("numeric", name, "family", family), with_cell("numeric", name, "family", family)
-    held = {t["type"].args[0].head for t in TYPES.values() if t["type"].head == "loose"}
+    held = {t["type"].args[0].head for t in TYPES.values() if t["type"].head in ("loose", "Seq")}
     for name, row in HEADS.items():
         for prop in ("value", "top", "loose", "strict", "null"):
             if name in held if prop == "value" else row[prop] or prop in ("top", "null"):

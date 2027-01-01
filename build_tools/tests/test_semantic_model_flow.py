@@ -196,7 +196,7 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
     assert [s.key() for s in ALL if "warnings" in SEEN[s.key()]
             and (UNREACHABLE in SEEN[s.key()]["warnings"]) != warns(judge(s, "today", COMPILER))] == []  # fmt: skip
     # two observations are allowed for a narrowed read the compiler's graph does not reach, and nowhere else
-    assert sum(len(today(s)) > 1 for s in ALL) == 486
+    assert sum(len(today(s)) > 1 for s in ALL) == 294
 
 
 def test_each_divergence_is_needed():
@@ -279,6 +279,21 @@ def test_what_the_rulings_change():
         ("guarded", refused, none): 389, ("guarded", refused, "runs"): 66, ("stored", refused, none): 389,
         ("stored", refused, "runs"): 66, ("filled", refused, "runs"): 425, ("tested", refused, none): 15,
     }  # fmt: skip
+
+
+def test_a_cache_is_of_one_python(tmp_path, monkeypatch, capsys):
+    """Entries kept from another python are not relabelled: the tool refuses before it measures or writes."""
+    other = tmp_path / "python"
+    other.write_text("#!/bin/sh\necho Python 3.12.0\n", encoding="utf-8")
+    other.chmod(0o755)
+    cache = tmp_path / "flow.json"
+    cache.write_bytes(measure_pieces.cache_path("flow").read_bytes())
+    before = cache.read_bytes()
+    monkeypatch.setattr(measure_pieces, "cache_path", lambda name: cache)
+    monkeypatch.setattr(measure_pieces, "compiler_changed", lambda sha: [])
+    assert measure_pieces.main(["flow", "--python", str(other)]) == 2
+    assert "this is 3.12.0" in capsys.readouterr().out
+    assert cache.read_bytes() == before
 
 
 # ---- the cache against the compiler under test ---------------------------------------------------

@@ -201,6 +201,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"-1 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "62a12457ca6b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"-1 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "4b2d5c2a1230",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"-1 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6bd289320afe",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "-1 -> bool @ arg": {
 "codes": "SPY0220",
 "of": "8e3fc6caa86f",
@@ -1186,6 +1207,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "ec3568d1a707",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"1.5 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6ea864a434cc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"1.5 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "39ffe3cf0aab",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"1.5 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "4b84c7370ac6",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -2177,6 +2219,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"300 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "35499b52d204",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"300 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "03d48fa52475",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"300 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "3b0829588b97",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "300 -> bool @ arg": {
 "codes": "SPY0220",
 "of": "964f9158fb61",
@@ -3165,6 +3228,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"3000000000 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "c1d22b328e3f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"3000000000 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "1133fe734b22",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"3000000000 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a3938bd8492a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "3000000000 -> bool @ arg": {
 "codes": "SPY0220",
 "of": "6e9448b7a4c1",
@@ -4150,6 +4234,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "e225e97fdad6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"7 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "11fb5b5a4b1a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"7 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "8a427b6d55f0",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"7 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "98146a53f256",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -5424,6 +5529,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"Base -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "867d9720235c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Base -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "e7787faa9cde",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Base -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "9e421bd54beb",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "Base -> bool @ arg": {
 "codes": "SPY0220",
 "of": "450ddca2c971",
@@ -6268,6 +6394,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"Color -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "8a10d3f7e693",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Color -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "b752ec7d40d9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Color -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d4ed717db590",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "Color -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -6924,6 +7071,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0266",
 "of": "67feadf311e3",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Derived -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "986dcf20e5f8",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Derived -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "3cd265d7ee06",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Derived -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "65d2f625ccde",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -8198,6 +8366,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"IShape -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "faba94711563",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"IShape -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "bdddbc97c5ce",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"IShape -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "f135d7d8f93b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "IShape -> bool @ arg": {
 "codes": "SPY0220",
 "of": "a76c3d7f4bf7",
@@ -9456,6 +9645,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0229"
 },
+"None -> Seq(IShape) @ decl": {
+"codes": "SPY0229",
+"csharp": "runs:1\n",
+"of": "2b99ac2fed28",
+"python": "no-twin",
+"sharpy": "refused:SPY0229"
+},
+"None -> Seq(Point) @ decl": {
+"codes": "SPY0229",
+"csharp": "runs:1\n",
+"of": "cf54364c0ffd",
+"python": "no-twin",
+"sharpy": "refused:SPY0229"
+},
+"None -> Seq(object) @ decl": {
+"codes": "SPY0229",
+"csharp": "runs:1\n",
+"of": "57b56f1e4240",
+"python": "no-twin",
+"sharpy": "refused:SPY0229"
+},
 "None -> bool @ arg": {
 "codes": "SPY0229",
 "of": "7e09d0f614b8",
@@ -10436,6 +10646,24 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0244"
 },
+"None() -> Seq(IShape) @ decl": {
+"codes": "SPY0244",
+"of": "40b2ff4f3259",
+"python": "no-twin",
+"sharpy": "refused:SPY0244"
+},
+"None() -> Seq(Point) @ decl": {
+"codes": "SPY0244",
+"of": "6579c07f1421",
+"python": "no-twin",
+"sharpy": "refused:SPY0244"
+},
+"None() -> Seq(object) @ decl": {
+"codes": "SPY0244",
+"of": "6eccba566149",
+"python": "no-twin",
+"sharpy": "refused:SPY0244"
+},
 "None() -> bool @ arg": {
 "codes": "SPY0244",
 "of": "ad04251e3b8b",
@@ -11260,6 +11488,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"Other -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "9924a30db602",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Other -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "df346cebfbbd",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Other -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "17f184a77f01",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "Other -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -11916,6 +12165,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "4050251bdf4a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Point -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6f8c7a98f645",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Point -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "25e4be9a796f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Point -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e272fe473346",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -12763,6 +13033,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"Seq(Base) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "23dfe65ef829",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Base) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "fcc93d1d0725",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Base) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "452a349b6c4f",
+"python": "no-twin",
+"sharpy": "runs:[base]\n",
+"warnings": "SPY0484"
+},
 "Seq(Base) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -12995,6 +13286,27 @@
 "sharpy": "runs:[derived]\n",
 "warnings": "SPY0484"
 },
+"Seq(Derived) -> Seq(IShape) @ decl": {
+"csharp": "runs:1\n",
+"of": "e5cfa71d7511",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"Seq(Derived) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "4f9106a44ebd",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Derived) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "aaddf0957526",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
 "Seq(Derived) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -13168,6 +13480,765 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "1db057c02c67",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Base @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "56c34e7830c9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Color @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "32d52cf91050",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Derived @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "fbbbb5df8fe8",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> IShape @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "f335d66d802b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Other @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "db7359c617ed",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Point @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "46bc8a96ce4e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Seq(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "a12b5e01b42e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Seq(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "b7a51604dba6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Seq(IShape) @ decl": {
+"csharp": "runs:1\n",
+"of": "fb6b790ae880",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"Seq(IShape) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "3bc89f843a15",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "a93ea5f249f1",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"Seq(IShape) -> bool @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "da797fffaf78",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> decimal @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e2a814078988",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> float @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "1da13e403131",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> float32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "7b5a35c8bedf",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> int @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "87dd6c5d0d13",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> int64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "cc6ae725826e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> list(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "d02a9ca12937",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> list(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "96c95316027e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> list(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "ca28273406f6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> list(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "6f216736243d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> list(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "17d95c41c442",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> loose(Base) @ decl": {
+"codes": "SPY0220",
+"of": "7b1ee6609387",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> loose(Derived) @ decl": {
+"codes": "SPY0220",
+"of": "13c563543d9e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> loose(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "57c7d5cfa346",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> loose(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "577ce627ee7f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> object @ decl": {
+"csharp": "runs:1\n",
+"of": "afeb524a65ea",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"Seq(IShape) -> str @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "f50c6193b6cc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> strict(Base) @ decl": {
+"codes": "SPY0604",
+"of": "ee7d0834dfd0",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(IShape) -> strict(Derived) @ decl": {
+"codes": "SPY0604",
+"of": "2f13c2f56ce6",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(IShape) -> strict(int) @ decl": {
+"codes": "SPY0604",
+"of": "cac804917723",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(IShape) -> strict(int64) @ decl": {
+"codes": "SPY0604",
+"of": "539021c9d7ee",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(IShape) -> tuple(int,int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "44936dc9a43d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> tuple(int64,int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "8b2b6ece4f1e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> uint32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "55b47a83fca8",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> uint64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "02b14dbfd942",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(IShape) -> uint8 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ef9de32eb7dc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Base @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "4d5413ae17a0",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Color @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ef2f773b8885",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Derived @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "ee6e5e6bb603",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> IShape @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "4ef78f2a0cd1",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Other @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "1fbd2ea47b0b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Point @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "156e3376b6d4",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Seq(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "6dd28ec9159f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Seq(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "150e58e4c1ff",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "a324c020e225",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> Seq(Point) @ decl": {
+"csharp": "runs:1\n",
+"of": "a53dc576d646",
+"python": "no-twin",
+"sharpy": "runs:[point]\n",
+"warnings": "SPY0484"
+},
+"Seq(Point) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "4d2235209e6c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> bool @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "2d7859e0ea3c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> decimal @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e43089a52aab",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> float @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ef1481607625",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> float32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "37b5988bedab",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> int @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "3ccdf31a03da",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> int64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "274f3fbb3549",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> list(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "f9d8af9f373c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> list(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "abc4ea937791",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> list(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "1df0d654d666",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> list(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "b9474096a472",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> list(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "d8de354643c9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> loose(Base) @ decl": {
+"codes": "SPY0220",
+"of": "3bb01d98aca5",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> loose(Derived) @ decl": {
+"codes": "SPY0220",
+"of": "ee430222deda",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> loose(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "98c27c4eb9dc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> loose(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "801cfc46d858",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> object @ decl": {
+"csharp": "runs:1\n",
+"of": "61de9dbbe953",
+"python": "no-twin",
+"sharpy": "runs:[point]\n",
+"warnings": "SPY0484"
+},
+"Seq(Point) -> str @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "8dd2e541d784",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> strict(Base) @ decl": {
+"codes": "SPY0604",
+"of": "5d31e92b2163",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(Point) -> strict(Derived) @ decl": {
+"codes": "SPY0604",
+"of": "2ba5ede0785e",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(Point) -> strict(int) @ decl": {
+"codes": "SPY0604",
+"of": "d4e497f1bb39",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(Point) -> strict(int64) @ decl": {
+"codes": "SPY0604",
+"of": "98522e4e4206",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(Point) -> tuple(int,int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "f30fd0a50ace",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> tuple(int64,int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6a75ccfc893b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> uint32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "49cb67e37c2e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> uint64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6bde4a5fc672",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(Point) -> uint8 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "61acb7e2fa35",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Base @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "ca72143e0896",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Color @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "c7f49b77c370",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Derived @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "906d66b0679e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> IShape @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "fc46956c6ce4",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Other @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "e8e1b68dad64",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Point @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "2ba90ae88414",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Seq(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "d71b4b9ac8fc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Seq(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "d5e1c998257c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "924b859f143d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "cb098e6138ad",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "a82ca767e7cc",
+"python": "no-twin",
+"sharpy": "runs:[other]\n",
+"warnings": "SPY0484"
+},
+"Seq(object) -> bool @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "3fd14f0baeed",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> decimal @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "39ef4fbb3cac",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> float @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "f96a0b66dcbf",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> float32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d0789221819e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> int @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e22e648d36a7",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> int64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d3b0c49c2154",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> list(Base) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "d0a4df1def34",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> list(Derived) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "163166782e56",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> list(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "94c9ac832ce9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> list(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "72c20d1c3916",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> list(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "240c4b4e1590",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> loose(Base) @ decl": {
+"codes": "SPY0220",
+"of": "65572b217dbb",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> loose(Derived) @ decl": {
+"codes": "SPY0220",
+"of": "84668423ddf9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> loose(int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "1b803886dcb5",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> loose(int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "04f2ddafec75",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> object @ decl": {
+"csharp": "runs:1\n",
+"of": "efdf4e1a27d7",
+"python": "no-twin",
+"sharpy": "runs:[other]\n",
+"warnings": "SPY0484"
+},
+"Seq(object) -> str @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "c33c2130d21a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> strict(Base) @ decl": {
+"codes": "SPY0604",
+"of": "a4880e47209b",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(object) -> strict(Derived) @ decl": {
+"codes": "SPY0604",
+"of": "647d8a58037f",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(object) -> strict(int) @ decl": {
+"codes": "SPY0604",
+"of": "97a845d6f620",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(object) -> strict(int64) @ decl": {
+"codes": "SPY0604",
+"of": "fc1d09b4a83d",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
+"Seq(object) -> tuple(int,int) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "eed3f1e400aa",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> tuple(int64,int64) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "770045caab18",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> uint32 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "acf352eeee59",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> uint64 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e44569312b12",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Seq(object) -> uint8 @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "c8be1d7c42bf",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -13360,6 +14431,24 @@
 "Some(7) -> Seq(Derived) @ decl": {
 "codes": "SPY0220",
 "of": "e6b79564380a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Some(7) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "954c34ddbfbc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Some(7) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "b3fa5a2c26a6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"Some(7) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "fa509d539ebc",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -14614,6 +15703,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"bool -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "9f116980f5fe",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"bool -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "0729f6d59e53",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"bool -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "f11c4c265247",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "bool -> bool @ arg": {
 "of": "dee2471ac60e",
 "python": "no-twin",
@@ -15602,6 +16712,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"const int -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ae1e9413de65",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"const int -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "c2bd83ff682b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"const int -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a6b9f73bfc11",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "const int -> bool @ arg": {
 "codes": "SPY0220",
 "of": "8fe3db55d0fb",
@@ -16587,6 +17718,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "40ab21191939",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"const int64 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "487fbd6bed1b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"const int64 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "5cc485d803eb",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"const int64 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a243c0526c06",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -17861,6 +19013,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"decimal -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "83b7c1a0bc68",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"decimal -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "deb00ea2c167",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"decimal -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "68bdfeecdeb3",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "decimal -> bool @ arg": {
 "codes": "SPY0220",
 "of": "75b75dcd5c16",
@@ -19129,6 +20302,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "7767d13242d7",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"float -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a8ce12147b20",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"float -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "023d3349b35a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"float -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "bc2b1d9178f0",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -20403,6 +21597,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"float32 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "4952b249b6b0",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"float32 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e8267d5f98a3",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"float32 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "f9b9d6c89544",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "float32 -> bool @ arg": {
 "codes": "SPY0220",
 "of": "3b0cd549a027",
@@ -21671,6 +22886,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "3a9ce9300add",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"int -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "848bddbbda9a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"int -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "09e70dcae8e3",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"int -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6754ea6cd2c9",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -22945,6 +24181,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"int64 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "b1e2fc7181d6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"int64 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ad039ed9f672",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"int64 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "2aebce69689f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "int64 -> bool @ arg": {
 "codes": "SPY0220",
 "of": "2699c1c1a62b",
@@ -23789,6 +25046,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"list(Base) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "0a24ff004399",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(Base) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "06c98940f2d7",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(Base) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "d9bc3baa7652",
+"python": "no-twin",
+"sharpy": "runs:[base]\n",
+"warnings": "SPY0484"
+},
 "list(Base) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -24017,6 +25295,27 @@
 "list(Derived) -> Seq(Derived) @ decl": {
 "csharp": "runs:1\n",
 "of": "0fd8696f12da",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"list(Derived) -> Seq(IShape) @ decl": {
+"csharp": "runs:1\n",
+"of": "13a9f1e5ea8c",
+"python": "no-twin",
+"sharpy": "runs:[derived]\n",
+"warnings": "SPY0484"
+},
+"list(Derived) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "4f9ff81cc703",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(Derived) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "4a36e84c2797",
 "python": "no-twin",
 "sharpy": "runs:[derived]\n",
 "warnings": "SPY0484"
@@ -24677,6 +25976,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0266",
 "of": "4efc9ae5ba7d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(int) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "ba51b6ecacbb",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(int) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "7ab8636b3f22",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(int) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "67796bce149d",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -25951,6 +27271,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"list(int64) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "1728e09c54b0",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(int64) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "e22e0baebc0d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(int64) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "2312106ee8c1",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "list(int64) -> bool @ arg": {
 "codes": "SPY0220",
 "of": "fce1372ab3a5",
@@ -26795,6 +28136,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"list(object) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "66c3f8ee4a4c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(object) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "ee5ae52d5400",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"list(object) -> Seq(object) @ decl": {
+"csharp": "runs:1\n",
+"of": "1d518802eaab",
+"python": "no-twin",
+"sharpy": "runs:[other]\n",
+"warnings": "SPY0484"
+},
 "list(object) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -27016,6 +28378,24 @@
 "loose(Base) -> Seq(Derived) @ decl": {
 "codes": "SPY0220",
 "of": "73b8757b061c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Base) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "4f0efe66e118",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Base) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "c0522c3cfa05",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Base) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "f62b8c08ad57",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -27628,6 +29008,24 @@
 "loose(Derived) -> Seq(Derived) @ decl": {
 "codes": "SPY0220",
 "of": "eb01de0b8098",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Derived) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "3c10efd0757b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Derived) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "2dd44af56a2d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(Derived) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "9373cf3cecbf",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -28879,6 +30277,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "413c6a79626d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(int) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "920b40833f55",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(int) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d699fe5ffe92",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(int) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e8e95702e7a0",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -30153,6 +31572,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"loose(int64) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "78dee1aa56fc",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(int64) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "e3a263f49010",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"loose(int64) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "78224b9f4223",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "loose(int64) -> bool @ arg": {
 "codes": "SPY0220",
 "of": "987f7873ccda",
@@ -31421,6 +32861,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0266",
 "of": "7b32e64f4759",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"object -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "544a73609751",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"object -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "e3d4bc855ba6",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"object -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0266",
+"of": "aa67c687174b",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -32695,6 +34156,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"str -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "88686fe97f2e",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"str -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d9a1a0e286e9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"str -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a5671b0129d5",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "str -> bool @ arg": {
 "codes": "SPY0220",
 "of": "4ac59c6e3437",
@@ -33531,6 +35013,24 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"strict(Base) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "436e0c27b1ca",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(Base) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "2ccd7ee1ca2b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(Base) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "f9f7f35bb607",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "strict(Base) -> bool @ decl": {
 "codes": "SPY0220",
 "of": "f9c44b68125d",
@@ -33732,6 +35232,24 @@
 "strict(Derived) -> Seq(Derived) @ decl": {
 "codes": "SPY0220",
 "of": "09923211480c",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(Derived) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "640b2f10e92d",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(Derived) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "f2c1c23c3e9a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(Derived) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "bc4a6b2e3260",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -34344,6 +35862,24 @@
 "strict(int) -> Seq(Derived) @ decl": {
 "codes": "SPY0220",
 "of": "1ec5b4b71a5f",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(int) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "152163bc6be2",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(int) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "e1e54e8c0ead",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(int) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "cfbcbc0395f7",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -35571,6 +37107,24 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"strict(int64) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"of": "9e931c34bfc4",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(int64) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"of": "f23aade11c5a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"strict(int64) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"of": "230335d1ca83",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "strict(int64) -> bool @ arg": {
 "codes": "SPY0220",
 "of": "fa2d2f757140",
@@ -36395,6 +37949,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"tuple(int,int) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "ea20fbdbe228",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"tuple(int,int) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d5cf39d386be",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"tuple(int,int) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "5ff274f917c9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "tuple(int,int) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -36627,6 +38202,27 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"tuple(int64,int64) -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "19a336c14e8a",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"tuple(int64,int64) -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "53621ad88363",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"tuple(int64,int64) -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "7cb2c1faa2b2",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
 "tuple(int64,int64) -> bool @ decl": {
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
@@ -36856,6 +38452,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "753454a968fb",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint32 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "06573ca7eefa",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint32 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "d0fb47ae5bc9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint32 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "9db084294468",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -37515,6 +39132,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "04a388d3e684",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint64 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "6578664f73e1",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint64 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "01f3a31aba2b",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint64 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "988e1b0f76b2",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
@@ -38786,6 +40424,27 @@
 "codes": "SPY0220",
 "csharp": "refused:CS0029",
 "of": "d755181441ff",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint8 -> Seq(IShape) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "fbba551ed4c9",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint8 -> Seq(Point) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "2a59d1809522",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
+},
+"uint8 -> Seq(object) @ decl": {
+"codes": "SPY0220",
+"csharp": "refused:CS0029",
+"of": "a72f162c36bd",
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },

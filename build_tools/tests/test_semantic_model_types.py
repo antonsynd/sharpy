@@ -54,8 +54,8 @@ def _kind(observation: str) -> str:
 
 # ---- the shapes and their programs ---------------------------------------------------------------
 def test_the_shapes_are_the_tables_product():
-    assert len(ALL) == len(BY_KEY) == 6368
-    assert Counter(s.slot for s in ALL) == {"decl": 1496, **{p: 651 for p in SLOTS if p != "decl"},
+    assert len(ALL) == len(BY_KEY) == 6611
+    assert Counter(s.slot for s in ALL) == {"decl": 1739, **{p: 651 for p in SLOTS if p != "decl"},
                                             "conditional": 483, "display": 483}  # fmt: skip
     assert {s.source for s in ALL} == set(TYPES) | set(LITERALS)
     assert {t.head for t in TY.values()} == set(HEADS)
@@ -106,18 +106,32 @@ def test_the_relation_is_an_order(stage):
     references = {("Base", "loose(Base)"), ("Derived", "loose(Derived)")}
     values = {("int", "loose(int)"), ("int64", "loose(int64)")}
     assert mutual == (references if stage == "today" else references | values)
-    assert len(takes) == {"today": 113, "ruled": 122}[stage]
+    assert len(takes) == {"today": 127, "ruled": 136}[stage]
 
 
 def test_the_compiler_has_one_relation_at_every_position():
-    """A conversion is accepted at all seven positions or at none, and a literal too; only the code of a
-    refusal is a `return`'s own."""
+    """Of the pairs asked at all seven positions, each is accepted at all or at none, a literal too; only the
+    code of a refusal is a `return`'s own."""
     by_pair: dict = {}
     for s in ALL:
         if not s.joins:
             kind = _kind(SEEN[s.key()]["sharpy"]).replace(str(SLOTS["return"]["code"]), str(SLOTS["decl"]["code"]))
-            by_pair.setdefault((s.source, s.target), set()).add(kind)
-    assert len(by_pair) == 1496 and {k: v for k, v in by_pair.items() if len(v) > 1} == {}
+            by_pair.setdefault((s.source, s.target), {})[s.slot] = kind
+    everywhere = {pair: kinds for pair, kinds in by_pair.items() if set(kinds) == set(SLOTS)}
+    assert (len(by_pair), len(everywhere)) == (1739, 651)
+    assert {pair: kinds for pair, kinds in everywhere.items() if len(set(kinds.values())) > 1} == {}
+
+
+def test_only_a_reference_varies():
+    """C# §18.2.3.3: an `IEnumerable` of a value type is one of nothing else, not even of `object`, and an
+    `int | None` is one (`Nullable<int>`; SPY0220 measured, no shape holds it)."""
+    top = typemodel.ty("Seq(object)")
+    assert not accepts(Source(typemodel.ty("Seq(loose(int))")), top, "today")
+    assert accepts(Source(typemodel.ty("Seq(loose(Derived))")), top, "today")
+    takes = {(a, b) for a in TY for b in TY if TY[b].head == "Seq" and a != b and accepts(Source(TY[a]), TY[b], "today")}
+    assert takes == {(f"{of}({a})", f"Seq({b})") for of in ("list", "Seq") for a, b in (
+        ("Derived", "Base"), ("Derived", "object"), ("Base", "object"), ("Derived", "IShape"), ("IShape", "object"))
+        if f"{of}({a})" in TY} | {(f"list({a})", f"Seq({a})") for a in ("Derived", "Base", "object")}  # fmt: skip
 
 
 def test_a_common_type_does_not_depend_on_the_order():
@@ -147,7 +161,7 @@ def test_no_claim_names_a_type():
     codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
     members = vars(typemodel.Facts)
     codes += [(n, members[n].fget if isinstance(members[n], property) else members[n])
-              for n in ("same", "wraps", "widens", "fits", "reshapes", "stands", "derives", "varies", "rebuilt", "payload",
+              for n in ("same", "wraps", "widens", "fits", "reshapes", "stands", "is_value", "derives", "varies", "rebuilt", "payload",
                         "common", "numbers", "head", "of", "to")]  # fmt: skip
     codes += [(n, getattr(typemodel, n)) for n in ("_refused", "_typed", "_code", "accepts", "conversion")]
     assert [(who, s) for who, fn in codes for s in _strings(fn.__code__) if s in rows] == []
@@ -157,6 +171,7 @@ def test_no_claim_names_a_type():
 # Cells whose change moves no shape at either stage, each with its reason.
 AN_INT = "a constant of type `int` converts by its value whether it is written at the place or named (C# §10.2.11)"
 INERT = {("literals", name, "literal", ""): AN_INT for name in ("7", "300", "-1", "const int")}
+INERT["heads", "object", "value", ""] = "read where an argument varies, and an `IEnumerable[object]` is one of nothing else"
 
 
 def test_every_cell_moves_a_shape_or_says_why():
@@ -168,7 +183,7 @@ def test_every_cell_moves_a_shape_or_says_why():
         if not any((j := judge(s, st, model)).status != "derived" or predict(j) != base[s, st]
                    for st in STAGES for s in asked):  # fmt: skip
             inert.add(cell)
-    assert cells == 101
+    assert cells == 104
     assert inert == set(INERT)
 
 
@@ -214,8 +229,8 @@ def test_roslyn_differs_where_sharpy_says_it_does():
             else:
                 rule = "none" if "None" in (s.source, s.target) else s.source
                 differs[said, rule, s.joins] = differs.get((said, rule, s.joins), 0) + 1
-    assert agree == 1335
-    assert differs == {("refused", "none", False): 13, ("refused", "none", True): 18, ("runs", "1.5", False): 2}
+    assert agree == 1533
+    assert differs == {("refused", "none", False): 16, ("refused", "none", True): 18, ("runs", "1.5", False): 2}
 
 
 # ---- what the rulings change ---------------------------------------------------------------------

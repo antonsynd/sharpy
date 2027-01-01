@@ -141,6 +141,9 @@ def main(argv=None) -> int:
               + ("measure everything with --fresh" if done else "commit them first"), flush=True)  # fmt: skip
         return 2
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
+    if module.PYTHON and done and cache.get("python") != version:
+        print(f"the cache is of python {cache.get('python')}, this is {version}: measure everything with --fresh", flush=True)
+        return 2
     cache = {"compiler_sha": recorded, "python": version, "observations": done}
     todo = [k for k in every if k not in done]
     print(f"{len(done)} cached, {len(todo)} to measure", flush=True)

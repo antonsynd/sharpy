@@ -18,8 +18,8 @@ constructs. This slice states the paths once and asks all three of the one state
     CLAIMS      one record per sentence, a guard over the facts and a verdict (binding.py's types).
 
 A shape is one construct, what each of its arms does (`BODIES`), one fact, and the place where the fact is
-read. A program runs the function for k = 0, 1 and 2, which between them take every arm and every
-conditional exit, so its output shows which paths read what.
+read. A program runs the function for k = 0, 1 and 2, which between them take every conditional exit and
+every arm a run can reach (a handler runs only where the body raises), so its output shows which paths read what.
 
 Where the compiler is not the model, the class (DIVERGENCES) names one cell of the tables and the value
 the compiler uses for it, so the gate checks more than "they differ": the compiler is the model with that
@@ -204,6 +204,8 @@ FACTS: Dict[str, Dict[str, object]] = {
 
 # What the slice does not vary, each with its reason (the next slices' list).
 LEFT_OUT: Dict[str, str] = {
+    "a narrowing by a declaration's own initializer": "`x: int | None = 3` narrows nothing today, so `return x` from a "
+    "function of an `int` is refused below it (SPY0260); a store in a statement of its own does (`stored`)",
     "`isinstance`, a union case, a compound test": "the narrowed type is piece 6's; this slice needs only whether "
     "a fact holds, so one test (`is None`) stands for all",
     "a narrowing of a member or an element (`self.v`, `t[0]`)": "what ends it is a store to any prefix, a call, "
@@ -1086,8 +1088,7 @@ CLAIMS: List[Claim] = [
     Claim(
         "returns-on-every-path",
         "B7",
-        "docs/language_specification/function_definition.md: a return type annotation is required if the function "
-        "returns a value",
+        f"{CM}: the function must return a value in all code paths",
         END_,
         lambda s, f: not f.reads and not f.ends,
         lambda s, f: run("value"),
@@ -1137,7 +1138,7 @@ def judge(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Judg
 
 # What a read that finds no value raises: an unassigned local checked at run time, a None in an `int`.
 MISSED = {"today": "UnboundLocalError", "ruled": "TypeError"}
-NULLABLE = "InvalidOperationException"  # what today's `.Value` on an empty `int?` raises
+NULLABLE = "InvalidOperationException"  # what today's read of an empty `T | None` or `T?` raises
 DEFAULT = 0
 
 
@@ -1151,7 +1152,7 @@ def predict(j: Judgement) -> str:
     lines, _, missed = execute(j.shape, DEFAULT if rests else UNSET)
     printed = "".join(line + "\n" for line in lines)
     if missed:
-        how = NULLABLE if j.stage == "today" and j.facts.fact("loose") else MISSED[j.stage]
+        how = NULLABLE if j.stage == "today" and (j.facts.fact("loose") or j.facts.fact("strict")) else MISSED[j.stage]
         return f"raises:{how}" + ("\n" + printed if printed else "")
     return "runs:" + printed
 
@@ -1187,7 +1188,7 @@ class Divergence:
     seen: str = ""  # what every shape the guard holds does
 
 
-EITHER = "either"  # the compiler's answer follows the shape of its blocks: refused or not, no rule
+EITHER = "either"  # the answer depends on the compiler's blocks, which the model does not have: both are allowed
 NARROWED = tuple(f for f, row in FACTS.items() if row["loose"] or row["strict"])
 STORED_ = tuple(f for f in NARROWED if FACTS[f]["store"] == "gen" or f == "stored")
 TESTS = tuple(f for f in NARROWED if f not in ("stored", "filled"))
@@ -1218,9 +1219,10 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "narrowing does not take the edge a swallowing manager adds (the assigned-before-read rule does)",
                tuple(("facts", f, "swallow", False) for f in TESTS)),
     Divergence("an-unreachable-read", "#2488",
-               "a narrowed read no path reaches is refused where no edge enters its block, and is narrowed in a "
-               "block after that one",
-               tuple(("facts", f, "vacuous", EITHER) for f in NARROWED if f != "stored")),
+               "a narrowed read no path reaches is refused where no edge enters its block; a narrowing made by a guard "
+               "above the construct is kept in a block after that one",
+               tuple(("facts", f, "vacuous", EITHER if f.startswith("guarded") else False)
+                     for f in NARROWED if f != "stored")),
     Divergence("else-return-throws", "#3061",
                "a `try` whose `else` holds a `return` ends with `throw new InvalidOperationException(\"unreachable\")`, "
                "which runs when a handler falls through",
@@ -1250,7 +1252,8 @@ COMPILER = compiler()
 
 
 def today(s: Shape, model: Optional[Model] = None, without: str = "") -> FrozenSet[str]:
-    """What the compiler does with a shape today: one observation, or two where its answer has no rule."""
+    """What the compiler does with a shape today: one observation, or two where its answer depends
+    on its blocks (EITHER)."""
     model = COMPILER if model is None else model
     row = model.facts[s.fact]
     answers = (True, False) if row["vacuous"] == EITHER else (row["vacuous"],)

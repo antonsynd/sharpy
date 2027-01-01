@@ -1349,7 +1349,7 @@ whose member already has its value or is refused. The C# twins are not measured 
 ## Piece 5: control flow inside a function
 
 Slice 1 (`flow.py`, built 2027-01-01 at the owner's request, in R-TO's order after piece 4). Its gate is
-`pytest build_tools/tests/test_semantic_model_flow.py` (17 tests; 16 read the cache
+`pytest build_tools/tests/test_semantic_model_flow.py` (18 tests; 17 read the cache
 `measured/flow.json` in about 10 s, 1 marked `semantic_live` re-measures 106 shapes with a plain `sharpyc run`).
 Measured @ c24da1c8 against CPython 3.15.3 and Roslyn with `python3 -m
 build_tools.semantic_model.measure_pieces flow` (about 5 min from nothing).
@@ -1410,13 +1410,14 @@ Axiom 1 and the specification say the same thing here, and the compiler differs 
 1,502 differences is explained by eight classes, and no class is a list of programs.** Six are cells: the compiler is this model with that cell
 changed. Two are lowering defects behind a right analysis. With the eight, the model predicts what
 `sharpyc` does for all 4,432 shapes, and where it draws the unreachable-code warning. 75 of the shapes were added
-after the classes were written, and were predicted before they were measured. For 486 shapes, a narrowed
-read no path reaches, the prediction allows two answers, since the compiler's has no rule.
+after the classes were written, and were predicted before they were measured. For 294 shapes, a read
+no path reaches of a value a guard above the construct narrowed, the prediction allows two answers, refused or not: which
+one depends on the compiler's blocks, which the model does not have. 190 of the 1,502 are predicted only so loosely.
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
 | `a-store-is-not-on-the-path` | a store's narrowing belongs to the block it stands in, not to the paths | 753 | #2488 |
-| `an-unreachable-read` | a narrowed read no path reaches is refused, or not, by where its block starts | 382 | #2488 |
+| `an-unreachable-read` | a narrowed read no path reaches is refused; where a guard above the construct narrowed it, only if no edge enters its block | 382 | #2488 |
 | `endless-loop-ends` | `while True:` has a way past its test | 117 | #2956, #3052 |
 | `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | #3060 |
 | `only-the-end-runs-finally` | a `return`, `raise`, `break` or `continue` does not reach the `finally` | 34 | #3059 |
@@ -1424,7 +1425,9 @@ read no path reaches, the prediction allows two answers, since the compiler's ha
 | `else-that-leaves-is-cs0161` | a loop's or a `try`'s `else` that always leaves: CS0161 behind SPY0908 | 18 | #3061 |
 | `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | #3061 |
 
-(The counts are the shapes left unexplained without the class; a shape may need two.)
+(The counts are the shapes left unexplained without the class. They do not add up to 1,502: 159 differences are
+explained by either of two classes, so neither is needed for them, and 108 of the shapes counted are ones where compiler
+and model agree and the other classes alone would say otherwise.)
 
 ### What it found
 
@@ -1433,7 +1436,8 @@ read no path reaches, the prediction allows two answers, since the compiler's ha
    store above made.
 
    ```python
-   count: int | None = 3
+   count: int | None = None
+   count = 3
    if reset:
        count = None
    return count          # returns an int: compiles, and throws when reset is True
@@ -1487,8 +1491,8 @@ and a `match` that covers its type without a wildcard.
 
 Slice 1 (`typemodel.py`, built 2027-01-01 at the owner's request, ahead of piece 3): may a value of type S
 stand where a T is expected, and what type do two values have in common. Its gate is `pytest
-build_tools/tests/test_semantic_model_types.py` (18 tests; 17 read the cache `measured/types.json` in about
-4 s, 1 marked `semantic_live` re-measures 121 shapes). Measured @ c24da1c8 with `python3 -m
+build_tools/tests/test_semantic_model_types.py` (19 tests; 18 read the cache `measured/types.json` in about
+4 s, 1 marked `semantic_live` re-measures 125 shapes). Measured @ c24da1c8 with `python3 -m
 build_tools.semantic_model.measure_pieces types`. Python has no twin: it checks no declared type ("No twin, no
 vote"), so Roslyn is the second oracle.
 
@@ -1508,37 +1512,41 @@ position, and uses the same relation for a common type (R-W).
   of a conditional. A position may change the code of a refusal and nothing else.
 - **`JOINS`**, 2 places with no slot: a conditional and a list display.
 
-A shape is a source (a variable of one of 34 types, or one of 10 literals), a target type and a position,
-or two sources and a join: 6,368 shapes. 27 claims, 3 of them unwritten (below); no clash and no gap at either stage. Of
-101 cells changed, 97 move a shape.
+A shape is a source (a variable of one of 37 types, or one of 10 literals), a target type and a position,
+or two sources and a join: 6,611 shapes. 27 claims, 3 of them unwritten (below); no clash and no gap at either stage. Of
+104 cells changed, 99 move a shape.
 
 ### Results
 
 | Against | Shapes | Agree |
 |---|---|---|
-| `sharpyc` | 6,368 | 6,197, with the code of a refusal and the printed value |
-| Roslyn, at a declaration and a conditional | 1,368 | 1,335; the 33 others are three rules Sharpy writes of its own: no `None` in a reference type (13), none in a conditional (18), a float literal takes its slot's type (2) |
+| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value |
+| Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2) |
 
 Two laws that no claim states follow from them and hold at both stages (`test_the_relation_is_an_order`): a type converts
 to itself, and two conversions in a row are one. And the compiler keeps the one the model is built on:
-**over 1,496 pairs, each conversion is accepted at all seven positions or at none.**
+**of the 651 pairs asked at all seven positions, each is accepted at all or at none** (the 1,088 others are asked
+at a declaration only).
 
 The 171 differences are four cells:
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
 | `a-common-type-wraps` | a `T?` is the common type of itself and any other value: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 |
-| `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None` | 16 | #2674 |
+| `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None`; and `object` and `int?`, where the `int?` accepts the `object` by the class above | 16 | #2674; #2961 for `object` |
 | `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS0029 behind SPY0908 | 8 | #2961 |
 | `none-is-an-object` | `o: object = None` runs; type_hierarchy.md: "`None` is assignable to `object?` but not to `object`" | 7 | #2674 |
+
+(The counts are the shapes left unexplained without the class, and add up to more than 171: the 8 shapes of `object` beside a
+`T?` need both join classes, and so do 4 of `int?` beside `int64?`, where compiler and model both refuse.)
 
 ### What it found
 
 1. **R-OP leaves R-W with two answers.** As ruled, an `int` and an `int | None` accept each other, and R-W
    says the common type is the one that accepts the other. The compiler's present rule for such a pair is to refuse. If
    R-OP lands over it, 8 shapes that run today stop compiling (`test_r_op_needs_a_rule_for_two_types_that_accept_each_other`): every
-   `a if c else b` and `[a, b]` with an `int` and an `int | None`. The model takes the type whose slot needs no check, `T | None`;
-   the owner's question 24.
+   `a if c else b` and `[a, b]` with an `int` and an `int | None`. The model takes the type whose slot needs no check, `T | None`,
+   and the owner decided so (item 24).
 2. **A sentence contradicts a ruling.** overload_resolution.md says "a non-null `T` is assignable to `T?`
    (both the interop ..." where nullable_types.md and R-G refuse it (SPY0604), and the compiler refuses it at every position.
    The sentence is stale.
@@ -2576,7 +2584,7 @@ Items 18 and 20 below.
 **Decided (owner, 2026-12-13): "yes enclosing block"**: a keyword walrus in a plain statement (no
 construct header around it) lives in the enclosing block. Item 22 below.
 
-**Open:** items 19 and 24 (item 21 closed by slice 8, 2026-12-13; item 23 decided 2027-01-01).
+**Open:** item 19 (item 21 closed by slice 8, 2026-12-13; items 23 and 24 decided 2027-01-01).
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -2669,10 +2677,12 @@ construct header around it) lives in the enclosing block. Item 22 below.
     the compiler (#2488) and a sentence in type_narrowing.md are still to follow. The option not taken: (b) a store
     narrows to the end of its block, and a store in an inner block always ends the outer one's narrowing. Both remove
     the programs that compile and throw; only (a) lets the lazy-init shape of #2488 run.
-24. **Open (2027-01-01): the common type of `T` and `T | None`, once each accepts the other.** (Piece 6, finding 1.)
-    R-OP is ruled (owner, 2026-11-12: "`T | None` is loose", docs/design/nullability.md) and not yet implemented for
-    value types (#2674). It lets an `int | None` into an `int` slot, with a warning and a `TypeError` on `None`; an
-    `int` goes into an `int | None` slot already. R-W gives `a if c else b` the type of the operand that accepts the
-    other, and then both do. (a) `T | None`, whose slot needs no check, so no value is lost or can throw at the
-    join (the model); (b) neither, the compiler's rule today for two types that accept each other: refuse and ask
-    for an annotation, which stops 8 shapes that run.
+24. **Decided 2027-01-01: (a), the common type of `T` and `T | None` is `T | None`** ("yes", to that question as put).
+    (Piece 6, finding 1.) R-OP is ruled (owner, 2026-11-12: "`T | None` is loose", docs/design/nullability.md) and not
+    yet implemented for value types (#2674). It lets an `int | None` into an `int` slot, with a warning and a
+    `TypeError` on `None`; an `int` goes into an `int | None` slot already. R-W gives `a if c else b` the type of the
+    operand that accepts the other, and then both do. `T | None` is the one whose slot needs no check, so no value is
+    lost and nothing throws at the join. It is the model's reading, for value and reference types alike; the compiler
+    (which refuses `str` beside `str | None` today) and a sentence beside R-W are still to follow. The option not
+    taken: (b) neither, the compiler's rule today for two types that accept each other: refuse and ask for an
+    annotation, which would stop 8 shapes that run.
