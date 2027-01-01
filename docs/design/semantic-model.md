@@ -2781,6 +2781,11 @@ construct header around it) lives in the enclosing block. Item 22 below.
     `f(rest=88)` runs today and makes `rest` a list of one item. C# fills a `params` parameter by name too (measured);
     Python refuses the keyword. A sentence in function_variadic_arguments.md is still to follow. The option not taken:
     (b) refuse it (SPY0234).
+    **A whole list by name** (`f(rest=xs)`), which C# allows for an array, was considered ("worth considering assuming
+    there's no pitfalls") and is left out, as it has three. For `*rest: object`, or `*rest: T`, a list is itself one
+    value, and the call runs so today: it would change meaning without a word, and C# gives an `int[]` as one value and a
+    `string[]` as two (measured). C# hands over the caller's own array, so a store in the function reaches the caller. And `f(*xs, k=5)`
+    says it already, without either doubt.
 26. **Decided 2027-01-01: (b), `C()` on a struct runs an `__init__` whose parameters all have defaults** ("i imagine
     it shouldn't skip it"). (Piece 7, finding 5.) With `__init__(self, factor: float = 3.0)`, `Scale().factor` is `0.0`
     today, silently; `Scale(factor=3.0)`, a class, and python give `3.0`. C# gives 0 too, so this departs from C#, for
