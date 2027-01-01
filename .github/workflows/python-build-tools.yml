@@ -220,9 +220,10 @@ jobs:
   # The semantic model's re-measures (build_tools/tests/test_semantic_model*.py, marker semantic_live,
   # build_tools/pytest.ini): sharpyc, python and Roslyn run again on a sample of the cached observations
   # and on the review page's hand measurements, and the pruned sweep is checked against the full one.
-  # Split from `test` for time (run 49081391778 hit its 20-minute limit). The tests take ~5 min here
-  # (the full sweep 2 min, the sample re-measure 1.2 min, the page's probes 1.5 min), ~15 min at a
-  # runner's ~3x; with ~5 min of setup and the sharpyc build, 35 minutes leaves ~15 of headroom.
+  # Split from `test` for time (run 49081391778 hit its 20-minute limit). The tests take ~6.5 min here
+  # (the full sweep 2 min, the sample re-measure 1.2 min, the page's probes 1.5 min, the flow and type
+  # samples 1.5 min), ~20 min at a runner's ~3x; with ~5 min of setup and the sharpyc build, 35 minutes
+  # leaves ~10 of headroom.
   # A skip (no compiler, no dotnet) would pass vacuously, so the step fails on any.
   semantic-live:
     needs: changes

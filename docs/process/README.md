@@ -109,6 +109,34 @@ in its place, and its findings are evidence, not verdicts.
    or `Codex review: not run (<the user's words>)`, or `Codex review: not run (out of usage)`. The
    review-line check reads only the `Independent review @` line.
 
+### Review records
+
+Every pull request, whatever it changes, has had `/simplify` and `/code-review` on its diff and the
+Codex review above (owner, 2027-01-01). Where item 6 asks for an independent review, that one runs
+`/code-review` and counts for it. Once their findings are settled, the last commit's message records
+them with the other trailers, one line each (`git commit --allow-empty` if nothing is left to
+commit; the body lines of items 5 and 6 stay as they are, and an empty commit makes none of them stale):
+
+```
+Review-Simplify: done; 2 applied, 1 declined
+Review-Code: done; merge after fixes, 3 applied
+Review-Codex: done; gpt-6.2-sol; 1 finding, reproduced, applied
+```
+
+- Without Codex: `Review-Codex: unavailable; out of usage` (or the reason). It never blocks.
+- `done` is only for a review that ran on this change. A later commit that changes a file makes the
+  lines stale; a clean merge of `dev` does not.
+- Only the owner skips a requirement, each time in their own words; a session asks, and never decides
+  it: `Review-Skip: simplify, codex-review; owner: "typo, just merge it"`. The names are `simplify`,
+  `code-review`, `codex-review` and `pr` (a direct push, which the ruleset still refuses on `dev`).
+  Like the other lines, a skip covers the change up to its commit, and only this pull request.
+- `.claude/hooks/review_gate.py` checks this as a Claude Code hook (it refuses a push to `dev` or
+  `mainline` and a merge without the lines, and has the owner confirm each skip when it is pushed;
+  after other git commands or a push, it may ask for the push or merge in a command of its own) and
+  in `.github/workflows/review-gate.yml`. Dependabot's commits and the release merge of `dev` need no
+  lines. The file is the same in all of the owner's repositories.
+- What was skipped: `git log --grep='^Review-Skip:' --format='%h %s%n%(trailers:key=Review-Skip)'`
+
 ### Every other change, and the release
 
 The same lane shape holds for every change that is not a plan stage — a `/batch-issues` charter

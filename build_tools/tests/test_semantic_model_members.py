@@ -8,6 +8,7 @@ again where one is built (marker semantic_live).
 
 from __future__ import annotations
 
+
 import types
 from collections import Counter
 from dataclasses import replace
@@ -18,7 +19,7 @@ import pytest
 from build_tools.semantic_model import members, review
 from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.measure import host_failure, load
-from build_tools.semantic_model.measure_members import DEFAULT_OUT, codes_of
+from build_tools.semantic_model.measure_members import DEFAULT_OUT, observe
 from build_tools.semantic_model.members import (
     BASE,
     CLAIMS,
@@ -36,19 +37,12 @@ from build_tools.semantic_model.members import (
     shapes,
 )
 
+from .semantic_model_support import kind, names_of, need_a_compiler, strings_of
+
 REPO = Path(__file__).resolve().parents[2]
 ALL = list(shapes())
 CACHE = load(DEFAULT_OUT)
 SEEN = CACHE["observations"]
-
-
-def _kind_of(observation: str) -> str:
-    """`runs`, or the refusal or crash with its code: what two programs with other values can share."""
-    return (
-        observation.split(":")[0]
-        if observation.startswith("runs:")
-        else observation.split("\n")[0]
-    )
 
 
 # ---- the enumeration and the cache ---------------------------------------------------------------
@@ -133,26 +127,6 @@ def test_every_claim_decides_a_shape():
             )
 
 
-def _strings(code: types.CodeType) -> set:
-    found = {c for c in code.co_consts if isinstance(c, str)}
-    for c in code.co_consts:
-        if isinstance(c, types.CodeType):
-            found |= _strings(c)
-        elif isinstance(c, (tuple, frozenset)):
-            found |= {x for x in c if isinstance(x, str)}
-    return found
-
-
-def _names(fn) -> set:
-    """Every string a function can compare a row's name with: its code's constants, and its defaults
-    (a guard written `lambda s, f, hosts=("class",): s.host in hosts` names a row too)."""
-    found = _strings(fn.__code__)
-    for default in (fn.__defaults__ or ()) + tuple((fn.__kwdefaults__ or {}).values()):
-        found |= {x for x in (default if isinstance(default, (tuple, list, set, frozenset)) else (default,))
-                  if isinstance(x, str)}  # fmt: skip
-    return found
-
-
 def test_no_claim_names_a_row():
     """A guard reads a property of a row and never a row's name, so a sentence that treats one kind,
     receiver, site, host or path specially has to say which property it means. The helpers the guards
@@ -189,16 +163,16 @@ def test_no_claim_names_a_row():
             "writes",
         )
     ]
-    named = {(who, s) for who, fn in codes for s in _names(fn) if s in rows}
+    named = {(who, s) for who, fn in codes for s in names_of(fn) if s in rows}
     # `_claim`'s wrapper reads `exists`; a claim's own lambda is the closure it wraps
     wrapped = {(c.id, s) for c in CLAIMS if c.guard.__closure__ for cell in c.guard.__closure__
-               if isinstance(cell.cell_contents, types.FunctionType) for s in _names(cell.cell_contents) if s in rows}  # fmt: skip
+               if isinstance(cell.cell_contents, types.FunctionType) for s in names_of(cell.cell_contents) if s in rows}  # fmt: skip
     assert named | wrapped == set()
     # the controls: a guard that named a row in its body, in a tuple or in a default would be found
-    assert "const" in _names(lambda s, f: s.kind != "const")
-    assert "struct" in _names(lambda s, f: s.host in ("class", "struct"))
-    assert "struct" in _names(lambda s, f, hosts=("class", "struct"): s.host in hosts)
-    assert "let" in _strings((lambda s, f: s.kind == "let").__code__) and "let" in rows
+    assert "const" in names_of(lambda s, f: s.kind != "const")
+    assert "struct" in names_of(lambda s, f: s.host in ("class", "struct"))
+    assert "struct" in names_of(lambda s, f, hosts=("class", "struct"): s.host in hosts)
+    assert "let" in strings_of((lambda s, f: s.kind == "let").__code__) and "let" in rows
 
 
 # Cells whose flip moves no shape at either stage, each with its reason. Every other boolean cell of the
@@ -286,7 +260,7 @@ def test_today_the_model_is_the_compiler_but_for_its_defects():
     }  # fmt: skip
     assert {d.issue for d in DIVERGENCES} == {"#2434", "#2147", "#2435"}
     # nothing the model says runs is refused by the compiler, and nothing it refuses runs
-    assert Counter(_kind_of(o["sharpy"]).split(":")[0] for o in SEEN.values()) == {
+    assert Counter(kind(o["sharpy"]).split(":")[0] for o in SEEN.values()) == {
         "runs": 273,
         "refused": 404,
         "crashes": 121,
@@ -444,7 +418,7 @@ def test_the_exactly_once_table_is_derived():
         accepted += verdict == "accept"
         if i in NEAREST:
             continue  # the row's own program is not a shape: its verdict is derived, its measurement is not
-        assert _kind_of(SEEN[Shape(host, "final", *axes).key()]["sharpy"]) == _kind_of(
+        assert kind(SEEN[Shape(host, "final", *axes).key()]["sharpy"]) == kind(
             today
         ), case
     assert accepted == 3
@@ -506,23 +480,12 @@ def test_the_member_cache_is_what_this_compiler_does():
     stale, so `python3 -m build_tools.semantic_model.measure_members --fresh` and judge what moved."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from build_tools.ruling_evidence import EvidenceError
-    from build_tools.semantic_model.measure import measure_sharpy_stable
-
     sample = sorted(ALL, key=lambda s: s.key())[::LIVE_EVERY]
     assert {s.kind for s in sample} == set(members.MEMBER_KINDS) and {
         s.site for s in sample
     } == set(members.SITES)
-    try:
-        measure_sharpy_stable(render(sample[0]))
-    except EvidenceError as exc:
-        if "no built compiler" in str(exc):
-            pytest.skip(str(exc))
-        raise
+    need_a_compiler()
     with ThreadPoolExecutor(4) as pool:
-        live = list(pool.map(lambda s: measure_sharpy_stable(render(s)), sample))
-        not_running = [s for s in sample if "codes" in SEEN[s.key()]]
-        codes = list(pool.map(lambda s: codes_of(render(s)), not_running))
-    assert [(s.key(), c) for s, c in zip(not_running, codes) if c != SEEN[s.key()]["codes"]] == []
-    stale = [(s.key(), SEEN[s.key()]["sharpy"], now) for s, now in zip(sample, live) if SEEN[s.key()]["sharpy"] != now]
+        live = list(pool.map(observe, sample))
+    stale = [(s.key(), now) for s, now in zip(sample, live) if dict(now, python=SEEN[s.key()]["python"]) != SEEN[s.key()]]
     assert stale == [], f"measured at {CACHE.get('compiler_sha')}; stale: {stale[:5]}"
