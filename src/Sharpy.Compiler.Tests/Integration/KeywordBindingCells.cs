@@ -968,14 +968,15 @@ internal static class KeywordBindingCells
         {
             ("annotated", "x: TYPE = VALUE"), ("const", "const x: TYPE = VALUE"), ("let", "let x: TYPE = VALUE"), ("var", "var x: TYPE = VALUE"),
         };
-        // The second declaration is the refused one, whatever the two are: a constant is no exception in either order.
+        // The second declaration in the text is the refused one, in either order with a constant. Over a constant it keeps today's code.
         return from first in forms
                from second in forms
                from type in new[] { "same-type", "other-type" }
                select new Cell(
                    $"redeclare/{first.Id}/{second.Id}/{type}",
                    first.Text.Replace("TYPE", "int").Replace("VALUE", "1") + "\n"
-                   + Refused(type == "same-type" ? second.Text.Replace("TYPE", "int").Replace("VALUE", "2") : second.Text.Replace("TYPE", "str").Replace("VALUE", "\"s\""), RedeclaredCode)
+                   + Refused(type == "same-type" ? second.Text.Replace("TYPE", "int").Replace("VALUE", "2") : second.Text.Replace("TYPE", "str").Replace("VALUE", "\"s\""),
+                       first.Id == "const" && second.Id != "const" ? ReadOnlyCode : RedeclaredCode)
                    + "\n\n" + InMain("print(1)"));
     }
 
