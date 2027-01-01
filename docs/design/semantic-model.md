@@ -1802,35 +1802,35 @@ non-generic callee"). Python infers nothing at run time, and the page cites C# Â
   not met, an argument its closed slot refuses, the call that runs, and another overload called where this one does not apply.
 
 A shape is a route, the type parameters with their constraints and defaults, the parameters, the type arguments the call writes,
-and the arguments: 5,776 shapes.
+and the arguments: 5,795 shapes.
 
 | Against | Shapes | Agree |
 |---|---|---|
 | Roslyn, for what has a C# twin | 2,902 | 2,893: the same type for each type parameter, or refused by both. The other nine are `f(a_list_of_uint8, 7)` for `(list[T], T)` and its like, which generics.md accepts by its example `F<sbyte>(xs, 7)` and C# does not (CS0411) |
-| `sharpyc` | 5,776 | 4,817, where each error code it reports is one the model allows |
+| `sharpyc` | 5,795 | 4,826, where each error code it reports is one the model allows |
 
-The 959 differences are nineteen defects, in `inference_today.py`, which has the compiler's steps: it types the arguments, infers
+The 969 differences are nineteen defects, in `inference_today.py`, which has the compiler's steps: it types the arguments, infers
 from them, asks the constraints, checks the closed slots, and writes the C# call. With all nineteen it predicts what `sharpyc` does for each of
-the 5,776 shapes, to the last error code; with none it does what the model allows. What a call prints does not show what `T` is, so
-that is asked separately for the 1,466 calls that run: the callee returns an `R[T]`, the call stands where no result fits, and the
+the 5,795 shapes, to the last error code; with none it does what the model allows. What a call prints does not show what `T` is, so
+that is asked separately for the 1,473 calls that run: the callee returns an `R[T]`, the call stands where no result fits, and the
 refusal names its type. `today` predicts each of them.
 
 | Defect | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `the-first-argument-decides` | the first type an argument gives `T` stays | 2,723 | #3070 |
+| `the-first-argument-decides` | the first type an argument gives `T` stays | 2,601 | #3070 |
 | `an-untyped-argument-does-not-wait` | `[]` and `None()` are typed before `T` is closed, and refused, or are CS0246 | 476 | #3070 |
-| `type-arguments-are-an-index` | `C.m[int](7)` for a static method, and `f[int \| None](7)`, are read as an index: SPY0320 | 92 | #2959 |
+| `type-arguments-are-an-index` | `C.m[int](7)` for a static method, and `f[int \| None](7)`, are read as an index, so it cannot be written: SPY0320 | 94 | #2959 |
 | `a-rest-says-one-thing` | of the arguments of a `*rest` only the first is asked | 81 | #3070 |
 | `a-member-goes-on` | a failed inference at a method is not reported: SPY0220 against an open `T`, or CS0411; a default is not used | 52 | #2950 |
-| `a-generic-call-dunder-is-open` | nothing is inferred for `__call__`: the result is of type `R[T]` | 42 | #2950 |
+| `a-generic-call-dunder-is-open` | nothing is inferred for `__call__`: the result is of type `R[T]` | 44 | #2950 |
 | `a-constraint-is-half-asked` | any number and `str` passes an interface constraint, any type `new()`, and `int \| None` is a `struct`: CS0315 and others | 32 | #2212 |
 | `a-member-call-is-written-bare` | the C# call of a method has no type arguments, and C# infers again | 32 | #2950 |
 | `a-keyword-is-not-asked` | a keyword argument says nothing of `T`, and at a method it is not checked | 24 | #2976 |
 | `csharp-wraps-a-bare-value` | the checker gives a bare `int` to no `T?`, and C# does: the generic overload runs, or CS0121 | 26 | #2961 |
 | `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS1503 | 18 | #2961 |
-| `none-is-an-object` | a bare `None` is stored in an `object` | 12 | #2674 |
+| `none-is-an-object` | a bare `None` is stored in an `object` | 18 | #2674 |
 | `a-closed-slot-ties` | `(list[T], T)` with `T` an `object` ties with `(object, object)`: SPY0353 | 10 | #2806 |
-| `an-interface-method-is-two` | a method called through its interface with type arguments is ambiguous (SPY0353) | 5 | #2974 |
+| `an-interface-method-is-two` | a method called through its interface with type arguments is ambiguous (SPY0353) | 6 | #2974 |
 | `a-list-of-nullables-is-a-list` | a `list[Base]` is taken for a `list[Base \| None]` | 3 | #2674 |
 | `an-iterable-is-no-slot` | `[]` is refused for an `IEnumerable[int]`, generic or not | 3 | #2146 |
 | `an-item-has-no-slot` | `None()` in a `*rest: T?` is refused, generic or not | 2 | #2146 |
@@ -1842,8 +1842,8 @@ Each tracker has the cells.)
 
 What it found:
 
-1. **The order of two arguments decides whether a program compiles.** 730 shapes give `T` two types, one of which takes the other.
-   Today 347 of them run. Another 304 would, with the arguments in another order, and 79 in none:
+1. **The order of two arguments decides whether a program compiles.** 732 shapes give `T` two types, one of which takes the other.
+   Today 348 of them run. Another 305 would, with the arguments in another order, and 79 in none:
 
    ```python
    def both[T](a: T, b: T) -> list[T]:
@@ -1854,8 +1854,7 @@ What it found:
    ```
 
    So too `(an_int64, an_int)` and `(1.5, 7)` run, and turned round they are refused. `(an_int, an_int_or_none)` is refused in
-   both orders, and it is `int | None` by item 24. overload_resolution.md read as if each of these were refused ("a conflict between
-   two arguments binding different concrete types"); the owner decided for C#'s rule, and it is corrected (item 31).
+   both orders, and it is `int | None` by item 24. The owner decided for C#'s rule (item 31).
 2. **`T` is a narrower type than C#'s, without a word: 8 shapes.** `f(a_uint8, 7)` takes `T` for `uint8`, and C# for `int`; what
    the callee makes of `T` is then too small for the next value. At a method, 8 more: C# infers again and has the right type
    there, and the checker goes on with the narrower one.
@@ -1863,15 +1862,13 @@ What it found:
    considered for `(an_int, an_int64)`, so the checker takes the `object` one; C# infers, and runs the generic one. That mends the six shapes of this kind.
    For `f[T](a: T?, b: T)` it is the wrong way round: `f(7, 7)` should run the `object` one, and C# wraps the bare `7` and runs the
    generic one, in 18 shapes.
-4. **A constraint that is not met crashes the compiler**: `f[T: IShape](a: T)` called with `7` or `"a"` is CS0315 or CS0311
-   behind SPY0908, and so is `new()` with a `str`, and `struct` with an `int | None`. `class` is asked.
+4. **A constraint that is not met crashes the compiler** for an interface, `new()` and `struct` (the row above); `class` is asked.
 5. **Right calls that crash: 29 shapes.** A method's default is not used, `o.m(a_list_of_uint8, 7)` is written without the type
    arguments generics.md says are written out, and `f([], an_object)` names a `T` that C# does not know. Ten stand beside an `object` overload, eight of them CS0121 for a bare
    value at a `T?`.
-6. **Wrong calls that run: 21 shapes**, for a `None` in an `object`, a `list[Base]` for a `list[Base | None]`, and a `T?` beside an
+6. **Wrong calls that run: 27 shapes**, for a `None` in an `object`, a `list[Base]` for a `list[Base | None]`, and a `T?` beside an
    `object`: with `f[T](a: T, b: T?)`, `f(an_object, an_optional_int)` takes `T` for `object`, and `b` holds the
    optional itself as its value.
-7. **A type argument that may be `None` cannot be written**: `f[int | None](x)` is read as an index into `f`.
 
 Left out, with reasons, in `inference.LEFT_OUT`: a lambda or a function value, a display with items, a type parameter of an
 enclosing scope, CLR members and builtins, a spread, two generic overloads. Outside the listed shapes, about 5,900 random ones with a C#
@@ -3046,7 +3043,7 @@ construct header around it) lives in the enclosing block. Item 22 below.
     (Piece 7, finding 1 of slice 3.) For `both[T](a: T, b: T)`, `T` is the type each of the others converts to, whatever the
     order, and the call is refused where there is none (`both(1, "a")`). So a `Circle` and a `Shape` run as `Shape`, and
     `both(a_uint8, 7)` is of `int`, where today it is of `uint8`. overload_resolution.md is corrected: it cites C#'s rule, and said "a conflict
-    between two arguments binding different concrete types". The checker is still to follow (#3070): the first argument decides there. `f(a_list_of_uint8, 7)`
-    for `(list[T], T)` stays accepted, as generics.md has it, though C# refuses it. The options not taken: (b) two different
-    types are refused, and the call writes `both[Shape](...)`, which would stop 347 modelled calls that run today; (c) as
+    between two arguments binding different concrete types". The checker is still to follow (#3070): the first argument decides there. The nine calls
+    of slice 3's table that C# refuses stay accepted. The options not taken: (b) two different
+    types are refused, and the call writes `both[Shape](...)`, which would stop 348 modelled calls that run today; (c) as
     today.

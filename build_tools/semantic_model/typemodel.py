@@ -25,7 +25,7 @@ import itertools
 import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
 from . import pieces
 from .binding import Claim, Verdict, fire, refuse, run
@@ -62,28 +62,31 @@ NUMERIC: Dict[str, Dict[str, object]] = {
 #   args      what its type arguments allow: "exact", "out" (a more derived one may stand for a base), or
 #             "each" (a value of it is rebuilt, so each argument converts as a value of its own does)
 #   bases     the types it derives from or implements; a generic one takes this one's own arguments
+#   interface it is an interface
+#   made      `T()` makes one: it has a public constructor without parameters
 # --------------------------------------------------------------------------------------------
-def _h(value=False, top=False, loose=False, strict=False, null=False, args="exact", bases=()) -> Dict[str, object]:
+def _h(value=False, top=False, loose=False, strict=False, null=False, args="exact", bases=(), interface=False,
+       made=True) -> Dict[str, object]:  # fmt: skip
     return {"value": value, "top": top, "loose": loose, "strict": strict, "null": null, "args": args,
-            "bases": tuple(bases)}  # fmt: skip
+            "bases": tuple(bases), "interface": interface, "made": made and not interface}  # fmt: skip
 
 
 HEADS: Dict[str, Dict[str, object]] = {
     **{name: _h(value=True) for name in NUMERIC},
     "bool": _h(value=True),
-    "str": _h(),
+    "str": _h(made=False),
     "object": _h(top=True),
     "Base": _h(),
     "Derived": _h(bases=("Base", "IShape")),
     "Other": _h(),
-    "IShape": _h(),
+    "IShape": _h(interface=True),
     "Point": _h(value=True, bases=("IShape",)),
     "Color": _h(value=True),
     "loose": _h(loose=True, null=True),
     "strict": _h(value=True, strict=True),
     "list": _h(bases=("Seq",)),
     "tuple": _h(value=True, args="each"),
-    "Seq": _h(args="out"),
+    "Seq": _h(args="out", interface=True),
 }
 
 
@@ -106,6 +109,27 @@ def ty(text: str) -> Ty:
         return Ty(text)
     head, inner = text[:-1].split("(", 1)
     return Ty(head, tuple(ty(a) for a in inner.split(",")))
+
+
+VARIABLES = ("T", "U")  # the heads of the type parameters, which only piece 7 has
+
+
+def is_value(t: Ty) -> bool:
+    return is_value(t.args[0]) if t.head == "loose" else bool(HEADS[t.head]["value"])
+
+
+def filled(t: Ty, by: Mapping[str, Ty]) -> Ty:
+    """The type with its type parameters closed. "`T | None` closed at a value type is that value type"."""
+    if t.head in VARIABLES:
+        return by.get(t.head, t)
+    args = tuple(filled(a, by) for a in t.args)
+    if t.head == "loose" and t.args[0].head in by and (args[0].head == "loose" or args[0].head in HEADS and is_value(args[0])):
+        return args[0]
+    return replace(t, args=args)
+
+
+def holds(t: Ty) -> Set[str]:
+    return {t.head} if t.head in VARIABLES else set().union(*map(holds, t.args))
 
 
 # The types of the slice. `every` marks the ones asked at every position; the others are asked at a
@@ -340,7 +364,8 @@ def named(s: Shape, t: Ty) -> str:
 CLR = {"uint8": "System.Byte", "int": "System.Int32", "uint32": "System.UInt32", "int64": "System.Int64",
        "uint64": "System.UInt64", "float32": "System.Single", "float": "System.Double", "decimal": "System.Decimal",
        "bool": "System.Boolean", "str": "System.String", "object": "System.Object",
-       "loose": "System.Nullable`1", "list": "System.Collections.Generic.List`1"}  # fmt: skip
+       "loose": "System.Nullable`1", "list": "System.Collections.Generic.List`1",
+       "Seq": "System.Collections.Generic.IEnumerable`1"}  # fmt: skip
 
 
 def clr(t: Ty) -> str:
@@ -356,10 +381,10 @@ CS_PRELUDE = ("using System;\nusing System.Collections.Generic;\ninterface IShap
 
 
 def _cs(t: Ty) -> Optional[str]:
-    if t.head in CS:
-        return CS[t.head]
+    if t.head in CS or t.head in VARIABLES:
+        return CS.get(t.head, t.head)
     inner = [_cs(a) for a in t.args]
-    if None in inner or t.head == "strict" or t.head == "loose" and not HEADS[t.args[0].head]["value"]:
+    if None in inner or t.head == "strict" or t.head == "loose" and (holds(t) or not is_value(t)):
         return None
     return {"loose": f"{inner[0]}?", "list": f"List<{inner[0]}>", "Seq": f"IEnumerable<{inner[0]}>",
             "tuple": f"({', '.join(inner)})"}[t.head]  # fmt: skip
@@ -378,15 +403,17 @@ def no_csharp(s: Shape) -> Optional[str]:
     return None
 
 
-def render_cs(s: Shape) -> str:
-    def expression(name: str, variable: str) -> Tuple[str, str]:
-        if name in LITERALS:
-            text = str(LITERALS[name]["text"]) + ("L" if LITERALS[name]["type"] == "int64" and LITERALS[name]["literal"] else "")
-            return {"None": "null"}.get(text, text), ""
-        t = _cs(TYPES[name]["type"])
-        return variable, f"{t} {variable} = default({t});"
+def cs_value(name: str, variable: str) -> Tuple[str, str]:
+    """A literal, or a variable of the type, in C#: what to write for it, and the variable's declaration."""
+    if name in LITERALS:
+        text = str(LITERALS[name]["text"]) + ("L" if LITERALS[name]["type"] == "int64" and LITERALS[name]["literal"] else "")
+        return {"None": "null"}.get(text, text), ""
+    t = _cs(ty(name))
+    return variable, f"{t} {variable} = default({t});"
 
-    (a, first), (b, second) = expression(s.source, "s"), expression(s.target, "u")
+
+def render_cs(s: Shape) -> str:
+    (a, first), (b, second) = cs_value(s.source, "s"), cs_value(s.target, "u")
     body = f"bool c = args.Length == 0; {second} var t = c ? {a} : {b};" if s.joins else f"{_cs(TYPES[s.target]['type'])} t = {a};"
     name = "static Type Of<T>(T t) => typeof(T); " if s.joins else ""
     return (CS_PRELUDE + "static class P { const int K = 7; const long W = 7; " + name + "static void Main(string[] args) { "
@@ -418,9 +445,10 @@ class Source:
 
 
 def source_of(name: str, model: "Model") -> Source:
-    if name in TYPES:
-        return Source(TYPES[name]["type"])
-    row = model.literals[name]
+    """A literal, or a variable of the type."""
+    row = model.literals.get(name)
+    if row is None:
+        return Source(ty(name))
     return Source(ty(row["type"]) if row["type"] else None, row["value"], bool(row["literal"]), str(row["none"]),
                   source_of(row["wraps"], model) if row.get("wraps") else None)  # fmt: skip
 
@@ -538,19 +566,22 @@ class Facts:
     @property
     def common(self) -> Optional[Ty]:
         """The type of one of the two values, where it accepts the other (R-W); None where neither does."""
-        row = self.model.joins[self.slot]
-        found: List[Tuple[bool, Ty]] = []
-        for one, two in ((self.source, self.other), (self.other, self.source)):
-            if one.type is None or two.none == "bare":
-                continue  # "`None` is untyped and has no best common type with any value"
-            how = conversion(two, one.type, self.stage, self.model)
-            if how is None and row["wraps"] and self.head(one.type, "strict"):
-                how = "wrapped"
-            if how is not None:
-                found.append((how == CHECKED, one.type))
-        if len({t for _, t in found}) == 2 and not row["mutual"]:
-            return None
-        return min(found, key=lambda x: x[0])[1] if found else None
+        pair = (self.source, self.other)
+        if any(x.none == "bare" for x in pair):
+            return None  # "`None` is untyped and has no best common type with any value"
+        return common(pair, self.stage, self.model, **self.model.joins[self.slot])
+
+
+def common(values: Sequence[Source], stage: str, model: Model, wraps: bool = False, mutual: bool = True) -> Optional[Ty]:
+    """The type of the one value that takes each of the others; of two such, the one whose slot needs no check."""
+    found: Dict[Ty, bool] = {}
+    for one in values:
+        if one.type is not None:
+            hows = [conversion(x, one.type, stage, model) or ("wrapped" if wraps and model.heads[one.type.head]["strict"] else None)
+                    for x in values if x is not one]  # fmt: skip
+            if None not in hows:
+                found.setdefault(one.type, CHECKED in hows)
+    return min(found, key=found.__getitem__) if found and (mutual or len(found) == 1) else None
 
 
 def facts(s: Shape, stage: str = "today", model: Optional[Model] = None) -> Facts:

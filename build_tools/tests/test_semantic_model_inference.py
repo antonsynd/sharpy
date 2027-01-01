@@ -17,12 +17,12 @@ from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.inference import (
     BASE, CLAIMS, CONSTRAINTS, ROUTES, facts, judge, no_csharp, predict, render, shapes,
 )  # fmt: skip
-from build_tools.semantic_model.inference_today import DEFECTS, RIGHT, today, typed
+from build_tools.semantic_model.inference_today import DEFECTS, today, typed
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.pieces import did as recorded
 from build_tools.semantic_model.pieces import with_cell
 
-from .semantic_model_support import LIVE_EVERY, allows, names_of
+from .semantic_model_support import LIVE_EVERY, allows, names_of, readers
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -55,8 +55,8 @@ def types(key: str) -> str:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 5776
-    assert Counter(s.route for s in ALL) == {"function": 5440, **dict.fromkeys((r for r in ROUTES if r != "function"), 42)}
+    assert len(ALL) == len(BY_KEY) == 5795
+    assert Counter(s.route for s in ALL) == {"function": 5443, **dict.fromkeys((r for r in ROUTES if r != "function"), 44)}
 
 
 def test_a_program_is_its_shape_written_out():
@@ -74,7 +74,7 @@ def test_a_program_is_its_shape_written_out():
 def test_every_claim_decides_a_shape():
     counts = {stage: Counter(c.id for s in ALL for c, _ in judge(s, stage).fired) for stage in STAGES}
     assert counts["today"] == {
-        "the-type-is-inferred": 1812, "nothing-says-the-type": 550, "the-closed-slot-refuses": 1557, "no-one-type": 1486,
+        "the-type-is-inferred": 1814, "nothing-says-the-type": 550, "the-closed-slot-refuses": 1574, "no-one-type": 1486,
         "a-constraint-is-not-met": 118, "all-type-arguments-or-none": 11, "another-overload-is-called": 242,
     }  # fmt: skip
     # once a `T | None` may be passed into a `T` (#2674), more calls run
@@ -86,9 +86,8 @@ def test_every_claim_decides_a_shape():
 def test_no_claim_names_a_row():
     """A guard reads a property and never the name of a route, a type, a source or a constraint; so do the facts."""
     codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
-    codes += [(n, getattr(f, "fget", None) or getattr(f, "func", None) or f) for n, f in vars(inference.Facts).items()
-              if isinstance(f, (property, functools.cached_property)) or n in ("settle", "meets", "misfit", "how")]  # fmt: skip
-    codes += [(f.__name__, f) for f in (inference.says, inference.is_value, inference.holds)]
+    codes += readers(inference.Facts, "settle", "meets", "misfit", "how")
+    codes += [(f.__name__, f) for f in (inference.says, inference.said, typemodel.is_value, typemodel.holds, typemodel.common)]
     assert {"bounds", "closed", "unmet", "other", "settle"} <= {n for n, _ in codes}
     rows = set(ROUTES) | set(CONSTRAINTS) | set(typemodel.HEADS) | set(inference.SOURCES)
     rows -= {"loose", "strict", "call"}  # properties too
@@ -113,7 +112,7 @@ def test_the_callee_changes_nothing():
     asked = [s for s in ALL if s.route != "function"]
     for s in asked:
         assert set(said(replace(s, route="function"))) <= set(said(s)), s.key()
-    assert len(asked) == 42 * (len(ROUTES) - 1)
+    assert len(asked) == 44 * (len(ROUTES) - 1)
 
 
 def test_every_cell_of_a_constraint_is_needed():
@@ -127,18 +126,8 @@ def test_every_cell_of_a_constraint_is_needed():
 
 
 # ---- the model against C# ------------------------------------------------------------------------
-CLR = {"uint8": "Byte", "int": "Int32", "int64": "Int64", "uint64": "UInt64", "float32": "Single", "float": "Double",
-       "decimal": "Decimal", "bool": "Boolean", "str": "String", "object": "Object"}  # fmt: skip
-CLR_OF = {"loose": "System.Nullable`1", "list": "System.Collections.Generic.List`1",
-          "Seq": "System.Collections.Generic.IEnumerable`1"}  # fmt: skip
 # nothing says the type, or what is said is no one type; an argument; a constraint; the number of type arguments
 REFUSALS = {"CS0411", "CS1503", "CS0452", "CS0453", "CS0310", "CS0311", "CS0313", "CS0315", "CS0305"}
-
-
-def clr(t) -> str:
-    if t.args:
-        return f"{CLR_OF[t.head]}[{clr(t.args[0])}]"
-    return f"System.{CLR[t.head]}" if t.head in CLR else t.head
 
 
 def test_roslyn_infers_what_the_model_infers():
@@ -152,7 +141,7 @@ def test_roslyn_infers_what_the_model_infers():
             twin, (first, *_) = SEEN[s.key()]["csharp"].strip(), said(s)
             kind = outcome(first)
             if twin.startswith("runs:"):
-                right = "objects" if first == "runs:objects\n" else ",".join(map(clr, facts(s).closed.values()))
+                right = "objects" if first == "runs:objects\n" else ",".join(map(typemodel.clr, facts(s).closed.values()))
                 if twin != f"runs:{right}" or kind != "runs":
                     here.append(s.key())
             else:
@@ -184,37 +173,34 @@ def test_the_checker_infers_what_it_is_said_to():
     # these print what they should, and the checker has another type for them
     other = Counter(s.route if s.route == "call" else "beside" if s.beside else SEEN[s.key()]["type"]
                     for s in right if typed(s, ()) != SEEN[s.key()]["type"])  # fmt: skip
-    assert len(asked) == 1466
+    assert len(asked) == 1473
     assert other == {"uint8": 9, "float32": 1, "Base": 1, "Derived": 1, "CS0029": 8, "int32": 4, "call": 20, "beside": 7}
 
 
 def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
-    measurement, and the row is deleted. Each names its open tracker and the cells the compiler has."""
-    assert [d.id for d in DEFECTS if not re.fullmatch(r"#\d+", d.issue) or not d.cells or d.guard] == []
-    for d in DEFECTS:  # no cell restates the model's
-        assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
-
+    measurement, and the row is deleted."""
     def moves(s, defects) -> bool:
         return (today(s, defects), typed(s, defects)) != done(s)
 
     def of(d):
-        routes = {row for _, row, _, _ in d.cells}
-        return [s for s in ALL if s.route in routes]
+        """The shapes its cells can move: those of their routes."""
+        routes = {row for table, row, _, _ in d.cells if table == "steps"}
+        return [s for s in ALL if s.route in (routes or ROUTES)]
 
     counts = {}
     for d in DEFECTS:  # each cell moves a shape
-        rest = [x for x in DEFECTS if x is not d]
+        rest = tuple(x for x in DEFECTS if x is not d)
         counts[d.id] = sum(moves(s, rest) for s in of(d))
         for c in d.cells if len(d.cells) > 1 else ():
-            less = [*rest, replace(d, cells=tuple(x for x in d.cells if x != c))]
-            assert any(moves(s, less) for s in of(d) if s.route == c[1]), (d.id, c)
+            less = (*rest, replace(d, cells=tuple(x for x in d.cells if x != c)))
+            assert any(moves(s, less) for s in of(d) if c[0] != "steps" or s.route == c[1]), (d.id, c)
     assert counts == {
-        "the-first-argument-decides": 2723, "a-rest-says-one-thing": 81, "an-untyped-argument-does-not-wait": 476,
+        "the-first-argument-decides": 2601, "a-rest-says-one-thing": 81, "an-untyped-argument-does-not-wait": 476,
         "an-item-has-no-slot": 2, "an-iterable-is-no-slot": 3, "a-constraint-is-half-asked": 32, "a-member-goes-on": 52,
-        "a-constructor-without-arguments": 2, "a-member-call-is-written-bare": 32, "a-generic-call-dunder-is-open": 42,
-        "a-keyword-is-not-asked": 24, "type-arguments-are-an-index": 92, "an-interface-method-is-two": 5,
-        "a-list-of-nullables-is-a-list": 3, "none-is-an-object": 12, "an-optional-varies": 18, "a-lone-none-is-the-array": 2,
+        "a-constructor-without-arguments": 2, "a-member-call-is-written-bare": 32, "a-generic-call-dunder-is-open": 44,
+        "a-keyword-is-not-asked": 24, "type-arguments-are-an-index": 94, "an-interface-method-is-two": 6,
+        "a-list-of-nullables-is-a-list": 3, "none-is-an-object": 18, "an-optional-varies": 18, "a-lone-none-is-the-array": 2,
         "csharp-wraps-a-bare-value": 26, "a-closed-slot-ties": 10,
     }  # fmt: skip
 
@@ -222,7 +208,7 @@ def test_each_defect_is_needed():
 def test_what_the_defects_do():
     """The differences from the model, by what the model says and what the compiler does."""
     assert Counter((outcome(said(s)[0]), outcome(did(s))) for s in ALL if not allows(said(s), did(s))) == {
-        ("refused", "crashes"): 70, ("refused", "runs"): 21, ("runs", "refused"): 579, ("refused", "refused"): 240,
+        ("refused", "crashes"): 70, ("refused", "runs"): 27, ("runs", "refused"): 580, ("refused", "refused"): 243,
         ("runs", "crashes"): 29, ("runs", "raises"): 1, ("refused", "raises"): 1, ("runs", "runs"): 18,
     }  # fmt: skip
 

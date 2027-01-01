@@ -1075,8 +1075,9 @@ Verdict = Tuple[
 #   that does what its store does) and found it unsettled, which leaves this one unsettled too
 
 
-def refuse(code: str) -> Verdict:
-    return ("refuse", code)
+def refuse(*codes: str) -> Verdict:
+    """Each of the codes may be reported."""
+    return ("refuse", *dict.fromkeys(codes))  # type: ignore[return-value]
 
 
 def unsettled(status: str) -> Verdict:

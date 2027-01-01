@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import types
 
 import pytest
@@ -29,6 +30,12 @@ def names_of(fn) -> set:
         found |= {x for x in (default if isinstance(default, (tuple, list, set, frozenset)) else (default,))
                   if isinstance(x, str)}  # fmt: skip
     return found
+
+
+def readers(facts: type, *methods: str) -> list:
+    """The properties of a piece's `Facts`, and these of its methods, each with the function that names_of reads."""
+    return [(n, getattr(f, "fget", None) or getattr(f, "func", None) or f) for n, f in vars(facts).items()
+            if isinstance(f, (property, functools.cached_property)) or n in methods]  # fmt: skip
 
 
 def kind(observation: str) -> str:

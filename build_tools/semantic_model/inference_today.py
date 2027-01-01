@@ -9,15 +9,13 @@ defect does what the model allows, and with all of them what was measured, to th
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
-from typing import Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
+from functools import cached_property, lru_cache, partial
+from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
 
 from . import typemodel
-from .inference import (
-    ARITY, BASE, BLANK, CONSTRAINTS, ROUTES, VARIABLES, Model, Shape, facts, filled, holds, is_value, printed,
-)  # fmt: skip
+from .inference import ARITY, BASE, BLANK, CONSTRAINTS, ROUTES, VARIABLES, Bound, Facts, Model, Shape, facts, printed, said
 from .pieces import Divergence, cells, compiler
-from .typemodel import HEADS, Source, Ty, ty
+from .typemodel import HEADS, Source, Ty, filled, holds, is_value, ty
 
 # The arguments:
 #   typed     a display of nothing and a `None()` wait until the type parameters are closed
@@ -39,8 +37,7 @@ from .typemodel import HEADS, Source, Ty, ty
 #   picked    a callee with written type arguments is found
 # the closed slot:
 #   inner     `list[T | None]` is another type than `list[T]` where `T` is a class
-#   null      `None` is no `object`
-#   varies    a `T?` is not a `U?` where a `T` is a `U`
+#   (and piece 6's relation, whose defects are cells of its own table)
 # and the C#:
 #   array     a lone `None` is an item of the `*rest`, not its array
 #   written   the call is written with its type arguments
@@ -49,21 +46,27 @@ from .typemodel import HEADS, Source, Ty, ty
 RIGHT_STEPS: Dict[str, object] = {
     "typed": True, "void": True, "item": True, "display": True, "named": "asked", "rest": True, "kept": "all",
     "told": True, "default": True, "native": True, "made": True, "nullable": True, "index": "types", "picked": True,
-    "inner": True, "null": True, "varies": True, "array": True, "written": True, "held": True, "ranked": True,
+    "inner": True, "array": True, "written": True, "held": True, "ranked": True,
 }  # fmt: skip
 
 
 @dataclass(frozen=True)
 class Compiler(Model):
     steps: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+    heads: Mapping[str, Mapping[str, object]] = field(default_factory=lambda: HEADS)
+
+    @cached_property
+    def refusal(self) -> Callable[[Source, Ty], Optional[str]]:
+        """Piece 6's relation, with the cells the compiler has."""
+        return lru_cache(maxsize=None)(partial(typemodel.refusal, model=replace(typemodel.BASE, heads=self.heads)))
 
 
 RIGHT = Compiler(ROUTES, CONSTRAINTS, BASE.claims, dict.fromkeys(ROUTES, RIGHT_STEPS))
 MEMBERS = ("method", "inherited", "static", "interface")
 BUILT = ("constructor", "struct")
-CHECKED = ("function", "nested", *BUILT)
-INFERRED = (*CHECKED, *MEMBERS)  # all but `__call__`, whose type parameters the checker leaves open
+INFERRED = ("function", "nested", *BUILT, *MEMBERS)  # all but `__call__`, whose type parameters the checker leaves open
 
+PIECE_6 = {d.id: d.cells for d in typemodel.DIVERGENCES}
 DEFECTS: Tuple[Divergence, ...] = (
     Divergence("the-first-argument-decides", "#3070",
                "the first type an argument gives `T` stays: `f(a_base, a_derived)` runs and `f(a_derived, a_base)` is refused; "
@@ -112,9 +115,9 @@ DEFECTS: Tuple[Divergence, ...] = (
                cells("picked", ("interface",))),
     Divergence("a-list-of-nullables-is-a-list", "#2674",
                "a `list[Base]` is taken for a `list[Base | None]`", cells("inner", ("function",))),
-    Divergence("none-is-an-object", "#2674", "a bare `None` is stored in an `object`", cells("null", ("function",))),
+    Divergence("none-is-an-object", "#2674", "a bare `None` is stored in an `object`", PIECE_6["none-is-an-object"]),
     Divergence("an-optional-varies", "#2961",
-               "a `T?` is accepted for a `U?` where a `T` is for a `U`: CS1503", cells("varies", ("function",))),
+               "a `T?` is accepted for a `U?` where a `T` is for a `U`: CS1503", PIECE_6["an-optional-varies"]),
     Divergence("a-lone-none-is-the-array", "#1985",
                "a `None` that is all of a `*rest` is C#'s array itself, and the callee's loop throws",
                cells("array", ("function",))),
@@ -133,11 +136,7 @@ def made(defects: Tuple[Divergence, ...]) -> Compiler:
     return compiler(RIGHT, defects)
 
 
-@lru_cache(maxsize=None)
-def slots(null: bool, varies: bool) -> typemodel.Model:
-    """Piece 6's relation with its defects where they are this slice's."""
-    off = {"none-is-an-object": null, "an-optional-varies": varies}
-    return compiler(typemodel.BASE, [d for d in typemodel.DIVERGENCES if not off.get(d.id, True)])
+right = lru_cache(maxsize=None)(facts)  # what the model says of a shape, whatever the defects
 
 
 # --------------------------------------------------------------------------------------------
@@ -152,15 +151,15 @@ def _odd(t: Ty) -> bool:
     return t in (UNKNOWN, VOID, *NEVER.args) or t.head in VARIABLES or any(map(_odd, t.args))
 
 
+@lru_cache(maxsize=None)
 def related(a: Ty, b: Ty) -> bool:
     """The compiler's `IsAssignableTo`, which is not the relation of a store: it knows no `int` for an `int | None`, and no
     `list` for an `IEnumerable`."""
     if a == b or b == ty("object") or UNKNOWN in (a, b):
         return True
-    if "loose" in (a.head, b.head):
-        inner = a.args[0] if a.head == "loose" else a
-        return a.head == "loose" and related(inner, b.args[0] if b.head == "loose" else b) and (
-            b.head == "loose" or not (is_value(inner) or inner.args))  # fmt: skip
+    if a.head == "loose":
+        (inner,), both = a.args, b.head == "loose"
+        return related(inner, b.args[0] if both else b) and (both or not (is_value(inner) or inner.args))
     return not (a.args or b.args or _odd(a) or _odd(b)) and typemodel.accepts(Source(a), b)
 
 
@@ -177,13 +176,18 @@ def says(declared: Ty, given: Ty, above: bool = False) -> Iterator[Tuple[str, Ty
 
 class Checker:
     def __init__(self, s: Shape, m: Compiler):
-        self.shape, self.does, self.right = s, m.steps[s.route], facts(s)
+        self.shape, self.does, self.right, self.refusal = s, m.steps[s.route], right(s), m.refusal
         self.codes: List[str] = []  # the errors of the arguments themselves
         self.failed = ""  # why the inference fails: a "conflict", "nothing", a "constraint"
         self.closed: Dict[str, Ty] = {}
         self.places = [s.params.index(p) for p in self.right.takes]  # where the parameter of each argument stands
 
     # ---- the arguments -----------------------------------------------------------------------
+    @property
+    def untyped(self) -> bool:
+        """An argument has no type without its slot."""
+        return any(x is None or x.none == "call" or x.wraps is not None for x in self.right.sources)
+
     def type_of(self, source: Optional[Source], declared: Ty) -> Optional[Ty]:
         """The type an argument has for the inference; None where it says nothing."""
         if self.does["typed"] and (source is None or source.none == "call"):
@@ -205,6 +209,7 @@ class Checker:
         s, does = self.shape, self.does
         places = self.places
         asked: Set[int] = set()
+        bounds: List[Bound] = []
         for i in sorted(range(len(s.args)), key=places.__getitem__):
             (source, declared), named = self.right.fills[i], bool(s.args[i].name)
             loose = named and does["named"] in ("alone", "unread") or not does["item"] and s.params[places[i]].kind == "rest"
@@ -213,7 +218,10 @@ class Checker:
             given = self.type_of(source, declared)
             again = places[i] in asked and not does["rest"]
             asked.add(places[i])
-            if given is None or again or named and does["named"] in ("checked", "unread") or does["kept"] == "all":
+            if given is None or again or named and does["named"] in ("checked", "unread"):
+                continue
+            if does["kept"] == "all":
+                bounds += () if _odd(given) else said(source, declared)
                 continue
             for variable, t, above in says(declared, given):
                 old = self.closed.setdefault(variable, t)
@@ -222,11 +230,10 @@ class Checker:
                 elif above and related(old, t):
                     self.closed[variable] = t
         if does["kept"] == "all":
-            settled = {b.variable: self.right.settle(b.variable) for b in self.right.bounds}
+            settled = {b.variable: self.right.settle(b.variable, bounds) for b in bounds}
             self.closed = {k: t for k, t in settled.items() if t is not None}
             self.failed = "conflict" if len(self.closed) < len(settled) else ""
-        if not self.failed:
-            self.default()
+        self.default()
 
     def default(self) -> None:
         for v in self.shape.variables:
@@ -255,17 +262,13 @@ class Checker:
     def misfit(self, source: Optional[Source], declared: Ty, by: Mapping[str, Ty]) -> Optional[str]:
         slot = filled(declared, by)
         if source is None:
-            if not self.does["typed"] and not self.right.given:
-                return None  # refused before, as the next
             return typemodel.NO_COMMON if not self.does["display"] and slot.head == "Seq" else self.right.misfit(source, slot)
-        if source.none == "call" and declared.head != "strict" and not (self.does["typed"] or self.right.given):
-            return None
-        if slot in VARIABLE_TYPES and slot.head not in by:  # an open one takes nothing
+        if slot.head in VARIABLES and slot.head not in by:  # an open one takes nothing
             return typemodel.refusal(source, ty("Other")) or str(typemodel.SLOTS["arg"]["code"])
         if _odd(slot):
             inner = slot.args[0] if slot.args else slot
             given = source.type is not None or source.none == "bare"
-            if slot.head == "strict" and given and (inner == UNKNOWN or inner in VARIABLE_TYPES):
+            if slot.head == "strict" and given and (inner == UNKNOWN or inner.head in VARIABLES):
                 return typemodel.NOT_OPTIONAL
             if slot.head not in ("list", "Seq") or inner != UNKNOWN or not given:
                 return None
@@ -275,15 +278,11 @@ class Checker:
             return None if fits else str(typemodel.SLOTS["arg"]["code"])
         if not self.does["inner"] and _plain(slot) == _plain(source.type):
             return None
-        return typemodel.refusal(source, slot, model=slots(bool(self.does["null"]), bool(self.does["varies"])))
+        return self.refusal(source, slot)
 
     def misfits(self, by: Mapping[str, Ty]) -> List[str]:
         fills = [f for f, a in zip(self.right.fills, self.shape.args) if not a.name or self.does["named"] != "unread"]
         return [c for source, declared in fills if (c := self.misfit(source, declared, by))]
-
-
-INTERFACES = ("IShape", "Seq")
-VARIABLE_TYPES = tuple(map(Ty, VARIABLES))
 
 
 def _plain(t: Optional[Ty]) -> Optional[Ty]:
@@ -297,25 +296,24 @@ def _plain(t: Optional[Ty]) -> Optional[Ty]:
 # --------------------------------------------------------------------------------------------
 # C#.
 # --------------------------------------------------------------------------------------------
-def broken(t: Ty, constraint: str) -> Optional[str]:
+def broken(f: Facts, t: Ty, constraint: str) -> Optional[str]:
     """The code of a type that does not meet a constraint."""
-    if _odd(t) or facts_of_none.meets(t, constraint):
+    if _odd(t) or f.meets(t, constraint):
         return None
     row = CONSTRAINTS[constraint]
     if row["made"]:
         return "CS0310"
     if row["base"]:
         return "CS0311" if not is_value(t) else "CS0313" if t.head == "loose" else "CS0315"
-    return "CS0453" if row["value"] else "CS0452"
-
-
-facts_of_none = facts(Shape("function", (), (), ()))
+    return "CS0453"
 
 
 def wraps(source: Optional[Source], slot: Ty) -> bool:
-    """C# converts the bare value to the `Optional<T>`, by the operator the type declares: of an interface there is none."""
-    bare = source is not None and source.type is not None and source.type.head not in ("strict", *INTERFACES)
-    return bare and slot.head == "strict" and typemodel.accepts(source, slot.args[0])  # type: ignore[arg-type]
+    """C# converts the value to the `Optional<T>`, by the operator the type declares: of an interface there is none. An
+    `Optional<object>` is made of an `Optional<int>` too, which is an object."""
+    if source is None or source.type is None or slot.head != "strict" or HEADS[source.type.head]["interface"]:
+        return False
+    return typemodel.accepts(source, slot.args[0])
 
 
 def inferred(s: Shape, held: bool = True) -> Tuple[Optional[Dict[str, Ty]], str]:
@@ -328,7 +326,7 @@ def inferred(s: Shape, held: bool = True) -> Tuple[Optional[Dict[str, Ty]], str]
     left = [(x, t) for x, t in bare.slots if held or not wraps(x, t)]
     if any(x is not None and x.type is not None and typemodel.refusal(Source(x.type), t) for x, t in left):
         return None, "CS0411"
-    return {k: t for k, t in bare.closed.items() if t is not None}, "CS1503" if any(bare.misfit(*x) for x in left) else ""
+    return bare.closed, "CS1503" if any(bare.misfit(*x) for x in left) else ""
 
 
 def ran(s: Shape, by: Mapping[str, Ty]) -> str:
@@ -340,23 +338,23 @@ def ran(s: Shape, by: Mapping[str, Ty]) -> str:
 
 def lowered(s: Shape, c: Checker) -> str:
     """What the accepted call does."""
-    by, does, code = c.closed, c.does, ""
+    by, does = c.closed, c.does
     if not s.written and (not does["written"] or does["kept"] == "never"):
-        found, code = inferred(s)
-        by = found or {}
-    codes = [code] if code else []
-    if not code:
-        codes += [x for v in s.variables if v.constraint and (x := broken(by[v.name], v.constraint))]
-        if any(t.head in VARIABLES for t in by.values()):  # the `T` of the callee
-            codes.append("CS0246")
-        for source, declared in c.right.fills:
-            slot = filled(declared, by)
-            if source is None and holds(slot) and slot != declared.args[0] and slot.args[0].args:  # a `List<T>` for a `List<T?>`
-                codes += ["CS1503"] * (slot.args[0].head == "loose")
-            if source is None or source.type is None or slot == ty("strict(object)"):
-                continue  # an `Optional<object>` is made of any object: of an `Optional<int>` too
-            if holds(slot) or source.wraps is None and slot.head == "strict" and source.type != slot:
-                codes.append("CS1503")
+        by, code = inferred(s, held=False)
+        if code:
+            return f"{code},SPY0908"
+    codes = [x for v in s.variables if v.constraint and (x := broken(c.right, by[v.name], v.constraint))]
+    if any(t.head in VARIABLES for t in by.values()):  # the `T` of the callee
+        codes.append("CS0246")
+    for source, declared in c.right.fills:
+        slot = filled(declared, by)
+        if source is None and holds(slot) and slot.args[0].head == "loose":  # a `List<T>` for a `List<T?>`
+            codes.append("CS1503")
+        if source is None or source.type is None:
+            continue
+        fits = slot.head != "strict" or source.type == slot or source.wraps is not None or wraps(source, slot)
+        if holds(slot) or not fits:
+            codes.append("CS1503")
     if codes:
         return ",".join(sorted({*codes, "SPY0908"}))
     rest = [x for (x, _), p in zip(c.right.fills, c.places) if s.params[p].kind == "rest"]
@@ -379,11 +377,10 @@ def _written(s: Shape, m: Compiler) -> Tuple[List[str], Checker]:
     if c.does["index"] == "always":
         return ["SPY0320"], c
     if c.does["index"] == "nullable" and {"loose", "strict"} & set(heads):
-        alone = any(x is None or x.none == "call" or x.wraps is not None for x in c.right.sources)
-        return ["SPY0320", "SPY0342", *[typemodel.NO_COMMON] * alone], c
+        return ["SPY0320", "SPY0342", *[typemodel.NO_COMMON] * c.untyped], c
     if c.right.miscounted:
         return [ARITY], c
-    c.closed = {k: t for k, t in c.right.closed.items() if t is not None}
+    c.closed = c.right.closed
     if c.unmet:
         return [BLANK], c
     codes = c.misfits(c.closed)
@@ -396,8 +393,7 @@ def _bare(s: Shape, m: Compiler) -> Tuple[List[str], Checker]:
     """A call without them."""
     c = Checker(s, m)
     if c.does["kept"] == "never":
-        alone = any(x is None or x.none == "call" or x.wraps is not None for x in c.right.sources)
-        return [typemodel.NO_COMMON] * alone, c
+        return [typemodel.NO_COMMON] * c.untyped, c
     c.infer()
     if c.failed and c.does["told"]:
         nothing = typemodel.NO_COMMON if not (s.args or ROUTES[s.route]["own"]) else BLANK
@@ -407,21 +403,26 @@ def _bare(s: Shape, m: Compiler) -> Tuple[List[str], Checker]:
     return [*c.codes, *c.misfits({} if c.failed == "conflict" else c.closed)], c
 
 
+@lru_cache(maxsize=1)
+def _called(s: Shape, defects: Tuple[Divergence, ...]) -> Tuple[List[str], Checker]:
+    """The checker on the call, which `today` and `typed` each read."""
+    return (_written if s.written else _bare)(s, made(defects))
+
+
 def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """What the compiler with these defects does: what runs, or every error code it reports."""
-    m = made(tuple(defects))
-    codes, c = (_written if s.written else _bare)(s, m)
+    codes, c = _called(s, tuple(defects))
     if s.beside:
         slots_ = [filled(declared, c.closed) for _, declared in c.right.fills]
         others = [t != ty("object") for t in slots_]
         if codes or not any(others):  # and C# picks again
             found, code = inferred(s, bool(c.does["held"]))
-            again = found and not code and any(filled(t, found) != ty("object") for _, t in c.right.fills)
-            met = found and not any(v.constraint and broken(found[v.name], v.constraint) for v in s.variables)
-            if not (found and again and met):
+            again = [] if code else [filled(t, found) for _, t in c.right.fills]
+            if all(t == ty("object") for t in again) or any(
+                    v.constraint and broken(c.right, found[v.name], v.constraint) for v in s.variables):  # fmt: skip
                 return "runs:objects\n"
             # an `object` and an `Optional<object>` are each converted to the other, and an `object` is one of the two
-            tied = [x for x, t in c.right.fills if x is not None and filled(t, found) == ty("strict(object)") and x.wraps is None]
+            tied = [x for x, t in zip(c.right.sources, again) if t == ty("strict(object)")]
             if tied:
                 return "runs:objects\n" if tied[0].type == ty("object") else "CS0121,SPY0908"
             return ran(s, found)
@@ -432,7 +433,7 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
 
 def typed(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """The type the checker gives the call, as the cache has it."""
-    codes, c = (_written if s.written else _bare)(s, made(tuple(defects)))
+    codes, c = _called(s, tuple(defects))
     if s.beside and (codes or all(filled(t, c.closed) == ty("object") for _, t in c.right.fills)):
         return "None"
     if c.does["kept"] == "never":

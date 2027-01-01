@@ -26,7 +26,7 @@ from typing import Callable, Dict, Iterator, List, Mapping, Optional, Tuple
 from . import calls, typemodel
 from .binding import Claim, Verdict, fire, refuse, run
 from .csharp import _ind
-from .typemodel import LITERALS, Source, Ty, ty
+from .typemodel import LITERALS, Source, Ty, _cs, cs_value, filled, holds, ty
 
 PYTHON = False  # "Overloading is a .NET-side concept": a later `def` rebinds the name
 
@@ -148,8 +148,6 @@ SAME = (("int", "int"), ("str", "loose(str)"), ("Base", "loose(Base)"), ("list(i
 def source_of(name: str) -> Source:
     """What is passed. "A candidate set contributes no contextual type to any argument", so a float literal is a `float` and
     takes no slot's type; an integer constant converts by its value, which the page lists."""
-    if name not in LITERALS:
-        return Source(ty(name))
     found = typemodel.source_of(name, typemodel.BASE)
     return replace(found, literal=False) if isinstance(found.value, float) else found
 
@@ -330,7 +328,7 @@ def shapes() -> Iterator[Shape]:
 # The program a shape is: each candidate prints its label.
 # --------------------------------------------------------------------------------------------
 def _generic(c: Candidate) -> bool:
-    return any(_holds(ty(p.type)) for p in c)
+    return any(holds(ty(p.type)) for p in c)
 
 
 def signature(c: Candidate) -> str:
@@ -406,15 +404,6 @@ def render(s: Shape, typed: bool = False) -> str:
     return typemodel._needs(text) + text
 
 
-def _cs(t: Ty) -> Optional[str]:
-    if t.head == VARIABLE:
-        return VARIABLE
-    if t.head in ("list", "Seq"):
-        inner = _cs(t.args[0])
-        return inner and f"{'List' if t.head == 'list' else 'IEnumerable'}<{inner}>"
-    return typemodel._cs(t)
-
-
 def no_csharp(s: Shape) -> Optional[str]:
     """None where C# answers the same question; else why not."""
     if s.route not in ("function", "split"):
@@ -437,17 +426,9 @@ def no_csharp(s: Shape) -> Optional[str]:
 
 
 def render_cs(s: Shape) -> str:
-    written, first = [], []
-    for i, a in enumerate(s.args):
-        if a.source in LITERALS:
-            row = LITERALS[a.source]
-            text = {"None": "null"}.get(str(row["text"]), str(row["text"])) + (
-                "L" if row["type"] == "int64" and row["literal"] else ""
-            )
-        else:
-            text, t = f"s{i}", _cs(ty(a.source))
-            first.append(f"{t} s{i} = default({t});")
-        written.append((f"{a.name}: " if a.name else "") + text)
+    given = [cs_value(a.source, f"s{i}") for i, a in enumerate(s.args)]
+    first = [declared for _, declared in given if declared]
+    written = [(f"{a.name}: " if a.name else "") + x for a, (x, _) in zip(s.args, given)]
 
     def define(c: Candidate, how: str) -> str:
         sig = ", ".join(
@@ -492,22 +473,14 @@ def _infer(declared: Ty, given: Ty) -> Optional[Ty]:
     return None
 
 
-def _filled(t: Ty, by: Ty) -> Ty:
-    return by if t.head == VARIABLE else replace(t, args=tuple(_filled(a, by) for a in t.args))
-
-
-def _holds(t: Ty) -> bool:
-    return t.head == VARIABLE or any(map(_holds, t.args))
-
-
 @lru_cache(maxsize=None)
 def closed(declared: Ty, source: Source) -> Optional[Ty]:
     """The parameter's type for this argument, its type parameter inferred; None where the argument does not convert."""
-    if _holds(declared):
+    if holds(declared):
         found = _infer(declared, source.type) if source.type is not None else None
         if found is None:
             return None
-        declared = _filled(declared, found)
+        declared = filled(declared, {VARIABLE: found})
     return declared if typemodel.accepts(source, declared) else None
 
 
@@ -747,7 +720,7 @@ class Facts:
         rows = [row for row in self.fills if row is not None]
         for at, source in enumerate(self.sources):
             if rows and all(row[at][1] is None for row in rows):
-                own = {typemodel.refusal(source, ty(row[at][0].type)) for row in rows if not _holds(ty(row[at][0].type))}
+                own = {typemodel.refusal(source, ty(row[at][0].type)) for row in rows if not holds(ty(row[at][0].type))}
                 if source.none not in ("", "bare"):
                     return tuple(map(str, own))  # `None()`: "by its own diagnostic"
                 return (str(self.model.routes[self.shape.route]["code"]), *(own if len(own) == 1 else ()))

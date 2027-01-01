@@ -143,6 +143,12 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0320"
 },
+"call [T](a: T) <- [object](None)": {
+"codes": "SPY0320",
+"of": "d974bbeb489f",
+"python": "no-twin",
+"sharpy": "refused:SPY0320"
+},
 "call [T](a: T, b: T) <- (7, b=int64)": {
 "of": "64f3683b6abd",
 "python": "no-twin",
@@ -255,6 +261,13 @@
 "of": "8cba93dde385",
 "python": "no-twin",
 "sharpy": "refused:SPY0227"
+},
+"call [T](a: strict(T), b: T) <- (7, 7)": {
+"of": "c6f4575a16ae",
+"python": "no-twin",
+"sharpy": "runs:7\n7\n",
+"type": "T",
+"warnings": ""
 },
 "call [T](a: strict(T), b: T) <- (None(), 7)": {
 "codes": "SPY0227",
@@ -419,6 +432,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"constructor [T](a: T) <- [object](None)": {
+"of": "5be3fbd22caf",
+"python": "no-twin",
+"sharpy": "runs:None\n",
+"type": "object",
+"warnings": ""
+},
 "constructor [T](a: T, b: T) <- (7, b=int64)": {
 "codes": "SPY0220",
 "of": "95794423a853",
@@ -528,6 +548,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"constructor [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "c0e131b64eb4",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "constructor [T](a: strict(T), b: T) <- (None(), 7)": {
 "of": "893a0485e86e",
@@ -28858,6 +28884,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0604"
 },
+"function [T](a: T, b: strict(T)) <- (int64, Some(7))": {
+"of": "5c381e7989d3",
+"python": "no-twin",
+"sharpy": "runs:7\n7\n",
+"type": "int64",
+"warnings": ""
+},
 "function [T](a: T, b: strict(T)) <- (int64, [])": {
 "codes": "SPY0227",
 "of": "2bbcf4a024d9",
@@ -35606,6 +35639,12 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0604"
 },
+"function [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "e2243ac9ba12",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
+},
 "function [T](a: strict(T), b: T) <- (None(), -1)": {
 "of": "c6ab2b935b30",
 "python": "no-twin",
@@ -35830,6 +35869,12 @@
 "sharpy": "runs:7\n7\n",
 "type": "int32",
 "warnings": ""
+},
+"function [T](a: strict(T), b: T) <- (Some(7), int64)": {
+"codes": "SPY0220",
+"of": "10dbf454bcc4",
+"python": "no-twin",
+"sharpy": "refused:SPY0220"
 },
 "function [T](a: strict(T), b: T) <- ([], -1)": {
 "codes": "SPY0227",
@@ -37525,6 +37570,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"inherited [T](a: T) <- [object](None)": {
+"of": "bfbccc0220e8",
+"python": "no-twin",
+"sharpy": "runs:None\n",
+"type": "object",
+"warnings": ""
+},
 "inherited [T](a: T, b: T) <- (7, b=int64)": {
 "of": "24953c5f47b1",
 "python": "no-twin",
@@ -37636,6 +37688,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"inherited [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "ad022053de26",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "inherited [T](a: strict(T), b: T) <- (None(), 7)": {
 "codes": "SPY0220",
@@ -37797,6 +37855,12 @@
 "python": "no-twin",
 "sharpy": "crashes:SPY0908"
 },
+"interface [T](a: T) <- [object](None)": {
+"codes": "SPY0353",
+"of": "5548cf458e49",
+"python": "no-twin",
+"sharpy": "refused:SPY0353"
+},
 "interface [T](a: T, b: T) <- (7, b=int64)": {
 "of": "d5a1cd56ca8d",
 "python": "no-twin",
@@ -37907,6 +37971,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"interface [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "6b487def89c8",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "interface [T](a: strict(T), b: T) <- (None(), 7)": {
 "codes": "SPY0220",
@@ -38071,6 +38141,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"method [T](a: T) <- [object](None)": {
+"of": "a6eb827be6cd",
+"python": "no-twin",
+"sharpy": "runs:None\n",
+"type": "object",
+"warnings": ""
+},
 "method [T](a: T, b: T) <- (7, b=int64)": {
 "of": "755e9f306106",
 "python": "no-twin",
@@ -38182,6 +38259,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"method [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "ef04f6b75bf5",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "method [T](a: strict(T), b: T) <- (None(), 7)": {
 "codes": "SPY0220",
@@ -38348,6 +38431,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"nested [T](a: T) <- [object](None)": {
+"of": "7ef65364d70d",
+"python": "no-twin",
+"sharpy": "runs:None\n",
+"type": "object",
+"warnings": ""
+},
 "nested [T](a: T, b: T) <- (7, b=int64)": {
 "codes": "SPY0220",
 "of": "bddc458c29a9",
@@ -38458,6 +38548,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"nested [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "42318edf60bd",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "nested [T](a: strict(T), b: T) <- (None(), 7)": {
 "of": "8ce6155a6924",
@@ -38620,6 +38716,12 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0320"
 },
+"static [T](a: T) <- [object](None)": {
+"codes": "SPY0320",
+"of": "7d8e6e432bcc",
+"python": "no-twin",
+"sharpy": "refused:SPY0320"
+},
 "static [T](a: T, b: T) <- (7, b=int64)": {
 "of": "390551630f5b",
 "python": "no-twin",
@@ -38730,6 +38832,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"static [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "2138cdff0fb3",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "static [T](a: strict(T), b: T) <- (None(), 7)": {
 "codes": "SPY0220",
@@ -38895,6 +39003,13 @@
 "python": "no-twin",
 "sharpy": "refused:SPY0220"
 },
+"struct [T](a: T) <- [object](None)": {
+"of": "2fbbe587a5d2",
+"python": "no-twin",
+"sharpy": "runs:None\n",
+"type": "object",
+"warnings": ""
+},
 "struct [T](a: T, b: T) <- (7, b=int64)": {
 "codes": "SPY0220",
 "of": "16ac9a7c9d05",
@@ -39004,6 +39119,12 @@
 "sharpy": "runs:7\n",
 "type": "int32",
 "warnings": ""
+},
+"struct [T](a: strict(T), b: T) <- (7, 7)": {
+"codes": "SPY0604",
+"of": "0d09e214da6d",
+"python": "no-twin",
+"sharpy": "refused:SPY0604"
 },
 "struct [T](a: strict(T), b: T) <- (None(), 7)": {
 "of": "2e9a41652d27",

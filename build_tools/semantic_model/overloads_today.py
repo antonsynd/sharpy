@@ -14,9 +14,9 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from . import calls, calls_today, typemodel
 from .overloads import BASE, ROUTES, Candidate, Facts, Fill, Model, Param, Shape, bound, closed, clr, ran
-from .overloads import _filled, _generic, _holds, _infer, _narrower, _signed
+from .overloads import VARIABLE, _generic, _infer, _narrower, _signed
 from .pieces import Divergence, cells, compiler
-from .typemodel import Source, Ty, ty
+from .typemodel import Source, Ty, filled, holds, ty
 
 # The declarations:
 #   apart     a `*rest` tells two signatures apart
@@ -193,8 +193,7 @@ class Checker(Facts):
 def checker(s: Shape, m: Compiler) -> Facts:
     f = Checker(s, m)
     if m.steps[s.route]["literal"] != "float":
-        f.sources = [typemodel.source_of(a.source, typemodel.BASE) if a.source in typemodel.LITERALS else x
-                     for a, x in zip(s.args, f.sources)]  # fmt: skip
+        f.sources = [typemodel.source_of(a.source, typemodel.BASE) for a in s.args]
     return f
 
 
@@ -227,7 +226,7 @@ def complaint(s: Shape, m: Compiler, c: Candidate) -> Optional[object]:
     if not fits(c, s):
         return None
     row = f.fills[0]
-    if any(x.none == "bare" and _holds(ty(p.type)) for x, (p, _) in zip(f.sources, row or ())):
+    if any(x.none == "bare" and holds(ty(p.type)) for x, (p, _) in zip(f.sources, row or ())):
         return NO_T
     return f.misnamed or (next((at for at, (_, t) in enumerate(row) if t is None), None) if row is not None else "count")
 
@@ -282,11 +281,11 @@ class CSharp(Facts):
 
     def converts(self, source: Source, target: Ty) -> bool:
         wraps = target.head == "strict" and not self.model.steps[self.shape.route]["held"]  # type: ignore[attr-defined]
-        null = source.none == "bare" and target.head != "strict" and not (_holds(target) or typemodel.HEADS[target.head]["value"])
+        null = source.none == "bare" and target.head != "strict" and not (holds(target) or typemodel.HEADS[target.head]["value"])
         return super().converts(source, target) or null or wraps and super().converts(source, target.args[0])
 
     def closed(self, t: Ty, source: Source) -> Optional[Ty]:
-        t = _filled(t, self.given) if self.given else t
+        t = filled(t, {VARIABLE: self.given}) if self.given else t
         return closed(t, source) or (t if self.converts(source, t) else None)
 
     @cached_property
@@ -330,7 +329,7 @@ def run_csharp(s: Shape, m: Compiler, pick: int) -> str:
                for x, (p, _) in zip(plain, fills)]  # fmt: skip
     if does["keyed"] == "name" and len({_bare(ty(c[0].type)).head for c in s.candidates}) == 1:
         s = replace(s, candidates=s.candidates[-1:])
-    given = next((_infer(ty(p.type), t) for p, t in fills if _holds(ty(p.type)) and t is not None), None)
+    given = next((_infer(ty(p.type), t) for p, t in fills if holds(ty(p.type)) and t is not None), None)
     f = CSharp(s, replace(m, criteria=BASE.criteria), written, sources, given)
     one = "CS0111," if f.twins else ""
     if f.best is not None and not one:
