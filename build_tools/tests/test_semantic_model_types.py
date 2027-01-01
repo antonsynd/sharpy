@@ -8,6 +8,7 @@ is built (marker semantic_live).
 
 from __future__ import annotations
 
+import re
 import types
 from collections import Counter
 from dataclasses import replace
@@ -174,7 +175,9 @@ def test_every_cell_moves_a_shape_or_says_why():
 # ---- the model against the compiler --------------------------------------------------------------
 def test_the_compiler_is_the_model_with_four_cells_changed():
     """What `sharpyc run` did with every shape is what the model says with the cells of DIVERGENCES changed:
-    the same refusal and code, or the same printed value. Each class is needed, and is counted."""
+    the same refusal and code, or the same printed value. Each class is needed, is counted, and names its open
+    tracker."""
+    assert [d.id for d in DIVERGENCES if not re.fullmatch(r"#\d+", d.issue)] == []
     assert [(s.key(), SEEN[s.key()]["sharpy"], today(s)) for s in ALL if SEEN[s.key()]["sharpy"] != today(s)] == []
     left = {}
     for d in DIVERGENCES:

@@ -745,7 +745,7 @@ def with_cell(table: str, row: str, prop: str, value: object, model: Optional[Mo
 @dataclass(frozen=True)
 class Divergence:
     id: str
-    issue: str  # an open tracker; "" where a search of the issues found none
+    issue: str  # its open tracker
     what: str
     cells: Tuple[Tuple[str, str, str, object], ...]
 
@@ -755,13 +755,13 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "a `T?` is accepted for a `U?` where a `T` is for a `U`; `Optional<T>` has no such conversion, so Roslyn "
                "refuses it (CS0029, CS1503, CS1950 behind SPY0908)",
                (("heads", "strict", "args", "each"),)),
-    Divergence("none-is-an-object", "", "a bare `None` is stored in an `object`", (("heads", "object", "null", True),)),
+    Divergence("none-is-an-object", "#2674", "a bare `None` is stored in an `object`", (("heads", "object", "null", True),)),
     Divergence("a-common-type-wraps", "#2961",
                "a `T?` is taken for the common type of itself and any other value, related or not; where the value is no "
                "`T`, Roslyn refuses it (CS0173, CS1950 behind SPY0908), and where it is one the program runs, "
                "though no slot takes a bare `T` into a `T?`",
                tuple(("joins", j, "wraps", True) for j in JOINS)),
-    Divergence("two-that-accept-each-other", "",
+    Divergence("two-that-accept-each-other", "#2674",
                "two types that accept each other have no common type: a class and its `T | None`",
                tuple(("joins", j, "mutual", False) for j in JOINS)),
 )  # fmt: skip

@@ -1415,14 +1415,14 @@ read no path reaches, the prediction allows two answers, since the compiler's ha
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `a-store-is-not-on-the-path` | a store's narrowing belongs to the block it stands in, not to the paths | 753 | #2488 has the refusals; the accepted programs are not on it |
-| `an-unreachable-read` | a narrowed read no path reaches is refused, or not, by where its block starts | 382 | none found |
+| `a-store-is-not-on-the-path` | a store's narrowing belongs to the block it stands in, not to the paths | 753 | #2488 |
+| `an-unreachable-read` | a narrowed read no path reaches is refused, or not, by where its block starts | 382 | #2488 |
 | `endless-loop-ends` | `while True:` has a way past its test | 117 | #2956, #3052 |
-| `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | none found |
-| `only-the-end-runs-finally` | a `return`, `raise`, `break` or `continue` does not reach the `finally` | 34 | none found |
-| `a-swallowed-exception-is-no-path` | narrowing does not see the path a swallowing manager adds | 28 | none found |
-| `else-that-leaves-is-cs0161` | a loop's or a `try`'s `else` that always leaves: CS0161 behind SPY0908 | 18 | none found |
-| `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | none found |
+| `an-exception-drops-every-test` | no narrowing by a test is left where an exception may arrive | 114 | #3060 |
+| `only-the-end-runs-finally` | a `return`, `raise`, `break` or `continue` does not reach the `finally` | 34 | #3059 |
+| `a-swallowed-exception-is-no-path` | narrowing does not see the path a swallowing manager adds | 28 | #3060 |
+| `else-that-leaves-is-cs0161` | a loop's or a `try`'s `else` that always leaves: CS0161 behind SPY0908 | 18 | #3061 |
+| `else-return-throws` | a `try` whose `else` holds a `return` ends in `throw` | 5 | #3061 |
 
 (The counts are the shapes left unexplained without the class; a shape may need two.)
 
@@ -1469,8 +1469,8 @@ read no path reaches, the prediction allows two answers, since the compiler's ha
 4. **Right programs refused: 985 shapes**, and 18 more crash the compiler. `if x is None: return` above
    a `try` is forgotten after the `try`; a value stored in every arm is not known after the `if`.
 5. **The join of a store has no sentence.** "After a store, reads narrow to the stored value's type" is
-   written for the next statement. The model reads it as every other fact is read, on every path; the
-   owner's question 23.
+   written for the next statement. The model reads it as every other fact is read, on every path, and the
+   owner decided so (item 23).
 
 As ruled, 1,768 shapes change: 418 reads of an unassigned local give the default (R-RT), 557 reads of a
 `T | None` run and 793 raise `TypeError` (R-OP). Findings 1 and 2 change with them: `count` above would raise `TypeError` with a
@@ -1527,10 +1527,10 @@ The 171 differences are four cells:
 
 | Class | What the compiler does | Shapes | Tracker |
 |---|---|---|---|
-| `a-common-type-wraps` | a `T?` is the common type of itself and any other value: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 (a display; the conditional is a new cell) |
-| `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None` | 16 | none found |
-| `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS0029 behind SPY0908 | 8 | #2961 (`int?` into `int64?` is a new cell) |
-| `none-is-an-object` | `o: object = None` runs; type_hierarchy.md: "`None` is assignable to `object?` but not to `object`" | 7 | none found |
+| `a-common-type-wraps` | a `T?` is the common type of itself and any other value: `s if c else n` with a `str` and an `int?` crashes (CS0173), a display too (CS1950); an `int` beside an `int?` runs, though no slot takes it | 156 | #2961 |
+| `two-that-accept-each-other` | two types that accept each other have no common type: `Derived` and `Derived \| None` | 16 | #2674 |
+| `an-optional-varies` | a `T?` is accepted for a `U?` where a `T` is for a `U`: CS0029 behind SPY0908 | 8 | #2961 |
+| `none-is-an-object` | `o: object = None` runs; type_hierarchy.md: "`None` is assignable to `object?` but not to `object`" | 7 | #2674 |
 
 ### What it found
 
@@ -2576,7 +2576,7 @@ Items 18 and 20 below.
 **Decided (owner, 2026-12-13): "yes enclosing block"**: a keyword walrus in a plain statement (no
 construct header around it) lives in the enclosing block. Item 22 below.
 
-**Open:** items 19, 23 and 24 (item 21 closed by slice 8, 2026-12-13).
+**Open:** items 19 and 24 (item 21 closed by slice 8, 2026-12-13; item 23 decided 2027-01-01).
 
 1. **Decided: yes** ("yes they should"). Should the model's gate join the commit gate? It runs in
    the Python job without a compiler; the cache goes stale when the compiler changes, and
@@ -2663,11 +2663,16 @@ construct header around it) lives in the enclosing block. Item 22 below.
     statement, with no construct header around it, lives in the enclosing block, as put and recorded.
     The relayed "the statement itself otherwise", read literally, would have refused the 9 fixture
     walruses read in a later statement (none in an `.error` fixture); they keep running.
-23. **Open (2027-01-01): does a store's narrowing follow the paths?** (Piece 5, finding 5.) After `if x is None: x = 1`, is `x`
-    an `int`? (a) Yes, as for an assignment and for a test: a narrowing holds after a construct where every path
-    into it brings one, and ends where any path ends it. The model's reading, and a sentence for
-    type_narrowing.md. (b) No: a store narrows to the end of its block, and a store in an inner block always ends
-    the outer one's narrowing. Both remove the programs that compile and throw; (a) also lets the lazy-init shape of #2488 run.
-24. **Open (2027-01-01): the common type of `T` and `T | None`, once each accepts the other** (R-OP, R-W; piece 6, finding 1).
-    (a) `T | None`, the type whose slot needs no check (the model); (b) neither, the compiler's rule today, which
-    refuses 8 shapes that run.
+23. **Decided 2027-01-01: (a), a store's narrowing follows the paths** ("yeah i think so"). (Piece 5, finding 5.)
+    After `if x is None: x = 1`, `x` is an `int`: as for an assignment and for a test, a narrowing holds after a
+    construct where every path into it brings one, and ends where any path ends it. It is the model's reading;
+    the compiler (#2488) and a sentence in type_narrowing.md are still to follow. The option not taken: (b) a store
+    narrows to the end of its block, and a store in an inner block always ends the outer one's narrowing. Both remove
+    the programs that compile and throw; only (a) lets the lazy-init shape of #2488 run.
+24. **Open (2027-01-01): the common type of `T` and `T | None`, once each accepts the other.** (Piece 6, finding 1.)
+    R-OP is ruled (owner, 2026-11-12: "`T | None` is loose", docs/design/nullability.md) and not yet implemented for
+    value types (#2674). It lets an `int | None` into an `int` slot, with a warning and a `TypeError` on `None`; an
+    `int` goes into an `int | None` slot already. R-W gives `a if c else b` the type of the operand that accepts the
+    other, and then both do. (a) `T | None`, whose slot needs no check, so no value is lost or can throw at the
+    join (the model); (b) neither, the compiler's rule today for two types that accept each other: refuse and ask
+    for an annotation, which stops 8 shapes that run.

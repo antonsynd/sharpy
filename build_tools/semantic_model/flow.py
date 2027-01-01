@@ -1180,7 +1180,7 @@ def with_cell(
 @dataclass(frozen=True)
 class Divergence:
     id: str
-    issue: str  # an open tracker; "" where a search of the issues found none
+    issue: str  # its open tracker
     what: str
     cells: Tuple[Tuple[str, str, str, object], ...] = ()
     guard: Optional[Callable[[Shape, Facts], bool]] = None
@@ -1203,7 +1203,7 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "`while True:` is given a way past its test: a read after it, or the end of the function, counts as "
                "reached (SPY0600, SPY0266) and is not reported unreachable",
                (("constructs", "while-true", "edges", CONSTRUCTS["while-true"]["edges"] + ("head>out",)),)),
-    Divergence("only-the-end-runs-finally", "",
+    Divergence("only-the-end-runs-finally", "#3059",
                "a `finally` is entered from the end of the arms and from nowhere else: a `return`, `raise`, `break` "
                "or `continue` passes it by, and so does an exception no handler names",
                tuple(("constructs", c, "through", ("next",)) for c in CONSTRUCTS if CONSTRUCTS[c]["final"])),
@@ -1211,23 +1211,23 @@ DIVERGENCES: Tuple[Divergence, ...] = (
                "a store's narrowing is kept by the block it stands in, not by the paths: one in an arm neither makes "
                "nor ends a narrowing for what follows the arm",
                tuple(("facts", f, "store", "") for f in STORED_)),
-    Divergence("an-exception-drops-every-test", "",
+    Divergence("an-exception-drops-every-test", "#3060",
                "where an exception may arrive, no narrowing by a test is left, whatever held at the `try`",
                tuple(("facts", f, "raise_", "none") for f in TESTS)),
-    Divergence("a-swallowed-exception-is-no-path", "",
+    Divergence("a-swallowed-exception-is-no-path", "#3060",
                "narrowing does not take the edge a swallowing manager adds (the assigned-before-read rule does)",
                tuple(("facts", f, "swallow", False) for f in TESTS)),
-    Divergence("an-unreachable-read", "",
+    Divergence("an-unreachable-read", "#2488",
                "a narrowed read no path reaches is refused where no edge enters its block, and is narrowed in a "
                "block after that one",
                tuple(("facts", f, "vacuous", EITHER) for f in NARROWED if f != "stored")),
-    Divergence("else-return-throws", "",
+    Divergence("else-return-throws", "#3061",
                "a `try` whose `else` holds a `return` ends with `throw new InvalidOperationException(\"unreachable\")`, "
                "which runs when a handler falls through",
                guard=lambda s, f: "r" in _arm(s, "else") and not CONSTRUCTS[s.construct]["loop"]
                and bool({"x", "?x"} & set(_arm(s, "body"))) and not {"r", "x"} & set(_arm(s, "handler")),
                seen="raises:InvalidOperationException"),
-    Divergence("else-that-leaves-is-cs0161", "",
+    Divergence("else-that-leaves-is-cs0161", "#3061",
                "an `else` every path leaves by is lowered to `if (flag) { ... }`, and Roslyn sees the way past it: "
                "CS0161 behind SPY0908",
                guard=lambda s, f: not f.reads and not f.ends and bool({"r", "x"} & set(_arm(s, "else")))

@@ -7,6 +7,7 @@ is built (marker semantic_live).
 
 from __future__ import annotations
 
+import re
 import types
 from collections import Counter
 
@@ -200,7 +201,8 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
 
 def test_each_divergence_is_needed():
     """Without a class the shapes counted here are not explained. A fix of the compiler takes its count to
-    nought in a new measurement, and the class is deleted."""
+    nought in a new measurement, and the class is deleted. Each names its open tracker."""
+    assert [d.id for d in DIVERGENCES if not re.fullmatch(r"#\d+", d.issue)] == []
     left = {}
     for d in DIVERGENCES:
         model = compiler(d.id)
