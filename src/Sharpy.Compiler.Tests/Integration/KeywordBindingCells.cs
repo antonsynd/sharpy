@@ -57,7 +57,7 @@ internal static class KeywordBindingCells
 
     internal static readonly string[] Families =
     {
-        "introduce", "shadow", "store", "header", "parentheses", "outside", "definite", "binding", "argument", "declare", "module-store", "warm",
+        "introduce", "shadow", "store", "header", "parentheses", "outside", "definite", "binding", "argument", "unassigned", "declare", "module-store", "warm",
         "redeclare", "callable", "target",
     };
 
@@ -72,6 +72,7 @@ internal static class KeywordBindingCells
         "definite" => Definite(),
         "binding" => Binding(),
         "argument" => Argument(),
+        "unassigned" => Unassigned(),
         "declare" => Declare(),
         "module-store" => ModuleStore(),
         "warm" => Warm(),
@@ -717,6 +718,124 @@ internal static class KeywordBindingCells
         yield return new Cell("argument/store-through/for-target", prelude + InMain("box: list[int]\n" + Refused("for box[0] in [1]:\n    pass", UnassignedCode)));
         yield return new Cell("argument/store-through/with-target", prelude + "class Cm:\n    def __enter__(self) -> int:\n        return 1\n    def __exit__(self) -> None:\n        pass\n\n"
             + InMain("box: list[int]\n" + Refused("with Cm() as box[0]:\n    pass", UnassignedCode)));
+    }
+
+    // ================================================================
+    // unassigned: every place the syntax tree holds an expression reads its names there (#2144)
+    // ================================================================
+
+    /// <summary>
+    /// A body whose local has no value yet, read at the one property of the node, on the line that ends in <c>@</c>. A text that
+    /// starts with <c>def</c> or <c>async</c> is the whole program's tail. Every expression-typed property of the syntax tree is a row
+    /// here, or is in <see cref="NotReadWhereItStands"/> (<c>KeywordBindingMatrixTests.Axes_AreTheCompilersRosters</c>).
+    /// </summary>
+    internal static readonly (Type Node, string Property, string Variant, string Body)[] UnassignedReads =
+    {
+        (typeof(AssertStatement), nameof(AssertStatement.Test), "", "x: int\nassert x == 0  @"),
+        (typeof(AssertStatement), nameof(AssertStatement.Message), "", "s: str\nassert 1 == 1, s  @"),
+        (typeof(Assignment), nameof(Assignment.Target), "", "x: int\nxs = [1]\nxs[x] = 2  @"),
+        (typeof(Assignment), nameof(Assignment.Target), "augmented", "x: int\nx += 1  @"),
+        (typeof(Assignment), nameof(Assignment.Value), "", "x: int\ny = x  @\nprint(y)"),
+        (typeof(BinaryOp), nameof(BinaryOp.Left), "", "x: int\nprint(x + 1)  @"),
+        (typeof(BinaryOp), nameof(BinaryOp.Right), "", "x: int\nprint(1 + x)  @"),
+        (typeof(ComparisonChain), nameof(ComparisonChain.Operands), "", "x: int\nprint(0 <= x <= 3)  @"),
+        (typeof(ConditionalExpression), nameof(ConditionalExpression.Test), "", "x: int\nprint(1 if x == 0 else 2)  @"),
+        (typeof(ConditionalExpression), nameof(ConditionalExpression.ThenValue), "", "x: int\nprint(x if one() == 1 else 2)  @"),
+        (typeof(ConditionalExpression), nameof(ConditionalExpression.ElseValue), "", "x: int\nprint(2 if one() == 1 else x)  @"),
+        (typeof(DictComprehension), nameof(DictComprehension.Key), "", "x: int\nprint({x: v for v in [1]})  @"),
+        (typeof(DictComprehension), nameof(DictComprehension.Value), "", "x: int\nprint({v: x for v in [1]})  @"),
+        (typeof(DictEntry), nameof(DictEntry.Key), "", "x: int\nprint({x: 1})  @"),
+        (typeof(DictEntry), nameof(DictEntry.Value), "", "x: int\nprint({1: x})  @"),
+        (typeof(DictSpreadComprehension), nameof(DictSpreadComprehension.Spread), "", "d: dict[int, int]\nprint({**d for v in [1]})  @"),
+        (typeof(ElifClause), nameof(ElifClause.Test), "", "x: int\nif one() == 2:\n    pass\nelif x == 0:  @\n    pass"),
+        (typeof(ExceptHandler), nameof(ExceptHandler.Filter), "", "x: int\ntry:\n    print(one())\nexcept ValueError when x == 0:  @\n    pass"),
+        (typeof(ExpressionStatement), nameof(ExpressionStatement.Expression), "", "x: int\nx  @"),
+        (typeof(FStringPart), nameof(FStringPart.Expression), "", "x: int\nprint(f\"{x}\")  @"),
+        (typeof(ForClause), nameof(ForClause.Target), "", "x: int\nxs = [1]\nprint([1 for xs[x] in [1]])  @"),
+        (typeof(ForClause), nameof(ForClause.Iterator), "", "x: int\nprint([v for v in range(x)])  @"),
+        (typeof(ForStatement), nameof(ForStatement.Target), "", "x: int\nxs = [1]\nfor xs[x] in [1]:  @\n    pass"),
+        (typeof(ForStatement), nameof(ForStatement.Iterator), "", "x: int\nfor v in range(x):  @\n    print(v)"),
+        (typeof(FunctionCall), nameof(FunctionCall.Function), "", "h: () -> int\nprint(h())  @"),
+        (typeof(FunctionCall), nameof(FunctionCall.Arguments), "", "x: int\nprint(two(1, x))  @"),
+        (typeof(GeneratorExpression), nameof(GeneratorExpression.Element), "", "x: int\nprint(sum(x for v in [1]))  @"),
+        (typeof(IfClause), nameof(IfClause.Condition), "", "x: int\nprint([v for v in [1] if x == 0])  @"),
+        (typeof(IfStatement), nameof(IfStatement.Test), "", "x: int\nif x == 0:  @\n    pass"),
+        (typeof(IndexAccess), nameof(IndexAccess.Object), "", "xs: list[int]\nprint(xs[0])  @"),
+        (typeof(IndexAccess), nameof(IndexAccess.Index), "", "x: int\nprint([1][x])  @"),
+        (typeof(KeywordArgument), nameof(KeywordArgument.Value), "", "x: int\nprint(two(a=1, b=x))  @"),
+        (typeof(LambdaExpression), nameof(LambdaExpression.Body), "", "x: int\ng = lambda: x  @\nprint(g())"),
+        (typeof(ListComprehension), nameof(ListComprehension.Element), "", "x: int\nprint([x for v in [1]])  @"),
+        (typeof(ListLiteral), nameof(ListLiteral.Elements), "", "x: int\nprint([1, x])  @"),
+        (typeof(MatchArm), nameof(MatchArm.Guard), "", "x: int\ny = match one():\n    case 1 if x == 0: 1  @\n    case _: 2\nprint(y)"),
+        (typeof(MatchArm), nameof(MatchArm.Result), "", "x: int\ny = match one():\n    case 1: x  @\n    case _: 2\nprint(y)"),
+        (typeof(MatchCase), nameof(MatchCase.Guard), "", "x: int\nmatch one():\n    case 1 if x == 0:  @\n        pass\n    case _:\n        pass"),
+        (typeof(MatchExpression), nameof(MatchExpression.Scrutinee), "", "x: int\ny = match x:  @\n    case 1: 1\n    case _: 2\nprint(y)"),
+        (typeof(MatchStatement), nameof(MatchStatement.Scrutinee), "", "x: int\nmatch x:  @\n    case _:\n        pass"),
+        (typeof(MaybeExpression), nameof(MaybeExpression.Operand), "", "s: str | None\nprint(maybe s)  @"),
+        (typeof(MemberAccess), nameof(MemberAccess.Object), "", "b: Box\nprint(b.n)  @"),
+        (typeof(ModifiedArgument), nameof(ModifiedArgument.Argument), "ref", "x: int\nbump(ref x)  @"),
+        (typeof(ModifiedArgument), nameof(ModifiedArgument.Argument), "out-element", "x: int\nxs = [1]\nys: list[int]\ngive(out ys[0])  @"),
+        (typeof(Parenthesized), nameof(Parenthesized.Expression), "", "x: int\ny = (x)  @\nprint(y)"),
+        (typeof(QuestionMarkExpression), nameof(QuestionMarkExpression.Operand), "", "def g() -> int?:\n    o: int?\n    return Some(o? + 1)  @\n\ndef main() -> None:\n    print(g())\n"),
+        (typeof(AwaitExpression), nameof(AwaitExpression.Operand), "", "async def g(a: int) -> int:\n    return a\n\nasync def main() -> None:\n    x: int\n    print(await g(x))  @\n"),
+        (typeof(RaiseStatement), nameof(RaiseStatement.Exception), "", "e: ValueError\nraise e  @"),
+        (typeof(ReturnStatement), nameof(ReturnStatement.Value), "", "def g() -> int:\n    x: int\n    return x  @\n\ndef main() -> None:\n    print(g())\n"),
+        (typeof(SetComprehension), nameof(SetComprehension.Element), "", "x: int\nprint({x for v in [1]})  @"),
+        (typeof(SetLiteral), nameof(SetLiteral.Elements), "", "x: int\nprint({1, x})  @"),
+        (typeof(SliceAccess), nameof(SliceAccess.Object), "", "xs: list[int]\nprint(xs[0:1])  @"),
+        (typeof(SliceAccess), nameof(SliceAccess.Start), "", "x: int\nprint([1, 2][x:])  @"),
+        (typeof(SliceAccess), nameof(SliceAccess.Stop), "", "x: int\nprint([1, 2][:x])  @"),
+        (typeof(SliceAccess), nameof(SliceAccess.Step), "", "x: int\nprint([1, 2][::x])  @"),
+        (typeof(SpreadElement), nameof(SpreadElement.Value), "", "xs: list[int]\nprint([0, *xs])  @"),
+        (typeof(TryExpression), nameof(TryExpression.Operand), "", "x: int\nprint(try one() + x)  @"),
+        (typeof(TupleLiteral), nameof(TupleLiteral.Elements), "", "x: int\nprint((1, x))  @"),
+        (typeof(TypeCheck), nameof(TypeCheck.Value), "", "o: object\np: object = 1\nprint(o is p)  @"),
+        (typeof(TypeCheck), nameof(TypeCheck.IdentityOperand), "", "o: object\np: object = 1\nprint(p is o)  @"),
+        (typeof(TypeCoercion), nameof(TypeCoercion.Value), "", "o: object\nprint(o as! int)  @"),
+        (typeof(UnaryOp), nameof(UnaryOp.Operand), "", "x: int\nprint(-x)  @"),
+        (typeof(VariableDeclaration), nameof(VariableDeclaration.InitialValue), "", "x: int\ny: int = x  @\nprint(y)"),
+        (typeof(WalrusExpression), nameof(WalrusExpression.Value), "", "x: int\nprint((y := x))  @"),
+        (typeof(WhileStatement), nameof(WhileStatement.Test), "", "x: int\nwhile x == 1:  @\n    pass"),
+        (typeof(WithItem), nameof(WithItem.ContextExpression), "", "m: Cm\nwith m:  @\n    pass"),
+        (typeof(WithItem), nameof(WithItem.Target), "", "x: int\nxs = [1]\nwith Cm() as xs[x]:  @\n    pass"),
+        (typeof(YieldStatement), nameof(YieldStatement.Value), "", "def g() -> int:\n    x: int\n    yield x  @\n\ndef main() -> None:\n    print(list(g()))\n"),
+    };
+
+    /// <summary>The expression-typed properties with no cell in <see cref="UnassignedReads"/>, each with its reason.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> NotReadWhereItStands = new Dictionary<string, string>
+    {
+        ["AsPattern.Name"] = "binds the name",
+        ["BindingPattern.Name"] = "binds the name",
+        ["StarExpression.Operand"] = "binds the name: a star over anything else does not parse",
+        ["Decorator.Arguments"] = "a constant",
+        ["EnumMember.Value"] = "a constant",
+        ["Parameter.DefaultValue"] = "a constant",
+        ["PropertyDef.DefaultValue"] = "a constant",
+        ["LiteralPattern.Literal"] = "a constant",
+        ["RelationalPattern.Value"] = "a constant",
+        ["GuardPattern.Guard"] = "no pattern of its own: the arm's guard",
+        ["RaiseStatement.Cause"] = "refused by the parser, SPY0122",
+        ["MultiAxisAccess.Object"] = "numpy's subscript: the fixtures of numpy, and SliceAccess here",
+        ["SubscriptDimension.Index"] = "numpy's subscript",
+        ["SubscriptDimension.Start"] = "numpy's subscript",
+        ["SubscriptDimension.Stop"] = "numpy's subscript",
+        ["SubscriptDimension.Step"] = "numpy's subscript",
+    };
+
+    private static IEnumerable<Cell> Unassigned()
+    {
+        const string prelude =
+            "def one() -> int:\n    return 1\n\n" +
+            "def two(a: int, b: int) -> int:\n    return a + b\n\n" +
+            "def give(r: out int) -> None:\n    r = 1\n\n" +
+            "def bump(r: ref int) -> None:\n    r += 1\n\n" +
+            "class Box:\n    n: int = 1\n\n" +
+            "class Cm:\n    def __enter__(self) -> int:\n        return 1\n    def __exit__(self) -> None:\n        pass\n\n";
+        return from read in UnassignedReads
+               let body = read.Body.Replace("@", Mark + UnassignedCode)
+               select new Cell(
+                   $"unassigned/{read.Node.Name}/{read.Property}{(read.Variant.Length > 0 ? "-" + read.Variant : "")}",
+                   prelude + (read.Body.StartsWith("def ", StringComparison.Ordinal) || read.Body.StartsWith("async ", StringComparison.Ordinal) ? body : InMain(body)));
     }
 
     // ================================================================

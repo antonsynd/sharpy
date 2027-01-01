@@ -84,7 +84,7 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
     /// shadow = 16 kinds x (const x 18 + 3 x 2) + 2 parameter cells; store = (2 introducers x 23 forms + 10 x 1) x 4 positions less 2
     /// inline-out x nested-def; header = (57 reads x 2 keywords + 1 `var` read) x 2 outers; parentheses = 2 keywords x 11 positions;
     /// outside = 2 x (13 hosts x 4 forms less 2 properties x 2 + 5 iterables); definite = 26 conditions x (11 bare + 10 let reads); binding = 16 binders x 3
-    /// + 2 x 2; argument = 4 modes x 7 hosts + 12 cells of the call's own; declare = 11 var + 3 module let; module-store = 3 keywords x
+    /// + 2 x 2; argument = 4 modes x 7 hosts + 12 cells of the call's own; unassigned = 66 properties + 2 second forms; declare = 11 var + 3 module let; module-store = 3 keywords x
     /// (6 name routes x 8 stores + 4 member routes x 12) less `var` through the 2 re-exports; warm = 3 x 8 routes less the same 2; redeclare = 4 x 4 x 2; callable = 10 binders x 7
     /// shadowed x 2 hosts; target = 3 stores x (5 nodes x 3 positions + 1).
     /// </summary>
@@ -103,6 +103,7 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             ["definite"] = 26 * 21,
             ["binding"] = 16 * 3 + 2 * 2,
             ["argument"] = 4 * 7 + 12,
+            ["unassigned"] = 66 + 2,
             ["declare"] = 11 + 3,
             ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12),
             ["warm"] = 3 * 8 - 2,
@@ -116,7 +117,7 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     /// <summary>
     /// Each axis that the compiler enumerates is that enumeration, so a new member is red here until it has cells: the syntax nodes that
-    /// hold statements, clauses or arms (header); the comprehension nodes (target); the import forms (module-store); and the construct
+    /// hold statements, clauses or arms (header); every property that holds an expression (unassigned); the comprehension nodes (target); the import forms (module-store); and the construct
     /// targets, which the name-resolution differential takes from the checker's binder sites (binding). The operators and the argument
     /// modes are switches over their enums, which throw.
     /// </summary>
@@ -137,6 +138,16 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             KeywordBindingCells.HeaderReads.Select(r => r.Construct).Distinct().Order(StringComparer.Ordinal));
 
         Assert.Equal(Names(nodes.Where(t => ElementTypes(t).Contains(typeof(ComprehensionClause)))), Names(KeywordBindingCells.ComprehensionNodes.Keys));
+
+        var expressions = typeof(Node).Assembly.GetTypes()
+            .Where(t => t.Namespace == typeof(Node).Namespace && t is { IsAbstract: false, IsInterface: false, IsEnum: false })
+            .SelectMany(t => t.GetProperties()
+                .Where(p => typeof(Expression).IsAssignableFrom(p.PropertyType.IsGenericType ? p.PropertyType.GetGenericArguments()[0] : p.PropertyType))
+                .Select(p => $"{t.Name}.{p.Name}"));
+        Assert.Equal(
+            expressions.Order(StringComparer.Ordinal),
+            KeywordBindingCells.UnassignedReads.Select(r => $"{r.Node.Name}.{r.Property}").Distinct()
+                .Concat(KeywordBindingCells.NotReadWhereItStands.Keys).Order(StringComparer.Ordinal));
 
         Assert.Equal(
             Enum.GetValues<ImportBindingForm>(),
