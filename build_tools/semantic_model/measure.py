@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
-from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy
+from build_tools.ruling_evidence import EvidenceError, measure_python, measure_sharpy, sharpyc_path
 
 from .binding import configs
 from .render import render
@@ -28,7 +29,9 @@ DEFAULT_OUT = Path(__file__).resolve().parent / "measured" / "binding.json"
 
 # The infrastructure codes (SPY0900-SPY0999) that say the machine failed, not the compiler or the
 # program: a cancelled compile, an unreadable file, a reference or package that could not be fetched,
-# no dotnet host, an assembly that could not be written (SPY0902) (DiagnosticCodes.cs). Measured under load, SPY0913 came back for programs that run.
+# no dotnet host (DiagnosticCodes.cs). SPY0902 is the assembly step's catch-all: an assembly that could
+# not be written, but an exception inside Roslyn too. It is no observation either way: it is tried again
+# and then stops the measurement or is kept as `unmeasured:`, which the gates refuse. Measured under load, SPY0913 came back for programs that run.
 # The others in the range (SPY0908 a C# compile error behind the lowering, SPY0909 an internal error,
 # ...) are the compiler's own and are observations.
 HOST_FAILURES = frozenset({"SPY0901", "SPY0902", "SPY0903", "SPY0910", "SPY0911", "SPY0913"})
@@ -95,6 +98,30 @@ def compiler_changed(cached: str, head: Optional[str] = None, repo: Optional[Pat
     return sorted(set(changed))
 
 
+def built_from() -> str:
+    """The commit the selected sharpyc says it was built from (`sharpyc 0.27.0+c24da1c8`); "" if it names none."""
+    out = subprocess.run([str(sharpyc_path()), "--version"], capture_output=True, text=True).stdout
+    found = re.search(r"^sharpyc \S+\+([0-9a-f]{7,40})\b", out, re.M)
+    return found[1] if found else ""
+
+
+def refusal(python: str, cached: str = "") -> str:
+    """Why sharpyc and python (its version, "" where none is asked) may not be measured with, "" where they
+    may: `cached` is the python of the entries that are kept. Asked once the tree is the cache's compiler
+    (`compiler_changed`). The binary is known by the commit it names: one built from edits that were taken
+    back since names the same commit, and is not found."""
+    built = built_from()
+    changed = compiler_changed(built) if built else ["it names no commit"]
+    if changed:
+        return f"sharpyc was built from {built or '?'}, not from this tree ({', '.join(changed[:5])}): build it again"
+    oracle = (Path(__file__).resolve().parents[2] / ".python-version").read_text(encoding="utf-8").split()[0]
+    if python and python.split(".")[:2] != oracle.split(".")[:2]:
+        return f"python is {python}, and the oracle is CPython {oracle} (.python-version)"
+    if python and cached and python != cached:
+        return f"the cache is of python {cached}, this is {python}: measure everything with --fresh"
+    return ""
+
+
 def load(path: Path = DEFAULT_OUT) -> dict:
     if not path.is_file():
         return {"observations": {}, "excluded": {}}
@@ -128,6 +155,10 @@ def main(argv=None) -> int:
     # the same compiler sources: the recorded sha stays true of every observation, the new ones included
     cache["compiler_sha"] = recorded
     version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
+    why = refusal(version, str(cache.get("python")) if done else "")
+    if why:
+        print(why, flush=True)
+        return 2
     cache["python"] = version
     cache["excluded"] = {
         key: measure_sharpy_stable(program) for key, program in EXCLUDED.items()

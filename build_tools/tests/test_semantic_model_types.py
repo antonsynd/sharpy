@@ -206,11 +206,48 @@ def test_the_compiler_is_the_model_with_four_cells_changed():
 
 def test_the_compiler_gives_a_join_the_type_of_the_model():
     """A printed value does not show its static type, so each common-type program that runs is asked for it: the
-    compiler's own name of the type of `t` is the model's common type."""
+    compiler's own name of the type of `t` is the common type of the model with the cells of DIVERGENCES changed.
+    The model itself names the same type for 226; to the other 20 it gives none (`a-common-type-wraps`)."""
     joins = [s for s in ALL if s.joins and SEEN[s.key()]["sharpy"].startswith("runs:")]
     assert {s.key() for s in joins} == {key for key, seen in SEEN.items() if "type" in seen} and len(joins) == 246
     assert [(s.key(), SEEN[s.key()]["type"]) for s in joins
             if SEEN[s.key()]["type"] != named(s, judge(s, "today", COMPILER).facts.common)] == []  # fmt: skip
+    own = [(s, judge(s, "today").facts.common) for s in joins]
+    assert sum(t is not None and SEEN[s.key()]["type"] == named(s, t) for s, t in own) == 226
+    assert sum(t is None for _, t in own) == 20
+
+
+def test_the_codes_and_the_warnings_are_predicted():
+    """A refused program reports the one code of its observation, and a crash the C# error behind it. One that
+    compiles warns only where it imports `IEnumerable`, a name the builtins have too (SPY0484)."""
+    compiled = {s.key() for s in ALL if SEEN[s.key()]["sharpy"].startswith(("runs:", "raises:"))}
+    assert compiled == {key for key, v in SEEN.items() if "warnings" in v}
+    assert compiled == {key for key, v in SEEN.items() if "codes" not in v}
+    warned = {s.key(): "SPY0484" if "import IEnumerable" in render(s) else "" for s in ALL if s.key() in compiled}
+    assert {key: SEEN[key]["warnings"] for key in compiled} == warned
+    assert Counter(warned.values()) == {"": 1232, "SPY0484": 22}
+    codes = Counter((v["sharpy"], v["codes"]) for v in SEEN.values() if "codes" in v)
+    assert {k: n for k, n in codes.items() if k[0] != f"refused:{k[1]}"} == {
+        ("crashes:SPY0908", "CS1950,SPY0908"): 63, ("crashes:SPY0908", "CS0173,SPY0908"): 62,
+        ("crashes:SPY0908", "CS0029,SPY0908"): 6, ("crashes:SPY0908", "CS1503,SPY0908"): 1,
+    }  # fmt: skip
+
+
+def test_the_type_is_asked_when_measuring_and_when_checking(tmp_path, monkeypatch):
+    """The type of a common-type program is part of what a measurement writes and of what the live check
+    compares, here with a sharpyc that always says `Base`."""
+    fake = tmp_path / "sharpyc"
+    fake.write_text("#!/bin/sh\nif grep -q 'Hole = t' \"$2\"; then echo \"error[SPY0220]: Cannot assign type 'Base' to variable"
+                    " of type 'Hole'\"; exit 1; fi\necho '=== Running Program ==='\necho\necho x\n", encoding="utf-8")  # fmt: skip
+    fake.chmod(0o755)
+    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: fake)
+    shape = next(s for s in ALL if s.key() == "Base & Derived @ conditional")
+    servers = measure_pieces.Servers(1)
+    servers.free.put("none")
+    seen = servers.observe(typemodel, shape)
+    assert seen == {"sharpy": "runs:x\n", "warnings": "", "type": "Base"}
+    assert measure_pieces.stale(typemodel, [shape], {shape.key(): seen}) == []
+    assert measure_pieces.stale(typemodel, [shape], {shape.key(): dict(seen, type="Derived")}) == [(shape.key(), seen)]
 
 
 def test_what_the_divergences_do():

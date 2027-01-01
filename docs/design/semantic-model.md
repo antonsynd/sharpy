@@ -1349,7 +1349,7 @@ whose member already has its value or is refused. The C# twins are not measured 
 ## Piece 5: control flow inside a function
 
 Slice 1 (`flow.py`, built 2027-01-01 at the owner's request, in R-TO's order after piece 4). Its gate is
-`pytest build_tools/tests/test_semantic_model_flow.py` (20 tests; 19 read the cache
+`pytest build_tools/tests/test_semantic_model_flow.py` (19 tests; 18 read the cache
 `measured/flow.json` in about 10 s, 1 marked `semantic_live` re-measures 106 shapes with a plain `sharpyc run`).
 Measured @ c24da1c8 against CPython 3.15.3 and Roslyn with `python3 -m
 build_tools.semantic_model.measure_pieces flow` (about 5 min from nothing).
@@ -1492,7 +1492,7 @@ and a `match` that covers its type without a wildcard.
 
 Slice 1 (`typemodel.py`, built 2027-01-01 at the owner's request, ahead of piece 3): may a value of type S
 stand where a T is expected, and what type do two values have in common. Its gate is `pytest
-build_tools/tests/test_semantic_model_types.py` (20 tests; 19 read the cache `measured/types.json` in about
+build_tools/tests/test_semantic_model_types.py` (22 tests; 21 read the cache `measured/types.json` in about
 4 s, 1 marked `semantic_live` re-measures 125 shapes). Measured @ c24da1c8 with `python3 -m
 build_tools.semantic_model.measure_pieces types`. Python has no twin: it checks no declared type ("No twin, no
 vote"), so Roslyn is the second oracle.
@@ -1521,7 +1521,7 @@ or two sources and a join: 6,611 shapes. 27 claims, 3 of them unwritten (below);
 
 | Against | Shapes | Agree |
 |---|---|---|
-| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value; and the type it infers, for the 246 common-type programs that run |
+| `sharpyc` | 6,611 | 6,440, with the code of a refusal and the printed value. Of the 246 common-type programs that run, 226 get the type the model names; to the other 20 it gives none (`a-common-type-wraps`) |
 | Roslyn, at a declaration and a conditional | 1,569 | 1,533; the 36 others are three rules Sharpy writes of its own: no `None` in a reference type (16), none in a conditional (18), a float literal takes its slot's type (2). Where both run, the conditional has the same type (104) |
 
 Two laws that no claim states follow from them and hold at both stages (`test_the_relation_is_an_order`): a type converts

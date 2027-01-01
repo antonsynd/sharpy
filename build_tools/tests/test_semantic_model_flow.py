@@ -7,10 +7,10 @@ is built (marker semantic_live).
 
 from __future__ import annotations
 
+import hashlib
 import re
 import types
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
@@ -38,8 +38,6 @@ from build_tools.semantic_model.flow import (
     warns,
 )
 from build_tools.semantic_model.measure import host_failure, load
-
-REPO = Path(__file__).resolve().parents[2]
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -205,10 +203,20 @@ def test_the_compiler_is_the_model_with_cells_changed_and_two_lowering_defects()
     assert Counter(_kind(SEEN[s.key()]["sharpy"]).split(":")[0] for s in two) == {"refused": 190, "runs": 100, "raises": 4}
     reached = {s.key(): _kind(SEEN[s.key()]["sharpy"]) for s in two if execute(s)[2]}
     assert len(reached) == 12
+    # which of them are refused is the compiler's own, and is pinned whole
+    refused = sorted(s.key() for s in two if SEEN[s.key()]["sharpy"] == "refused:SPY0220")
+    assert hashlib.sha256("\n".join(refused).encode()).hexdigest()[:12] == "ed1204b05aaa"
     assert {key for key, kind in reached.items() if kind != "refused:SPY0220"} == {
         "guarded @ try-except(with-swallow(x)+s/r)/out", "guarded @ try-finally(with-swallow(x)+s/-)/out",
         "guarded @ try-finally(with-swallow(x)/s)/out", "guarded @ try-finally(with-swallow(x)+s/s)/out",
     }  # fmt: skip
+
+
+def test_the_codes_are_the_refusal_and_nothing_else():
+    """A refused program reports the one code of its observation, and a crash the C# error behind it."""
+    codes = Counter((_kind(v["sharpy"]), v["codes"]) for v in SEEN.values() if "codes" in v)
+    assert {key for key, v in SEEN.items() if "codes" in v} == {k for k, v in SEEN.items() if "warnings" not in v}
+    assert {k: n for k, n in codes.items() if k[0] != f"refused:{k[1]}"} == {("crashes:SPY0908", "CS0161,SPY0908"): 18}
 
 
 def test_each_divergence_is_needed():
@@ -301,44 +309,6 @@ def test_what_the_rulings_change():
         ("guarded", refused, none): 389, ("guarded", refused, "runs"): 66, ("stored", refused, none): 389,
         ("stored", refused, "runs"): 66, ("filled", refused, "runs"): 425, ("tested", refused, none): 15,
     }  # fmt: skip
-
-
-def test_a_cache_is_of_one_python(tmp_path, monkeypatch, capsys):
-    """Python is the oracle's minor, and entries kept from another patch release are not relabelled: the tool
-    refuses before it measures or writes."""
-    oracle = (REPO / ".python-version").read_text(encoding="utf-8").split()[0]
-    other = tmp_path / "python"
-    cache = tmp_path / "flow.json"
-    cache.write_bytes(measure_pieces.cache_path("flow").read_bytes())
-    before = cache.read_bytes()
-    monkeypatch.setattr(measure_pieces, "cache_path", lambda name: cache)
-    monkeypatch.setattr(measure_pieces, "compiler_changed", lambda sha: [])
-    monkeypatch.setattr(measure_pieces, "built_from", lambda: "c24da1c8")
-    monkeypatch.setattr(measure_pieces, "Servers", None)  # measuring would fail here
-    for version, flags, why in (
-        ("3.12.0", ["--fresh"], "python is 3.12.0, and the oracle is"),
-        (f"{oracle}.99", [], f"this is {oracle}.99"),
-    ):
-        other.write_text(f"#!/bin/sh\necho Python {version}\n", encoding="utf-8")
-        other.chmod(0o755)
-        assert measure_pieces.main(["flow", "--python", str(other), *flags]) == 2
-        assert why in capsys.readouterr().out
-        assert cache.read_bytes() == before
-
-
-def test_a_binary_of_other_sources_is_not_measured_with(tmp_path, monkeypatch, capsys):
-    """The cache names a commit, so the sharpyc that is run must have been built from it, `--fresh` or not."""
-    monkeypatch.setattr(measure_pieces, "cache_path", lambda name: tmp_path / "none.json")
-    monkeypatch.setattr(measure_pieces, "Servers", None)
-    fake = tmp_path / "sharpyc"
-    monkeypatch.setattr(measure_pieces.evidence, "sharpyc_path", lambda: fake)
-    for version, why in (("0.1.0+0000000", "built from 0000000"), ("0.1.0", "it names no commit")):
-        fake.write_text(f"#!/bin/sh\necho sharpyc {version}\n", encoding="utf-8")
-        fake.chmod(0o755)
-        for flags in ([], ["--fresh"]):
-            assert measure_pieces.main(["types", *flags]) == 2
-            assert why in capsys.readouterr().out
-    assert not (tmp_path / "none.json").exists()
 
 
 # ---- the cache against the compiler under test ---------------------------------------------------

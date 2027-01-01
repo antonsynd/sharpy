@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -950,6 +951,54 @@ def test_the_cache_is_extended_only_by_the_same_compiler(tmp_path, monkeypatch):
         assert measure.main(["--out", str(out)]) == 2
         assert json.loads(out.read_text())["compiler_sha"] == recorded
     assert asked == [("old",), (head,)]
+
+
+@pytest.mark.parametrize("tool", ["binding", "members", "flow", "types"])
+def test_no_tool_measures_with_another_compiler_or_python(tool, tmp_path, monkeypatch, capsys):
+    """A cache names one commit and one python. Each tool refuses, `--fresh` or not, a sharpyc that names
+    another commit's sources or none and a python of another minor than the oracle's, and it does not relabel
+    the entries of another patch release. It refuses before it measures or writes."""
+    import json
+
+    from build_tools.semantic_model import measure, measure_members, measure_pieces
+
+    repo = Path(measure.__file__).resolve().parents[2]
+    oracle = (repo / ".python-version").read_text(encoding="utf-8").split()[0]
+    out, sharpyc, python = tmp_path / "cache.json", tmp_path / "sharpyc", tmp_path / "python"
+    for module in (measure, measure_members, measure_pieces):  # the tree is clean and is the cache's compiler
+        monkeypatch.setattr(module, "compiler_changed", lambda sha: ["src/X.cs"] if sha == "0000000" else [])
+    monkeypatch.setattr(measure, "sharpyc_path", lambda: sharpyc)
+    monkeypatch.setattr(measure, "measure_sharpy_stable", lambda p: pytest.fail("measured"))
+    monkeypatch.setattr(measure_members, "one", lambda *a: pytest.fail("measured"))
+    monkeypatch.setattr(measure_pieces, "Servers", lambda n: pytest.fail("measured"))
+    monkeypatch.setattr(measure_pieces, "cache_path", lambda name: out)
+    main, argv = {
+        "binding": (measure.main, ["--out", str(out)]),
+        "members": (measure_members.main, ["--out", str(out)]),
+    }.get(tool, (measure_pieces.main, [tool]))
+    kept = {"k": {"sharpy": "runs:"}}
+    if tool in measure_pieces.PIECES:  # an entry of a program that is still generated
+        module = measure_pieces.piece(tool)
+        shape = next(iter(module.shapes()))
+        kept = {shape.key(): {"sharpy": "runs:", "of": measure_pieces.digest(module, shape)}}
+    before = json.dumps({"observations": kept, "compiler_sha": "c24da1c8", "python": f"{oracle}.1"})
+    out.write_text(before, encoding="utf-8")
+
+    def refuses(stamp: str, version: str, why: str, *flags: str) -> None:
+        for path, text in ((sharpyc, f"sharpyc 0.1.0{stamp}"), (python, f"Python {version}")):
+            path.write_text(f"#!/bin/sh\necho {text}\n", encoding="utf-8")
+            path.chmod(0o755)
+        assert main([*argv, "--python", str(python), *flags]) == 2
+        assert why in capsys.readouterr().out
+        assert out.read_text(encoding="utf-8") == before
+
+    for flags in ([], ["--fresh"]):
+        refuses("+0000000", f"{oracle}.1", "built from 0000000", *flags)
+        refuses("", f"{oracle}.1", "it names no commit", *flags)
+        if tool != "types":  # which asks python nothing
+            refuses("+c24da1c8", "3.12.0", "python is 3.12.0, and the oracle is", *flags)
+    if tool != "types":
+        refuses("+c24da1c8", f"{oracle}.99", f"this is {oracle}.99")
 
 
 def test_what_global_and_nonlocal_are_for_today():

@@ -6,8 +6,8 @@ The cache (`measured/<piece>.json`) maps a shape's key to {"sharpy": observation
 of a program that does not run, "warnings": the SPY codes a program that compiles warns with, "python":
 observation or `no-twin`, "csharp": observation where the shape has a C# twin, "type": the type the compiler
 gave the variable of a common-type program that runs, "of": a digest of the programs measured}. An entry whose programs have changed since is measured again. The observations are
-ruling_evidence.py's, read from one `sharpyc run` per program. Nothing is measured, and nothing is kept, where the
-binary was built from other compiler sources than the tree's, or python is not the oracle's minor (.python-version).
+ruling_evidence.py's, read from one `sharpyc run` per program. Nothing is measured where measure.refusal
+says why not: the commit sharpyc names is of other compiler sources than the tree, or python is another.
 
 Each worker compiles through a keep-alive `sharpyc server` of its own (one pipe serves one client at a
 time): the same compiler without its two-second start. The `semantic_live` tests measure a sample again
@@ -34,7 +34,7 @@ from typing import Dict, List, Optional
 
 from build_tools import ruling_evidence as evidence
 
-from .measure import HOST_FAILURES, compiler_changed, load
+from .measure import HOST_FAILURES, compiler_changed, load, refusal
 
 MEASURED = Path(__file__).resolve().parent / "measured"
 PIECES = {"flow": "flow", "types": "typemodel"}
@@ -62,6 +62,7 @@ def observe(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Dict
         text = done.stdout + "\n" + done.stderr
         codes = sorted({a or b for a, b in ERROR_RE.findall(text)})
         if set(codes) & HOST_FAILURES:
+            said = [line.strip() for line in text.splitlines() if ERROR_RE.search(line)][:3]
             time.sleep(1 + attempt)
             continue
         seen = {"sharpy": evidence.observe_sharpy(done.returncode, done.stdout, done.stderr)}
@@ -70,7 +71,7 @@ def observe(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Dict
         else:
             seen["warnings"] = ",".join(sorted(set(WARNING_RE.findall(text))))
         return seen
-    raise evidence.EvidenceError(f"the host failed {attempts} times ({codes}); nothing was measured")
+    raise evidence.EvidenceError(f"the host failed {attempts} times ({said}); nothing was measured")
 
 
 def type_of(module: ModuleType, shape, seen: Dict[str, str], pipe: Optional[str] = None) -> Dict[str, str]:
@@ -87,25 +88,6 @@ def type_of(module: ModuleType, shape, seen: Dict[str, str], pipe: Optional[str]
     if found is None:
         raise evidence.EvidenceError(f"{shape.key()}: no refusal names the type: {(done.stdout + done.stderr)[:300]}")
     return {"type": found[1]}
-
-
-def built_from() -> str:
-    """The commit the selected sharpyc says it was built from (`sharpyc 0.27.0+c24da1c8`); "" if it names none."""
-    out = subprocess.run([str(evidence.sharpyc_path()), "--version"], capture_output=True, text=True).stdout
-    found = re.search(r"^sharpyc \S+\+([0-9a-f]{7,40})\b", out, re.M)
-    return found[1] if found else ""
-
-
-def refusal(module: ModuleType, python: str) -> str:
-    """Why these tools may not be measured with; "" where they may."""
-    built = built_from()
-    changed = compiler_changed(built) if built else ["it names no commit"]
-    if changed:
-        return f"sharpyc was built from {built or '?'}, not from this tree ({', '.join(changed[:5])}): build it again"
-    oracle = (Path(__file__).resolve().parents[2] / ".python-version").read_text(encoding="utf-8").split()[0]
-    if module.PYTHON and python.split(".")[:2] != oracle.split(".")[:2]:
-        return f"python is {python}, and the oracle is CPython {oracle} (.python-version)"
-    return ""
 
 
 class Servers:
@@ -174,11 +156,6 @@ def main(argv=None) -> int:
     parser.add_argument("--fresh", action="store_true", help="measure everything again")
     args = parser.parse_args(argv)
     module, out = piece(args.piece), cache_path(args.piece)
-    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
-    why = refusal(module, version)
-    if why:
-        print(why, flush=True)
-        return 2
     cache = {"observations": {}} if args.fresh else load(out)
     every = {s.key(): s for s in module.shapes()}
     done = {k: v for k, v in cache["observations"].items() if k in every and v.get("of") == digest(module, every[k])}
@@ -189,8 +166,10 @@ def main(argv=None) -> int:
         print(f"the compiler's sources differ from {recorded} ({', '.join(changed[:5])}); "
               + ("measure everything with --fresh" if done else "commit them first"), flush=True)  # fmt: skip
         return 2
-    if module.PYTHON and done and cache.get("python") != version:
-        print(f"the cache is of python {cache.get('python')}, this is {version}: measure everything with --fresh", flush=True)
+    version = subprocess.check_output([args.python, "--version"], text=True).split()[-1]
+    why = refusal(version if module.PYTHON else "", str(cache.get("python")) if done else "")
+    if why:
+        print(why, flush=True)
         return 2
     cache = {"compiler_sha": recorded, "python": version, "observations": done}
     todo = [k for k in every if k not in done]
