@@ -131,4 +131,9 @@ func(first(), second(), third())
 1. Expressions evaluated left-to-right
 2. Operator precedence determines grouping, not evaluation order
 3. Short-circuit operators (`and`, `or`, `??`, `?.`) stop early when possible
-4. Function arguments evaluated left-to-right before call
+4. Function arguments evaluated left-to-right before call, in the order they are written, keyword arguments too
+5. The items of a spread argument are taken where the spread stands: in `f(*gen(), a=x())` the generator runs before `x()`,
+   and in `f(*xs, grow(xs))` an item that `grow` appends is not passed. (CPython takes the items of a spread that is the
+   only positional argument after the keyword arguments.)
+6. A parameter default that is evaluated at each call is evaluated after all the arguments; several are evaluated in the
+   order of the parameters

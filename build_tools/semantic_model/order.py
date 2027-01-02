@@ -23,7 +23,7 @@ from functools import cached_property, lru_cache
 from typing import Callable, Dict, FrozenSet, Iterator, List, Mapping, Optional, Tuple
 
 from . import calls
-from .binding import RY, Claim, Verdict, fire
+from .binding import Claim, Verdict, fire
 from .calls import BY_NAME, Param
 from .csharp import _ind
 
@@ -432,17 +432,16 @@ CLAIMS: List[Claim] = [
           CALL, lambda s, f: True,
           lambda s, f: before(frozenset((e, BODY) for e in [*f.evaluated, *f.taken, *f.defaults]))),
     Claim("items-are-taken-at-their-place", "A3",
-          "no sentence; python, and a spread in a display: the items of `*xs` are what it has when it is evaluated",
+          f"{EX}: the items of a spread argument are taken where the spread stands",
           CALL, lambda s, f: bool(f.taken),
           lambda s, f: before(frozenset(p for _, i in f.taken for p in [
               (("arg", i), ("items", i)), *((("items", i), e) for e in f.evaluated if e[1] > i),
-              *((e, ("items", i)) for e in f.evaluated if e[1] < i)])), unwritten=True),
+              *((e, ("items", i)) for e in f.evaluated if e[1] < i)]))),
     Claim("a-default-after-the-arguments", "A3",
-          f"{RY}: R-RG, evaluated at each call, and it may read earlier parameters; of two defaults no sentence speaks: in the "
-          "order of the parameters, as the second may read the first",
+          f"{EX}: a default that is evaluated at each call is evaluated after all the arguments; several in the order of the "
+          "parameters",
           CALL, lambda s, f: bool(f.defaults),
-          lambda s, f: before(chain(*f.defaults) | {(e, d) for e in [*f.evaluated, *f.taken] for d in f.defaults}),
-          unwritten=True),
+          lambda s, f: before(chain(*f.defaults) | {(e, d) for e in [*f.evaluated, *f.taken] for d in f.defaults})),
     Claim("nothing-is-called", "A3",
           f"{EX}: short-circuit operators, `?.` among them, stop early: where `o()` is None, no argument is evaluated",
           CALL, lambda s, f: not f.called, lambda s, f: ("only", frozenset({CALLEE}))),

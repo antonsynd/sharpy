@@ -1890,7 +1890,8 @@ sentences leave one order. Where they leave two it is a gap, and where they leav
   for; the claim is that this changes nothing.
 - **`ROUTES`**, 14 callees. Two properties: the callee is an expression with an effect (`o().m(...)`), and it is there
   (`o()?.m(...)` where `o()` is None).
-- **6 claims**, two of them unwritten: when the items of a spread are taken, and in which order two defaults run.
+- **6 claims**, each with a sentence. Two of the sentences were missing, and the owner decided them: when the items of a
+  spread are taken (item 32), and when a default runs that is evaluated at each call (item 33).
 
 A shape is a route, a parameter list and the arguments as written: 7,717 shapes, each a right call of slice 1, with up to three
 arguments. Pairs of arguments that cannot show each other's order are not asked.
@@ -1913,12 +1914,12 @@ it predicts what `sharpyc` does with each of the 7,717, to the last line and err
 | `the-callee-is-not-kept` | `o().m(a, [... for ...])` evaluates `o()` after the arguments | 615 | #2694 |
 | `an-argument-fills-another-parameter` | slice 1's defects | 530 | #2944, #2969 |
 | `a-keyword-is-generated-apart` | with any other signature, the statements of a keyword argument run before every argument left of it | 357 | #2694 |
-| `the-statements-before-the-test` | `o()?.m(...)` runs the statements of an argument where `o()` is None | 152 | #2686 |
+| `the-statements-before-the-test` | `o()?.m(...)` runs the statements of an argument where `o()` is None | 152 | #2939 |
 | `a-base-call-has-no-place` | `super().__init__([... for ...])` crashes: CS0103 | 97 | #2939 |
 | `a-pipe-loses-its-value` | `x \|> f()` drops `x` where the first parameter is a `*rest` | 42 | #2944 |
 | `print-takes-a-list-whole` | `print(*xs)` prints `[1, 2]`, and beside another argument crashes | 21 | #2944 |
 | `items-are-taken-late` | the items of a spread list or generator are taken after all the arguments | 4 | #2694 |
-| `an-argument-runs-twice` | `f([... for ...], *pair)`, where a fixed parameter takes from the spread, runs the first argument twice | 3 | #2939 |
+| `an-argument-runs-twice` | `f([... for ...], *pair)`, where a fixed parameter takes from the spread, runs the first argument twice | 3 | #2694 |
 
 (The counts are the shapes left unexplained without the defect; many shapes need two.)
 
@@ -1939,7 +1940,7 @@ What it found:
 4. **A value read before it is changed is read after**: with `x = 50`, `f(x, b=keep((x := 12), [*[1]]))` passes 12 twice.
 5. **A spread list is read after the arguments behind it**: `f(*xs, grow(xs))` passes the item that `grow` appends.
 6. **CPython has two rules for the items of a spread**, by whether another value stands beside it: `f(*gen(), a=x())` runs `x()`
-   and then the generator, `f(*gen(), x())` the generator first. The specification has no sentence (item 32).
+   and then the generator, `f(*gen(), x())` the generator first. The specification had no sentence; it has one rule now (item 32).
 
 Left out, with reasons, in `order.LEFT_OUT`: operators and displays, an argument that may not be evaluated at all, `out` and `ref`,
 a spread in a piped call. Outside the listed shapes, 500 random calls with up to seven arguments were measured, and `today` was right
@@ -3118,11 +3119,12 @@ construct header around it) lives in the enclosing block. Item 22 below.
     types are refused, and the call writes `both[Shape](...)`, which would stop 348 modelled calls that run today; (c) as
     today.
 
-32. **Open: when are the items of a spread taken?** (Piece 7, finding 6 of slice 4.) No sentence says. In
-    `f(*gen(), a=x())`, does the generator run before `x()` or after it? (a) **Where the spread stands**, so before `x()`:
-    "left to right" holds without an exception, and `f(*gen(), x())` is the same. (b) CPython's: after the keyword arguments
-    where the spread is all there is by position, and where it stands otherwise. The model has (a). The compiler takes them
-    after all the other arguments, which is neither.
-33. **Open: in which order do defaults run that are evaluated at each call?** (Piece 7, slice 4; R-RG.) The model has: after all
-    the arguments, in the order of the parameters, since a default may read the parameters before it. The compiler does that
-    already for `=>`. Python has no twin, as it evaluates a default once. A sentence for function_default_parameters.md.
+32. **Decided 2027-01-02: (a), the items of a spread are taken where the spread stands** ("agree"). (Piece 7, finding 6 of
+    slice 4.) In `f(*gen(), a=x())` the generator runs before `x()`, as in `f(*gen(), x())`: "left to right" holds without an
+    exception. expressions.md has the sentence. The compiler takes the items after all the other arguments (#2694),
+    in the first call as CPython does, so the row in deviations.yaml comes with the fix. The option not taken: (b) CPython's, after the keyword arguments where the spread is all there is by position, and where it stands
+    otherwise.
+33. **Decided 2027-01-02: a default that is evaluated at each call runs after all the arguments, several in the order of the
+    parameters** ("agree"). (Piece 7, slice 4; R-RG.) So a default may read the parameters before it. The compiler does that
+    for `=>`, and R-RG gives the rule to `=`, which takes its place. Python has no twin, as it evaluates a default once.
+    expressions.md has the sentence, as no page of the specification has such a default yet (#2793).

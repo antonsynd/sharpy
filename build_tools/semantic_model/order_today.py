@@ -67,7 +67,7 @@ DEFECTS: Tuple[Divergence, ...] = (
     Divergence("items-are-taken-late", "#2694",
                "the items of a list or a generator spread beside another value of `*rest` are taken after all the arguments",
                cells("taken", ROUTES)),
-    Divergence("an-argument-runs-twice", "#2939",
+    Divergence("an-argument-runs-twice", "#2694",
                "where a fixed parameter takes from a spread tuple, the statements of an argument before it run two times",
                cells("once", ROUTES)),
     Divergence("a-base-call-has-no-place", "#2939",
@@ -80,7 +80,7 @@ DEFECTS: Tuple[Divergence, ...] = (
                "`x |> f(...)` drops `x` where the first parameter of `f` is a `*rest`, and an `x` without statements is not "
                "even evaluated; the next value counts as the second parameter's, so a keyword for that one is SPY0235",
                cells("piped", ("pipe",))),
-    Divergence("the-statements-before-the-test", "#2686",
+    Divergence("the-statements-before-the-test", "#2939",
                "`o()?.m(...)` runs the statements of an argument, and then `o()`, where `o()` is None",
                cells("tested", ("gone",))),
 )  # fmt: skip
