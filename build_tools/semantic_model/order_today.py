@@ -37,7 +37,10 @@ LISTS = tuple(a for a, row in BASE.args.items() if row["gives"] == "*l")
 #   opened    `print(*xs)` prints the items of a list
 #   piped     `x |> f()` passes `x` where the first parameter of `f` is a `*rest`
 #   tested    `o()?.m(...)` tests `o()` before the statements of an argument
-STEPS = ("bound", "written", "kept", "together", "callee", "taken", "once", "placed", "tested", "opened", "piped")
+#   declared  a default that is evaluated at each call is put where the body can read it
+#   named     a keyword finds the parameter of such a default
+STEPS = ("bound", "written", "kept", "together", "callee", "taken", "once", "placed", "tested", "opened", "piped",
+         "declared", "named")  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,12 @@ DEFECTS: Tuple[Divergence, ...] = (
     Divergence("the-statements-before-the-test", "#2939",
                "`o()?.m(...)` runs the statements of an argument, and then `o()`, where `o()` is None",
                cells("tested", ("maybe", "gone"))),
+    Divergence("a-default-at-the-call-is-not-declared", "#2793",
+               "`=>` at a parameter of an `__init__` or of a nested function: the body cannot read the parameter, CS0103",
+               cells("declared", ("constructor", "super-init", "nested"))),
+    Divergence("a-keyword-finds-no-such-default", "#2793",
+               "a keyword for a parameter with `=>` is CS1739 in a call of a nested function or a base `__init__`",
+               cells("named", ("nested", "super-init"))),
 )  # fmt: skip
 
 
@@ -136,7 +145,7 @@ def order(s: Shape, does: Mapping[str, object], f: Facts, without: int) -> List[
     first = [i for i in [*range(without), *generated] if i in statement or i in generated[:last]]
     if own and not does["once"]:  # the spread has no name: the call is generated again, as it is written
         fixed = [p for p in s.params if p.kind == "plain"]
-        first = [i for i in first if any(i < at < len(fixed) for _, at in f.taken)] + first
+        first = [i for i in first if i in statement and any(i < at < len(fixed) for _, at in f.taken)] + first
     ahead = [("arg", i) for i in first]
     inline = [("arg", i) for i in emitted if i not in first] if f.called else []
     return [*callee, *ahead, *inline] if does["callee"] else [*ahead, *callee, *inline]
@@ -152,10 +161,14 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     call = bound_call(s, without)
     fills = filled(call) if does["bound"] else bound(call)
     nowhere = not does["placed"] and any(a.does in STATEMENTS for a in s.args)
+    undeclared = ["CS0103"] * bool(s.late and not does["declared"])
     if isinstance(fills, str) and (fills.startswith("SPY") or not nowhere):
-        return fills
+        return fills if fills.startswith("SPY") else ",".join([*undeclared, fills])
     if nowhere or isinstance(fills, str):
         return "CS0103,SPY0908"
+    unnamed = ["CS1739"] * bool(not does["named"] and {a.name for a in s.args} & set(s.late))
+    if undeclared or unnamed:
+        return ",".join([*undeclared, *unnamed, "SPY0908"])
     whole = not does["opened"] and any(a.does in LISTS for a in s.args)
     if whole and len(s.args) > 1:
         return "CS1929,SPY0908"
@@ -165,6 +178,6 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
         for e in f.taken:
             happens.insert(len(happens) if late else happens.index(("arg", e[1])) + 1, e)
         # slice 1's compiler fills a parameter that has a default: that one is not evaluated
-        happens += [e for e in f.defaults if fills[name := s.params[e[1]].name] == calls.DEFAULTS[name]]
+        happens += [e for e in f.defaults if fills[s.params[e[1]].name] in calls.DEFAULTS.values()]
         happens.append(BODY)
     return run(f, tuple(happens), lambda got, default: str(got[0]) if whole else body(f, fills, got, default, without))

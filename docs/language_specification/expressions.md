@@ -135,5 +135,11 @@ func(first(), second(), third())
 5. The items of a spread argument are taken where the spread stands: in `f(*gen(), a=x())` the generator runs before `x()`,
    and in `f(*xs, grow(xs))` an item that `grow` appends is not passed. (CPython takes the items of a spread that is the
    only positional argument after the keyword arguments.)
-6. A parameter default that is evaluated at each call is evaluated after all the arguments; several are evaluated in the
-   order of the parameters
+6. Where a call leaves out an argument, and the default of that parameter is evaluated at each call, the default runs after
+   all the arguments and before the body. Several run in the order of the parameters. (For a
+   [compile-time constant](function_default_parameters.md) there is nothing to run.)
+
+> **Current implementation status.** Rules 4 and 5 are not followed yet where a call has a keyword argument and its signature
+> a `*args` or a keyword-only parameter, where an argument needs statements in C# (a comprehension, a spread in a display), or
+> where a spread stands beside another argument: `f(*xs, grow(xs))` passes the appended item today
+> ([#2694](https://github.com/antonsynd/sharpy/issues/2694)).

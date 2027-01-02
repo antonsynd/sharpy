@@ -89,6 +89,9 @@ LEFT_OUT: Dict[str, str] = {
     "a CLR member and a builtin but `print`": "the arguments go the same way as a function's without markers",
     "a spread in a call that is piped into": "slice 1 asks no pipe; random ones are refused, or lose a value",
     "a spread into a function value": "one right call is left, of a tuple; slice 1 has no function value",
+    "a default that is evaluated at each call, in `super().m(...)`": "the override has to repeat it, and runs its own first",
+    "a pipe into a method of an expression with an effect": "`x |> o().m(y)`: left to right `x` is first, and pipe_operator.md "
+    "lowers it to a call with `o()` first; no sentence decides",
     "a pipe into a lambda": "a rewriting of its own (#2995)",
 }
 
@@ -184,6 +187,8 @@ def _spread_ways(params: Tuple[Param, ...], others: Tuple[str, ...]) -> Iterator
 def _kept(s: Shape) -> bool:
     """What the route can be asked."""
     does = {a.does for a in s.args}
+    if s.late and s.route in ("value", "print", "super"):  # two have no default to write; `super`: LEFT_OUT
+        return False
     if s.route == "value":  # a delegate's parameters have no names (SPY0279, calls.LEFT_OUT)
         return not any(a.name for a in s.args) and not does & set(SPREADS)
     if s.route == "pipe":  # something is piped, and no spread (LEFT_OUT)
@@ -199,6 +204,7 @@ def _plain(*names: str, rest: bool = False) -> Tuple[Param, ...]:
 
 KEYWORD = (Param("plain", "a"), Param("named", "b"))
 BETWEEN = (Param("plain", "a"), Param("plain", "b", True), Param("named", "c"))
+LATE = ((Param("plain", "a"), Param("plain", "b", True)), (Param("plain", "a"), Param("named", "b", True)))
 USUAL = (_plain("a", "b"), _plain("a", rest=True), KEYWORD, BETWEEN)
 FEW: Dict[str, Tuple[Tuple[Param, ...], ...]] = {
     "pipe": (*USUAL, _plain(rest=True), (Param("rest", "rest"), Param("named", "b"))),
@@ -232,12 +238,15 @@ def _shapes() -> Iterator[Shape]:
                 yield from (Shape(route, params, _filled(n, keys, forms)) for forms in FORMS[n + len(keys)])
             for args in _spread_ways(params, ("say", "step", "grow")):
                 yield Shape(route, params, args)
-    for params in small:
-        optional = [p.name for p in params if p.optional]
-        for n, keys in _ways(params, 2):
+    for route in ROUTES:
+        for params in small if route == "function" else LATE:
+            optional = [p.name for p in params if p.optional]
             for late in (c for k in range(1, len(optional) + 1) for c in itertools.combinations(optional, k)):
-                for forms in itertools.product(("say", "step"), repeat=n + len(keys)):
-                    yield Shape("function", params, _filled(n, keys, forms), late)
+                for n, keys in _ways(params, 2):
+                    for forms in itertools.product(("say", "step"), repeat=n + len(keys)):
+                        yield Shape(route, params, _filled(n, keys, forms), late)
+                for args in _spread_ways(params, ("say", "step")):
+                    yield Shape(route, params, args, late)
 
 
 # --------------------------------------------------------------------------------------------
@@ -304,7 +313,7 @@ def render(s: Shape, py: bool = False) -> str:
         before, main = ["class C:", *_ind(define("m")), *callee("C", "C()")], [f"o().m({joined})"]
     elif r in ("maybe", "gone"):
         before = ["class C:", *_ind(define("m")), *callee("C | None", "C()" if r == "maybe" else "None")]
-        main = [f"(c := o()) is not None and c.m({joined})" if py else f"o()?.m({joined})"]
+        main = [f"c.m({joined}) if (c := o()) is not None else None" if py else f"o()?.m({joined})"]
     elif r == "call":
         before, main = ["class C:", *_ind(define("__call__")), *callee("C", "C()")], [f"o()({joined})"]
     elif r == "static":
@@ -349,8 +358,8 @@ def no_csharp(s: Shape) -> Optional[str]:
     kinds, optional = {p.kind for p in s.params}, [p.optional for p in s.params if p.kind != "rest"]
     if optional != sorted(optional) or {"rest", "named"} <= kinds:
         return "a C# signature has another order"
-    if "rest" in kinds and any(a.name for a in s.args):
-        return "C# takes no `params` beside a name"
+    if any(a.name for a in s.args) and filled(bound_call(s)).get("rest"):
+        return "C# takes nothing for `params` beside a name"
     return None
 
 
@@ -453,16 +462,16 @@ CLAIMS: List[Claim] = [
           CALL, lambda s, f: len(f.evaluated) > 1, lambda s, f: before(chain(*f.evaluated))),
     Claim("before-the-call", "A3", f"{EX}: `func(first(), second(), third())`, then func() called",
           CALL, lambda s, f: True,
-          lambda s, f: before(frozenset((e, BODY) for e in [*f.written, *f.defaults]))),
+          lambda s, f: before(frozenset((e, BODY) for e in f.written))),
     Claim("items-are-taken-at-their-place", "A3",
           f"{EX}: the items of a spread argument are taken where the spread stands",
           CALL, lambda s, f: bool(f.taken),
           lambda s, f: before(chain(*f.written))),
     Claim("a-default-after-the-arguments", "A3",
-          f"{EX}: a default that is evaluated at each call is evaluated after all the arguments; several in the order of the "
-          "parameters",
+          f"{EX}: a default that is evaluated at each call runs after all the arguments and before the body; several in the "
+          "order of the parameters",
           CALL, lambda s, f: bool(f.defaults),
-          lambda s, f: before(chain(*f.defaults) | {(e, d) for e in f.written for d in f.defaults})),
+          lambda s, f: before(chain(*f.defaults, BODY) | {(e, d) for e in f.written for d in f.defaults})),
     Claim("nothing-is-called", "A3",
           f"{EX}: short-circuit operators, `?.` among them, stop early: where `o()` is None, no argument is evaluated",
           CALL, lambda s, f: not f.called, lambda s, f: ("only", frozenset({CALLEE}))),
@@ -488,6 +497,8 @@ class Judgement:
     @cached_property
     def orders(self) -> List[Tuple[Event, ...]]:
         """The orders the claims allow, two at most: none is a clash, two a gap."""
+        if len({v[1] for _, v in self.fired if v[0] == "only"}) > 1:
+            return []
         needs: Dict[Event, Set[Event]] = {e: set() for e in self.happens}
         for a, b in (p for _, v in self.fired if v[0] == "before" for p in v[1]):
             needs.setdefault(b, set()).add(a)
