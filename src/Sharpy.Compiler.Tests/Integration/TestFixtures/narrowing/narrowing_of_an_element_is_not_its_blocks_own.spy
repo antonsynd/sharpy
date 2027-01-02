@@ -1,0 +1,34 @@
+# The element at the block's own variable is another one: nothing has tested it. Nor is a target that is an element kept.
+class Two:
+    def __enter__(self) -> int:
+        return 2
+
+    def __exit__(self) -> None:
+        pass
+
+
+def main() -> None:
+    xs: list[int?] = [Some(1), Some(2), None()]
+    ys: list[int] = [0, 1]
+    i = 0
+    if xs[i] is not None:
+        for i in [1, 2]:
+            print(xs[i] + 1)
+        with Two() as i:
+            print(xs[i] - 1)
+        match 2:
+            case i:
+                print(xs[i] * 1)
+    if xs[ys[i]] is not None:
+        for ys[i], i in [(2, 0)]:
+            print(xs[ys[i]] // 1)
+        print(xs[ys[i]] % 1)
+    # Its parts are stored in turn: `xs[i]` by the `i` outside, which the test was about.
+    zs: list[int?] = [Some(1), Some(2)]
+    i = 0
+    if zs[i] is not None:
+        for zs[i], i in [(zs[1], 1)]:
+            pass
+        print(zs[i] ** 2)
+    for i, zs[0] in [(0, zs[1])]:
+        print(zs[i] & 2)

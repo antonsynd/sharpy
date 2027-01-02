@@ -188,8 +188,9 @@ internal sealed class IntroducedNames
 
             case ForStatement loop:
                 {
-                    var header = Introduce(loop.Target, loop, After(loop.Iterator, names));
-                    Statements(loop.Body, header);
+                    // The target is the body's: the `else` reads the names outside.
+                    var header = After(loop.Iterator, names);
+                    Statements(loop.Body, Introduce(loop.Target, loop, header));
                     Statements(loop.ElseBody, header);
                     return names;
                 }

@@ -1,0 +1,48 @@
+# The target of a loop, a `with` or a `case` is a variable of its own: the `xs[i]` tested before is as it was.
+class Node:
+    val: int?
+
+    def __init__(self, val: int?):
+        self.val = val
+
+
+class Two:
+    def __enter__(self) -> int:
+        return 2
+
+    def __exit__(self) -> None:
+        pass
+
+
+def main() -> None:
+    xs: list[int?] = [Some(1), Some(2), None()]
+    d: dict[str, int?] = {"a": Some(3)}
+    nodes: list[Node] = [Node(Some(5)), Node(None())]
+    i = 0
+    k = "a"
+    if xs[i] is not None:
+        for i in [1, 2]:
+            print(i, xs[i] is None)
+        print(xs[i] + 10, i)
+        for q, i in [(7, 2)]:
+            print(q, i)
+        print(xs[i] + 20, i)
+        for i in [1]:
+            pass
+        else:
+            print(xs[i] + 25, i)
+        with Two() as i:
+            print(i)
+        print(xs[i] + 30, i)
+        match 2:
+            case i:
+                print(i)
+        print(xs[i] + 40, i)
+    if d[k] is not None:
+        for k, v in {"b": 4}.items():
+            print(k, v)
+        print(d[k] + 60, k)
+    assert nodes[i].val is not None
+    for i in range(2):
+        pass
+    print(nodes[i].val + 70)

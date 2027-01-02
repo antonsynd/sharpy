@@ -1,0 +1,7 @@
+Type 'int32?' does not support operator '+' with operand of type 'int32' @16:19
+Type 'int32?' does not support operator '-' with operand of type 'int32' @18:19
+Type 'int32?' does not support operator '*' with operand of type 'int32' @21:23
+Type 'int32?' does not support operator '//' with operand of type 'int32' @24:19
+Type 'int32?' does not support operator '%' with operand of type 'int32' @25:15
+Type 'int32?' does not support operator '**' with operand of type 'int32' @32:15
+Type 'int32?' does not support operator '&' with operand of type 'int32' @34:15

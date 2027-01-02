@@ -96,6 +96,9 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
             : NarrowingFlowAnalysis.PathNames(SourceExpression).Select(name => (name.Name, names.Of(name))).ToArray(),
     };
 
+    /// <summary>Whether the fact's path has the name <paramref name="name"/> in an index, as <c>xs[i]</c> has <c>i</c>, and starts from another.</summary>
+    internal bool OnlyIndexesBy(string name) => Names.Length > 0 && Names[0].Name != name && Names.Any(own => own.Name == name);
+
     /// <summary>Whether <paramref name="name"/> in the fact's path, if it is there, is the binding <paramref name="introduction"/> made.</summary>
     internal bool Means(string name, object? introduction) =>
         Names.All(own => own.Name != name || ReferenceEquals(own.Introduction, introduction));
@@ -729,9 +732,10 @@ internal sealed class NarrowingFlowAnalysis
         var facts = new HashSet<NarrowingFact>(inSet);
 
         // Variables rebound at block entry (for-loop targets, with-as bindings) lose their facts
-        // before the body runs — the name now holds a fresh value (#1042).
+        // before the body runs — the name now holds a fresh value (#1042). A name here is a binding of its own, so the
+        // `xs[i]` of an `i` outside names the element it did.
         foreach (var rebindKey in block.EntryRebinds)
-            facts.RemoveWhere(fact => KeyIsInvalidatedBy(fact.Key, rebindKey));
+            facts.RemoveWhere(fact => KeyIsInvalidatedBy(fact.Key, rebindKey) && !fact.OnlyIndexesBy(rebindKey));
         foreach (var entry in block.EntryExpressions)
             KillExpressionStores(facts, entry);
 
