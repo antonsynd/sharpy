@@ -5,5 +5,5 @@ Type 'float64?' does not support operator '+' with operand of type 'int32' @38:5
 Dict key must be 'bool', got 'bool?' @50:45
 Type 'int64?' does not support operator '+' with operand of type 'int32' @56:15
 Optional type 'bytes?' does not support indexing directly @60:91
-Type 'int32?' does not support operator '+' with operand of type 'int32' @64:53
-Type 'int32?' does not support operator '+' with operand of type 'int32' @66:57
+Type 'int32?' does not support operator '-' with operand of type 'int32' @64:53
+Type 'int32?' does not support operator '*' with operand of type 'int32' @66:57

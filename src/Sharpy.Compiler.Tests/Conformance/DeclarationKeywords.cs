@@ -31,6 +31,10 @@ internal sealed class DeclarationKeywords
     private readonly SemanticInfo _info;
     private readonly HashSet<Symbol> _stored = new(ReferenceEqualityComparer.Instance);
 
+    // A walrus or an inline `out` of the other spelling makes a variable of its own, and a `let` refuses it all the same
+    // (R5: `x` in backticks and x are one name to that question), so these are kept by spelling.
+    private readonly HashSet<(string Name, bool IsEscaped)> _introduced = new();
+
     public DeclarationKeywords(IEnumerable<Module> program, SemanticInfo info)
     {
         _info = info;
@@ -66,7 +70,9 @@ internal sealed class DeclarationKeywords
 
     private bool Declares(Identifier target) => _info.GetTargetBinding(target)?.Kind == TargetBindingKind.Declares;
 
-    private bool IsStored(Symbol? declared) => declared != null && _stored.Contains(RootOf(declared));
+    private bool IsStored(Symbol? declared)
+        => declared != null && (_stored.Contains(RootOf(declared))
+            || (declared is VariableSymbol variable && _introduced.Contains((variable.Name, !variable.IsNameBacktickEscaped))));
 
     /// <summary>Records the binding <paramref name="node"/> writes, when it is a store to an existing one.</summary>
     private void CollectStore(Node node)
@@ -94,9 +100,15 @@ internal sealed class DeclarationKeywords
                 Store(_info.GetDeclaredStoreBinding(walrus) ?? _info.GetWalrusSymbol(walrus));
                 break;
 
-            case ModifiedArgument { InlineName: not null } inline:
+            case WalrusExpression { Introducer: Introducer.None } walrus:
+                _introduced.Add((walrus.Target, walrus.IsNameBacktickEscaped));
+                break;
+
+            case ModifiedArgument { InlineName: { } name } inline:
                 if (Rebinds(inline))
                     Store(_info.GetDeclaredStoreBinding(inline) ?? _info.GetInlineOutSymbol(inline));
+                else if (inline.Introducer == Introducer.None)
+                    _introduced.Add((name, inline.IsNameBacktickEscaped));
                 break;
 
             case ModifiedArgument { Modifier: ParameterModifier.Out or ParameterModifier.Ref } argument:

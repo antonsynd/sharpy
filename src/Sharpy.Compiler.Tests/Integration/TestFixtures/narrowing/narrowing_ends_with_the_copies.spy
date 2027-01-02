@@ -61,9 +61,9 @@ def copies_an_inner_name(x: bytes?, y: bytes?) -> None:
 
 
 def copies_the_variable_of_a_comprehension(x: int?, y: int?, ys: list[int?]) -> None:
-    print(x is not None and y is not None and len([(x + 1, (x := y)) for y in ys]) == 2)
+    print(x is not None and y is not None and len([(x - 1, (x := y)) for y in ys]) == 2)
     i = 0
-    print(x is not None and ys[i] is not None and len([(x + 1, (x := ys[i])) for i in [1, 0]]) == 2)
+    print(x is not None and ys[i] is not None and len([(x * 2, (x := ys[i])) for i in [1, 0]]) == 2)
 
 
 def main() -> None:

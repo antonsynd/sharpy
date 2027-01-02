@@ -43,9 +43,13 @@ internal sealed class IntroducedNames
             _introductions[use] = introduction;
     }
 
-    /// <summary>The names in view once <paramref name="target"/> has introduced its own, for <paramref name="introduction"/>.</summary>
+    /// <summary>
+    /// The names in view once <paramref name="target"/> has introduced its own, for <paramref name="introduction"/>: its
+    /// parts are stored in turn, so the <c>i</c> of <c>for xs[i], i in pairs</c> is the one before it.
+    /// </summary>
     private Scope Introduce(Expression target, object introduction, Scope names)
-        => After(target, names.With(InitializerCycleValidator.StoreTargetNames(target), introduction));
+        => InitializerCycleValidator.StoreTargetLeaves(target).Aggregate(names, (inView, leaf)
+            => After(leaf, leaf is Identifier name ? inView.With(name.Name, introduction) : inView));
 
     private void Statements(IEnumerable<Statement> statements, Scope names)
     {

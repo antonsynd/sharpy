@@ -443,8 +443,9 @@ internal static class NameResolutionRosters
     /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
     /// a module function at one site, whether the name is free or a builtin's. 59 since a transitive base and a transitive
     /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>. 63 since plan-892fe0 D7: a keyword
-    /// walrus is a binder beside the bare one, and its refused position a third; <c>SymbolTable</c> has two wrappers more.</summary>
-    internal const int BinderSiteCensus = 63;
+    /// walrus is a binder beside the bare one, and its refused position a third; <c>SymbolTable</c> has two wrappers more. 66 with the three stores of
+    /// <c>SymbolTable.AsOf</c>, which checks the needle of an <c>in</c> with the names as they were.</summary>
+    internal const int BinderSiteCensus = 66;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -709,6 +710,9 @@ internal static class NameResolutionRosters
         ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", BinderImage.Out(ExcludedAxis.NotAKind, "the keyword walrus: StoreSpelling.LetWalrus and VarWalrus, which declare as StoreForm.LetOrVar does")),
         ("SymbolTable.cs:Define(symbol, CurrentScope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.Define over the wrapper that takes a scope: every other row is its caller")),
         ("SymbolTable.cs:DefineInBlock(symbol, scope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.DefineInBlock over the wrapper that takes a scope: every other row is its caller")),
+        ("SymbolTable.cs:AsOf(name, was)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf puts back what a name meant before the container of an `in` was checked: no new binding")),
+        ("SymbolTable.cs:AsOf(name, now)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf keeps in view a variable of the container that the needle stores too: no new binding")),
+        ("SymbolTable.cs:AsOf(name, now)#2", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf brings back what the container defined: no new binding")),
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 

@@ -236,7 +236,7 @@ public partial class NameResolutionDifferentialTests
         ["InheritanceResolver.cs"] = (2, LookupOut.Type),
         ["InitializerCycleValidator.cs"] = (2, LookupOut.Decl),
         // plan-892fe0: which introduction of a spelling a use means, asked before the checker has a symbol; a narrowing's key and nothing else.
-        ["IntroducedNames.cs"] = (9, N6Consumer.Narrowing),
+        ["IntroducedNames.cs"] = (10, N6Consumer.Narrowing),
         ["NameResolver.Declarations.cs"] = (3, LookupOut.Decl),
         ["NameResolver.Members.cs"] = (5, LookupOut.Decl),
         ["NameResolver.cs"] = (3, LookupOut.Decl),
@@ -245,6 +245,9 @@ public partial class NameResolutionDifferentialTests
         ["NarrowingFlowAnalysis.cs:KillExpressionStores"] = (2, N6Consumer.Walrus),
         ["NarrowingFlowAnalysis.cs:KillTarget"] = (1, N6Consumer.Narrowing),
         ["NarrowingFlowAnalysis.cs:Of"] = (1, N6Consumer.Narrowing),
+        // The two sides of an `in`: what the container holds of the names that a walrus or an inline `out` in the needle stores to.
+        ["NarrowingFlowAnalysis.cs:NamesIn"] = (5, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:StoredIn"] = (2, N6Consumer.Walrus),
         ["NarrowingFlowAnalysis.cs:StoresIn"] = (1, N6Consumer.Walrus),
         ["NestedTypeIndex.cs"] = (2, LookupOut.Type),
         ["ProjectCompiler.Generators.cs"] = (1, LookupOut.Decl),
@@ -332,7 +335,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:EndNarrowings"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Expressions.cs:IsNotNone"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Expressions.cs:IsNotNone"] = (3, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),
