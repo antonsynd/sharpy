@@ -706,7 +706,7 @@ internal static class NameResolutionRosters
 
         // Excluded: the census's own subject
         ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Out(ExcludedAxis.NotAKind, "a keyword walrus with no home is refused (SPY0704): bound so that its reads are not refused too")),
-        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", BinderImage.Out(ExcludedAxis.NotAKind, "the keyword walrus: KeywordBindingMatrixTests' `header` and `store` families")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", BinderImage.Out(ExcludedAxis.NotAKind, "the keyword walrus: StoreSpelling.LetWalrus and VarWalrus, which declare as StoreForm.LetOrVar does")),
         ("SymbolTable.cs:Define(symbol, CurrentScope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.Define over the wrapper that takes a scope: every other row is its caller")),
         ("SymbolTable.cs:DefineInBlock(symbol, scope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.DefineInBlock over the wrapper that takes a scope: every other row is its caller")),
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),

@@ -610,8 +610,8 @@ public partial class NameResolutionDifferentialTests
         // Measured literals: a generator that stops spelling the order token pairs nothing, and an absence of failures would read green. This counts the pairs read and is no
         // coverage claim on the models: most of them python or Sharpy reads as well, and the sweep's judgedPairsReadByNothingElse says how many the pairing alone holds.
         judged.Count.Should().BeGreaterThanOrEqualTo(1000, "D3.2's floor, ahead of the literal so that it can be the assertion that fails");
-        pairs.Should().Be(1741);
-        judged.Count.Should().Be(1280);
+        pairs.Should().Be(1747);
+        judged.Count.Should().Be(1282);
     }
 
     /// <summary>Why no check reads a model, each a key of <see cref="ModelsReadByNothingCensus"/>.</summary>

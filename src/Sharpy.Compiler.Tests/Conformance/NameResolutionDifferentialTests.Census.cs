@@ -63,7 +63,7 @@ public partial class NameResolutionDifferentialTests
             [(Family.Store, SharpyTag.MustRefuse, "kind:SPY0389")] = 310,
             [(Family.Store, SharpyTag.MustRefuse, "kind:SPY0290")] = 13,
             [(Family.Store, SharpyTag.MustRefuse, "kind:SPY0606")] = 10,
-            [(Family.Store, SharpyTag.MustRun, "#1974")] = 132,
+            [(Family.Store, SharpyTag.MustRun, "#1974")] = 330,
             [(Family.Store, SharpyTag.MustRun, "N1")] = 48,
             [(Family.Store, SharpyTag.MustRun, "N1-innermost")] = 362,
             [(Family.Store, SharpyTag.MustRun, "N5")] = 26,

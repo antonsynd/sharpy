@@ -148,6 +148,15 @@ public partial class NameResolutionDifferentialTests
         Let,
         Annotated,
 
+        /// <summary><c>var x = 15</c>: as <see cref="Let"/>, a new binding whatever holds the name (#1974).</summary>
+        Var,
+
+        /// <summary><c>(let x := 15)</c>: a walrus with a keyword is a new binding too, where the bare one is a store (#1974).</summary>
+        LetWalrus,
+
+        /// <summary><c>(var x := 15)</c>.</summary>
+        VarWalrus,
+
         /// <summary>A tuple target's first leaf (axis 13): <c>x, t0 = 15, 0</c>.</summary>
         TupleLeaf,
 
@@ -181,6 +190,9 @@ public partial class NameResolutionDifferentialTests
         StoreSpelling.Walrus => $"({name} := 15)",
         StoreSpelling.OutLet => $"f0(out let {name})",
         StoreSpelling.Let => $"let {name} = 15",
+        StoreSpelling.Var => $"var {name} = 15",
+        StoreSpelling.LetWalrus => $"(let {name} := 15)",
+        StoreSpelling.VarWalrus => $"(var {name} := 15)",
         StoreSpelling.Annotated => $"{name}: int = 15",
         StoreSpelling.TupleLeaf => $"{name}, t0 = 15, 0",
         StoreSpelling.StarHead => $"{name}, *t0 = [15, 0]",
@@ -205,13 +217,15 @@ public partial class NameResolutionDifferentialTests
         // An argument store is a statement whose python twin is a store: `x = f0()` for `out`, and for `ref`, which reads the variable first, `x = r0(x)`.
         StoreSpelling.OutArg => StoreForm.Assign,
         StoreSpelling.RefArg => StoreForm.Augmented,
+        // A walrus with a keyword declares, as the statement does.
         _ => StoreForm.LetOrVar,
     };
 
     /// <summary>A store that reads its target first: python's twin is unbound where the name became a local.</summary>
     private static bool ReadsItsTarget(StoreSpelling s) => s is StoreSpelling.Augmented or StoreSpelling.RefArg;
 
-    private static bool IsFreshBinding(StoreSpelling s) => IsInlineOut(s) || s is StoreSpelling.Let or StoreSpelling.Annotated;
+    private static bool IsFreshBinding(StoreSpelling s) => IsInlineOut(s)
+        || s is StoreSpelling.Let or StoreSpelling.Var or StoreSpelling.LetWalrus or StoreSpelling.VarWalrus or StoreSpelling.Annotated;
 
     /// <summary>The inline <c>out</c> declarations: the spellings of <see cref="NameResolutionRosters.N6InlineOutSpellings"/>.</summary>
     private static bool IsInlineOut(StoreSpelling s) =>
@@ -413,7 +427,10 @@ public partial class NameResolutionDifferentialTests
     private static IEnumerable<NameCell> StoreCells()
     {
         var crossing = new[] { StoreSpelling.Assign, StoreSpelling.Augmented, StoreSpelling.Walrus };
-        var fresh = new[] { StoreSpelling.OutLet, StoreSpelling.Let, StoreSpelling.Annotated };
+        var fresh = new[]
+        {
+            StoreSpelling.OutLet, StoreSpelling.Let, StoreSpelling.Var, StoreSpelling.LetWalrus, StoreSpelling.VarWalrus, StoreSpelling.Annotated,
+        };
         var all = crossing.Concat(fresh).ToArray();
         // The outer axis is the roster's, filtered by what each arm below spells. The roster's EnclosingLocal, Builtin and None
         // arms are generated below.
