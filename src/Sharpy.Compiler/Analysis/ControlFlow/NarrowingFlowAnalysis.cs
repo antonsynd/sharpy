@@ -350,6 +350,11 @@ internal sealed class NarrowingFlowResult
             ? fact.Means(walrus.Target, _names.Value.Of(walrus))
             : NarrowingFlowAnalysis.PathNames(use).All(name => fact.Means(name.Name, _names.Value.Of(name)));
 
+    /// <summary>Whether two uses of one path, <paramref name="first"/> and <paramref name="second"/>, name the same bindings.</summary>
+    internal bool NameTheSame(Expression first, Expression second)
+        => NarrowingFlowAnalysis.PathNames(first).Zip(NarrowingFlowAnalysis.PathNames(second))
+            .All(names => ReferenceEquals(_names.Value.Of(names.First), _names.Value.Of(names.Second)));
+
     /// <summary>
     /// The narrowing facts that hold on entry to <paramref name="block"/> (before its first
     /// statement executes and before its terminator's branch facts are applied).
@@ -621,14 +626,23 @@ internal sealed class NarrowingFlowAnalysis
             _ => Enumerable.Empty<(string Key, Expression? Value)>(),
         });
 
-    /// <summary>Every name that <paramref name="node"/> holds, read or stored to.</summary>
-    internal static IEnumerable<string> NamesIn(Node node)
+    /// <summary>
+    /// Every name that <paramref name="node"/> reads, or that a walrus in it stores to (<paramref name="stored"/>), but for
+    /// those that a lambda or a comprehension in it binds.
+    /// </summary>
+    internal static IEnumerable<string> NamesIn(Node node, bool stored)
     {
-        var inside = node.GetChildNodes().SelectMany(NamesIn);
+        var inside = node.GetChildNodes().SelectMany(child => NamesIn(child, stored));
+        var clauses = node.GetChildNodes().OfType<ForClause>().ToList();
         return node switch
         {
             Identifier identifier => inside.Append(identifier.Name),
-            WalrusExpression walrus => inside.Append(walrus.Target),
+            WalrusExpression walrus when stored => inside.Append(walrus.Target),
+            LambdaExpression lambda => inside.Except(lambda.Parameters.Select(static parameter => parameter.Name))
+                .Concat(lambda.Parameters.Where(static parameter => parameter.DefaultValue != null).SelectMany(parameter => NamesIn(parameter.DefaultValue!, stored))),
+            _ when clauses.Count > 0 => inside
+                .Except(clauses.SelectMany(static clause => CollectAssignedTargets(clause.Target)).OfType<Identifier>().Select(static target => target.Name))
+                .Concat(NamesIn(clauses[0].Iterator, stored)),
             _ => inside,
         };
     }

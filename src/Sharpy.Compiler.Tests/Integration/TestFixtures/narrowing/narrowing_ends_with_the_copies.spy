@@ -15,6 +15,10 @@ def no_long() -> long?:
     return None()
 
 
+def no_bytes() -> bytes?:
+    return None()
+
+
 def after_the_store(x: int?, y: int?) -> None:
     if x is not None and y is not None:
         print(((y := none()), (x := y)) in [(y, x + 1)])
@@ -52,6 +56,16 @@ def both_store(x: long?) -> None:
         print(x + 1)
 
 
+def copies_an_inner_name(x: bytes?, y: bytes?) -> None:
+    print(x is not None and y is not None and ((let y := no_bytes()), (x := y), 2)[2] in [x[0]])
+
+
+def copies_the_variable_of_a_comprehension(x: int?, y: int?, ys: list[int?]) -> None:
+    print(x is not None and y is not None and len([(x + 1, (x := y)) for y in ys]) == 2)
+    i = 0
+    print(x is not None and ys[i] is not None and len([(x + 1, (x := ys[i])) for i in [1, 0]]) == 2)
+
+
 def main() -> None:
     after_the_store(Some(1), Some(2))
     for_the_next_item(Some(1), Some(0), [1, 2])
@@ -59,3 +73,5 @@ def main() -> None:
     under_one_condition(Some(1.5), Some(2.5))
     copies_what_a_function_stores(Some(True), {True: 1})
     both_store(Some(1))
+    copies_an_inner_name(Some(b"a"), Some(b"b"))
+    copies_the_variable_of_a_comprehension(Some(1), Some(2), [Some(3), none()])

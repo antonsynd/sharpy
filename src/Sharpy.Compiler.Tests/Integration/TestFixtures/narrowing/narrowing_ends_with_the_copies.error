@@ -1,6 +1,9 @@
-Type 'int32?' does not support operator '+' with operand of type 'int32' @20:49
-Index must be 'int', got 'int32?' @25:50
-Optional type 'str?' does not support member access ('upper') directly @30:73
-Type 'float64?' does not support operator '+' with operand of type 'int32' @34:53
-Dict key must be 'bool', got 'bool?' @46:45
-Type 'int64?' does not support operator '+' with operand of type 'int32' @52:15
+Type 'int32?' does not support operator '+' with operand of type 'int32' @24:49
+Index must be 'int', got 'int32?' @29:50
+Optional type 'str?' does not support member access ('upper') directly @34:73
+Type 'float64?' does not support operator '+' with operand of type 'int32' @38:53
+Dict key must be 'bool', got 'bool?' @50:45
+Type 'int64?' does not support operator '+' with operand of type 'int32' @56:15
+Optional type 'bytes?' does not support indexing directly @60:91
+Type 'int32?' does not support operator '+' with operand of type 'int32' @64:53
+Type 'int32?' does not support operator '+' with operand of type 'int32' @66:57

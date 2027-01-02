@@ -34,6 +34,7 @@ internal partial class TypeChecker
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
             // It is checked first and runs second, unless one introduces a name for the other.
+            var before = VariablesStoredIn(binOp.Right);
             var typedFirst = NeedleIsCheckedFirst(binOp.Left, binOp.Right)
                 ? CheckMembershipNeedle(binOp.Left, elementType: null)
                 : null;
@@ -48,9 +49,7 @@ internal partial class TypeChecker
             }
 
             var slot = MembershipNeedleSlot(binOp.Right, containerType);
-            var needleType = typedFirst ?? CheckMembershipNeedle(binOp.Left, slot);
-            if (typedFirst == null)
-                EndNarrowingsIn(new[] { binOp.Right });
+            var needleType = typedFirst ?? CheckNeedleBefore(binOp.Right, binOp.Left, slot, before);
             if (needleType is UnknownType)
                 return SemanticType.Unknown;
 
@@ -1210,6 +1209,7 @@ internal partial class TypeChecker
             && (k == chain.Operators.Length || IsNoneTestLink(k, k + 1));
 
         var headIsNeedle = needleIndices.Contains(0) && !NeedleIsCheckedFirst(chain.Operands[0], chain.Operands[1]);
+        var before = VariablesStoredIn(chain.Operands[1]);
         for (int i = 0; i < chain.Operands.Length; i++)
         {
             if (i == 0 && headIsNeedle)
@@ -1238,8 +1238,7 @@ internal partial class TypeChecker
 
             if (i == 1 && headIsNeedle)
             {
-                operandTypes[0] = CheckMembershipNeedle(chain.Operands[0], SetUpContainer(0));
-                EndNarrowingsIn(new[] { chain.Operands[1] });
+                operandTypes[0] = CheckNeedleBefore(chain.Operands[1], chain.Operands[0], SetUpContainer(0), before);
             }
         }
 
