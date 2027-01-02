@@ -1169,8 +1169,8 @@ internal partial class TypeChecker
     private SemanticType CheckNeedleBefore(Expression container, Expression needle, SemanticType? slot,
         IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before)
     {
-        var type = _symbolTable.AsOf(before, NarrowingFlowAnalysis.StoredIn(container, introduced: true),
-            NarrowingFlowAnalysis.StoresIn(needle).Select(static store => store.Key), () => CheckMembershipNeedle(needle, slot));
+        var type = _symbolTable.AsOf(before, NarrowingFlowAnalysis.StoredIn(container, introduced: true).Select(static store => store.Name),
+            NarrowingFlowAnalysis.StoredIn(needle, introduced: false, comprehensions: true), () => CheckMembershipNeedle(needle, slot));
         EndNarrowingsIn(new[] { container });
         return type;
     }

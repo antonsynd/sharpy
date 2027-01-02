@@ -501,7 +501,7 @@ public class SymbolTable : IGlobalSymbolTable
     /// make one variable. Nothing is a new binding.
     /// </summary>
     internal T AsOf<T>(IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before,
-        IEnumerable<string> introduced, IEnumerable<string> stored, Func<T> check)
+        IEnumerable<string> introduced, IEnumerable<(string Name, bool IsEscaped)> stored, Func<T> check)
     {
         var since = before.SelectMany(static block => block.Scope.CopyOfNames()
                 .Select(now => (block.Scope, Name: now.Key, Was: block.Names.GetValueOrDefault(now.Key), Now: now.Value)))
@@ -516,7 +516,10 @@ public class SymbolTable : IGlobalSymbolTable
 
         foreach (var (scope, name, was, now) in since)
         {
-            if (was == null && !introduced.Contains(name) && (stored.Contains(name) || Lookup(name) == null))
+            // A store of the same spelling is one of what the container made, unless it is one of what was there.
+            var isEscaped = (now as VariableSymbol)?.IsNameBacktickEscaped ?? false;
+            var shared = stored.Contains((name, isEscaped)) && (was as VariableSymbol)?.IsNameBacktickEscaped != isEscaped;
+            if (!introduced.Contains(name) && (shared || (was == null && Lookup(name) == null)))
                 scope.DefineAs(name, now);
         }
 

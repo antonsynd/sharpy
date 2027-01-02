@@ -634,21 +634,16 @@ internal sealed class NarrowingFlowAnalysis
     /// </summary>
     internal static IEnumerable<(string Name, bool IsEscaped)> NamesIn(Node node, bool stored, bool introduced = true)
     {
-        if (node is MatchExpression match)
-        {
-            return NamesIn(match.Scrutinee, stored, introduced).Concat(match.Arms.SelectMany(arm =>
-            {
-                var captured = ControlFlowGraphBuilder.CapturedNames(arm.Pattern).Select(static name => name.Name).ToHashSet();
-                return new Node?[] { arm.Pattern, arm.Guard, arm.Result }.OfType<Node>()
-                    .SelectMany(part => NamesIn(part, stored, introduced)).Where(name => !captured.Contains(name.Name));
-            }));
-        }
-
         var comprehension = IsComprehension(node);
         var names = new List<(string Name, bool IsEscaped)>();
         var bound = new HashSet<string>();
+        var captured = new HashSet<string>();
         foreach (var part in node.GetChildNodes().OrderBy(child => comprehension && child is not ComprehensionClause))
         {
+            // A pattern's captures reach to the end of its arm, which is where the next pattern stands.
+            if (part is Pattern pattern)
+                captured = ControlFlowGraphBuilder.CapturedNames(pattern).Select(static name => name.Name).ToHashSet();
+
             if (part is not ForClause loop)
             {
                 AddUnbound(part);
@@ -677,24 +672,24 @@ internal sealed class NarrowingFlowAnalysis
 
         void AddUnbound(Node part)
         {
-            names.AddRange(NamesIn(part, stored, introduced && !comprehension).Where(name => !bound.Contains(name.Name)));
+            names.AddRange(NamesIn(part, stored, introduced && !comprehension).Where(name => !bound.Contains(name.Name) && !captured.Contains(name.Name)));
             if (comprehension)
-                bound.UnionWith(StoredIn(part, introduced: true));
+                bound.UnionWith(StoredIn(part, introduced: true).Select(static store => store.Name));
             if (!stored)
-                bound.UnionWith(StoredIn(part, introduced: false));
+                bound.UnionWith(StoredIn(part, introduced: false).Select(static store => store.Name));
         }
     }
 
     /// <summary>
     /// The names that a walrus or an inline <c>out</c> in <paramref name="node"/> stores to, for what is around it: with a
-    /// keyword (<paramref name="introduced"/>) or without one.
+    /// keyword (<paramref name="introduced"/>) or without one. With <paramref name="comprehensions"/>, in those of it too.
     /// </summary>
-    internal static IEnumerable<string> StoredIn(Node node, bool introduced)
-        => CollectExpressionStores(node, comprehensions: false).SelectMany(store => store switch
+    internal static IEnumerable<(string Name, bool IsEscaped)> StoredIn(Node node, bool introduced, bool comprehensions = false)
+        => CollectExpressionStores(node, comprehensions).SelectMany(store => store switch
         {
-            WalrusExpression walrus when walrus.Introducer != Introducer.None == introduced => new[] { walrus.Target },
-            ModifiedArgument { InlineName: { } name } argument when argument.Introducer != Introducer.None == introduced => new[] { name },
-            _ => Enumerable.Empty<string>(),
+            WalrusExpression walrus when walrus.Introducer != Introducer.None == introduced => new[] { (walrus.Target, walrus.IsNameBacktickEscaped) },
+            ModifiedArgument { InlineName: { } name } argument when argument.Introducer != Introducer.None == introduced => new[] { (name, argument.IsNameBacktickEscaped) },
+            _ => Enumerable.Empty<(string, bool)>(),
         });
 
     private static IEnumerable<(string Key, Expression? Value)> Paths(Expression target)
