@@ -82,6 +82,7 @@ public class OperandOrderEntryPointTotalityTests
         ["GeneratePerInstanceDefaultAssignment"] = "one user operand — the per-instance field default's own value (#1684 R-A, #1901); the other expression in the method is the sentinel PARAMETER name, not a generated user expression. Flagged only because the call sits inside the WithScopeSink hoist-capture lambda, exactly as GenerateInitializerExpression is",
         ["GenerateAssertThrowsStatements"] = "one user operand (the match pattern)",
         ["GenerateNestedLinqChain"] = "one operand per comprehension clause; WithScopeSink owns each clause's sink",
+        ["GenerateGeneratorItemBody"] = "one operand per clause part, each in its own lambda with its own evaluation sink",
         ["GenerateDictSpreadComprehension"] = "one operand per clause; WithScopeSink owns the iterator's sink",
         ["GenerateSpreadCollectionBuilder"] = "each spread/element becomes its own Add statement, not a sibling operand",
         ["BuildCombinedVariadicArray"] = "each spread becomes its own Concat call over already-generated arrays",
