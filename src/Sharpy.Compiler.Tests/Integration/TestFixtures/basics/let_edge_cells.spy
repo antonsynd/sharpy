@@ -40,8 +40,16 @@ def shadow_outer_const() -> None:
         print(SCALE)
     print(SCALE)
 
+def shadow_in_parameter(x: in int, y: in int) -> None:
+    # An `in` parameter cannot be stored to; a local of its name can be introduced.
+    let x = x + 1
+    var y = y + 2
+    y += 1
+    print(x, y)
+
 def main():
     initializer_reads_outer()
     twice_in_one_block()
     in_match_arm(1)
     shadow_outer_const()
+    shadow_in_parameter(1, 2)

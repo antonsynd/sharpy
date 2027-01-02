@@ -116,7 +116,8 @@ internal partial class RoslynEmitter
             }
             else
             {
-                statements.Add(GenerateStore(elements[i], valueExpr));
+                // What a target evaluates runs after the stores before it.
+                statements.AddRange(GenerateWithTargetStore(elements[i], valueExpr));
             }
         }
     }

@@ -1070,12 +1070,17 @@ internal partial class TypeChecker
     private SemanticType CheckFunctionCallAndEndItsStores(FunctionCall call)
     {
         var type = CheckFunctionCall(call);
+        EndStoresOf(call);
+        return type;
+    }
+
+    private void EndStoresOf(FunctionCall call)
+    {
         foreach (var argument in call.Arguments.Concat(call.KeywordArguments.Select(static keyword => keyword.Value)))
         {
             if (argument is ModifiedArgument stored)
                 EndNarrowings(stored);
         }
-        return type;
     }
 
     /// <summary>

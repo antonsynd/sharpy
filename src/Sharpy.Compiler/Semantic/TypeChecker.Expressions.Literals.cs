@@ -532,13 +532,7 @@ internal partial class TypeChecker
             switch (clauses[i])
             {
                 case ForClause forClause:
-                    CheckComprehensionForClause(forClause, beginsBody: i == 0);
-                    if (i == 0)
-                    {
-                        // The next item reads what the one before it stored.
-                        foreach (var repeated in clauses.Concat<Node>(elements))
-                            EndNarrowings(repeated);
-                    }
+                    CheckComprehensionForClause(forClause, body: i == 0 ? clauses.Concat<Node>(elements) : null);
                     break;
 
                 case IfClause ifClause:
@@ -557,10 +551,10 @@ internal partial class TypeChecker
     /// defining the loop variable in the current scope.
     /// </summary>
     /// <param name="forClause">The clause.</param>
-    /// <param name="beginsBody">Whether the clause is the comprehension's first: its iterable is read where the
-    /// comprehension stands, and everything after it is the comprehension's body, where a class body's names are not
-    /// visible by bare name (plan-777361 D4, N1; <see cref="SymbolTable.BeginComprehensionBody"/>).</param>
-    private void CheckComprehensionForClause(ForClause forClause, bool beginsBody)
+    /// <param name="body">What the comprehension evaluates for each item, when the clause is its first: the clause's
+    /// iterable is read where the comprehension stands, and everything after it is the comprehension's body, where a class
+    /// body's names are not visible by bare name (plan-777361 D4, N1; <see cref="SymbolTable.BeginComprehensionBody"/>).</param>
+    private void CheckComprehensionForClause(ForClause forClause, IEnumerable<Node>? body)
     {
         if (forClause.IsAsync && !_currentFunctionIsAsync)
         {
@@ -576,8 +570,13 @@ internal partial class TypeChecker
         var elemType = RecordIterationSourceFacts(
             forClause.Iterator, iterType, "comprehension iterator");
 
-        if (beginsBody)
+        if (body != null)
+        {
             _symbolTable.BeginComprehensionBody();
+            // The next item reads what the one before it stored.
+            foreach (var repeated in body)
+                EndNarrowings(repeated);
+        }
 
         if (forClause.Target is Identifier id)
         {

@@ -1600,7 +1600,7 @@ internal partial class TypeChecker
                 SemanticType targetElemType;
                 using (ScopedValue.Push(ref _indexStoreTarget, IndexStoreTarget.Of(targetElem)))
                 using (ScopedValue.Push(ref _plainStoreTarget, targetElem))
-                    targetElemType = CheckExpression(targetElem);
+                    targetElemType = CheckAfterTheStoresBefore(targetElem);
 
                 // Push the target's type and re-check so value-shape arms classify correctly
                 // (#1785). Same slot push the identifier arm does for its declared type.
@@ -1622,6 +1622,13 @@ internal partial class TypeChecker
                 }
             }
         }
+    }
+
+    /// <summary>Checks a target of an unpacking that is no name: what it reads, the targets before it may have stored.</summary>
+    private SemanticType CheckAfterTheStoresBefore(Expression target)
+    {
+        using (ScopedValue.Push(ref _currentFacts, _narrowingFlow?.FactsBeforeStore(UnwrapParenthesized(target)) ?? _currentFacts))
+            return CheckExpression(target);
     }
 
     /// <summary>

@@ -165,7 +165,9 @@ internal partial class TypeChecker
             }
             else
             {
-                bodyType = CheckExpression(lambda.Body);
+                // The type expected of the lambda is not expected of a part of its body.
+                using (ClearExpectation(null))
+                    bodyType = CheckExpression(lambda.Body);
                 // A target that returns nothing discards the body's value, and so does the C# body.
                 returnType = expectedFunc is { ReturnType: VoidType } ? SemanticType.Void : bodyType;
             }

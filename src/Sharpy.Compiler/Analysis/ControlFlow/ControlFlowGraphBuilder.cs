@@ -853,10 +853,6 @@ internal class ControlFlowGraphBuilder
             Connect(untaken, caseBlock);
             _currentBlock = caseBlock;
 
-            var captures = CapturedNames(matchCase.Pattern);
-            if (captures.Count > 0)
-                caseBlock.EntryRebinds = captures.Select(static name => name.Name).ToList();
-
             // The pattern and the guard run on ENTRY to the arm, before the arm's body — not after the
             // block's statements the way an `if` condition does. See BasicBlock.EntryExpressions.
             caseBlock.EntryExpressions.Add(matchCase.Pattern);
@@ -873,6 +869,11 @@ internal class ControlFlowGraphBuilder
                 _currentBlock = CreateBlock("match_body");
                 Connect(caseBlock, _currentBlock);
             }
+
+            // The captures are the body's: another arm reads the names outside.
+            var captures = CapturedNames(matchCase.Pattern);
+            if (captures.Count > 0)
+                _currentBlock.EntryRebinds = captures.Select(static name => name.Name).ToList();
 
             BuildStatements(matchCase.Body);
 

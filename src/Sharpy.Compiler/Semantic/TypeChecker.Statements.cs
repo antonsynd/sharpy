@@ -63,8 +63,8 @@ internal partial class TypeChecker
 
         // Validate that 'in' parameters cannot be reassigned. A declared store validates against the
         // declared binding (plan-4f7aad D2): an 'in' parameter of the holder is a nearer binding of the
-        // spelling, not the binding the store writes.
-        if (assignment.Target is Identifier inParamId)
+        // spelling, not the binding the store writes. A `let` or a `var` writes none: it introduces its own.
+        if (assignment.Target is Identifier inParamId && assignment.Introducer == Introducer.None)
         {
             var sym = StoreValidationBinding(inParamId.Name);
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)

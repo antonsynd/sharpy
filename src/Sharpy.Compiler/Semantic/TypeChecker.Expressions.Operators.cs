@@ -32,7 +32,11 @@ internal partial class TypeChecker
             // #1792: the container goes through the protocol-receiver seam, so a loose `T | None`
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
+            // It is checked first and runs second: it reads what the needle stored.
+            var factsBefore = _currentFacts;
+            EndNarrowings(binOp.Left);
             var containerType = ProtocolReceiver(binOp.Right, CheckExpression(binOp.Right));
+            _currentFacts = factsBefore;
             if (containerType is UnknownType)
             {
                 CheckExpression(binOp.Left);
@@ -41,6 +45,7 @@ internal partial class TypeChecker
 
             var needleType = CheckMembershipNeedle(
                 binOp.Left, MembershipNeedleSlot(binOp.Right, containerType));
+            EndNarrowings(binOp.Right);
             if (needleType is UnknownType)
                 return SemanticType.Unknown;
 
@@ -774,6 +779,7 @@ internal partial class TypeChecker
             // `out x: auto` / `out let x` of the pipe's call still Unknown never met a resolved
             // parameter, and is refused by name (SPY0203), never left to the emitter (plan-775c50 D6).
             RefuseUnresolvedAutoOutBindings(funcCall);
+            EndStoresOf(funcCall);
             return pipedCallType;
         }
 

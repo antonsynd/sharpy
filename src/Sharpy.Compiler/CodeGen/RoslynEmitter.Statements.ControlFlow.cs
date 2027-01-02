@@ -1115,6 +1115,8 @@ internal partial class RoslynEmitter
     /// <c>var __t2 = __withTarget_1;</c> before <c>__withTarget_1</c> existed (CS0103 behind
     /// SPY0908). Draining the channel here puts those statements where their temp is in scope
     /// (#1672 E2).</para>
+    ///
+    /// <para>An unpacking stores each of its targets with it, so what one evaluates runs after the store before it.</para>
     /// </summary>
     private List<StatementSyntax> GenerateWithTargetStore(Expression target, ExpressionSyntax value)
     {

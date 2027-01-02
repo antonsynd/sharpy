@@ -164,6 +164,7 @@ public class NarrowingFlowAnalysisTotalityTests
     private static readonly HashSet<string> RecursedByCollectAssignedTargets = new()
     {
         nameof(Parenthesized),
+        nameof(StarExpression),
         nameof(TupleLiteral),
     };
 

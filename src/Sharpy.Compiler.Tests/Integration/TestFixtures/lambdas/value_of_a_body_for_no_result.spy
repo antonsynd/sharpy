@@ -1,0 +1,24 @@
+from system.threading.tasks import Task
+
+
+def main() -> None:
+    n = 1
+    stored: () -> None = lambda: n + 1
+    stored()
+    with_default: (int) -> None = lambda a: int = 7: a + 1
+    with_default(3)
+    built: (int) -> None = lambda a: [i for i in range(a)]
+    built(2)
+    introduced: () -> None = lambda: (let x := 3) + x
+    introduced()
+    called: () -> None = lambda: n.to_string()
+    called()
+    # The inner lambda has a result: `Task.run` says what it may be, not the target of the outer one.
+    started: () -> None = lambda: Task.run(lambda: [i for i in range(3)]).result.append(3)
+    started()
+    try:
+        raised: () -> None = lambda: ...
+        raised()
+    except Exception:
+        print("raised")
+    print("done")

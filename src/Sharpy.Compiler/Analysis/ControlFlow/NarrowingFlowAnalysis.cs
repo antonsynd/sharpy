@@ -323,14 +323,17 @@ internal sealed class NarrowingFlowResult
     private readonly IReadOnlyDictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>> _blockEntryFacts;
     private readonly IReadOnlyDictionary<Statement, IReadOnlyCollection<NarrowingFact>> _statementFacts;
     private readonly IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> _branchConditionFacts;
+    private readonly IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> _targetFacts;
     private readonly Lazy<IntroducedNames> _names;
 
     internal NarrowingFlowResult(
         IReadOnlyDictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>> blockEntryFacts,
         IReadOnlyDictionary<Statement, IReadOnlyCollection<NarrowingFact>> statementFacts,
         IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> branchConditionFacts,
+        IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> targetFacts,
         Lazy<IntroducedNames> names)
     {
+        _targetFacts = targetFacts;
         _names = names;
         _blockEntryFacts = blockEntryFacts;
         _statementFacts = statementFacts;
@@ -379,6 +382,12 @@ internal sealed class NarrowingFlowResult
     /// </summary>
     public IReadOnlyCollection<NarrowingFact> FactsBeforeBranch(Expression condition) =>
         _branchConditionFacts.TryGetValue(condition, out var facts) ? facts : Empty;
+
+    /// <summary>
+    /// The facts that hold when <paramref name="target"/>, one of an unpacking assignment's, is evaluated: after the value
+    /// and the stores of the targets before it. Null for any other expression.
+    /// </summary>
+    public IReadOnlyCollection<NarrowingFact>? FactsBeforeStore(Expression target) => _targetFacts.GetValueOrDefault(target);
 }
 
 /// <summary>
@@ -416,6 +425,9 @@ internal sealed class NarrowingFlowAnalysis
     private readonly Func<Expression, bool> _denotesBuiltinsModule;
     private readonly Lazy<IntroducedNames> _names;
 
+    /// <summary>Where the last pass records the facts before each store of an unpacking; null before it.</summary>
+    private Dictionary<Expression, IReadOnlyCollection<NarrowingFact>>? _targetFacts;
+
     private NarrowingFlowAnalysis(ControlFlowGraph cfg, Func<Expression, bool> denotesBuiltinsModule)
     {
         _cfg = cfg;
@@ -436,7 +448,7 @@ internal sealed class NarrowingFlowAnalysis
             var emptyBlocks = new Dictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
             var emptyStatements = new Dictionary<Statement, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
             var emptyConditions = new Dictionary<Expression, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
-            return new NarrowingFlowResult(emptyBlocks, emptyStatements, emptyConditions, _names);
+            return new NarrowingFlowResult(emptyBlocks, emptyStatements, emptyConditions, emptyConditions, _names);
         }
 
         // out[entry] = empty; out[everything else] = universe (optimistic).
@@ -480,6 +492,8 @@ internal sealed class NarrowingFlowAnalysis
         var statementFacts = new Dictionary<Statement, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
         var branchConditionFacts = new Dictionary<Expression, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
 
+        _targetFacts = new Dictionary<Expression, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
+
         foreach (var block in cfg.Blocks)
         {
             if (block == cfg.Entry)
@@ -509,7 +523,7 @@ internal sealed class NarrowingFlowAnalysis
                 branchConditionFacts[exprSubject] = Freeze(outSet);
         }
 
-        return new NarrowingFlowResult(blockEntryFacts, statementFacts, branchConditionFacts, _names);
+        return new NarrowingFlowResult(blockEntryFacts, statementFacts, branchConditionFacts, _targetFacts, _names);
     }
 
     /// <summary>
@@ -702,13 +716,15 @@ internal sealed class NarrowingFlowAnalysis
     /// </summary>
     private void Kill(HashSet<NarrowingFact> facts, Statement statement)
     {
-        if (statement is Assignment assignment)
+        if (statement is not Assignment assignment)
         {
-            KillStore(facts, assignment.Target, assignment.Value,
-                augmented: assignment.Operator != AssignmentOperator.Assign);
+            KillExpressionStores(facts, statement);
+            return;
         }
 
-        KillExpressionStores(facts, statement);
+        KillExpressionStores(facts, assignment.Value);
+        KillStore(facts, assignment.Target, assignment.Value,
+            augmented: assignment.Operator != AssignmentOperator.Assign);
     }
 
     /// <summary>
@@ -781,13 +797,20 @@ internal sealed class NarrowingFlowAnalysis
             }
 
             foreach (var assigned in CollectAssignedTargets(targetTuple))
-                KillTarget(facts, assigned, keepRemoveNone: augmented);
+                RunStore(facts, assigned, keepRemoveNone: augmented);
             return;
         }
 
-        var keepRemoveNone = augmented || ValueIsDefinitelyNotNone(unwrappedValue, IsNotNone(facts));
-        foreach (var assigned in CollectAssignedTargets(unwrappedTarget))
-            KillTarget(facts, assigned, keepRemoveNone);
+        RunStore(facts, unwrappedTarget, augmented || ValueIsDefinitelyNotNone(unwrappedValue, IsNotNone(facts)));
+    }
+
+    /// <summary>Evaluates what <paramref name="target"/> holds, then stores to it.</summary>
+    private void RunStore(HashSet<NarrowingFact> facts, Expression target, bool keepRemoveNone)
+    {
+        if (_targetFacts != null)
+            _targetFacts[target] = Freeze(facts);
+        KillExpressionStores(facts, target);
+        KillTarget(facts, target, keepRemoveNone);
     }
 
     private void KillTarget(HashSet<NarrowingFact> facts, Expression target, bool keepRemoveNone)
@@ -908,12 +931,13 @@ internal sealed class NarrowingFlowAnalysis
 
     /// <summary>
     /// The single targets an assignment target writes, recursing through tuple targets
-    /// (unpacking) and unwrapping parentheses.
+    /// (unpacking) and unwrapping parentheses and a star.
     /// </summary>
     private static IEnumerable<Expression> CollectAssignedTargets(Expression target) => target switch
     {
         Parenthesized parenthesized => CollectAssignedTargets(parenthesized.Expression),
         TupleLiteral tuple => tuple.Elements.SelectMany(CollectAssignedTargets),
+        StarExpression star => CollectAssignedTargets(star.Operand),
         _ => new[] { target },
     };
 

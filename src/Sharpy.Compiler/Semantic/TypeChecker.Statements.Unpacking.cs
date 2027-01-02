@@ -249,7 +249,7 @@ internal partial class TypeChecker
 
             default:
                 // A member/index element (`b[k], y = …` / `obj.f, y = …`) is a store, not a binding.
-                CheckExpression(target);
+                CheckAfterTheStoresBefore(target);
                 break;
         }
     }

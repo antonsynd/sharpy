@@ -1,0 +1,49 @@
+def none() -> int?:
+    return None()
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def copies() -> None:
+    # The value stores `x` before it copies it.
+    x: int? = Some(1)
+    z: int? = Some(1)
+    if x is not None and z is not None:
+        z = x if true_of((x := none())) else x
+        print(z)
+    x = Some(1)
+    z = Some(1)
+    if x is not None and z is not None:
+        a, z = (x := none()), x
+        print(a, z)
+
+
+def targets() -> None:
+    # Each target is stored before the next is evaluated; the values are read before any.
+    l = [1, 2, 3]
+    x: int | None = 1
+    if x is not None:
+        x, l[x] = 2, 9
+        print(x, l)
+        y: int | None = 0
+        if y is not None:
+            l[y], l[x], y = x, y, x
+            print(y, l)
+        (l[x], x), l[0] = (7, 1), x
+        print(x, l)
+        *l, x = l
+        print(x, l)
+
+
+def rest(x: object) -> None:
+    if isinstance(x, str):
+        a, *x = [1, 2, 3]
+        print(a, x)
+
+
+def main() -> None:
+    copies()
+    targets()
+    rest("old")

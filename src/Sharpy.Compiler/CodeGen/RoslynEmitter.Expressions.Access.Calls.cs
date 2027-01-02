@@ -115,12 +115,23 @@ internal partial class RoslynEmitter
         List<StatementSyntax> hoisted;
         using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
             hoisted = WithScopeSink(() => body = GenerateExpression(source));
+        if (returnsVoid && !IsStatementOrThrow(body))
+            body = AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, DiscardIdentifierName(), body);
         if (hoisted.Count == 0)
             return (null, body);
 
         hoisted.Add(returnsVoid ? ExpressionStatement(body) : ReturnStatement(body));
         return (Block(hoisted), null);
     }
+
+    /// <summary>Whether C# takes <paramref name="expression"/> for a statement as it stands (CS0201 says no to <c>n + 1</c>), or it throws.</summary>
+    private static bool IsStatementOrThrow(ExpressionSyntax expression) => expression switch
+    {
+        InvocationExpressionSyntax or ObjectCreationExpressionSyntax or AssignmentExpressionSyntax
+            or AwaitExpressionSyntax or ThrowExpressionSyntax => true,
+        ConditionalAccessExpressionSyntax access => IsStatementOrThrow(access.WhenNotNull),
+        _ => false,
+    };
 
     private Semantic.FunctionType? FunctionTypeOf(LambdaExpression lambda)
         => GetExpressionSemanticType(lambda) as Semantic.FunctionType;

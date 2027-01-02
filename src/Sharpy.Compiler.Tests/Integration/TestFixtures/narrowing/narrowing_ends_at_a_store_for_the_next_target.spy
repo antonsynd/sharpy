@@ -1,0 +1,6 @@
+def main() -> None:
+    indices: list[int?] = [Some(0), None()]
+    row = [0, 0]
+    i = 0
+    if indices[i] is not None:
+        print([(i := 1) for row[indices[i]] in [7, 8]])

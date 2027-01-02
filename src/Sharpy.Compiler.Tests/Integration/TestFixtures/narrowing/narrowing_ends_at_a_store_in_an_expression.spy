@@ -65,6 +65,26 @@ def failed_guard(x: int?) -> None:
         print("next arm", r)
 
 
+def replaced_piped(n: int, x: out object) -> int:
+    x = n
+    return n
+
+
+def piped(x: object) -> None:
+    if isinstance(x, str):
+        print("piped", 7 |> replaced_piped(out x: object), x)
+
+
+def needle(x: int?) -> None:
+    if x is not None:
+        print("needle", str((x := none())) in [str(x)])
+
+
+def container(x: int?) -> None:
+    if x is not None:
+        print("container", x + 1 in [4, len(str((x := none())))], x)
+
+
 def main() -> None:
     arguments(Some(3))
     third_operand(Some(3))
@@ -76,3 +96,6 @@ def main() -> None:
     type_test("a")
     out_argument("old")
     failed_guard(Some(3))
+    piped("old")
+    needle(Some(3))
+    container(Some(3))

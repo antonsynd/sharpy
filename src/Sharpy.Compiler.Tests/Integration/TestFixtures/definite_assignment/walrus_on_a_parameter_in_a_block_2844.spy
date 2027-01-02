@@ -1,0 +1,63 @@
+# Where a walrus sits in the body does not change that it writes the function's parameter, which holds a value from the
+# start: no read of it, before the walrus or after, is a use before assignment (#2844).
+def in_if(x: int) -> int:
+    if True:
+        print((x := x + 1))
+    return x
+
+
+def in_else(x: int) -> int:
+    if x > 1:
+        pass
+    else:
+        print((x := x + 1))
+    return x
+
+
+def in_while(x: int) -> int:
+    while x < 3:
+        print((x := x + 1))
+    return x
+
+
+def in_for(x: int) -> int:
+    for i in range(2):
+        print((x := x + 1) + i)
+    return x
+
+
+def in_try(x: int) -> int:
+    try:
+        print((x := x + 1))
+    except ValueError:
+        pass
+    return x
+
+
+def in_match(x: int) -> int:
+    match x:
+        case _:
+            print((x := x + 1))
+    return x
+
+
+def in_with(x: int) -> int:
+    with open("/dev/null"):
+        print((x := x + 1))
+    return x
+
+
+def in_comprehension(x: int) -> int:
+    print([(x := v * 2) for v in [3]])
+    return x
+
+
+def main() -> None:
+    print(in_if(1))
+    print(in_else(1))
+    print(in_while(1))
+    print(in_for(1))
+    print(in_try(1))
+    print(in_match(1))
+    print(in_with(1))
+    print(in_comprehension(1))

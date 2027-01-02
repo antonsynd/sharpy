@@ -9,3 +9,6 @@ stays 5 6
 A 5 other
 out OLD 9
 next arm -5
+piped 7 7
+needle True
+container True None
