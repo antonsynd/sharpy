@@ -7,9 +7,8 @@ using Xunit.Abstractions;
 namespace Sharpy.Compiler.Tests.Semantic;
 
 /// <summary>
-/// Position refusals for <c>let</c> (#1974, P21a): a <c>let</c> binding is local by definition, so
-/// it is refused at module level (SPY0340 with the R-BL steer to <c>const</c>) and in every type body
-/// the grammar lets it reach (SPY0340 with the field steer). Ranged as spelling × host; every refused
+/// Position refusals for <c>let</c> (#1974): a module-level <c>let</c> needs a type (SPY0340), and every type body
+/// the grammar lets it reach refuses it (SPY0340 with the field steer). Ranged as spelling × host; every refused
 /// cell must produce EXACTLY ONE diagnostic of any severity — the SPY0340 at the <c>let</c> token —
 /// which is what proves a refused <c>let</c> leaves no field, module variable or checker noise behind.
 /// The <c>errors/let_*</c> fixtures are the file-based twins.
@@ -22,7 +21,7 @@ public class LetPositionRefusalTests : IntegrationTestBase
 {
     public LetPositionRefusalTests(ITestOutputHelper output) : base(output) { }
 
-    private const string ModuleSteer = "module-scope bindings are `const`: use 'const NAME[: T] = ...'";
+    private const string ModuleSteer = "A 'let' at module level needs a type: write 'let x: T = ...'";
 
     /// <summary>The three <c>let</c> spellings, each a single statement line.</summary>
     private static readonly (string Name, string Line)[] Spellings =
@@ -53,7 +52,8 @@ public class LetPositionRefusalTests : IntegrationTestBase
     {
         foreach (var host in Hosts)
             foreach (var spelling in Spellings)
-                yield return new object[] { host.Name, spelling.Name };
+                if (host.Name != "module" || spelling.Name != "annotated") // the one form a module takes: the control below
+                    yield return new object[] { host.Name, spelling.Name };
     }
 
     [Theory]
@@ -123,10 +123,13 @@ public class LetPositionRefusalTests : IntegrationTestBase
         diagnostic.Column.Should().Be(5, "the diagnostic is at the `let` token");
     }
 
-    [Fact]
-    public void ModuleConst_PositiveControl_Runs()
+    [Theory]
+    [InlineData("const")]
+    [InlineData("let")]
+    [InlineData("var")]
+    public void AnnotatedModuleDeclaration_PositiveControl_Runs(string keyword)
     {
-        var result = CompileAndExecute("const LIMIT: int = 10\n\ndef main():\n    print(LIMIT)\n");
+        var result = CompileAndExecute($"{keyword} limit: int = 10\n\ndef main():\n    print(limit)\n");
 
         result.Success.Should().BeTrue(Describe(result));
         result.StandardOutput.Trim().Should().Be("10");

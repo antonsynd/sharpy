@@ -25,15 +25,6 @@ namespace Sharpy.Compiler.Semantic;
 internal partial class TypeChecker
 {
     /// <summary>
-    /// The bindings a <c>let</c> declared (#1974): a store from a nested function never writes one,
-    /// declared or not (SPY0225, plan-074752 D2). A chain member of one is a <c>let</c> too
-    /// (<see cref="IsLetBinding"/> asks the root).
-    /// </summary>
-    private readonly HashSet<VariableSymbol> _letBindings = new(ReferenceEqualityComparer.Instance);
-
-    private void RecordLetBinding(VariableSymbol symbol) => _letBindings.Add(symbol);
-
-    /// <summary>
     /// Each function-like scope's own body, recorded at its entry (<see cref="DeclareN6Names"/>): R-SZ's later binding
     /// (<see cref="FindNonlocalBinding"/>) is read from the statements of an enclosing function the checker has not finished.
     /// </summary>
@@ -55,7 +46,8 @@ internal partial class TypeChecker
         => _refusedN6Reads.Count > 0
             && AstHelper.ContainsDescendant(node, n => n is Identifier id && _refusedN6Reads.Contains(id));
 
-    private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
+    /// <summary>Whether <paramref name="symbol"/> is a <c>let</c> or a rebinding chained to one: no store writes it.</summary>
+    private bool IsLetBinding(VariableSymbol symbol) => _semanticInfo.GetRootBinding(symbol).IsLet;
 
     /// <summary>
     /// The bindings some function or accessor body declares <c>global</c> / <c>nonlocal</c> (R-TA, plan-4f7aad D3), each
@@ -520,7 +512,7 @@ internal partial class TypeChecker
     /// An expression or a pattern is yielded but not entered: neither holds a statement, so neither
     /// holds a declaration.
     /// </summary>
-    private static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
+    internal static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
     {
         var stack = new Stack<Node>(roots.Reverse());
         while (stack.Count > 0)
@@ -551,7 +543,7 @@ internal partial class TypeChecker
     /// <summary>
     /// D2's use check: a use of a declared name before its declaration (python's "used prior to
     /// global declaration"), and every fresh binder of a declared name anywhere in the function —
-    /// a <c>let</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
+    /// a <c>let</c>, <c>var</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
     /// a match capture, an inline <c>out</c> declaration, a comprehension's target (O1), a nested
     /// def, a local <c>const</c> or <c>type</c> (Q4) — is SPY0623, the construct targets with the
     /// steer to assign inside the construct (R-MI, R-LS). A store (<c>=</c>, an augmented operator,
@@ -589,8 +581,8 @@ internal partial class TypeChecker
         var outer = declaration.Kind == N6DeclarationKind.Global ? "the module's" : "the enclosing function's";
         var message = binder switch
         {
-            "let" or "annotated" =>
-                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
+            "let" or "var" or "annotated" =>
+                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "annotated" ? "an annotated" : $"a '{binder}'")} "
                 + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
                 + $"function. Assign it with '{name} = ...', or declare a local of another name",
             "def" or "const" or "type" =>
@@ -635,19 +627,19 @@ internal partial class TypeChecker
 
                 case VariableDeclaration declaration:
                     Use(declaration.Name, declaration.NameLineStart, declaration.NameColumnStart, declaration.Span,
-                        declaration.IsConst ? "const" : declaration.IsLet ? "let" : "annotated", inComprehension);
+                        declaration.IsConst ? "const" : declaration.Introducer.Keyword() ?? "annotated", inComprehension);
                     if (declaration.InitialValue != null)
                         Visit(declaration.InitialValue, inComprehension);
                     return;
 
-                case Assignment { IsLet: true } letAssignment:
-                    foreach (var target in TargetIdentifiers(letAssignment.Target))
-                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "let", inComprehension);
-                    Visit(letAssignment.Value, inComprehension);
+                case Assignment { Introducer: not Introducer.None } introduction:
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(introduction.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, introduction.Introducer.Keyword(), inComprehension);
+                    Visit(introduction.Value, inComprehension);
                     return;
 
                 case ForStatement forStatement:
-                    foreach (var target in TargetIdentifiers(forStatement.Target))
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(forStatement.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a 'for' loop", inComprehension);
                     VisitTargetReceivers(forStatement.Target, inComprehension);
                     Visit(forStatement.Iterator, inComprehension);
@@ -661,7 +653,7 @@ internal partial class TypeChecker
                         Visit(item.ContextExpression, inComprehension);
                         if (item.Target != null)
                         {
-                            foreach (var target in TargetIdentifiers(item.Target))
+                            foreach (var target in InitializerCycleValidator.StoreTargetNames(item.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "'with ... as'", inComprehension);
                             VisitTargetReceivers(item.Target, inComprehension);
                         }
@@ -700,7 +692,7 @@ internal partial class TypeChecker
                     return;
 
                 case ForClause clause:
-                    foreach (var target in TargetIdentifiers(clause.Target))
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(clause.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
                     VisitTargetReceivers(clause.Target, true);
                     Visit(clause.Iterator, true);
@@ -714,7 +706,7 @@ internal partial class TypeChecker
                     {
                         if (ReferenceEquals(child, outermost))
                         {
-                            foreach (var target in TargetIdentifiers(outermost.Target))
+                            foreach (var target in InitializerCycleValidator.StoreTargetNames(outermost.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
                             VisitTargetReceivers(outermost.Target, true);
                             Visit(outermost.Iterator, inComprehension);
@@ -732,7 +724,9 @@ internal partial class TypeChecker
                     return;
 
                 case WalrusExpression walrus:
-                    Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span, null, inComprehension: false);
+                    // A name `let` or `var` introduces in a comprehension or a lambda is that scope's, not the function's.
+                    if (!inComprehension || walrus.Introducer == Introducer.None)
+                        Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span, walrus.Introducer.Keyword(), inComprehension: false);
                     Visit(walrus.Value, inComprehension);
                     return;
 
@@ -750,7 +744,7 @@ internal partial class TypeChecker
         // target is the binder above; every other part of the target is walked as the expression it is.
         void VisitTargetReceivers(Expression target, bool inComprehension)
         {
-            foreach (var leaf in TargetLeaves(target))
+            foreach (var leaf in InitializerCycleValidator.StoreTargetLeaves(target))
             {
                 if (leaf is not Identifier)
                     Visit(leaf, inComprehension);
@@ -765,13 +759,6 @@ internal partial class TypeChecker
 
         VisitAll(body, inComprehension: false);
     }
-
-    /// <summary>The identifiers a binder's target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
-    private static IEnumerable<Identifier> TargetIdentifiers(Expression target) => TargetLeaves(target).OfType<Identifier>();
-
-    /// <summary>The leaves of a binder's target, in source order: each name, and each part that is no name.</summary>
-    private static IEnumerable<Expression> TargetLeaves(Expression target)
-        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves) : [target];
 
     /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
     private static string Spelled(DeclaredName declared) =>

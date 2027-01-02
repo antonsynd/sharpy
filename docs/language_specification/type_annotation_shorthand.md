@@ -22,7 +22,7 @@ The `[T]` syntax is shorthand for `list[T]`:
 ```python
 # These are equivalent:
 items: [int] = [1, 2, 3]
-items: list[int] = [1, 2, 3]
+same_items: list[int] = [1, 2, 3]
 
 # Function parameters
 def process(data: [str]) -> [str]:
@@ -40,7 +40,7 @@ def process_canonical(data: list[str]) -> list[str]:
 matrix: [[int]] = [[1, 2], [3, 4]]
 
 # Equivalent to:
-matrix: list[list[int]] = [[1, 2], [3, 4]]
+same_matrix: list[list[int]] = [[1, 2], [3, 4]]
 ```
 
 ## Set Shorthand
@@ -50,7 +50,7 @@ The `{T}` syntax is shorthand for `set[T]`:
 ```python
 # These are equivalent:
 unique_ids: {int} = {1, 2, 3}
-unique_ids: set[int] = {1, 2, 3}
+same_ids: set[int] = {1, 2, 3}
 
 # Function using set types
 def unique_items(items: [str]) -> {str}:
@@ -64,13 +64,13 @@ The `{K: V}` syntax is shorthand for `dict[K, V]`:
 ```python
 # These are equivalent:
 scores: {str: int} = {"alice": 100, "bob": 85}
-scores: dict[str, int] = {"alice": 100, "bob": 85}
+same_scores: dict[str, int] = {"alice": 100, "bob": 85}
 
 # Complex key/value types
 cache: {str: [int]} = {"evens": [2, 4, 6]}
 
 # Equivalent to:
-cache: dict[str, list[int]] = {"evens": [2, 4, 6]}
+same_cache: dict[str, list[int]] = {"evens": [2, 4, 6]}
 ```
 
 ### Distinguishing Set vs Dict
@@ -93,14 +93,14 @@ unit: () = ()
 
 # Single-element tuple
 single: (int) = (42,)
-single: (int,) = (42,)   # Trailing comma also accepted
+also_single: (int,) = (42,)   # Trailing comma also accepted
 
 # Multi-element tuple
 point: (int, int) = (10, 20)
 record: (str, int, bool) = ("Alice", 30, True)
 
 # Trailing comma is optional for multi-element
-point: (int, int,) = (10, 20)  # Also valid
+also_point: (int, int,) = (10, 20)  # Also valid
 ```
 
 ### Single-Element Tuples

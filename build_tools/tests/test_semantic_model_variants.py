@@ -27,9 +27,9 @@ from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS, Variant, apply
 
-# The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
-# (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
-# test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
+# The shapes under a module `let` (the owner, 2026-12-11) are left out here: each is its
+# module `const` twin, under the baseline and every variant, which
+# test_a_module_let_is_a_module_const (test_semantic_model.py) holds. The counts here are the rest.
 # The shapes open item 21 added (binding.reach_configs, 2026-12-13) are left out too, so each count keeps the
 # meaning its docstring gives it; test_semantic_model.py's test_open_item_21_* pin that family's own counts.
 EVERY = [c for c in configs() if c.module != "let"]
@@ -108,24 +108,25 @@ def test_applying_a_variant_leaves_the_baseline_unchanged():
 
 
 def test_an_unsettled_verdict_reads_as_unsettled():
-    """A claim that defers to a sub-judgement's clash or gap (binding.unsettled) is shown as unsettled
+    """A claim that defers to a sub-judgement's clash or gap (binding.unsettled) is spelled as unsettled
     in a class key (experiment) and in check's text, never through the run branch, which would spell
-    the status letter by letter as a target. Flipping the module's `var` row off the module makes
-    walrus-follows-store's sub-judgement a clash: the positive control that one is shown."""
-    from build_tools.semantic_model import check
+    the status letter by letter as a target. Flipping the `var` row to no variable leaves
+    walrus-follows-store's sub-judgement a gap: the positive control that the model fires one."""
+    from build_tools.semantic_model import check, experiment
 
-    variant = next(v for v in flips() if v.name == "BINDING_KINDS.var.module=False")
-    shown = 0
-    for stage in STAGES:
-        for key, pairs in compare(variant, stage, ALL).classes.items():
-            for _, after in pairs:
-                for claim, verdict in after.fired:
-                    if verdict[0] == "unsettled":
-                        shown += 1
-                        assert f"{claim.id} -> unsettled: {verdict[1]}" in key, key
-                        assert check._verdict_text(verdict) == f"unsettled: {verdict[1]}"
-            assert not any(" -> run, " in line and line.endswith(("c l a s h", "g a p")) for line in key), key
-    assert shown
+    variant = next(v for v in flips() if v.name == "BINDING_KINDS.var.variable=False")
+    shown = {
+        verdict
+        for stage in STAGES
+        for pairs in compare(variant, stage, ALL).classes.values()
+        for _, after in pairs
+        for _, verdict in after.fired
+        if verdict[0] == "unsettled"
+    }
+    assert shown == {("unsettled", "gap")}
+    for verdict in shown | {("unsettled", "clash")}:
+        text = f"unsettled: {verdict[1]}"
+        assert (experiment._one(verdict), check._verdict_text(verdict)) == (text, text)
 
 
 def test_a_variant_names_only_what_exists():
@@ -200,8 +201,7 @@ def test_the_pruned_sweep_is_the_full_sweep():
 
 def test_the_pending_rulings_are_exactly_their_table_cells():
     """`pending-rulings-landed` (the baseline judged at ruled) moves the same shapes that
-    test_what_the_pending_rulings_change_is_counted counts by prediction (2,493). The 975 stores
-    are exactly #1974's cell (let.rebindable); the other 1,027 stores are Stage 2's claims (#1974,
+    test_what_the_pending_rulings_change_is_counted counts by prediction (1,518). The 1,027 stores are Stage 2's claims (#1974,
     with rulings A and B of 2026-12-11, no-global of 2026-12-12 and design B of 2026-12-13): the 556
     that ruling A lets write an enclosing binding are exactly what its rejected form undoes, the 253
     that no-global lets write the module's variable exactly what `module-writes-need-global-b`
@@ -211,18 +211,16 @@ def test_the_pending_rulings_are_exactly_their_table_cells():
     2026-12-11; the reads are #2425's two sentences and design B's walrus (a comprehension's walrus
     over a name nothing visible binds): design B retired the binders-write claims."""
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
-    let = compare(VARIANTS["let-immutable-now"], "today", ALL)
     keys = lambda cmp: {
         a.config.key() for pairs in cmp.classes.values() for _, a in pairs
     }  # noqa: E731
     by_prediction = {
         c.key() for c in ALL if predict(judge(c)) != predict(judge(c, stage="ruled"))
     }
-    assert keys(landed) == by_prediction and len(by_prediction) == 2493
+    assert keys(landed) == by_prediction and len(by_prediction) == 1518
     stores = {k for k in keys(landed) if not k.startswith("read @")}
     stage2 = keys(compare(VARIANTS["stage2-not-landed"], "ruled", ALL))
-    assert keys(let) == stores - stage2 and len(keys(let)) == 975
-    assert len(stage2) == 1027 and stage2 <= stores
+    assert len(stage2) == 1027 and stage2 == stores
     a = keys(compare(VARIANTS["nonlocal-required"], "ruled", ALL))
     m = keys(compare(VARIANTS["module-writes-need-global-b"], "ruled", ALL)) & stores
     assert (len(a), len(m)) == (556, 253) and not a & m and (a | m) <= stage2
@@ -439,7 +437,7 @@ def test_outer_reads_need_a_declaration(name, changed, refused, removed, impossi
 
 @pytest.mark.parametrize(
     "name, changed, refused, removed",
-    [("no-shadowing", 2065, 1629, 359), ("no-shadowing-with-module", 5008, 3367, 530)],
+    [("no-shadowing", 1998, 1452, 359), ("no-shadowing-with-module", 4833, 2914, 530)],
 )
 def test_no_shadowing(name, changed, refused, removed):
     """Derived: a declaration may not reuse a visible variable's name (C#'s CS0136). A class member
@@ -515,7 +513,7 @@ def test_the_binders_ruling_and_its_options():
         "except-as": True,
         "with-as": {"today": False, "ruled": True},
         "match-capture": True,
-        "comp-target": {"today": False, "ruled": True},  # B's exception dropped (owner, 2026-12-13)
+        "comp-target": True,  # B's exception dropped (owner, 2026-12-13)
         "comp-walrus": {"today": True, "ruled": False},
     }
 

@@ -1,0 +1,2 @@
+def main() -> None:
+    print(var x := 3)

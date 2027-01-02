@@ -354,8 +354,11 @@ public class StoreSeamConformanceTests
     /// scan).
     /// 51 -> 49 (plan-273798, P11.3): <c>CheckUnpackedValue</c> pushes the slot of an unpacked value for a name, a
     /// member target and the elements beside a star (41 pushes + 8 clears, measured by this scan).
+    /// 49 -> 50 (plan-892fe0): the body of a lambda whose target has no result is checked with the expectation
+    /// cleared, so that a lambda inside it does not take the outer target (41 pushes + 9 clears, measured by this
+    /// scan).
     /// </summary>
-    private const int ExpectedSeamCallSiteCount = 49;
+    private const int ExpectedSeamCallSiteCount = 50;
 
     private record CallSite(string File, string Method, int Line, string Text)
     {

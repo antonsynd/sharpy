@@ -69,7 +69,9 @@ public class SinkPushingTotalityTests
     private static readonly string[] SinkPushingCalls =
     {
         "WithEvaluationSink",
+        "WithPassSink",
         "WithScopeSink",
+        "RunUnder",
         // Helpers whose whole job is to push a sink on the caller's behalf. A method that routes its
         // operands through one of these owns a sink just as directly as one that pushes inline.
         "GenerateExpressionsInOrder",
@@ -85,6 +87,7 @@ public class SinkPushingTotalityTests
     {
         ["ForEachVar"] = new[] { "ForEachStatement" },
         ["CloseLoopElse"] = new[] { "IfStatement" },
+        ["LoopUntilFalse"] = new[] { "WhileStatement", "IfStatement" },
         ["BuildIsChainArms"] = new[] { "IfStatement", "BinaryExpression:LogicalAndExpression" },
     };
 
@@ -107,6 +110,12 @@ public class SinkPushingTotalityTests
         // --- The manufactured sinks themselves: these methods CONSUME a sink's drained output. ---
         ["BuildIsChainArms/IfStatement"] = "builds the manufactured sinks GenerateMatch and GenerateMatchExpression pushed",
         ["BuildIsChainArms/BinaryExpression:LogicalAndExpression"] = "the arm's own !taken && pattern test",
+        ["LoopUntilFalse/WhileStatement"] = "builds the loop over the sink GenerateWhile pushed for the test",
+        ["LoopUntilFalse/IfStatement"] = "the loop's exit, on the test GenerateWhile sank",
+        ["GenerateWhileWithFreshNames/LoopUntilFalse"] = "builds the loop over the sink GenerateWhile pushed for the test",
+        ["GenerateNestedLinqChain/SimpleLambdaExpression"] = "the `SelectMany` over the block GenerateGeneratorItemBody sank",
+        ["GenerateUserLambda/SimpleLambdaExpression"] = "the lambda over the block or expression GenerateLambdaBody sank",
+        ["GenerateUserLambda/ParenthesizedLambdaExpression"] = "the lambda over the block or expression GenerateLambdaBody sank",
         ["GenerateMatchAsSwitch/SwitchStatement"] = "reached only when no guard hoists; C#'s `when` already evaluates per arm",
         ["GenerateMatchAsSwitch/WhenClause"] = "reached only when no guard hoists; see GenerateMatch",
         ["BuildCoalesceValue/ConditionalExpression"] = "reached only when the rhs hoists nothing; see GenerateNullCoalesceOp",

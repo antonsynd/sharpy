@@ -1092,13 +1092,14 @@ public static partial class DiagnosticExplanations
 
         Add(dict, DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition,
             "Walrus operator in a prohibited position", "Validation",
-            "PEP 572 prohibits the walrus operator (`:=`) in certain positions within " +
-            "comprehensions: as part of the iterable expression, rebinding the iteration " +
-            "variable, or inside a class-body comprehension.",
-            "[x for x in (y := range(5))]  # SPY0704: walrus in iterable\n" +
-            "[x := x for x in range(5)]    # SPY0704: rebinding iteration variable",
-            "Move the walrus assignment outside the comprehension, or use a regular " +
-            "assignment before the comprehension.");
+            "A walrus (`:=`) is refused in a comprehension's iterable, as in Python (PEP 572). A " +
+            "`(let x := e)` or `(var x := e)` is refused where its name has no block or construct to " +
+            "live in: a module-level value, a class-body value, and a parameter or property default. " +
+            "Inside a lambda, a comprehension or a `match` of such a value it is accepted.",
+            "def main():\n    print([x for x in (y := range(5))])  # SPY0704: walrus in an iterable\n\n" +
+            "limit: int = (let n := 3) + n  # SPY0704: 'n' has no block to live in",
+            "Assign before the comprehension, or compute the value in a function:\n" +
+            "def make_limit() -> int:\n    let n = 3\n    return n + n\n\nlimit: int = make_limit()");
 
         Add(dict, DiagnosticCodes.ValidationOverflow.MemberTypeParametersNotEmittable,
             "Member cannot carry its own type parameters", "Validation",

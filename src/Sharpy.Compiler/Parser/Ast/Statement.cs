@@ -84,15 +84,15 @@ public record Assignment : Statement
     public AssignmentOperator Operator { get; init; } = AssignmentOperator.Assign;
 
     /// <summary>
-    /// True when the statement was spelled with the <c>let</c> keyword — <c>let x = e</c>,
-    /// <c>let a, b = e</c>, <c>let first, *rest = e</c> — so every name under <see cref="Target"/>
+    /// The keyword the statement was spelled with — <c>let x = e</c>, <c>var a, b = e</c>,
+    /// <c>let first, *rest = e</c> — by which every name under <see cref="Target"/>
     /// introduces a fresh block-scoped binding (#1974). Set only by the parser. The unannotated
-    /// <c>let</c> is deliberately an <see cref="Assignment"/>, not a <see cref="VariableDeclaration"/>:
+    /// form is deliberately an <see cref="Assignment"/>, not a <see cref="VariableDeclaration"/>:
     /// it then reaches the same declaring code-generation arm as a keywordless <c>x = e</c> that
-    /// introduces a name, so the two emit identical C#. When set, <see cref="Node.LineStart"/> /
-    /// <see cref="Node.ColumnStart"/> are the <c>let</c> token's; the target keeps its own position.
+    /// introduces a name, so the two emit identical C#. With a keyword, <see cref="Node.LineStart"/> /
+    /// <see cref="Node.ColumnStart"/> are its token's; the target keeps its own position.
     /// </summary>
-    public bool IsLet { get; init; }
+    public Introducer Introducer { get; init; }
 
     /// <inheritdoc/>
     public override void ValidateInvariants()
@@ -100,8 +100,8 @@ public record Assignment : Statement
         base.ValidateInvariants();
         Debug.Assert(Target != null, "Assignment.Target cannot be null");
         Debug.Assert(Value != null, "Assignment.Value cannot be null");
-        Debug.Assert(!IsLet || Operator == AssignmentOperator.Assign,
-            "Assignment: a let statement takes '=' only (the parser refuses an augmented operator)");
+        Debug.Assert(Introducer == Introducer.None || Operator == AssignmentOperator.Assign,
+            "Assignment: a let or var statement takes '=' only (the parser refuses an augmented operator)");
     }
 
     /// <inheritdoc/>
@@ -154,15 +154,14 @@ public record VariableDeclaration : Statement
     public bool IsConst { get; init; }
 
     /// <summary>
-    /// True when the declaration was spelled <c>let x: T = e</c> (#1974). Set only by the parser.
-    /// A <c>let</c> declaration always has both a <see cref="Type"/> and an
-    /// <see cref="InitialValue"/> — the unannotated <c>let x = e</c> is an
-    /// <see cref="Assignment"/> with <see cref="Assignment.IsLet"/>, so a typeless <c>let</c>
-    /// declaration is unconstructible. When set, <see cref="Node.LineStart"/> /
-    /// <see cref="Node.ColumnStart"/> are the <c>let</c> token's (as <c>const</c> does) and
+    /// The keyword the declaration was spelled with, <c>let x: T = e</c> or <c>var x: T</c> (#1974). Set only by the
+    /// parser. With one it always has a <see cref="Type"/>, and a <c>let</c> an <see cref="InitialValue"/> too — the
+    /// unannotated <c>let x = e</c> is an <see cref="Assignment"/> with an <see cref="Assignment.Introducer"/>, so a
+    /// typeless declaration is unconstructible. With a keyword, <see cref="Node.LineStart"/> /
+    /// <see cref="Node.ColumnStart"/> are its token's (as <c>const</c> does) and
     /// <see cref="NameLineStart"/> / <see cref="NameColumnStart"/> the name's.
     /// </summary>
-    public bool IsLet { get; init; }
+    public Introducer Introducer { get; init; }
 
     public ImmutableArray<Decorator> Decorators { get; init; } = ImmutableArray<Decorator>.Empty;
 
@@ -171,8 +170,10 @@ public record VariableDeclaration : Statement
     {
         base.ValidateInvariants();
         Debug.Assert(!string.IsNullOrEmpty(Name), "VariableDeclaration.Name cannot be null or empty");
-        Debug.Assert(!IsLet || (!IsConst && InitialValue != null && Type != null),
-            "VariableDeclaration: a let declaration is never const and always has a type and an initializer");
+        Debug.Assert(Introducer == Introducer.None || (!IsConst && Type != null),
+            "VariableDeclaration: a let or var declaration is never const and always has a type");
+        Debug.Assert(Introducer != Introducer.Let || InitialValue != null,
+            "VariableDeclaration: a let declaration always has an initializer");
     }
 
     /// <inheritdoc/>

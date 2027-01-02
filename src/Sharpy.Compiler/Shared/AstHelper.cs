@@ -42,11 +42,11 @@ internal static class AstHelper
     /// <para><b>Canonical-input contract:</b> callers pass unwrapped expressions — parenthesized
     /// wrappers are stripped by upstream unwrap points before the expression reaches this method:
     /// <c>NarrowingConditionInterpreter.Recognize</c> (NarrowingFlowAnalysis.cs) and
-    /// <c>CollectAssignedKeys</c> (NarrowingFlowAnalysis.cs). This method does not handle
+    /// <c>CollectAssignedTargets</c> (NarrowingFlowAnalysis.cs). This method does not handle
     /// <see cref="Parenthesized"/> — adding such an arm would mask a missing upstream unwrap.</para>
     ///
     /// <para><b>Consumers:</b> <c>ControlFlowGraphBuilder</c>, <c>NarrowingFlowAnalysis</c>
-    /// (Recognize path, two call sites; CollectAssignedKeys default arm), <c>TypeChecker</c>
+    /// (Recognize path, two call sites; CollectAssignedTargets default arm), <c>TypeChecker</c>
     /// (via private wrapper), <c>RoslynEmitter</c> (delegate).</para>
     /// </summary>
     public static string? ExtractNarrowingKey(Expression expr)
@@ -98,6 +98,15 @@ internal static class AstHelper
             _ => ExtractNarrowingKey(index)
         };
     }
+
+    /// <summary>
+    /// Whether <paramref name="expression"/> holds a keyword walrus whose name lives outside it: a lambda, a
+    /// comprehension and a match expression are the home of the names made in them (R-UC, #1974).
+    /// </summary>
+    internal static bool IntroducesName(Expression expression)
+        => ContainsDescendant(expression, static n => n is WalrusExpression { Introducer: not Introducer.None },
+            stopAt: static n => n is LambdaExpression or MatchExpression or ListComprehension or SetComprehension
+                or DictComprehension or DictSpreadComprehension or GeneratorExpression);
 
     /// <summary>
     /// True when <paramref name="root"/> or any descendant satisfies <paramref name="predicate"/>.

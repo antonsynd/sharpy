@@ -215,6 +215,7 @@ type Pair[T] = tuple[T, T]
 
 const LIMIT: int = 200
 const RATE: float = 2.5
+let origin: int = 7
 ";
 
     /// <summary>
@@ -238,6 +239,7 @@ from lib import Handle
 from lib import Pair
 from lib import LIMIT
 from lib import RATE
+from lib import origin
 
 
 def main() -> None:
@@ -299,6 +301,7 @@ def main() -> None:
             ["genericAlias"] = lookup("Pair") as TypeAliasSymbol,
             ["constVar"] = lookup("LIMIT") as VariableSymbol,
             ["floatConstVar"] = lookup("RATE") as VariableSymbol,
+            ["letVar"] = lookup("origin") as VariableSymbol,
         };
     }
 
@@ -451,6 +454,8 @@ def main() -> None:
         F<VariableSymbol>("Type", v => Describe(v.Type), CacheStatus.RoundTrips, "CachedSymbol.TypeId"),
         F<VariableSymbol>("IsConstant", v => v.IsConstant, CacheStatus.RoundTrips,
             "CachedSymbol.Properties[IsConstant]"),
+        F<VariableSymbol>("IsLet", v => v.IsLet, CacheStatus.RoundTrips,
+            "CachedSymbol.Properties[IsLet] (#1974): an importer's store to a module's `let` is refused, warm as cold"),
         F<VariableSymbol>("HasDefaultValue", v => v.HasDefaultValue, CacheStatus.RoundTrips,
             "CachedSymbol.Properties[HasDefaultValue]"),
         F<VariableSymbol>("IsStatic", v => v.IsStatic, CacheStatus.RoundTrips,

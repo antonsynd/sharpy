@@ -1,0 +1,140 @@
+# A walrus stores while the condition runs, so the branch sees the value it left.
+from system.io import StringReader
+
+
+def make(s: str) -> StringReader:
+    return StringReader(s)
+
+
+def none() -> int?:
+    return None()
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def nested(x: int?) -> None:
+    if x is not None:
+        if true_of((x := none())):
+            print("nested", x)
+
+
+def right_operand(x: int?) -> None:
+    if x is not None and true_of((x := none())):
+        print("and", x)
+    else:
+        print("no")
+
+
+def left_operand(x: int?) -> None:
+    if true_of((x := none())) and x is None:
+        print("left", x)
+
+
+def negated(x: int?) -> None:
+    if not (x is None or not true_of((x := none()))):
+        print("not", x)
+
+
+def tested_after(x: int?) -> None:
+    if true_of((x := Some(4))) and x is not None:
+        print("after", x + 1)
+
+
+def iterable(x: int?) -> None:
+    if x is not None:
+        for n in [1 if true_of((x := none())) else 2]:
+            print("for", x, n)
+
+
+def scrutinee(x: int?) -> None:
+    if x is not None:
+        match true_of((x := none())):
+            case True:
+                print("match", x)
+            case _:
+                print("no")
+
+
+def guard(x: int?) -> None:
+    if x is not None:
+        match 1:
+            case 1 if true_of((x := none())):
+                print("guard", x)
+            case _:
+                print("no")
+
+
+def item(x: int?) -> None:
+    if x is not None:
+        with make(str((x := none()))):
+            print("with", x)
+
+
+def statement(x: int?) -> None:
+    if x is not None:
+        print("argument", true_of((x := none())))
+        print("statement", x)
+
+
+def asserted(x: int?) -> None:
+    assert x is not None and true_of((x := none()))
+    print("assert", x)
+
+
+def replace(x: out object) -> bool:
+    x = 7
+    return True
+
+
+def out_argument(x: object) -> None:
+    if isinstance(x, str) and replace(out x: object):
+        print("out", x)
+
+
+def failed_guard(x: int?, tag: int) -> None:
+    if x is not None:
+        match tag:
+            case 1 if (x := none()) is not None:
+                print("no")
+            case 1 if x is None:
+                print("second guard", x)
+            case _:
+                print("next arm", x)
+
+
+def no_arm(x: int?) -> None:
+    if x is not None:
+        match True:
+            case True if (x := none()) is not None:
+                return
+            case False:
+                return
+        print("no arm", x)
+
+
+def index(xs: list[int?]) -> None:
+    i = 0
+    if xs[i] is not None:
+        i = 1
+        print("index", xs[i])
+
+
+def main() -> None:
+    nested(Some(3))
+    right_operand(Some(3))
+    left_operand(Some(3))
+    negated(Some(3))
+    tested_after(Some(3))
+    iterable(Some(3))
+    scrutinee(Some(3))
+    guard(Some(3))
+    item(Some(3))
+    statement(Some(3))
+    asserted(Some(3))
+    out_argument("old")
+    failed_guard(Some(3), 1)
+    failed_guard(Some(3), 2)
+    no_arm(Some(3))
+    index([Some(3), None()])

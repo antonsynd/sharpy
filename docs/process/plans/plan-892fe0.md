@@ -156,3 +156,25 @@ Also refused, in no corpus program: a read of an unassigned local (`binding/*/ou
 
 - @ 34ecff302 — revised after the 1st pass (NEEDS REVISION, Dimensions 4, 5, 6, 7): D3, D5, D6, D7, D8; Q5 to Q7; the walrus' readers (T12), the second oracle (A9); mutations; stage 0 @ 949540c49.
 - @ bf1ad32c0 — revised after the 2nd pass (NEEDS REVISION, Dimensions 4, 6, 7): D3, D5 to D8 by R1 to R5; T1, T6, T10, T12 (R6 and the deferrable findings); M8, M15, A7.
+## Implementation Checklist
+
+Base `2d1cd93fe`. Branch `claude/p21b`. Owner's go-ahead for the DRAFT stamp: in chat, 2027-01-01. Baseline: 94520/0/10 @ 85d1b3178's merge ref, the base's tree (measured, run 53197824775).
+
+- [x] T1 definite assignment per binding — lead — with T11's generator lowering, which its accepted programs need
+- [x] T2 spec, three spec-block rows — lead — blocked by T1
+- [x] Regen after the first Semantic/CodeGen commit — lead — blocked by T1
+- [x] T3 lexer and parser — lead — blocked by T1
+- [x] T4 every `IsLet` reader — lead — blocked by T3
+- [x] T5 `LetEmissionInvarianceTests` — lead — blocked by T4
+- [x] T6 `let` is a fact of the symbol — lead — blocked by T4
+- [x] T7 module `let` — lead — blocked by T6
+- [x] T8 #2125 — lead — blocked by T6
+- [x] T9 shadowing — lead — blocked by T6
+- [x] T10 header scopes, `while` — lead — blocked by T6
+- [x] T11 generator clauses, the last rows — lead — blocked by T10
+- [x] T12 walrus readers, unparser — lead — blocked by T10
+- [x] T13 name-resolution axes — lead — blocked by T12
+- [x] T14 spec, explanations, deviations, fixtures — lead — blocked by T12
+- [x] T15 semantic model — lead — blocked by T12
+- [x] Format, `/simplify`, gate, sweeps, staleness, spec examples — lead and `verification-expert` — 97396/0/10 @ fd19590e5 (measured, run 53313626024); Python Build Tools red by the scorecard baseline alone (six #1925 rows, the owner's decision)
+- [x] Pull request, reviews — lead

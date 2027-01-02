@@ -1,2 +1,2 @@
-SPY0340: module-scope bindings are `const` @3:1
+SPY0340: A 'let' at module level needs a type: write 'let x: T = ...' @3:1
 !count 1

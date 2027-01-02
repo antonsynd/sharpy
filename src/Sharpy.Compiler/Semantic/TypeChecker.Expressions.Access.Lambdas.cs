@@ -104,6 +104,7 @@ internal partial class TypeChecker
                 // default is evaluated at call time, in the body, and keeps the lambda's scope.
                 SemanticType defaultType;
                 using (_symbolTable.ResolveInDeclaringScope(enabled: !param.IsLateBound))
+                using (ScopedValue.Push(ref _defaultValueScope, _symbolTable.CurrentScope))
                 using (EnterStore(StorePosition.LambdaParameterDefault, paramTypes[i], param.DefaultValue))
                     defaultType = CheckExpression(param.DefaultValue);
                 if (paramTypes[i] is not UnknownType)
@@ -164,8 +165,14 @@ internal partial class TypeChecker
             }
             else
             {
-                bodyType = CheckExpression(lambda.Body);
-                returnType = bodyType;
+                // The type expected of the lambda is not expected of a part of its body.
+                using (ClearExpectation(null))
+                    bodyType = CheckExpression(lambda.Body);
+                // A target that returns nothing discards the body's value, and so does the C# body, which a function's
+                // value gives no type of its own.
+                if (expectedFunc is { ReturnType: VoidType } && bodyType is FunctionType && UnwrapParenthesized(lambda.Body) is not FunctionCall)
+                    _semanticInfo.SetArgumentSlotCast(UnwrapParenthesized(lambda.Body), bodyType);
+                returnType = expectedFunc is { ReturnType: VoidType } ? SemanticType.Void : bodyType;
             }
         }
 

@@ -820,4 +820,11 @@ internal sealed class InitializerCycleValidator : ISemanticValidator
         Parenthesized parenthesized => [parenthesized.Expression],
         _ => null,
     };
+
+    /// <summary>The leaves of a store target, in source order: each name, and each part that is no name.</summary>
+    internal static IEnumerable<Expression> StoreTargetLeaves(Expression target)
+        => StoreTargetParts(target) is { } parts ? parts.SelectMany(StoreTargetLeaves) : [target];
+
+    /// <summary>The names a store target binds or rebinds, at every depth of its unpacking.</summary>
+    internal static IEnumerable<Identifier> StoreTargetNames(Expression target) => StoreTargetLeaves(target).OfType<Identifier>();
 }

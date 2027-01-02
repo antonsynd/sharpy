@@ -90,29 +90,67 @@ internal partial class RoslynEmitter
 
         ExpressionSyntax chain = iterExpr;
 
-        foreach (var ifClause in ifClauses)
+        if (ifClauses.Any(static clause => AstHelper.ContainsDescendant(
+                clause, static n => n is WalrusExpression or ModifiedArgument, static n => n is LambdaExpression)))
         {
-            ExpressionSyntax condExpr = null!;
-            var condHoisted = WithScopeSink(() => condExpr = GenerateComprehensionFilter(ifClause));
-            var condLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, condHoisted, condExpr));
-            chain = LinqCall(chain, "Where", condLambda);
+            return LinqCall(chain, "SelectMany", SimpleLambdaExpression(
+                loopParam, GenerateGeneratorItemBody(forClauses, element, depth, targetBinding)));
         }
 
-        ExpressionSyntax body = null!;
+        return AppendGeneratorClauses(chain, loopParam, targetBinding, HoistSinkKind.Scope, forClauses, element, depth);
+    }
+
+    /// <summary>
+    /// A clause's filters, then its inner clauses or the element, each a lambda over <paramref name="item"/> appended to
+    /// <paramref name="chain"/>. Generating a lambda's body runs under a <paramref name="sink"/> sink, whose statements the lambda begins with.
+    /// </summary>
+    private ExpressionSyntax AppendGeneratorClauses(
+        ExpressionSyntax chain, ParameterSyntax item, List<StatementSyntax> targetBinding, HoistSinkKind sink,
+        List<(ForClause For, List<IfClause> Ifs)> forClauses, Expression element, int depth)
+    {
+        foreach (var ifClause in forClauses[depth].Ifs)
+            Append("Where", () => GenerateComprehensionFilter(ifClause));
+
         if (depth + 1 < forClauses.Count)
-        {
-            var innerHoisted = WithScopeSink(() => body = GenerateNestedLinqChain(forClauses, element, depth + 1));
-            var innerLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, innerHoisted, body));
-            chain = LinqCall(chain, "SelectMany", innerLambda);
-        }
+            Append("SelectMany", () => GenerateNestedLinqChain(forClauses, element, depth + 1));
         else
+            Append("Select", () => GenerateExpression(element));
+        return chain;
+
+        void Append(string method, Func<ExpressionSyntax> generate)
         {
-            var elementHoisted = WithScopeSink(() => body = GenerateExpression(element));
-            var selectLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, elementHoisted, body));
-            chain = LinqCall(chain, "Select", selectLambda);
+            ExpressionSyntax body = null!;
+            var hoisted = RunUnder(sink, () => body = generate()).Drain();
+            chain = LinqCall(chain, method, SimpleLambdaExpression(item, GeneratorClauseBody(targetBinding, hoisted, body)));
+        }
+    }
+
+    /// <summary>
+    /// The body of the one lambda that runs a generator clause whose filter stores (a walrus, an <c>out</c> or a
+    /// <c>ref</c>): the later filters and the element read what it stored, and a lambda each would give each its own name.
+    /// The lambda declares the names and gives the item's chain over a one-element array, <c>new[] { 0 }.Where(…).Select(…)</c>,
+    /// so each part still runs once per item and only when the item is asked for.
+    /// </summary>
+    private CSharpSyntaxNode GenerateGeneratorItemBody(
+        List<(ForClause For, List<IfClause> Ifs)> forClauses, Expression element, int depth, List<StatementSyntax> targetBinding)
+    {
+        var item = Parameter(EscapedIdentifier(GenerateTempVarName("item")));
+        ExpressionSyntax chain = ImplicitArrayCreationExpression(InitializerExpression(
+            SyntaxKind.ArrayInitializerExpression,
+            SingletonSeparatedList<ExpressionSyntax>(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(0)))));
+        List<StatementSyntax> declarations;
+        _declaresInlineOutsAhead++;
+        try
+        {
+            declarations = WithScopeSink(
+                () => chain = AppendGeneratorClauses(chain, item, new(), HoistSinkKind.Evaluation, forClauses, element, depth));
+        }
+        finally
+        {
+            _declaresInlineOutsAhead--;
         }
 
-        return chain;
+        return GeneratorClauseBody(targetBinding, declarations, chain);
     }
 
     /// <summary>

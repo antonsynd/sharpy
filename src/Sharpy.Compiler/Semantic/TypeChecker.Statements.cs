@@ -47,7 +47,7 @@ internal partial class TypeChecker
         // same function's (an enclosing function's 'in' parameter is a crossing). A `let` target is
         // exempt: it is the explicit new local the refusals' steers ask for (#1974).
         if (assignment.Target is Identifier bareStoreTarget
-            && !assignment.IsLet
+            && assignment.Introducer == Introducer.None
             && TryRefuseBareStore(
                 bareStoreTarget.Name, bareStoreTarget,
                 assignment.Operator switch
@@ -63,8 +63,8 @@ internal partial class TypeChecker
 
         // Validate that 'in' parameters cannot be reassigned. A declared store validates against the
         // declared binding (plan-4f7aad D2): an 'in' parameter of the holder is a nearer binding of the
-        // spelling, not the binding the store writes.
-        if (assignment.Target is Identifier inParamId)
+        // spelling, not the binding the store writes. A `let` or a `var` writes none: it introduces its own.
+        if (assignment.Target is Identifier inParamId && assignment.Introducer == Introducer.None)
         {
             var sym = StoreValidationBinding(inParamId.Name);
             if (sym is VariableSymbol vs && vs.IsParameter && vs.ParameterModifier == Parser.Ast.ParameterModifier.In)
@@ -78,7 +78,7 @@ internal partial class TypeChecker
         // The store REACHES a module variable a class body shadows: the write-through goes to the
         // module slot, and a bare name in the emitted C# would write the field instead (#1786). A
         // `let` store reaches no module slot — it declares a fresh local (#1974).
-        if (assignment.Target is Identifier shadowedStoreTarget && !assignment.IsLet)
+        if (assignment.Target is Identifier shadowedStoreTarget && assignment.Introducer == Introducer.None)
             RecordModuleAccessCrossingClassMember(shadowedStoreTarget.Name, shadowedStoreTarget);
 
         // Handle tuple unpacking: x, y = expr  or  first, *rest = items
@@ -100,7 +100,7 @@ internal partial class TypeChecker
                 var placeholderTypes = Enumerable
                     .Repeat(SemanticType.Unknown, elemNodes.Count).ToList();
                 CheckTupleUnpackingElements(
-                    targetTuple.Elements, placeholderTypes, elemNodes, introduces: assignment.IsLet);
+                    targetTuple.Elements, placeholderTypes, elemNodes, introducer: assignment.Introducer);
 
                 // Build the tuple's recorded type from the individually-checked elements.
                 RecomposeTupleLiteralType(assignment.Value, elemNodes);
@@ -116,7 +116,7 @@ internal partial class TypeChecker
                 CheckUnpackingTargets(targetTuple.Elements, SemanticType.Unknown,
                     UnpackingPosition.Assignment,
                     assignment.LineStart, assignment.ColumnStart, assignment.Span,
-                    valueNode: assignment.Value, introduces: assignment.IsLet);
+                    valueNode: assignment.Value, introducer: assignment.Introducer);
                 return;
             }
 
@@ -143,7 +143,7 @@ internal partial class TypeChecker
             // NODES travel with the types so each element is a store the seam can classify by
             // value shape, not a bare type comparison (#1698, #1701).
             CheckTupleUnpackingElements(
-                targetTuple.Elements, tupleType2.ElementTypes, elemNodes, introduces: assignment.IsLet);
+                targetTuple.Elements, tupleType2.ElementTypes, elemNodes, introducer: assignment.Introducer);
 
             return;
         }
@@ -159,10 +159,10 @@ internal partial class TypeChecker
             // The one introduce-vs-write-through decision (#1974): a bare store chains to the
             // nearest existing variable in any scope and is refused on a const; a `let` store is
             // fresh and is refused only by a same-scope const.
-            var store = StatementStorePredecessor(targetId.Name, introduces: assignment.IsLet);
+            var store = StatementStorePredecessor(targetId.Name, introducer: assignment.Introducer);
             if (store.RefusedConstant != null)
             {
-                ReportStoreToConstant(targetId.Name, assignment.IsLet, assignment);
+                ReportStoreToConstant(targetId.Name, assignment.Introducer != Introducer.None, assignment);
                 return;
             }
 
@@ -218,17 +218,15 @@ internal partial class TypeChecker
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed, so its store is judged against the
                 // declared wrapper, as an un-narrowed store is.
                 if (RebindingTypeOfStore(StorePosition.PlainStore, assignment.Value, inferredType, storeTarget,
-                        NarrowsBinding(storePredecessor) && HasRemoveNoneFact(targetId.Name), assignment) is not { } versionType)
+                        NarrowsBinding(storePredecessor) && HasRemoveNoneFact(targetId.Name, targetId), assignment) is not { } versionType)
                     return;
                 inferredType = versionType;
             }
 
             // Create a new variable symbol with the inferred type (or redefine existing)
             var newSymbol = NewVariable(targetId.Name, targetId.IsNameBacktickEscaped, inferredType, assignment,
-                targetId.LineStart, targetId.ColumnStart);
+                targetId.LineStart, targetId.ColumnStart, isLet: assignment.Introducer == Introducer.Let);
             _symbolTable.Define(newSymbol);
-            if (assignment.IsLet)
-                RecordLetBinding(newSymbol);
 
             // Link the rebinding — same scope or cross-scope write-through (owner ruling option 1).
             // A `let` store has no predecessor: a fresh chain root (#1974).
@@ -777,25 +775,26 @@ internal partial class TypeChecker
     /// <see cref="BindAssignmentUnpackingIdentifier"/> and its value-slot lookup in
     /// <see cref="CheckStarValueElements"/>.
     /// <list type="bullet">
-    ///   <item>A write-through store (<paramref name="introduces"/> false — bare <c>x = e</c>,
+    ///   <item>A write-through store (no <paramref name="introducer"/> — bare <c>x = e</c>,
     ///     <c>a, b = e</c>, <c>first, *rest = e</c>) chains to the nearest existing variable of the
     ///     name in ANY enclosing scope (same scope, enclosing block, enclosing function, module), and
     ///     is refused when that variable is a <c>const</c>.</item>
-    ///   <item>An introducing store (<paramref name="introduces"/> true — every <c>let</c> form) has
+    ///   <item>An introducing store (<paramref name="introducer"/>: every <c>let</c> and <c>var</c> form) has
     ///     no predecessor: it is a fresh binding even over an existing name, which the local-name
-    ///     allocator versions. It is refused only by a <c>const</c> of the name in the SAME scope (a
-    ///     redefinition, as <c>x: T = e</c> is); an outer <c>const</c> is shadowed.</item>
+    ///     allocator versions, a <c>const</c> included. Only a module's or a type's own <c>const</c>
+    ///     refuses it: their names are members (<see cref="Scope.ShadowsItsOwnNames"/>).</item>
     /// </list>
     /// Stage 2 of #1974 turns a write-through store with no predecessor into a refusal HERE, so the
     /// flip is one arm, not one per binder. N6 (plan-074752 D3) narrows "any enclosing scope" to the
     /// store's own function, or the binding its <c>global</c> / <c>nonlocal</c> declaration names;
     /// the seam (<see cref="TryRefuseStore"/>) refuses the rest before a binder asks here.
     /// </summary>
-    private StatementStoreBinding StatementStorePredecessor(string name, bool introduces)
+    private StatementStoreBinding StatementStorePredecessor(string name, Introducer introducer)
     {
-        if (introduces)
+        if (introducer != Introducer.None)
         {
-            return _symbolTable.Lookup(name, searchParents: false) is VariableSymbol { IsConstant: true } sameScopeConstant
+            return !_symbolTable.CurrentScope.ShadowsItsOwnNames
+                && _symbolTable.Lookup(name, searchParents: false) is VariableSymbol { IsConstant: true } sameScopeConstant
                 ? new StatementStoreBinding(null, sameScopeConstant)
                 : new StatementStoreBinding(null, null);
         }
@@ -873,11 +872,18 @@ internal partial class TypeChecker
             at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
     }
 
+    /// <summary>Reports SPY0225 for a store that would write a <c>let</c> a second time (R-TN).</summary>
+    private void ReportStoreToLet(string name, Node at)
+        => AddError(LetAssignedOnceMessage(name), at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
+
+    /// <summary>The one text of a refused store to a <c>let</c>, by its name or through its module.</summary>
+    internal static string LetAssignedOnceMessage(string name)
+        => $"Cannot assign to '{name}': a 'let' binding is assigned once; declare it with 'var' to assign it again";
+
     private void CheckVariableDeclaration(VariableDeclaration varDecl)
     {
-        // `let x: T = e` (IsLet, #1974) takes exactly this path: a VariableDeclaration always
-        // declares a fresh binding, is refused by a same-scope const (SPY0225 below) and shadows an
-        // outer one — the same law StatementStorePredecessor gives the unannotated `let`.
+        // `let x: T = e` and `var x: T = e` (#1974) take exactly this path: a VariableDeclaration always
+        // declares a fresh binding.
         // A type body's const fields go into scope BEFORE any initializer is checked, so the body
         // resolves its own const dependency order exactly as C# does. Two defects came from their
         // absence. The declaration below found nothing in scope and built a SECOND VariableSymbol
@@ -1014,7 +1020,7 @@ internal partial class TypeChecker
         // - Function-level consts are NOT created by NameResolver, so we need to create them
         if (varDecl.IsConst)
         {
-            if (existingSymbol is VariableSymbol existingConst)
+            if (existingSymbol is VariableSymbol existingConst && !_symbolTable.CurrentScope.ShadowsItsOwnNames)
             {
                 // Already created by NameResolver — a module const, or a field const the type body
                 // put in scope. Update its type now that we've resolved it, on BOTH channels: this
@@ -1039,21 +1045,27 @@ internal partial class TypeChecker
         }
 
         // In Sharpy, variables can be redefined in the same scope with a new type (Python-like behavior; Scope.Define
-        // replaces the existing symbol). Constants cannot be redefined.
-        if (existingSymbol is VariableSymbol { IsConstant: true })
+        // replaces the existing symbol). A `let` or `var` shadows a function's own constant too (#1974, Q1); a
+        // declaration without a keyword may not.
+        if (existingSymbol is VariableSymbol { IsConstant: true }
+            && (varDecl.Introducer == Introducer.None || !_symbolTable.CurrentScope.ShadowsItsOwnNames))
         {
             ReportStoreToConstant(varDecl.Name, introduces: true, varDecl);
             return;
         }
 
-        // #2125: a second module-level declaration keeps its own checker symbol (today's verdict);
-        // NameResolver's first symbol is the export. It is the one module variable the checker still
-        // creates (plan-777361 D1, P21b), until #2125 rules the redeclaration.
+        // A second declaration of a module variable (#2125): the first one's symbol is the export.
+        if (declaresModuleVariable && existingSymbol is VariableSymbol { DeclarationLine: not null }
+            && _symbolTable.CurrentScope.LookupImportBinding(varDecl.Name) == null)
+        {
+            AddError($"Variable '{varDecl.Name}' is already defined", varDecl, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+            return;
+        }
+
         var newSymbol = NewVariable(varDecl.Name, varDecl.IsNameBacktickEscaped, declaredType, varDecl,
-            varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd);
+            varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd,
+            isLet: varDecl.Introducer == Introducer.Let);
         _symbolTable.Define(newSymbol);
-        if (varDecl.IsLet)
-            RecordLetBinding(newSymbol);
         CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
     }
 
@@ -1065,22 +1077,23 @@ internal partial class TypeChecker
     [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, Node declaration,
-        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false, bool isLet = false)
         => NewVariable(name, isNameBacktickEscaped, type, declaration.LineStart, declaration.ColumnStart, declaration.Span,
-            nameLine, nameColumn, nameColumnEnd, isConstant);
+            nameLine, nameColumn, nameColumnEnd, isConstant, isLet);
 
     /// <summary>The same for a declaration that is no node (an <c>except</c> handler, a <c>with</c> item) or whose
     /// position and span come from two nodes (<c>out let</c>).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, int line, int column, Text.TextSpan? span,
-        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false, bool isLet = false)
         => new()
         {
             Name = name,
             Kind = SymbolKind.Variable,
             Type = type,
             IsConstant = isConstant,
+            IsLet = isLet,
             IsNameBacktickEscaped = isNameBacktickEscaped,
             DeclarationLine = line,
             DeclarationColumn = column,
@@ -1331,12 +1344,33 @@ internal partial class TypeChecker
         _symbolTable.ExitScope();
     }
 
+    /// <summary>
+    /// Opens the construct's own scope when <paramref name="header"/>, its test, iterable or scrutinee, holds a keyword
+    /// walrus (<see cref="SymbolTable.HeaderScope"/>). An <c>elif</c> opens another inside its chain's. The caller
+    /// closes them with <see cref="LeaveHeaders"/> at the construct's end.
+    /// </summary>
+    private void EnterHeader(Expression header)
+    {
+        if (AstHelper.IntroducesName(header))
+            _symbolTable.EnterScope("header");
+    }
+
+    /// <summary>Closes the headers opened since <paramref name="outer"/> was the current scope.</summary>
+    private void LeaveHeaders(Scope outer)
+    {
+        while (!ReferenceEquals(_symbolTable.CurrentScope, outer))
+            _symbolTable.ExitScope();
+    }
+
     private void CheckIf(IfStatement ifStmt)
     {
+        var outer = _symbolTable.CurrentScope;
+
         // Resolve reads in the condition against the facts in effect at the branch point (#1042),
         // so a narrowed value from the enclosing flow is visible in a nested condition.
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(ifStmt.Test) ?? _currentFacts;
 
+        EnterHeader(ifStmt.Test);
         ReportNotTruthTestable(ifStmt.Test, CheckTruthinessTest(ifStmt.Test), "If condition must be boolean");
 
         // Check then branch. Narrowing inside the body is driven by the CFG facts each statement
@@ -1349,6 +1383,7 @@ internal partial class TypeChecker
         {
             _currentFacts = _narrowingFlow?.FactsBeforeBranch(elif.Test) ?? _currentFacts;
 
+            EnterHeader(elif.Test);
             ReportNotTruthTestable(elif.Test, CheckTruthinessTest(elif.Test), "Elif condition must be boolean");
 
             _symbolTable.EnterScope("elif");
@@ -1362,6 +1397,8 @@ internal partial class TypeChecker
             CheckBlockAndExitScope(ifStmt.ElseBody);
         }
 
+        LeaveHeaders(outer);
+
         // #817 (early-exit narrowing of statements following the if) is handled natively by the CFG
         // dataflow: when the then-branch exits, the else-edge facts flow to the post-if statements,
         // and read-site resolution materializes the accessor per node (#1081).
@@ -1369,8 +1406,10 @@ internal partial class TypeChecker
 
     private void CheckWhile(WhileStatement whileStmt)
     {
+        var outer = _symbolTable.CurrentScope;
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(whileStmt.Test) ?? _currentFacts;
 
+        EnterHeader(whileStmt.Test);
         ReportNotTruthTestable(whileStmt.Test, CheckTruthinessTest(whileStmt.Test), "While condition must be boolean");
 
         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
@@ -1387,6 +1426,8 @@ internal partial class TypeChecker
                 CheckStatement(stmt);
             _symbolTable.ExitScope();
         }
+
+        LeaveHeaders(outer);
     }
 
     private void CheckFor(ForStatement forStmt)
@@ -1401,6 +1442,8 @@ internal partial class TypeChecker
         // facts at that point so an enclosing narrowing is visible (#1042).
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(forStmt.Iterator) ?? _currentFacts;
 
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(forStmt.Iterator);
         SemanticType iterType;
         using (ScopedValue.Push(ref _currentIterationSource, forStmt.Iterator))
             iterType = CheckExpression(forStmt.Iterator);
@@ -1468,6 +1511,8 @@ internal partial class TypeChecker
                 CheckStatement(stmt);
             _symbolTable.ExitScope();
         }
+
+        LeaveHeaders(outer);
     }
 
     /// <summary>
@@ -2277,7 +2322,7 @@ internal partial class TypeChecker
     /// </summary>
     private bool IsNameResolverOwnedDeclaration(VariableDeclaration varDecl)
     {
-        if (varDecl.IsLet || AtNonDeclaringPosition)
+        if (varDecl.Introducer == Introducer.Let || AtNonDeclaringPosition)
             return false;
         var scopeName = _symbolTable.CurrentScope.Name;
         return SymbolTable.IsClassLikeScope(scopeName)

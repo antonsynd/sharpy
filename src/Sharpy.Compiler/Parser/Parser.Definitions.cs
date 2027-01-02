@@ -20,12 +20,12 @@ public partial class Parser
         // 1. Assignment (x = value, x += value)
         // 2. Variable declaration (x: int = value or x: int)
         // 3. Expression statement
-        // Each of 1 and 2 may be prefixed by `let` (#1974): `let <target> = e` is an Assignment and
-        // `let x: T = e` a VariableDeclaration, both with IsLet. This method is the ONE parser
-        // construction site for Assignment and non-const VariableDeclaration — every statement
+        // Each of 1 and 2 may be prefixed by `let` or `var` (#1974): `let <target> = e` is an Assignment
+        // and `let x: T = e` a VariableDeclaration, both with their Introducer. This method is the ONE
+        // parser construction site for Assignment and non-const VariableDeclaration — every statement
         // dispatcher (plain, decorated/@suppress, keyword-qualifier, try/maybe expression, inline
-        // defer body) ends here — so `let` is recognised here and nowhere else.
-        var letToken = TryConsumeLet();
+        // defer body) ends here — so a statement's introducer is recognised here and nowhere else.
+        var introducer = TryConsumeIntroducer();
 
         // Check for star expression at the start: *rest, x = items
         Expression expr;
@@ -81,10 +81,10 @@ public partial class Parser
                 // Refused before the value is parsed so error recovery resumes at this
                 // statement's end rather than inside the next one.
                 var canonicalTuple = AstHelper.CanonicalizeStoreTarget(tuple);
-                if (letToken != null)
+                if (introducer != null)
                 {
-                    RefuseLetAugmentedOperator();
-                    RefuseNonNameLetTarget(canonicalTuple);
+                    RefuseAugmentedIntroduction(introducer);
+                    RefuseNonNameTarget(introducer, canonicalTuple);
                 }
                 var op = TokenTypeToAssignmentOperator(Current.Type);
                 Advance();
@@ -96,21 +96,21 @@ public partial class Parser
                     Target = canonicalTuple,
                     Value = value,
                     Operator = op,
-                    IsLet = letToken != null,
-                    LineStart = letToken?.Line ?? startLine,
-                    ColumnStart = letToken?.Column ?? startColumn,
+                    Introducer = IntroducerOf(introducer),
+                    LineStart = introducer?.Line ?? startLine,
+                    ColumnStart = introducer?.Column ?? startColumn,
                     LineEnd = value.LineEnd,
                     ColumnEnd = value.ColumnEnd,
-                    Span = CombineSpans(letToken != null ? GetSpanFromToken(letToken) : tuple.Span, value.Span)
+                    Span = CombineSpans(introducer != null ? GetSpanFromToken(introducer) : tuple.Span, value.Span)
                 };
             }
 
-            if (letToken != null)
+            if (introducer != null)
             {
-                // `let a, b: T = e` — only a single name can be annotated, with or without `let`.
+                // `let a, b: T = e` — only a single name can be annotated, with or without a keyword.
                 if (Current.Type == TokenType.Colon)
-                    throw ReportError("Invalid type annotation target — only a single name can be annotated ('let x: T = ...')", Current.Line, Current.Column, DiagnosticCodes.Parser.InvalidTypeAnnotationTarget, span: CurrentSpan);
-                RefuseLetWithoutInitializer(annotated: false);
+                    throw ReportError($"Invalid type annotation target — only a single name can be annotated ('{introducer.Value} x: T = ...')", Current.Line, Current.Column, DiagnosticCodes.Parser.InvalidTypeAnnotationTarget, span: CurrentSpan);
+                RefuseMissingInitializer(introducer, annotated: false);
             }
 
             // If not an assignment, this is an error (tuple expression statements not allowed)
@@ -122,10 +122,10 @@ public partial class Parser
         {
             // Store targets are canonical from here on (#1170): `(a) = 1` binds `a`.
             var target = AstHelper.CanonicalizeStoreTarget(expr);
-            if (letToken != null)
+            if (introducer != null)
             {
-                RefuseLetAugmentedOperator();
-                RefuseNonNameLetTarget(target);
+                RefuseAugmentedIntroduction(introducer);
+                RefuseNonNameTarget(introducer, target);
             }
             var op = TokenTypeToAssignmentOperator(Current.Type);
             Advance();
@@ -137,12 +137,12 @@ public partial class Parser
                 Target = target,
                 Value = value,
                 Operator = op,
-                IsLet = letToken != null,
-                LineStart = letToken?.Line ?? expr.LineStart,
-                ColumnStart = letToken?.Column ?? expr.ColumnStart,
+                Introducer = IntroducerOf(introducer),
+                LineStart = introducer?.Line ?? expr.LineStart,
+                ColumnStart = introducer?.Column ?? expr.ColumnStart,
                 LineEnd = value.LineEnd,
                 ColumnEnd = value.ColumnEnd,
-                Span = CombineSpans(letToken != null ? GetSpanFromToken(letToken) : expr.Span, value.Span)
+                Span = CombineSpans(introducer != null ? GetSpanFromToken(introducer) : expr.Span, value.Span)
             };
         }
 
@@ -153,8 +153,8 @@ public partial class Parser
             // other shape is not an annotatable name (python3: "only single target can be annotated").
             if (AstHelper.CanonicalizeStoreTarget(expr) is not Identifier id)
             {
-                if (letToken != null)
-                    RefuseNonNameLetTarget(AstHelper.CanonicalizeStoreTarget(expr));
+                if (introducer != null)
+                    RefuseNonNameTarget(introducer, AstHelper.CanonicalizeStoreTarget(expr));
                 throw ReportError("Invalid type annotation target", Current.Line, Current.Column, DiagnosticCodes.Parser.InvalidTypeAnnotationTarget, span: CurrentSpan);
             }
 
@@ -167,13 +167,14 @@ public partial class Parser
                 Advance();
                 initialValue = ParseExpression();
             }
-            else if (letToken != null)
+            else if (introducer != null)
             {
-                // `let x: T` — a let always binds a value; `let x: T += 1` is refused as an
-                // augmented operator rather than a missing initializer.
+                // `let x: T` — a `let` always binds a value, where `var x: T` waits for one as `x: T`
+                // does; `let x: T += 1` is refused as an augmented operator, not a missing initializer.
                 if (Current.Type >= TokenType.Assign && Current.Type <= TokenType.AtAssign)
-                    RefuseLetAugmentedOperator();
-                RefuseLetWithoutInitializer(annotated: true);
+                    RefuseAugmentedIntroduction(introducer);
+                if (introducer.Type == TokenType.Let)
+                    RefuseMissingInitializer(introducer, annotated: true);
             }
 
             ExpectStatementEnd();
@@ -190,31 +191,31 @@ public partial class Parser
                 Type = type,
                 InitialValue = initialValue,
                 IsConst = false,
-                IsLet = letToken != null,
-                // Like `const`, a `let` declaration starts at its keyword; the name keeps its own
-                // position in Name* (LSP EffectiveNameLine/Column reads the name). Without `let` it
+                Introducer = IntroducerOf(introducer),
+                // Like `const`, an introduced declaration starts at its keyword; the name keeps its own
+                // position in Name* (LSP EffectiveNameLine/Column reads the name). Without one it
                 // starts at its first token, as an assignment does: `(c): int = 5` starts at the
                 // parenthesis, not at the name inside it (the formatter's verbatim slice starts here).
-                LineStart = letToken?.Line ?? expr.LineStart,
-                ColumnStart = letToken?.Column ?? expr.ColumnStart,
+                LineStart = introducer?.Line ?? expr.LineStart,
+                ColumnStart = introducer?.Column ?? expr.ColumnStart,
                 LineEnd = Previous.Line,
                 ColumnEnd = Previous.Column + Previous.Length,
                 Span = initialValue != null
-                    ? CombineSpans(letToken != null ? GetSpanFromToken(letToken) : expr.Span, initialValue.Span)
+                    ? CombineSpans(introducer != null ? GetSpanFromToken(introducer) : expr.Span, initialValue.Span)
                     : expr.Span  // TypeAnnotation doesn't have Span yet (A.12)
             };
         }
 
-        // A `let` whose target is followed by neither '=' nor ':' binds nothing (`let x`). The
+        // A keyword whose target is followed by neither '=' nor ':' binds nothing (`let x`). The
         // walrus is the one operator the target parse itself consumes (`x := 1` is an expression),
         // so `let x := 1` is named here as the operator refusal, at the walrus.
-        if (letToken != null)
+        if (introducer != null)
         {
             if (expr is WalrusExpression walrus)
                 throw ReportError(
-                    "'let' takes '=' only, got ':=' — a let introduces a new binding ('let x = ...')",
+                    $"'{introducer.Value}' takes '=' only, got ':=' — it introduces a new binding ('{introducer.Value} x = ...')",
                     walrus.LineStart, walrus.ColumnStart, DiagnosticCodes.Parser.UnexpectedToken, span: walrus.Span);
-            RefuseLetWithoutInitializer(annotated: false);
+            RefuseMissingInitializer(introducer, annotated: false);
         }
 
         ExpectStatementEnd();
@@ -249,72 +250,80 @@ public partial class Parser
         };
     }
 
+    private static Introducer IntroducerOf(Token? keyword) => keyword?.Type switch
+    {
+        TokenType.Let => Introducer.Let,
+        TokenType.Var => Introducer.Var,
+        _ => Introducer.None,
+    };
+
     /// <summary>
-    /// Consumes a leading <c>let</c> keyword (#1974) and returns its token, or returns
-    /// <see langword="null"/> when the statement does not start with <c>let</c>. The keyword must
+    /// Consumes a leading <c>let</c> or <c>var</c> keyword (#1974) and returns its token, or returns
+    /// <see langword="null"/> when the statement does not start with one. The keyword must
     /// be followed by something that can start a store target — a name, <c>*</c>, <c>(</c> or
     /// <c>[</c>; anything else (<c>let = 5</c>, a bare <c>let</c>) is the identifier <c>let</c>
     /// written without its backtick escape, refused here with the steer to <c>`let`</c>.
     /// </summary>
-    private Token? TryConsumeLet()
+    private Token? TryConsumeIntroducer()
     {
         // `let.x = 1` is the keyword-qualifier spelling (#1091): the statement dispatcher routes a
         // keyword-then-dot here, and the target parse reads `let` as the IDENTIFIER qualifier —
         // never a `let` statement (it stays SPY0200 "Undefined identifier 'let'", as before `let`
         // was a keyword).
-        if (Current.Type != TokenType.Let || Peek().Type == TokenType.Dot)
+        if (Current.Type is not (TokenType.Let or TokenType.Var) || Peek().Type == TokenType.Dot)
             return null;
 
-        var letToken = Current;
+        var introducer = Current;
         Advance();
         if (Current.Type is not (TokenType.Identifier or TokenType.Star or TokenType.LeftParen or TokenType.LeftBracket))
         {
             throw ReportError(
-                $"Expected a name after 'let', got {Current.Type} — 'let' is a keyword; write `let` in backticks to use it as a name",
-                letToken.Line, letToken.Column, DiagnosticCodes.Parser.ExpectedIdentifier,
-                span: GetSpanFromToken(letToken));
+                $"Expected a name after '{introducer.Value}', got {Current.Type} — '{introducer.Value}' is a keyword; write `{introducer.Value}` in backticks to use it as a name",
+                introducer.Line, introducer.Column, DiagnosticCodes.Parser.ExpectedIdentifier,
+                span: GetSpanFromToken(introducer));
         }
 
-        return letToken;
+        return introducer;
     }
 
     /// <summary>
-    /// <c>let</c> introduces a binding with <c>=</c> only: <c>let x += 1</c> (and every other
+    /// A keyword introduces a binding with <c>=</c> only: <c>let x += 1</c> (and every other
     /// augmented operator, and <c>:=</c>) has no existing binding to update. Called with
     /// <see cref="Current"/> on the operator token.
     /// </summary>
-    private void RefuseLetAugmentedOperator()
+    private void RefuseAugmentedIntroduction(Token introducer)
     {
         if (Current.Type == TokenType.Assign)
             return;
 
         throw ReportError(
-            $"'let' takes '=' only, got '{Current.Value}' — a let introduces a new binding ('let x = ...')",
+            $"'{introducer.Value}' takes '=' only, got '{Current.Value}' — it introduces a new binding ('{introducer.Value} x = ...')",
             Current.Line, Current.Column, DiagnosticCodes.Parser.UnexpectedToken, span: CurrentSpan);
     }
 
     /// <summary>
-    /// <c>let x</c> / <c>let x: T</c> / <c>let a, b</c> — a <c>let</c> always binds a value.
+    /// <c>let x</c> / <c>let x: T</c> / <c>let a, b</c> / <c>var x</c> — a <c>let</c> always binds a value, and a
+    /// <c>var</c> without a type takes it from one.
     /// Reported where the <c>=</c> was expected.
     /// </summary>
     [DoesNotReturn]
-    private void RefuseLetWithoutInitializer(bool annotated)
+    private void RefuseMissingInitializer(Token introducer, bool annotated)
     {
-        var example = annotated ? "'let x: T = ...'" : "'let x = ...'";
+        var example = annotated ? "x: T = ..." : "x = ...";
         throw ReportError(
-            $"'let' requires an initializer ({example})",
+            $"'{introducer.Value}' requires an initializer ('{introducer.Value} {example}')",
             Current.Line, Current.Column, DiagnosticCodes.Parser.ExpectedToken, span: CurrentSpan);
     }
 
     /// <summary>
-    /// A <c>let</c> target is a name or a (possibly nested, possibly starred) tuple of names —
+    /// An introduced target is a name or a (possibly nested, possibly starred) tuple of names —
     /// the only shapes that introduce bindings. A member or index target (<c>let self.x = 1</c>,
     /// <c>let xs[0] = 1</c>) stores into an existing object, so it is refused under the parser's
     /// target-shape code, at the offending element. Runs on the CANONICAL target
     /// (<see cref="AstHelper.CanonicalizeStoreTarget"/>), so <c>let (x) = e</c> and
     /// <c>let [a, b] = e</c> are names.
     /// </summary>
-    private void RefuseNonNameLetTarget(Expression target)
+    private void RefuseNonNameTarget(Token introducer, Expression target)
     {
         switch (target)
         {
@@ -322,19 +331,19 @@ public partial class Parser
                 return;
             case TupleLiteral tuple:
                 foreach (var element in tuple.Elements)
-                    RefuseNonNameLetTarget(element);
+                    RefuseNonNameTarget(introducer, element);
                 return;
             case StarExpression star:
-                RefuseNonNameLetTarget(star.Operand);
+                RefuseNonNameTarget(introducer, star.Operand);
                 return;
             case SpreadElement spread:
                 // The sole-starred `(*a)` keeps its SpreadElement through canonicalization and is
                 // refused by the store-target authority exactly as the keywordless spelling is.
-                RefuseNonNameLetTarget(spread.Value);
+                RefuseNonNameTarget(introducer, spread.Value);
                 return;
             default:
                 throw ReportError(
-                    "'let' target must be a name or a tuple of names",
+                    $"'{introducer.Value}' target must be a name or a tuple of names",
                     target.LineStart, target.ColumnStart, DiagnosticCodes.Parser.InvalidTypeAnnotationTarget,
                     span: target.Span);
         }

@@ -1673,7 +1673,8 @@ public class SemanticInfo : ISemanticQuery
 
     /// <summary>
     /// Records that <paramref name="argument"/> was bound to the <c>T | None</c> slot
-    /// <paramref name="slot"/> of an overloaded callee and must be emitted cast to it (#1721).
+    /// <paramref name="slot"/> of an overloaded callee and must be emitted cast to it (#1721), or is a function's value
+    /// that is discarded, whose type C# must be told.
     /// </summary>
     public void SetArgumentSlotCast(Expression argument, SemanticType slot)
     {

@@ -1,0 +1,16 @@
+# A `match` in a module or class value is a construct: a name introduced in its subject, guard or arm lives there.
+subject: int = match (let x := 4):
+    case 4: x + 1
+    case _: 0
+
+class C:
+    guard: int = match 3:
+        case n if (let k := n + 1) > 3: k * 10
+        case _: 0
+    arm: int = match 3:
+        case 1: 0
+        case _: (let z := 9) + z
+
+def main() -> None:
+    c = C()
+    print(subject, c.guard, c.arm)

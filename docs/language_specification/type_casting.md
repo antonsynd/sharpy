@@ -124,7 +124,7 @@ dog: Dog = Dog("Buddy")
 animal = dog as! Animal
 
 # Implicit upcast (preferred)
-animal: Animal = dog
+pet: Animal = dog
 ```
 
 The compiler may emit a warning when an explicit cast is used for a compile-time-safe upcast, since

@@ -1,0 +1,28 @@
+# Each row has a type of its own: a message is looked up once, and its narrowed twin would say `str` and `bool`.
+def name(l: list[int], x: int?) -> None:
+    if x is not None:
+        x, l[x] = None(), 9
+
+
+def nested(l: list[int], x: str?) -> None:
+    if x is not None:
+        (x, l[x]), l[0] = (None(), 9), 1
+
+
+def at(x: bool?) -> int:
+    return 0
+
+
+def no_bool() -> bool?:
+    return None()
+
+
+def inside(l: list[int], x: bool?) -> None:
+    if x is not None:
+        l[at((x := no_bool()))], l[x] = 1, 2
+
+
+def main() -> None:
+    name([1], None())
+    nested([1], None())
+    inside([1], None())

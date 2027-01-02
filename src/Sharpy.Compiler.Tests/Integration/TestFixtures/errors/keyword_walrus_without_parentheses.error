@@ -1,0 +1,1 @@
+SPY0100: 'var x := ...' is an expression only in its own parentheses: write '(var x := ...)' @2:11

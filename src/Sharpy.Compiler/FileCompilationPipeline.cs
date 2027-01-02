@@ -267,9 +267,10 @@ internal class FileCompilationPipeline
     /// Phase 3a: Name resolution. Collects top-level declarations into the symbol table.
     /// Inheritance resolution is deferred to after imports are resolved.
     /// </summary>
-    public NameResolveResult ResolveNames(Module module, CancellationToken cancellationToken = default)
+    public NameResolveResult ResolveNames(Module module, string filePath, CancellationToken cancellationToken = default)
     {
         var nameResolver = new NameResolver(_symbolTable, _logger, _semanticBinding);
+        nameResolver.SetCurrentFilePath(filePath);
         // Coarse-stamp declaration-resolution diagnostics with CompilerPhase.NameResolution.
         using (nameResolver.Diagnostics.BeginPhaseScope(CompilerPhase.NameResolution))
         {

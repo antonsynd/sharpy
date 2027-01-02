@@ -1,0 +1,77 @@
+# A copy of a path is not None while the path is not: a store that ends the one ends the other, in any order.
+def none() -> int?:
+    return None()
+
+
+def no_text() -> str?:
+    return None()
+
+
+def no_float() -> float?:
+    return None()
+
+
+def no_long() -> long?:
+    return None()
+
+
+def no_bytes() -> bytes?:
+    return None()
+
+
+def after_the_store(x: int?, y: int?) -> None:
+    if x is not None and y is not None:
+        print(((y := none()), (x := y)) in [(y, x + 1)])
+
+
+def for_the_next_item(x: int?, y: int?, row: list[int]) -> None:
+    if x is not None and y is not None:
+        print([((x := y), (y := none())) for row[x] in [7, 8]])
+
+
+def after_a_loop_in_the_needle(x: str?, y: str?) -> None:
+    if x is not None and y is not None:
+        print(len([((x := y), (y := no_text())) for i in range(2)]) in [x.upper()])
+
+
+def under_one_condition(x: float?, y: float?) -> None:
+    print(x is not None and y is not None and len([(x + 1, (x := y), (y := no_float())) for i in range(2)]) == 2)
+
+
+def copies_what_a_function_stores(x: bool?, seen: dict[bool, int]) -> None:
+    y: bool? = Some(True)
+
+    def clear() -> int:
+        nonlocal y
+        y = None()
+        return 0
+
+    if x is not None and y is not None:
+        print([((x := y), clear()) for seen[x] in [7, 8, 9]])
+
+
+def both_store(x: long?) -> None:
+    if x is not None:
+        print((x := x) in [x + 1, 1 if (x := no_long()) is None else 2])
+        print(x + 1)
+
+
+def copies_an_inner_name(x: bytes?, y: bytes?) -> None:
+    print(x is not None and y is not None and ((let y := no_bytes()), (x := y), 2)[2] in [x[0]])
+
+
+def copies_the_variable_of_a_comprehension(x: int?, y: int?, ys: list[int?]) -> None:
+    print(x is not None and y is not None and len([(x - 1, (x := y)) for y in ys]) == 2)
+    i = 0
+    print(x is not None and ys[i] is not None and len([(x * 2, (x := ys[i])) for i in [1, 0]]) == 2)
+
+
+def main() -> None:
+    after_the_store(Some(1), Some(2))
+    for_the_next_item(Some(1), Some(0), [1, 2])
+    after_a_loop_in_the_needle(Some("a"), Some("b"))
+    under_one_condition(Some(1.5), Some(2.5))
+    copies_what_a_function_stores(Some(True), {True: 1})
+    both_store(Some(1))
+    copies_an_inner_name(Some(b"a"), Some(b"b"))
+    copies_the_variable_of_a_comprehension(Some(1), Some(2), [Some(3), none()])

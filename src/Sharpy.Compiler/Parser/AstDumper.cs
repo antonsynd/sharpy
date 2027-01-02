@@ -83,14 +83,48 @@ internal class AstDumper : AstVisitor
         VisitChild(node.Expression, depth + 1, true);
     }
 
+    public override void VisitWalrusExpression(WalrusExpression node)
+    {
+        // Printed only with a keyword, so every other dump is unchanged.
+        if (node.Introducer == Introducer.None)
+        {
+            DefaultVisit(node);
+            return;
+        }
+
+        var (indent, prefix, depth) = CaptureContext();
+        var childPrefix = _childPrefix;
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{prefix}WalrusExpression @ L{node.LineStart}:C{node.ColumnStart}");
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Introducer: {node.Introducer}");
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Target: {node.Target}");
+        VisitChild(node.Value, depth + 1, true);
+    }
+
+    public override void VisitModifiedArgument(ModifiedArgument node)
+    {
+        // Printed only with a keyword, so every other dump is unchanged.
+        if (node.Introducer == Introducer.None)
+        {
+            DefaultVisit(node);
+            return;
+        }
+
+        var (indent, prefix, depth) = CaptureContext();
+        var childPrefix = _childPrefix;
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{prefix}ModifiedArgument @ L{node.LineStart}:C{node.ColumnStart}");
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Modifier: {node.Modifier}");
+        _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Introducer: {node.Introducer}");
+        VisitChild(node.Argument, depth + 1, true);
+    }
+
     public override void VisitAssignment(Assignment node)
     {
         var (indent, prefix, depth) = CaptureContext();
         var childPrefix = _childPrefix;
         _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{prefix}Assignment @ L{node.LineStart}:C{node.ColumnStart}");
-        // Printed only when set, so every keywordless program's dump is unchanged by `let` (#1974).
-        if (node.IsLet)
-            _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}IsLet: True");
+        // Printed only when set, so every keywordless program's dump is unchanged by `let` and `var` (#1974).
+        if (node.Introducer != Introducer.None)
+            _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Introducer: {node.Introducer}");
         _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Operator: {node.Operator}");
         _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Target:");
         VisitChild(node.Target, depth + 2, false);
@@ -106,9 +140,9 @@ internal class AstDumper : AstVisitor
         _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Name: {node.Name}");
         DumpDecorators(node.Decorators, depth, indent, childPrefix);
         _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}IsConst: {node.IsConst}");
-        // Printed only when set, so every keywordless program's dump is unchanged by `let` (#1974).
-        if (node.IsLet)
-            _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}IsLet: True");
+        // Printed only when set, so every keywordless program's dump is unchanged by `let` and `var` (#1974).
+        if (node.Introducer != Introducer.None)
+            _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Introducer: {node.Introducer}");
         if (node.Type != null)
         {
             _output.AppendLine(CultureInfo.InvariantCulture, $"{indent}{childPrefix}Type:");

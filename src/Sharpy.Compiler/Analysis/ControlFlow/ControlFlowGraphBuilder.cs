@@ -76,7 +76,7 @@ internal class ControlFlowGraphBuilder
         // If we didn't explicitly return, connect to exit
         BranchIfOpen(_currentBlock, _exit);
 
-        return new ControlFlowGraph(_entry, _exit, _blocks, function);
+        return new ControlFlowGraph(_entry, _exit, _blocks, function) { Body = statements };
     }
 
     private void Reset()
@@ -212,7 +212,10 @@ internal class ControlFlowGraphBuilder
                 BuildRaise(raiseStmt);
                 break;
 
-            case FunctionDef:
+            case FunctionDef nestedDef:
+                _currentBlock.Definitions.Add((_currentBlock.Statements.Count, nestedDef));
+                break;
+
             case ClassDef:
             case StructDef:
             case InterfaceDef:
@@ -221,7 +224,7 @@ internal class ControlFlowGraphBuilder
             case TypeAlias:
             case ImportStatement:
             case FromImportStatement:
-                // Type/function/property definitions and imports don't affect control flow
+                // Type/property definitions and imports don't affect control flow
                 break;
 
             case DecoratedStatement decorated:
@@ -471,14 +474,14 @@ internal class ControlFlowGraphBuilder
     }
 
     private void BuildWhile(WhileStatement stmt)
-        => BuildLoop("while", stmt.Test, stmt.Body, stmt.ElseBody, bodyRebinds: null);
+        => BuildLoop("while", stmt.Test, stmt.Body, stmt.ElseBody, target: null);
 
     // For loops iterate over a collection: for x in items: body
     // The CFG models this as: header (has next?) → body → back to header
     // We use the Iterator expression as a placeholder for the "has next" condition; actual
     // iteration semantics are handled at code gen.
     private void BuildFor(ForStatement stmt)
-        => BuildLoop("for", stmt.Iterator, stmt.Body, stmt.ElseBody, CollectBindingKeys(stmt.Target));
+        => BuildLoop("for", stmt.Iterator, stmt.Body, stmt.ElseBody, stmt.Target);
 
     /// <summary>
     /// The CFG shape <c>while</c> and <c>for</c> share.
@@ -490,15 +493,13 @@ internal class ControlFlowGraphBuilder
     /// <param name="condition">The header's branch condition.</param>
     /// <param name="body">The loop body.</param>
     /// <param name="elseBody">The loop's <c>else</c> body, empty when it has none.</param>
-    /// <param name="bodyRebinds">
-    /// The names a <c>for</c> target binds; null for a loop that has no binder.
-    /// </param>
+    /// <param name="target">The <c>for</c> target; null for a loop that has none.</param>
     private void BuildLoop(
         string labelPrefix,
         Expression condition,
         IReadOnlyList<Statement> body,
         IReadOnlyList<Statement> elseBody,
-        IReadOnlyList<string>? bodyRebinds)
+        Expression? target)
     {
         var headerBlock = CreateBlock($"{labelPrefix}_header");
         var bodyBlock = CreateBlock($"{labelPrefix}_body");
@@ -513,14 +514,11 @@ internal class ControlFlowGraphBuilder
         var loopExitTarget = elseBlock ?? exitBlock;
 
         // The loop variable(s) are rebound on every entry to the body, so narrowing facts about them
-        // must not survive into the loop (#1042). The binder is block-scoped, so the exit and else
-        // blocks restore the pre-loop state for those names (#1635).
-        if (bodyRebinds != null)
+        // must not survive into the loop (#1042).
+        if (target != null)
         {
-            bodyBlock.EntryRebinds = bodyRebinds;
-            exitBlock.RebindScopeEntries = new[] { bodyBlock };
-            if (elseBlock != null)
-                elseBlock.RebindScopeEntries = new[] { bodyBlock };
+            bodyBlock.EntryRebinds = CollectBindingKeys(target);
+            bodyBlock.EntryExpressions.AddRange(TargetBaseReads(target));
         }
 
         // Header: condition check
@@ -575,11 +573,6 @@ internal class ControlFlowGraphBuilder
 
         // Build handlers
         var handlerExitBlocks = new List<BasicBlock>();
-        // The `except E as e` binder is block-scoped (#1647): its name goes out of scope where the
-        // handler ends, so the block that follows every handler restores the pre-try state for it
-        // (#1672 DA). Without this the handler's binding flowed out of the try whenever the try's
-        // normal exit was dead (`try: raise …`), crediting an outer bare local of the same name.
-        var handlerBinderBlocks = new List<BasicBlock>();
         foreach (var handler in stmt.Handlers)
         {
             // Block label rendering only (documented-by-design in DispatchSiteInventoryTests):
@@ -597,10 +590,9 @@ internal class ControlFlowGraphBuilder
             ConnectException(tryBlock, handlerBlock);
 
             if (!string.IsNullOrEmpty(handler.Name))
-            {
                 handlerBlock.EntryRebinds = new[] { handler.Name };
-                handlerBinderBlocks.Add(handlerBlock);
-            }
+            if (handler.Filter != null)
+                handlerBlock.EntryExpressions.Add(handler.Filter);
 
             _currentBlock = handlerBlock;
             BuildStatements(handler.Body);
@@ -621,23 +613,20 @@ internal class ControlFlowGraphBuilder
             elseExitBlock = _currentBlock;
         }
 
-        // Handler scope ends before `finally` runs (the handler names are not visible there), or at
-        // the merge block when there is no `finally`.
         var hasFinally = stmt.FinallyBody.Length > 0;
-        var scopeEndBlock = hasFinally ? CreateBlock("finally") : mergeBlock;
-        scopeEndBlock.RebindScopeEntries = handlerBinderBlocks;
+        var afterHandlers = hasFinally ? CreateBlock("finally") : mergeBlock;
 
         // Normal path: try (or else) → finally/merge
-        BranchIfOpen(elseExitBlock ?? tryExitBlock, scopeEndBlock);
+        BranchIfOpen(elseExitBlock ?? tryExitBlock, afterHandlers);
 
         // Handler paths: each handler → finally/merge
         foreach (var handlerExit in handlerExitBlocks)
-            BranchIfOpen(handlerExit, scopeEndBlock);
+            BranchIfOpen(handlerExit, afterHandlers);
 
         // Build finally body (always runs), then finally → merge
         if (hasFinally)
         {
-            _currentBlock = scopeEndBlock;
+            _currentBlock = afterHandlers;
             BuildStatements(stmt.FinallyBody);
             BranchIfOpen(_currentBlock, mergeBlock);
         }
@@ -646,40 +635,18 @@ internal class ControlFlowGraphBuilder
     }
 
     /// <summary>
-    /// Records the reads a <c>with … as</c> target performs, and only those. A plain
-    /// <c>as name</c> target is a pure write and contributes nothing: adding the whole target made
-    /// the bound NAME look like a read and produced a false SPY0600 on a target the with itself
-    /// binds (#1635, which is why 3d8bd694f removed the write). Adding nothing lost the base read,
-    /// so <c>with CM() as p.x:</c> with a bare-declared <c>p</c> reported only at the later use
-    /// instead of at the target line (#1710). The same split the definite-assignment walker's
-    /// CollectTargetReads applies to assignment targets.
+    /// The expressions a store to <paramref name="target"/> reads, in order: a name is stored and not read, and
+    /// <c>p.x</c> reads <c>p</c>, so an unassigned <c>p</c> is reported at the target (#1635, #1710).
     /// </summary>
-    private void AddWithTargetBaseReads(Expression target)
+    internal static IEnumerable<Expression> TargetBaseReads(Expression target) => target switch
     {
-        switch (target)
-        {
-            case Identifier:
-                // Pure write: the with statement binds this name.
-                break;
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    AddWithTargetBaseReads(element);
-                break;
-            case StarExpression star:
-                AddWithTargetBaseReads(star.Operand);
-                break;
-            case MemberAccess member:
-                _currentBlock.Expressions.Add(member.Object);
-                break;
-            case IndexAccess index:
-                _currentBlock.Expressions.Add(index.Object);
-                _currentBlock.Expressions.Add(index.Index);
-                break;
-            default:
-                _currentBlock.Expressions.Add(target);
-                break;
-        }
-    }
+        Identifier => System.Array.Empty<Expression>(),
+        TupleLiteral tuple => tuple.Elements.SelectMany(TargetBaseReads),
+        StarExpression star => TargetBaseReads(star.Operand),
+        MemberAccess member => new[] { member.Object },
+        IndexAccess index => new[] { index.Object, index.Index },
+        _ => new[] { target },
+    };
 
     private void BuildWith(WithStatement stmt)
     {
@@ -721,7 +688,7 @@ internal class ControlFlowGraphBuilder
             // `with CM() as p.x:` stores into p.x and therefore reads p, so a bare-declared `p`
             // must be reported at the TARGET, not only at a later use (#1710).
             if (item.Target != null)
-                AddWithTargetBaseReads(item.Target);
+                _currentBlock.Expressions.AddRange(TargetBaseReads(item.Target));
 
             if (_semanticInfo != null)
             {
@@ -733,14 +700,7 @@ internal class ControlFlowGraphBuilder
 
         var withBindings = CollectWithBindingKeys(stmt);
 
-        // A suppression-capable with always needs a body block and exit block so
-        // reachability and DA model the exception-suppression edge correctly.
-        if (!hasSuppressionCapableItem && withBindings.Count == 0)
-        {
-            BuildStatements(stmt.Body);
-            return;
-        }
-
+        // The body has a block of its own: this block runs its expressions, the items, after its statements.
         var withBodyBlock = CreateBlock("with_body");
         if (withBindings.Count > 0)
             withBodyBlock.EntryRebinds = withBindings;
@@ -750,12 +710,6 @@ internal class ControlFlowGraphBuilder
         BuildStatements(stmt.Body);
 
         var withExitBlock = CreateBlock("with_exit");
-        // The `as` target is block-scoped in Sharpy (SPY0200 outside; a pre-declared local rebound by
-        // `with cm() as n` does NOT persist — measured), so its assignedness is restored to the body's
-        // entry state at the exit, exactly as before (#1635). A BODY assignment, by contrast, stays in
-        // the body block's OUT-set, so it is not assigned along the suppression edge below.
-        if (withBindings.Count > 0)
-            withExitBlock.RebindScopeEntries = new[] { withBodyBlock };
 
         // Suppression-capable: the __exit__ can swallow a body exception, so the exit is reachable
         // from the BODY ENTRY even when the body always exits. Its own edge kind (not
@@ -797,11 +751,12 @@ internal class ControlFlowGraphBuilder
         }
     }
 
-    private static IReadOnlyList<string> CollectPatternBindingKeys(Pattern pattern)
+    /// <summary>The names <paramref name="pattern"/> captures, where they stand in it.</summary>
+    internal static IReadOnlyList<Identifier> CapturedNames(Pattern pattern)
     {
-        var keys = new List<string>();
-        CollectPatternBindingKeysInto(pattern, keys);
-        return keys;
+        var names = new List<Identifier>();
+        CollectPatternBindingKeysInto(pattern, names);
+        return names;
     }
 
     /// <summary>
@@ -809,20 +764,16 @@ internal class ControlFlowGraphBuilder
     /// (<c>as</c>, or/and, tuple/list/star, positional/property). Guarded for totality by
     /// <c>CfgPatternBindingTotalityTests</c> against the concrete <see cref="Pattern"/> subtype
     /// census, so a new pattern kind cannot silently stop contributing captures.
-    /// <c>internal</c> rather than private because <see cref="DefiniteAssignmentAnalysis"/>'s
-    /// scope-shadowing walk needs the same roster: a capture binds a name scoped to its case, so it
-    /// SHADOWS a same-named outer local for reads inside that case. Reusing this collector is what
-    /// keeps the two from drifting (#1910).
     /// </summary>
-    internal static void CollectPatternBindingKeysInto(Pattern pattern, List<string> keys)
+    private static void CollectPatternBindingKeysInto(Pattern pattern, List<Identifier> keys)
     {
         switch (pattern)
         {
             case BindingPattern bp:
-                keys.Add(bp.Name.Name);
+                keys.Add(bp.Name);
                 break;
             case AsPattern ap:
-                keys.Add(ap.Name.Name);
+                keys.Add(ap.Name);
                 CollectPatternBindingKeysInto(ap.Inner, keys);
                 break;
             case OrPattern or:
@@ -894,20 +845,35 @@ internal class ControlFlowGraphBuilder
         condBlock.MatchSubject = stmt.Scrutinee;
         condBlock.Expressions.Add(stmt.Scrutinee);
 
+        // Where the value goes on to the next arm.
+        var untaken = condBlock;
         foreach (var matchCase in stmt.Cases)
         {
             var caseBlock = CreateBlock("match_case");
-            Connect(condBlock, caseBlock);
+            Connect(untaken, caseBlock);
             _currentBlock = caseBlock;
 
-            var captureNames = CollectPatternBindingKeys(matchCase.Pattern);
-            if (captureNames.Count > 0)
-                caseBlock.EntryRebinds = captureNames;
-
-            // The guard runs on ENTRY to the arm, before the arm's body — not after the block's
-            // statements the way an `if` condition does. See BasicBlock.EntryExpressions.
+            // The pattern and the guard run on ENTRY to the arm, before the arm's body — not after the
+            // block's statements the way an `if` condition does. See BasicBlock.EntryExpressions.
+            caseBlock.EntryExpressions.Add(matchCase.Pattern);
             if (matchCase.Guard != null)
                 caseBlock.EntryExpressions.Add(matchCase.Guard);
+
+            // An arm that is not taken may have stored: the next one is reached without its test and after it.
+            if (caseBlock.EntryExpressions.SelectMany(static entry => NarrowingFlowAnalysis.CollectExpressionStores(entry)).Any())
+            {
+                var next = CreateBlock("match_next");
+                Connect(untaken, next);
+                Connect(caseBlock, next);
+                untaken = next;
+                _currentBlock = CreateBlock("match_body");
+                Connect(caseBlock, _currentBlock);
+            }
+
+            // The captures are the body's: another arm reads the names outside.
+            var captures = CapturedNames(matchCase.Pattern);
+            if (captures.Count > 0)
+                _currentBlock.EntryRebinds = captures.Select(static name => name.Name).ToList();
 
             BuildStatements(matchCase.Body);
 
@@ -923,7 +889,7 @@ internal class ControlFlowGraphBuilder
 
         if (!isExhaustive)
         {
-            Connect(condBlock, mergeBlock);
+            Connect(untaken, mergeBlock);
         }
 
         _currentBlock = mergeBlock;

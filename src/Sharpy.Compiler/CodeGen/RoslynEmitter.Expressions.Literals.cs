@@ -647,6 +647,7 @@ internal partial class RoslynEmitter
             {
                 if (walrusWrap != null)
                     value = WrapInOptionalSome(value, walrusWrap);
+                value = MaybeWrapRuntimeAssignedStore(walrus, value);
                 // A Guarded value's store is N__set(value), an expression of the value (plan-775c50 D4).
                 var assignExpr = ParenthesizedExpression(
                     PlainStore(GetCodeGenInfo(symbol), walrus, StoreTargetName(walrus, varName), value));
@@ -674,7 +675,7 @@ internal partial class RoslynEmitter
         HoistDeclaration(DeclareLocal(declType, EscapedIdentifier(varName),
             PostfixUnaryExpression(
                 SyntaxKind.SuppressNullableWarningExpression,
-                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
+                LiteralExpression(SyntaxKind.DefaultLiteralExpression))), ofHeader: walrus.Introducer != Introducer.None);
 
         return ParenthesizedExpression(
             AssignmentExpression(

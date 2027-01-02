@@ -220,24 +220,12 @@ public partial class NameResolutionDifferentialTests
         ["ConstEligibility.cs"] = (2, LookupOut.Const),
         ["ConstantPositionValidator.cs:ResolveConstSymbol"] = (1, LookupOut.Const),
         ["ConstantPositionValidator.cs:ValidateBracketAttributeArguments"] = (1, LookupOut.Decorator),
+        ["ControlFlowGraphBuilder.cs:BuildMatch"] = (1, N6Consumer.Narrowing),
         ["ControlFlowGraphBuilder.cs:BuildTry"] = (3, N6Consumer.Narrowing),
-        ["ControlFlowGraphBuilder.cs:CollectPatternBindingKeysInto"] = (2, N6Consumer.Narrowing),
         ["ControlFlowGraphBuilder.cs:CollectWithBindingKeys"] = (1, N6Consumer.Narrowing),
         ["DecoratorValidator.BracketAttributes.cs"] = (3, LookupOut.Decorator),
         ["DecoratorValidator.Tests.cs"] = (1, LookupOut.Decorator),
         ["DecoratorValidator.cs"] = (1, LookupOut.Decorator),
-        // plan-4f7aad T4: the analyzed body's own `global` / `nonlocal` names come from D1's record (N6Bindings.Declared), no longer from the
-        // spellings of its declaration statements (2 sites gone); a nested def's declared names reach ScopedChildren as N6Bindings.ForeignIn.
-        ["DefiniteAssignmentAnalysis.cs:Analyze"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectAssignedNames"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings(walrus.Target)"] = (1, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:CollectDeferredReads"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectReadsFromExpr"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectWalrusBareDecls"] = (4, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:ComputeWalrusWhenTrueFalse"] = (1, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:FindBareDeclarations"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:ScopedChildren"] = (4, N6Consumer.SiblingRead),
         ["DefiniteFieldAssignmentAnalysis.cs:IsSelfFieldAssignment"] = (1, LookupOut.Attribute),
         ["DunderSignatureValidator.cs"] = (1, LookupOut.Decl),
         ["FunctoolsPartialHelper.cs"] = (1, LookupOut.Module),
@@ -247,11 +235,20 @@ public partial class NameResolutionDifferentialTests
         ["ImportResolver.Symbols.cs"] = (5, LookupOut.Decl),
         ["InheritanceResolver.cs"] = (2, LookupOut.Type),
         ["InitializerCycleValidator.cs"] = (2, LookupOut.Decl),
+        // plan-892fe0: which introduction of a spelling a use means, asked before the checker has a symbol; a narrowing's key and nothing else.
+        ["IntroducedNames.cs"] = (10, N6Consumer.Narrowing),
         ["NameResolver.Declarations.cs"] = (3, LookupOut.Decl),
         ["NameResolver.Members.cs"] = (5, LookupOut.Decl),
         ["NameResolver.cs"] = (3, LookupOut.Decl),
         ["NarrowingFlowAnalysis.cs:DescribeTypeExpression"] = (2, LookupOut.Type),
-        ["NarrowingFlowAnalysis.cs:Kill"] = (1, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:IsAbout"] = (2, N6Consumer.Narrowing),
+        ["NarrowingFlowAnalysis.cs:KillExpressionStores"] = (2, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:KillTarget"] = (1, N6Consumer.Narrowing),
+        ["NarrowingFlowAnalysis.cs:Of"] = (1, N6Consumer.Narrowing),
+        // The two sides of an `in`: what the container holds of the names that a walrus or an inline `out` in the needle stores to.
+        ["NarrowingFlowAnalysis.cs:NamesIn"] = (5, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:StoredIn"] = (2, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:StoresIn"] = (1, N6Consumer.Walrus),
         ["NestedTypeIndex.cs"] = (2, LookupOut.Type),
         ["ProjectCompiler.Generators.cs"] = (1, LookupOut.Decl),
         ["ProjectCompiler.Phases.cs"] = (5, LookupOut.Decl),
@@ -288,7 +285,10 @@ public partial class NameResolutionDifferentialTests
         ["Scope.cs"] = (3, LookupOut.Impl),
         ["SemanticContext.cs"] = (1, LookupOut.Type),
         ["SymbolLookupAdapter.cs"] = (5, LookupOut.Impl),
-        ["SymbolTable.cs"] = (11, LookupOut.Impl),
+        ["SymbolTable.cs"] = (13, LookupOut.Impl),
+        // plan-892fe0 D5: definite assignment resolves through the recorded binding; the spelling answers only for a store or a read the checker refused.
+        ["TrackedLocals.cs:StoredBy"] = (4, N6Consumer.SiblingRead),
+        ["TrackedLocals.cs:TrackIn"] = (2, LookupOut.Decl),
         ["TypeChecker.CalleeResolution.cs:OverloadListOf"] = (1, N6Consumer.Call),
         // plan-4f7aad T2: the callee, a delegate callee, the lambda body's callee and operand and functools.partial's target read the bare-read
         // binding (BareBindingOf): the identifier's recorded symbol, the declared binding under `global` / `nonlocal`. T9: before the read it asks the
@@ -333,20 +333,22 @@ public partial class NameResolutionDifferentialTests
         // binding the read or the store resolved (NarrowsBinding: D1's record for `global`, the declaration's own target for `nonlocal`), which reads no
         // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (2, LookupOut.InlineOut),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
+        ["TypeChecker.Expressions.cs:EndNarrowings"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Expressions.cs:IsNotNone"] = (3, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),
         // T9: + 1, the import-binding check that keeps 7430743614's refusal to the module's own def, class or struct (IsModulesOwnDefOrType).
         ["TypeChecker.N6Declarations.cs"] = (7, LookupOut.Declaration),
         ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
-        ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
+        ["TypeChecker.N6Stores.cs:InlineOutPredecessor"] = (2, LookupOut.InlineOut),
         // P79b's simplify pass: IsModuleBinding's module lookup is GlobalModuleBinding's (the N6Declarations.cs row), and the function's own
         // declaration, read by ClassifyStoreReach, is read by the store-validation and store-target readers through OwnN6Declaration.
         ["TypeChecker.N6Stores.cs:OwnN6Declaration"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:StoreValidationBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
+        ["TypeChecker.N6Stores.cs:TryRefuseStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckMemberAccessPattern"] = (1, LookupOut.Module),
         ["TypeChecker.Statements.Patterns.cs:CheckPattern"] = (2, LookupOut.DeclaredBinder),
@@ -354,10 +356,10 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.Patterns.cs:ClassifyPatternClassTest"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Patterns.cs:GetTypeSymbolFromSemanticType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Unpacking.cs"] = (2, LookupOut.DeclaredBinder),
-        ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name, targetId)"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
-        ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
+        ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (2, LookupOut.Decl),
         ["TypeChecker.Statements.cs:IsImplementingInterface"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:LookupQualifiedConst"] = (1, LookupOut.Const),
         ["TypeChecker.Statements.cs:ModuleVariableDeclaredBelow"] = (3, N6Consumer.Read),
@@ -371,11 +373,12 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (2, LookupOut.Decl),
         ["TypeChecker.Utilities.cs:ResolveEventOwner"] = (1, LookupOut.Event),
         ["TypeChecker.Utilities.cs:ResolveNarrowedOperandType"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Utilities.cs:SharesItsBindings"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Utilities.cs:TryGetClrType"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:TryReportNonVariableRedefinition"] = (2, N6Consumer.Store),
         ["TypeChecker.cs"] = (2, LookupOut.Const),
         ["TypeInferenceService.cs"] = (2, LookupOut.Type),
-        ["TypeNarrowingContext.cs"] = (1, LookupOut.Impl),
+        ["TypeNarrowingContext.cs"] = (2, LookupOut.Impl),
         ["TypeResolver.cs"] = (10, LookupOut.Type),
         ["TypeSyntaxMapper.cs"] = (3, LookupOut.Type),
         ["VarianceValidator.cs"] = (1, LookupOut.Type),
@@ -438,7 +441,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(277, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(295, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -462,8 +465,13 @@ public partial class NameResolutionDifferentialTests
             + "287 - 1 (the bare callee of a generic reference, looked up once for the tuple arm and the rest) = 286; "
             + "286 - 1 (the module of a dotted alias, now looked up with a dotted type's, in QualifyingModuleOf) = 285; "
             + "285 - 7 (the eight declarations that ask whether their name is taken, now RefuseRedefinition's one lookup) = 278; "
-            + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(277);
+            + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277; "
+            + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264; "
+            + "D3, D6: 264 - 1 (an inline `out`'s second look at the name) + 1 (a store no function holds, by name) + 1 (the variable a second one repeats) = 265; "
+            + "a narrowing is one binding's, and ends at each store of it: 265 - 4 (Kill's, a pattern's two and a store's keys) + 9 (IntroducedNames) "
+            + "+ 13 (the narrowing facts' stores and their checker twins) = 283; "
+            + "the two sides of an `in`: 283 + 7 (NamesIn and StoredIn) + 2 (SymbolTable.AsOf) + 2 (IsNotNone) + 1 (a target's parts, introduced in turn) = 295");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(295);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

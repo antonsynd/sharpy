@@ -31,12 +31,12 @@ name: str? = None()
 name ??= "Anonymous"  # name is now Some("Anonymous")
 
 # With T | None (C# nullable)
-name: str | None = None
-name ??= "Anonymous"  # name is now "Anonymous"
+title: str | None = None
+title ??= "Anonymous"  # title is now "Anonymous"
 
 # Does nothing if already has value
-name = "Alice"
-name ??= "Anonymous"  # name is still "Alice"
+title = "Alice"
+title ??= "Anonymous"  # title is still "Alice"
 ```
 
 ## Lazy Initialization
@@ -132,8 +132,8 @@ x: int? = None()
 x ??= 10  # OK
 
 # ✅ Valid - C# nullable type (T | None)
-x: int | None = None
-x ??= 10  # OK
+z: int | None = None
+z ??= 10  # OK
 
 # ❌ Invalid - non-nullable type
 y: int = 5
@@ -158,8 +158,8 @@ x: int | None = 0
 x ??= 5      # x is still 0 (not None)
 
 # ?? doesn't assign
-x: int | None = None
-y = x ?? 5   # y is 5, but x is still None
+z: int | None = None
+y = z ?? 5   # y is 5, but z is still None
 ```
 
 ## Common Patterns
@@ -285,8 +285,8 @@ x ??= 5 + 3  # Equivalent to: x ??= (5 + 3)
 
 # Lower than null-coalescing operator ??
 y: int | None = None
-x: int | None = None
-x ??= y ?? 5  # Equivalent to: x ??= (y ?? 5)
+z: int | None = None
+z ??= y ?? 5  # Equivalent to: z ??= (y ?? 5)
 ```
 
 ## Optional (Tagged Union)

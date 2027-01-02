@@ -11,8 +11,8 @@ namespace Sharpy.Compiler.Tests.Parser;
 
 /// <summary>
 /// P21a (#1974): <c>let</c> is a keyword, and <c>let &lt;target&gt;[: T] = e</c> /
-/// <c>out let x[: T]</c> parse to the existing store nodes carrying <c>IsLet</c> — never to a new
-/// node (Design Decision 1). The matrix is spelling × asserted AST shape (node type, <c>IsLet</c>,
+/// <c>out let x[: T]</c> parse to the existing store nodes carrying <c>Introducer</c> — never to a new
+/// node (Design Decision 1). The matrix is spelling × asserted AST shape (node type, <c>Introducer</c>,
 /// canonical target, statement position at the <c>let</c> token, name position at the name), and
 /// every other <c>let</c> spelling × asserted diagnostic code and <c>@line:col</c>.
 ///
@@ -64,10 +64,10 @@ public class LetStatementParserTests
     #region Spelling × AST shape
 
     [Fact]
-    public void LetName_IsAnAssignmentWithIsLet_AtTheLetToken()
+    public void LetName_IsAnAssignmentWithIntroducer_AtTheLetToken()
     {
         var assign = Only(ParseClean("let x = 5\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         assign.Operator.Should().Be(AssignmentOperator.Assign);
         AssertAt(assign, 1, 1);
         AssertName(assign.Target, "x", 1, 5);
@@ -77,22 +77,22 @@ public class LetStatementParserTests
     [Fact]
     public void KeywordlessName_IsNotLet_Control()
     {
-        // Positive control for every IsLet assertion in this class: the same store without the
+        // Positive control for every Introducer assertion in this class: the same store without the
         // keyword parses to the same node with the flag clear, starting at the target.
         var assign = Only(ParseClean("x = 5\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeFalse();
+        assign.Introducer.Should().Be(Introducer.None);
         AssertAt(assign, 1, 1);
         AssertName(assign.Target, "x", 1, 1);
 
         var decl = Only(ParseClean("x: int = 5\n")).Should().BeOfType<VariableDeclaration>().Subject;
-        decl.IsLet.Should().BeFalse();
+        decl.Introducer.Should().Be(Introducer.None);
     }
 
     [Fact]
-    public void LetAnnotated_IsAVariableDeclarationWithIsLet_NamePositionAtTheName()
+    public void LetAnnotated_IsAVariableDeclarationWithIntroducer_NamePositionAtTheName()
     {
         var decl = Only(ParseClean("let x: int = 5\n")).Should().BeOfType<VariableDeclaration>().Subject;
-        decl.IsLet.Should().BeTrue();
+        decl.Introducer.Should().Be(Introducer.Let);
         decl.IsConst.Should().BeFalse();
         decl.Name.Should().Be("x");
         AssertAt(decl, 1, 1);
@@ -104,10 +104,10 @@ public class LetStatementParserTests
     }
 
     [Fact]
-    public void LetTuple_IsAnAssignmentWithIsLet_OverATupleOfNames()
+    public void LetTuple_IsAnAssignmentWithIntroducer_OverATupleOfNames()
     {
         var assign = Only(ParseClean("let a, b = 1, 2\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 1, 1);
         var tuple = assign.Target.Should().BeOfType<TupleLiteral>().Subject;
         tuple.Elements.Should().HaveCount(2);
@@ -119,7 +119,7 @@ public class LetStatementParserTests
     public void LetNestedTuple_KeepsTheNestedTupleOfNames()
     {
         var assign = Only(ParseClean("let a, (b, c) = 1, (2, 3)\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 1, 1);
         var tuple = assign.Target.Should().BeOfType<TupleLiteral>().Subject;
         AssertName(tuple.Elements[0], "a", 1, 5);
@@ -132,7 +132,7 @@ public class LetStatementParserTests
     public void LetStarredTuple_StarLast_IsAStarExpressionOverAName()
     {
         var assign = Only(ParseClean("let first, *rest = xs\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 1, 1);
         var tuple = assign.Target.Should().BeOfType<TupleLiteral>().Subject;
         AssertName(tuple.Elements[0], "first", 1, 5);
@@ -145,7 +145,7 @@ public class LetStatementParserTests
     public void LetStarredTuple_StarFirst_IsAStarExpressionOverAName()
     {
         var assign = Only(ParseClean("let *init, last = xs\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 1, 1);
         var tuple = assign.Target.Should().BeOfType<TupleLiteral>().Subject;
         var star = tuple.Elements[0].Should().BeOfType<StarExpression>().Subject;
@@ -159,7 +159,7 @@ public class LetStatementParserTests
         // `(x)` is a redundant group; the store target is canonical (#1170), so `let (x) = 5`
         // binds `x` exactly like `let x = 5`.
         var assign = Only(ParseClean("let (x) = 5\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 1, 1);
         AssertName(assign.Target, "x", 1, 6);
     }
@@ -168,7 +168,7 @@ public class LetStatementParserTests
     public void LetListDisplayTarget_CanonicalizesToATupleOfNames()
     {
         var assign = Only(ParseClean("let [a, b] = xs\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         var tuple = assign.Target.Should().BeOfType<TupleLiteral>().Subject;
         tuple.IsListDisplay.Should().BeTrue();
         AssertName(tuple.Elements[0], "a", 1, 6);
@@ -181,7 +181,7 @@ public class LetStatementParserTests
         // The backtick escape is the one way to name an identifier `let` (positive control for the
         // keyword refusals below).
         var assign = Only(ParseClean("let `let` = 5\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         var id = AssertName(assign.Target, "let", 1, 5);
         id.IsNameBacktickEscaped.Should().BeTrue();
     }
@@ -190,7 +190,7 @@ public class LetStatementParserTests
     public void KeywordlessBacktickedLet_IsAnOrdinaryStore()
     {
         var assign = Only(ParseClean("`let` = 5\n")).Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeFalse();
+        assign.Introducer.Should().Be(Introducer.None);
         AssertName(assign.Target, "let", 1, 1).IsNameBacktickEscaped.Should().BeTrue();
     }
 
@@ -199,7 +199,7 @@ public class LetStatementParserTests
     {
         var decorated = Only(ParseClean("@suppress(SPY0451)\nlet x = 5\n")).Should().BeOfType<DecoratedStatement>().Subject;
         var assign = decorated.Statement.Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 2, 1);
         AssertName(assign.Target, "x", 2, 5);
     }
@@ -208,7 +208,7 @@ public class LetStatementParserTests
     public void SuppressDecoratedAnnotatedLet_CarriesTheDecorator()
     {
         var decl = Only(ParseClean("@suppress(SPY0451)\nlet x: int = 5\n")).Should().BeOfType<VariableDeclaration>().Subject;
-        decl.IsLet.Should().BeTrue();
+        decl.Introducer.Should().Be(Introducer.Let);
         decl.Decorators.Should().ContainSingle();
         AssertAt(decl, 2, 1);
         decl.NameColumnStart.Should().Be(5);
@@ -220,7 +220,7 @@ public class LetStatementParserTests
         var func = Only(ParseClean("def main():\n    defer let x = 5\n")).Should().BeOfType<FunctionDef>().Subject;
         var defer = func.Body.Should().ContainSingle().Subject.Should().BeOfType<DeferStatement>().Subject;
         var assign = defer.Body.Should().ContainSingle().Subject.Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 2, 11);
         AssertName(assign.Target, "x", 2, 15);
     }
@@ -231,7 +231,7 @@ public class LetStatementParserTests
         var func = Only(ParseClean("def main():\n    if True:\n        let x = 5\n")).Should().BeOfType<FunctionDef>().Subject;
         var ifStmt = func.Body.Should().ContainSingle().Subject.Should().BeOfType<IfStatement>().Subject;
         var assign = ifStmt.ThenBody.Should().ContainSingle().Subject.Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeTrue();
+        assign.Introducer.Should().Be(Introducer.Let);
         AssertAt(assign, 3, 9);
         AssertName(assign.Target, "x", 3, 13);
     }
@@ -247,7 +247,7 @@ public class LetStatementParserTests
     public void OutLet_IsAnInlineDeclarationWithoutAType()
     {
         var arg = OnlyArgument("f(out let x)\n");
-        arg.IsLet.Should().BeTrue();
+        arg.Introducer.Should().Be(Introducer.Let);
         arg.Modifier.Should().Be(ParameterModifier.Out);
         arg.InlineName.Should().Be("x");
         arg.InlineType.Should().BeNull();
@@ -259,7 +259,7 @@ public class LetStatementParserTests
     public void OutLetAnnotated_IsAnInlineDeclarationWithTheType()
     {
         var arg = OnlyArgument("f(out let x: int)\n");
-        arg.IsLet.Should().BeTrue();
+        arg.Introducer.Should().Be(Introducer.Let);
         arg.InlineName.Should().Be("x");
         arg.InlineType!.Name.Should().Be("int");
         AssertAt(arg, 1, 3);
@@ -274,7 +274,7 @@ public class LetStatementParserTests
         // can put a keyword highlight on it.
         var arg = OnlyArgument("f(out   let   v)\n");
         AssertAt(arg, 1, 3);
-        (arg.LetLine, arg.LetColumn).Should().Be((1, 9));
+        (arg.IntroducerLine, arg.IntroducerColumn).Should().Be((1, 9));
         AssertName(arg.Argument, "v", 1, 15);
     }
 
@@ -282,7 +282,7 @@ public class LetStatementParserTests
     public void OutLetBacktickedName_KeepsTheEscape()
     {
         var arg = OnlyArgument("f(out let `let`)\n");
-        arg.IsLet.Should().BeTrue();
+        arg.Introducer.Should().Be(Introducer.Let);
         arg.InlineName.Should().Be("let");
         arg.IsNameBacktickEscaped.Should().BeTrue();
     }
@@ -291,11 +291,11 @@ public class LetStatementParserTests
     public void OutInlineDeclarationWithoutLet_IsUnchanged_Control()
     {
         var annotated = OnlyArgument("f(out x: int)\n");
-        annotated.IsLet.Should().BeFalse();
+        annotated.Introducer.Should().Be(Introducer.None);
         annotated.InlineName.Should().Be("x");
 
         var bare = OnlyArgument("f(out x)\n");
-        bare.IsLet.Should().BeFalse();
+        bare.Introducer.Should().Be(Introducer.None);
         bare.InlineName.Should().BeNull();
     }
 
@@ -374,7 +374,7 @@ public class LetStatementParserTests
         // statement — so it stays SPY0200 (undefined `let`), exactly as before `let` was a keyword.
         var func = Only(ParseClean("def main():\n    let.x = 1\n")).Should().BeOfType<FunctionDef>().Subject;
         var assign = func.Body.Should().ContainSingle().Subject.Should().BeOfType<Assignment>().Subject;
-        assign.IsLet.Should().BeFalse();
+        assign.Introducer.Should().Be(Introducer.None);
         var member = assign.Target.Should().BeOfType<MemberAccess>().Subject;
         member.Member.Should().Be("x");
         AssertName(member.Object, "let", 2, 5);

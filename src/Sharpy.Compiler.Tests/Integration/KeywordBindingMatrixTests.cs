@@ -83,17 +83,19 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
         {
             ["introduce"] = 16 * 10 * 8 - 3 * 10, // kinds x spellings x predecessors, less the function body's
             ["shadow"] = 16 * (18 + 3 * 2) + 2, // kinds x (over a const, over the three others), and a parameter's
-            ["store"] = (2 * 23 + 10) * 4 - 2, // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
-            ["header"] = (75 * 2 + 1 + 9 * 2) * 2, // (reads x keywords, the `var` read, and stores x keywords) x outers
+            ["store"] = (2 * 23 + 10) * 4 - 2 // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
+                + 2 * 2 * (23 * 4 - 1) // keywords x mixed spellings x the same
+                + 2 * 4 * 3, // in a module-level value: keywords x stores x spellings
+            ["header"] = (80 * 2 + 2 + 9 * 2) * 2, // (reads x keywords, the `var` reads, and stores x keywords) x outers
             ["parentheses"] = 2 * 11 * 2, // keywords x positions x (without its own parentheses, with them)
-            ["outside"] = 2 * (13 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
+            ["outside"] = 2 * (14 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
             ["definite"] = (2 + 2 * 4 * 2 + 2 * 2 * 6 * 2) * (11 + 10), // conditions x (bare reads, `let` reads)
             ["binding"] = 16 * 3 + 2 * 2, // binders x reads, and the uninitialized ones
-            ["argument"] = 4 * 7 + 12 + 3 + 2 * 4, // modes x hosts, the cells of the call's own, the calls that assign, and the operands that may not run
-            ["unassigned"] = 66 + 2, // properties, and second forms
+            ["argument"] = 4 * 7 + 13 + 3 + 5 + 2 * 4, // modes x hosts, the cells of the call's own, the calls that assign, and the operands that may not run
+            ["unassigned"] = 67 + 2, // properties, and second forms
             ["declare"] = 11 + 3, // `var`, and the module's `let`
-            ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12), // keywords x (name routes x stores, member routes x stores), less `var` through the re-exports
-            ["warm"] = 3 * 8 - 2, // keywords x routes, less the same two
+            ["module-store"] = (3 + 2) * (6 * 8 + 4 * 12) - (8 + 12), // (keywords, and mixed spellings of `let`) x (name routes x stores, member routes x stores), less `var` through the re-exports
+            ["warm"] = (3 + 2) * 8 - 2 - 2, // the same x routes, less the same two, and an escaped `let` through them
             ["redeclare"] = 4 * 4 * 2, // first x second x type
             ["callable"] = 10 * 7 * 2, // binders x shadowed x hosts
             ["target"] = 3 * (5 * 3 + 1), // stores x (nodes x positions, and the lazy source)
@@ -104,9 +106,10 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
 
     /// <summary>
     /// Each axis that the compiler enumerates is that enumeration, so a new member is red here until it has cells: the syntax nodes that
-    /// hold statements, clauses or arms (header); every property that holds an expression (unassigned); the comprehension nodes (target); the import forms (module-store); and the construct
-    /// targets, which the name-resolution differential takes from the checker's binder sites (binding). The operators and the argument
-    /// modes are switches over their enums, which throw.
+    /// hold statements, clauses or arms (header); every property that holds an expression (unassigned), and the ones outside a function
+    /// body (outside); the comprehension nodes (target); the import forms, and the positions and nodes with a target (module-store); and
+    /// the construct targets, which the name-resolution differential takes from the checker's binder sites (binding). The operators and
+    /// the argument modes are switches over their enums, which throw.
     /// </summary>
     [Fact]
     public void Axes_AreTheCompilersRosters()
@@ -134,6 +137,22 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             expressions.Order(StringComparer.Ordinal),
             KeywordBindingCells.UnassignedReads.Select(r => $"{r.Node.Name}.{r.Property}").Distinct()
                 .Concat(KeywordBindingCells.NotReadWhereItStands.Keys).Order(StringComparer.Ordinal));
+
+        var outside = KeywordBindingCells.NotReadWhereItStands
+            .Where(p => p.Value is KeywordBindingCells.AConstant or KeywordBindingCells.OutsideAFunction).Select(p => p.Key)
+            .Append($"{nameof(VariableDeclaration)}.{nameof(VariableDeclaration.InitialValue)}");
+        Assert.Equal(
+            outside.Order(StringComparer.Ordinal),
+            KeywordBindingCells.OutsideHosts.Select(h => h.Property).Distinct().Concat(KeywordBindingCells.NotOutsideHosts.Keys).Order(StringComparer.Ordinal));
+
+        var positions = typeof(TypeChecker).GetNestedType("UnpackingPosition", System.Reflection.BindingFlags.NonPublic)!;
+        Assert.Equal(Enum.GetNames(positions).Order(StringComparer.Ordinal), KeywordBindingCells.ModuleStoreTargets.Select(t => t.Position).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            Names(typeof(Node).Assembly.GetTypes().Where(t => t.Namespace == typeof(Node).Namespace && t.GetProperty("Target")?.PropertyType == typeof(Expression))),
+            Names(KeywordBindingCells.ModuleStoreTargets.Select(t => t.Node)));
+        Assert.Equal(
+            KeywordBindingCells.ModuleStores.Select(s => s.Id).Order(StringComparer.Ordinal),
+            KeywordBindingCells.ModuleStoreTargets.SelectMany(t => t.Stores).Concat(KeywordBindingCells.ModuleStoresWithoutTarget).Order(StringComparer.Ordinal));
 
         Assert.Equal(
             Enum.GetValues<ImportBindingForm>(),
@@ -188,9 +207,10 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
         {
             detail = $"the law refuses {string.Join(" ", cell.Refusals)}; the errors are {string.Join(" ", errors.Select(At))}. {detail}";
             // An outcome names what is wrong, so the errors the law gives too are not it; with none left over, one is missing. Each mark is
-            // one error: a second error of its line and code is another one.
+            // one error: a second error of its line and code is another one, and stands at a column of its own.
             var marks = cell.Refusals.ToList();
-            var others = errors.Where(e => !marks.Remove(At(e))).ToList();
+            var places = new HashSet<(string?, int?, int?)>();
+            var others = errors.Where(e => !places.Add((e.Code, e.Line, e.Column)) || !marks.Remove(At(e))).ToList();
             if (others.Count > 0 || (errors.Count == 0 && !result.Success))
                 return Red(result, others);
             return marks.Count == 0 ? Pass : "missing";

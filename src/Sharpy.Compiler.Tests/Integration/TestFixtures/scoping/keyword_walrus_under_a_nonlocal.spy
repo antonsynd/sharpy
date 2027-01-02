@@ -1,0 +1,27 @@
+# A name `let` introduces in a comprehension or a lambda is its own, whatever the function says of the spelling.
+x: int = 1
+
+
+def module_name() -> None:
+    global x
+    x = 5
+    print([(let x := i) for i in range(3)], x)
+
+
+def outer() -> None:
+    n = 10
+
+    def inner() -> None:
+        nonlocal n
+        n = n + 1
+        print([(let n := i * 2) + n for i in range(3)], n)
+        f = lambda: (let n := 40) + n
+        print(f(), n)
+
+    inner()
+    print(n)
+
+
+def main() -> None:
+    module_name()
+    outer()

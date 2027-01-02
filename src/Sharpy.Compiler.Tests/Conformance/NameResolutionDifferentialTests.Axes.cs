@@ -972,7 +972,7 @@ public partial class NameResolutionDifferentialTests
         {
             foreach (var body in DeclarationBodies)
             {
-                // GlobalOverLet is pruned (NameResolutionRosters.N6PrunedDeclarationShapes): a module `let` is SPY0340 at its own declaration.
+                // GlobalOverLet is pruned (NameResolutionRosters.N6PrunedDeclarationShapes): a module `let` takes no store.
                 yield return GlobalOverCell(DeclarationShapes.GlobalOverConst, BindingKind.ModuleLiteralConst, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverLet, "let x = 13", BindingKind.LocalLet, s, body);
                 yield return NonlocalOverCell(DeclarationShapes.NonlocalOverConst, "const x: int = 13", BindingKind.LocalLiteralConst, s, body);

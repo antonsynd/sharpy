@@ -305,6 +305,38 @@ def main():
         Assert.Contains("hello", result.StandardOutput);
     }
 
+    [Theory]
+    [InlineData("sum: int = 1", null)] // a builtin's name, taken over as in the file itself
+    [InlineData("sum: int = 1\\nsum: int = 2", "SPY0204")] // two variables of one name (#2125)
+    public void GeneratorEmittingModuleVariable_IsDeclaredAsInTheFileItself(string generated, string? refused)
+    {
+        var helper = CreateHelper();
+        helper.AddSourceFile("gen.spy", $@"
+from sharpy.generators import SourceGenerator, GeneratorContext, GeneratorOutput
+
+class AddVariable(SourceGenerator):
+    @override
+    def generate(self, context: GeneratorContext) -> GeneratorOutput:
+        return GeneratorOutput('{generated}\n')
+");
+        helper.AddSourceFile("main.spy", @"
+from gen import AddVariable
+
+@[AddVariable]
+class Letter:
+    pass
+
+def main():
+    print('ran')
+");
+
+        helper.WithRootNamespace("GenVariableTest").WithEntryPoint("main.spy")
+            .WithRuntimeReferences().CreateProjectFile();
+        var result = helper.Compile();
+
+        Assert.Equal(refused == null ? [] : [refused], result.Diagnostics.GetErrors().Select(e => e.Code));
+    }
+
     [Fact]
     public void GeneratorEmittingClassWithBaseClause_IsRefusedWithSPY0555_NotSPY0909()
     {

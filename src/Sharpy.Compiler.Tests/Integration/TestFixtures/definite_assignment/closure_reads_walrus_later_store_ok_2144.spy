@@ -1,0 +1,10 @@
+# A closure's read of a bare walrus' name needs only some later store; python agrees.
+def main() -> None:
+    c = False
+    f: () -> int = lambda: 0
+    if c and (x := 3) > 0:
+        pass
+    elif True:
+        f = lambda: x
+        x = 5
+    print(f())

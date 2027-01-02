@@ -1,0 +1,25 @@
+# The context expressions run before the body whether or not an item has an `as`.
+from system.io import StringReader
+
+
+def make(s: str) -> StringReader:
+    return StringReader(s)
+
+
+class Suppress:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self, exc_type: object?, exc_val: Exception?, exc_tb: object?) -> bool:
+        return True
+
+
+def main() -> None:
+    with make((p := "abc")), make((q := p + "d")):
+        print(p, q)
+    with make((let r := "xyz")):
+        print(r)
+    with Suppress():
+        raise ValueError("x")
+    print((let n := 3))
+    print([f() for f in [lambda: n]])

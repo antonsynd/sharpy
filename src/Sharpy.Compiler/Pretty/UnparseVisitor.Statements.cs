@@ -22,8 +22,7 @@ internal sealed partial class UnparseVisitor
 
     public override void VisitAssignment(Assignment node)
     {
-        if (node.IsLet)
-            _w.Write("let ");
+        _w.Write(node.Introducer.Prefix());
         Visit(node.Target);
         _w.Write(" ");
         _w.Write(AssignmentOperatorText(node.Operator));
@@ -37,8 +36,7 @@ internal sealed partial class UnparseVisitor
         WriteDecorators(node.Decorators);
         if (node.IsConst)
             _w.Write("const ");
-        if (node.IsLet)
-            _w.Write("let ");
+        _w.Write(node.Introducer.Prefix());
         WriteName(node.Name, node.IsNameBacktickEscaped);
         if (node.Type != null)
         {

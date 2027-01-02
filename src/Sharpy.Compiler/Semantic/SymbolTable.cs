@@ -238,6 +238,7 @@ public class SymbolTable : IGlobalSymbolTable
     {
         return scopeName switch
         {
+            HeaderScope => HeaderScope,
             "if-then" or "elif" or "if-else" => "if",
             "while-body" => "while",
             "for-body" => "for",
@@ -376,7 +377,7 @@ public class SymbolTable : IGlobalSymbolTable
 
         return scopeName switch
         {
-            "if-then" or "elif" or "if-else"
+            HeaderScope or "if-then" or "elif" or "if-else"
                 or "while-body" or "while-else"
                 or "for-body" or "for-else"
                 or "try" or "except" or "try-else" or "finally"
@@ -458,15 +459,92 @@ public class SymbolTable : IGlobalSymbolTable
     /// </summary>
     internal bool IsInsideLedgerOwningScope => _currentFunctionScopeId >= 0;
 
-    public void Define(Symbol symbol)
+    /// <summary>
+    /// The scope around a whole statement or match expression whose header holds a keyword walrus: the name lives in
+    /// that construct (R-UC, #1974). No other binding the header makes belongs to it (<see cref="DefineInBlock"/>).
+    /// </summary>
+    internal const string HeaderScope = "header";
+
+    public void Define(Symbol symbol) => Define(symbol, CurrentScope);
+
+    /// <summary>
+    /// Defines a name that a bare walrus or an inline <c>out</c> binds: in the enclosing block, past every open
+    /// <see cref="HeaderScope"/>, except one that holds the name already, where this is its next version.
+    /// </summary>
+    internal void DefineInBlock(Symbol symbol)
     {
-        CurrentScope.Define(symbol);
+        var scope = CurrentScope;
+        while (scope.Name == HeaderScope && !scope.Contains(symbol.Name))
+            scope = scope.Parent!;
+        Define(symbol, scope);
+    }
+
+    /// <summary>What the names mean now in each scope that <see cref="DefineInBlock"/> may define in.</summary>
+    internal IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> NamesOfBlock()
+    {
+        var names = new List<(Scope, IReadOnlyDictionary<string, Symbol>)>();
+        var scope = CurrentScope;
+        names.Add((scope, scope.CopyOfNames()));
+        while (scope.Name == HeaderScope)
+        {
+            scope = scope.Parent!;
+            names.Add((scope, scope.CopyOfNames()));
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="check"/> with every name meaning what it did when <paramref name="before"/> was taken
+    /// (<see cref="NamesOfBlock"/>), then brings back what was defined since. A name that meant nothing then, or that the check
+    /// stores (<paramref name="stored"/>), stays in view unless <paramref name="introduced"/> by a keyword: two bare stores
+    /// make one variable. Nothing is a new binding.
+    /// </summary>
+    internal T AsOf<T>(IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before,
+        IEnumerable<string> introduced, IEnumerable<(string Name, bool IsEscaped)> stored, Func<T> check)
+    {
+        var since = before.SelectMany(static block => block.Scope.CopyOfNames()
+                .Select(now => (block.Scope, Name: now.Key, Was: block.Names.GetValueOrDefault(now.Key), Now: now.Value)))
+            .Where(static name => !ReferenceEquals(name.Was, name.Now)).ToList();
+        foreach (var (scope, name, was, _) in since)
+        {
+            if (was == null)
+                scope.Remove(name);
+            else
+                scope.DefineAs(name, was);
+        }
+
+        foreach (var (scope, name, was, now) in since)
+        {
+            // A store of the same spelling is one of what the container made, unless it is one of what was there.
+            var isEscaped = (now as VariableSymbol)?.IsNameBacktickEscaped ?? false;
+            var shared = stored.Contains((name, isEscaped)) && (was as VariableSymbol)?.IsNameBacktickEscaped != isEscaped;
+            if (!introduced.Contains(name) && (shared || (was == null && Lookup(name) == null)))
+                scope.DefineAs(name, now);
+        }
+
+        var result = check();
+        foreach (var (scope, name, was, now) in since)
+        {
+            // An escaped name and a bare one are two variables in one place, which the one that was checked last keeps.
+            if (scope.Lookup(name, searchParent: false) is VariableSymbol checkedLast && !ReferenceEquals(checkedLast, was)
+                && now is VariableSymbol variable && variable.IsNameBacktickEscaped != checkedLast.IsNameBacktickEscaped)
+                continue;
+            scope.DefineAs(name, now);
+        }
+
+        return result;
+    }
+
+    private void Define(Symbol symbol, Scope scope)
+    {
+        scope.Define(symbol);
         RecordAliasDeclaringScope(symbol);
 
         if (_currentFunctionScopeId >= 0
             && _functionLedgers.TryGetValue(_currentFunctionScopeId, out var ledger))
         {
-            ledger.Append(symbol, CurrentScope.Id, _nextBindingSequence++);
+            ledger.Append(symbol, scope.Id, _nextBindingSequence++);
         }
     }
 

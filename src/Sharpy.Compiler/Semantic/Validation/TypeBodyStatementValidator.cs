@@ -71,8 +71,12 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
         var stmt = statement.UnwrapDecorated();
         switch (stmt)
         {
-            case Assignment { IsLet: true }:
-            case VariableDeclaration { IsLet: true }:
+            case Assignment { Introducer: Introducer.Var }:
+                AddError(TypeBodyVarMessage(hostKind), stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
+                break;
+
+            case Assignment { Introducer: Introducer.Let }:
+            case VariableDeclaration { Introducer: Introducer.Let }:
                 AddError(TypeBodyLetMessage(hostKind), stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
                 break;
 
@@ -83,6 +87,10 @@ internal sealed class TypeBodyStatementValidator : ValidatingAstWalker
                 break;
         }
     }
+
+    /// <summary>The SPY0340 text for an unannotated <c>var</c> in a type body: a field has a type.</summary>
+    internal static string TypeBodyVarMessage(string hostKind)
+        => $"A 'var' in {(hostKind == "interface" ? "an" : "a")} {hostKind} body needs a type: write 'var x: T = ...'";
 
     /// <summary>The SPY0340 text for a <c>let</c> in a type body — the field steer (#1974).</summary>
     internal static string TypeBodyLetMessage(string hostKind)

@@ -89,7 +89,7 @@ public sealed partial class InitializerDependencyDifferentialTests
     internal static readonly IReadOnlyDictionary<BindingKind, Exclusion> ExcludedRouteKinds = new Dictionary<BindingKind, Exclusion>
     {
         [BindingKind.ModuleVar] = new(RunsNoCode),
-        [BindingKind.ModuleLet] = new("a module `let` is refused where it is declared: no program holds one", "let t = 3\n" + MainPrintingT, "SPY0340"),
+        [BindingKind.ModuleLet] = new(RunsNoCode),
         [BindingKind.ModuleLiteralConst] = new(RunsNoCode),
         [BindingKind.ModuleComputedConst] = new(RunsNoCode),
         [BindingKind.ModuleClass] = new(ReachedThroughConstructor),

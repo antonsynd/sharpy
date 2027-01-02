@@ -1,0 +1,141 @@
+# A narrowing is about the variable a condition tested, not about its name: a `let`, a `var` or a walrus that
+# reuses the name starts a variable of its own, and the tested one is narrowed again once that one is gone.
+
+
+class Box:
+    value: int?
+
+    def __init__(self, value: int?):
+        self.value = value
+
+
+def none() -> int?:
+    return None()
+
+
+def some(n: int) -> int?:
+    return Some(n)
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def if_header(x: int?) -> None:
+    if x is not None:
+        if true_of((let x := none())):
+            print("if", x)
+        print("outer", x + 1)
+
+
+def elif_header(x: int?) -> None:
+    if x is not None:
+        if x > 100:
+            print("big")
+        elif true_of((let x := none())):
+            print("elif", x)
+        print("outer", x + 1)
+
+
+def while_header(x: int?) -> None:
+    if x is not None:
+        while true_of((let x := none())):
+            print("while", x)
+            break
+        print("outer", x + 1)
+
+
+def for_header(x: int?) -> None:
+    if x is not None:
+        for n in [1 if true_of((let x := none())) else 2]:
+            print("for", x, n)
+        print("outer", x + 1)
+
+
+def match_header(x: int?) -> None:
+    if x is not None:
+        match true_of((let x := none())):
+            case True if x is None:
+                print("match", x)
+            case _:
+                print("no")
+        print("outer", x + 1)
+
+
+def block(x: int?) -> None:
+    if x is not None:
+        if x > 0:
+            x: int? = none()
+            print("block", x)
+        print("outer", x + 1)
+
+
+def expressions(x: int?) -> None:
+    if x is not None:
+        print("comprehension", [x for i in range(1) if true_of((let x := none()))], x + 1)
+        print("ternary", str(x) if true_of((let x := none())) else "no")
+        print("the rest of the block", x)
+
+
+def inner_tested(x: int?) -> None:
+    if true_of((let x := some(7))) and x is not None:
+        print("inner", x + 1)
+    print("outer", x)
+
+
+def both_tested(x: int?) -> None:
+    if x is not None:
+        if true_of((let x := some(7))) and x is not None:
+            print("both", x + 1)
+        print("outer", x + 1)
+
+
+def member(box: Box) -> None:
+    if box.value is not None:
+        if true_of((let box := Box(none())).value):
+            print("member", box.value)
+        print("outer", box.value + 1)
+
+
+def element(xs: list[int?]) -> None:
+    i = 0
+    if xs[i] is not None:
+        if (let i := 1) > 0:
+            print("element", xs[i])
+        print("outer", xs[i] + 1)
+
+
+def copied(x: int?, y: int?) -> None:
+    if x is not None and y is not None:
+        let y = none()
+        x = y
+        print("copied", x)
+
+
+def tested_again(x: int?, c: bool) -> None:
+    if c:
+        if x is not None:
+            if c:
+                let x = none()
+                print("inner", x)
+            if true_of((let x := none())):
+                print("header", x)
+            print("comprehension", [str(x) for x in [none()]])
+    if x is not None:
+        print("outer", x + 1)
+
+
+def main() -> None:
+    if_header(Some(3))
+    elif_header(Some(3))
+    while_header(Some(3))
+    for_header(Some(3))
+    match_header(Some(3))
+    block(Some(3))
+    expressions(Some(3))
+    inner_tested(None())
+    both_tested(Some(3))
+    member(Box(Some(3)))
+    element([Some(3), None()])
+    copied(Some(1), Some(2))
+    tested_again(Some(1), True)

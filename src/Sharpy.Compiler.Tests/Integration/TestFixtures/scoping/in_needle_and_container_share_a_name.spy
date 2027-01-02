@@ -1,0 +1,84 @@
+# The needle of an `in` runs before the container: each holds the names there are when it runs.
+def give(q: out int) -> int:
+    q = 4
+    return 4
+
+
+def values(f: (int) -> int) -> list[int?]:
+    return [None()]
+
+
+def pairs(n: int) -> list[tuple[int?, int]]:
+    return [(None(), n)]
+
+
+def twice(n: int) -> list[int?]:
+    return [None(), Some(n)]
+
+
+def stored_in_the_container(n: int | None) -> None:
+    print(n in [(n := 1)], n)
+
+
+def empty(n: int) -> list[int]:
+    return []
+
+
+def half(n: int) -> float32:
+    return 1.5
+
+
+def some_of(n: int) -> int?:
+    return Some(n)
+
+
+def both_store(n: int) -> None:
+    # The container says what the needle is to be, and its store is the one that is read after.
+    print((v := []) in [(v := [1]), empty(3)], v)
+    print((1.5 if (n := 1) > 0 else 2.5) in [half((n := 2))], n)
+    print((1, [1, 2] if (n := 1) > 5 else []) in [(3, [n]), (1, empty((n := 4)))] == [(3, [n])], n)
+    print((n := 7) in [(n := 8)], n, n + 1)
+    print(Some(n) in [some_of((n := 1)), some_of(9)], n)
+    print(Some(n) in [some_of((n := 2)), some_of(1)] == [some_of(2), some_of(1)], n)
+    o: object = "s"
+    if isinstance(o, str):
+        print(o.upper() in [(o := "S")], o)
+    print((n := 7) in [(let n := 8)], n)
+
+
+def main() -> None:
+    var n = 1
+    print((let n := 2) in [n])
+    var k = 1
+    print(k in [(let k := 2)], k)
+    print((let m := 2) in [m] == [2])
+    var j = 1
+    print(j in [(let j := 2)] == [2], j)
+    print((let u := 2) in (u, 3) == (2, 3))
+    print(give(out let q) in [q])
+    print((first := "b") in ["a", first], first)
+    print([v for v in [1, 2] if (let w := v * 2) in [v + 1, w]])
+    print((let p := (1, "a")) in [(1, "b"), p])
+    # Without a name that is introduced, the container says what the needle is to be.
+    wide: long = 1
+    print((wide := 2) in [wide, 5])
+    o: object = 1
+    print((o := "a") in [o, 1])
+    print(give(out s: int) in [s])
+    var r = 1
+    print(r in [give(out let r)], r)
+    w = 7
+    print(Some(w) in [some_of((let w := 0)), some_of(w)], w)
+    stored_in_the_container(None)
+    stored_in_the_container(1)
+    # A lambda or a comprehension that binds the name for itself does not share it.
+    print((a := None()) in values(lambda a: a))
+    print((b := None()) in [q for b in [1, 2] for q in twice(b)])
+    print((c := 2) in [c for c in range(c)], c)
+    var d = 1
+    print((let d := 2) in [d for i in [0] for d in [d + i]])
+    var e = 1
+    print((let e := 2) in [(e := 2) for e in [0]], e)
+    f = 1
+    print((None(), give(out f: int)) in pairs(f), f)
+    both_store(0)

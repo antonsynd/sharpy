@@ -1,3 +1,6 @@
+using Sharpy.Compiler.Analysis.ControlFlow;
+using Sharpy.Compiler.Parser.Ast;
+
 namespace Sharpy.Compiler.Semantic;
 
 /// <summary>
@@ -8,15 +11,19 @@ namespace Sharpy.Compiler.Semantic;
 /// </summary>
 public readonly struct NarrowingEntry
 {
-    public NarrowingEntry(SemanticType type, NarrowedReadLowering? lowering = null)
+    public NarrowingEntry(SemanticType type, NarrowedReadLowering? lowering = null, Expression? source = null)
     {
         Type = type;
         Lowering = lowering;
+        Source = source;
     }
 
     public SemanticType Type { get; }
 
     public NarrowedReadLowering? Lowering { get; }
+
+    /// <summary>The operand the condition narrowed, whose binding the entry is about; null for a narrowing with none.</summary>
+    internal Expression? Source { get; }
 }
 
 /// <summary>
@@ -125,6 +132,32 @@ public sealed class TypeNarrowingContext
         _scopeStack.Peek()[name] = new NarrowingEntry(type, lowering);
     }
 
+    /// <summary>Ends the narrowings a store to <paramref name="name"/> ends, in every scope: the store runs after their tests.
+    /// One that only says the name is not None stays when the stored value is not (<paramref name="keepsNotNone"/>).</summary>
+    /// <returns>Whether one ended.</returns>
+    internal bool EndAtStore(string name, bool keepsNotNone)
+    {
+        var ended = false;
+        foreach (var scope in _scopeStack)
+        {
+            foreach (var (key, entry) in scope.ToList())
+            {
+                var saysNotNone = key == name && entry.Lowering is { Kind: not NarrowedReadKind.Cast };
+                if (NarrowingFlowAnalysis.KeyIsInvalidatedBy(key, name) && !(keepsNotNone && saysNotNone))
+                    ended |= scope.Remove(key);
+            }
+        }
+
+        return ended;
+    }
+
+    /// <summary>
+    /// Puts every scope's narrowings back as they are now when disposed: for an expression checked ahead of one that runs
+    /// before it, whose stores end narrowings for the first but not for what the second itself reads.
+    /// </summary>
+    internal IDisposable RestoreOnDispose()
+        => new IsolatedScopeDisposer(this, _scopeStack.Select(static scope => new Dictionary<string, NarrowingEntry>(scope)).ToArray());
+
     /// <summary>
     /// Gets the narrowed type for the given name, searching from the innermost
     /// scope outward. Returns null if no narrowing exists.
@@ -143,10 +176,18 @@ public sealed class TypeNarrowingContext
     /// <param name="lowering">The accessor lowering recorded on the entry, or <c>null</c> if none.</param>
     /// <returns>True if a narrowing was found, false otherwise.</returns>
     public bool TryGetNarrowing(string name, out SemanticType? type, out NarrowedReadLowering? lowering)
+        => TryGetNarrowing(name, static _ => true, out type, out lowering);
+
+    /// <summary>
+    /// The innermost narrowing of <paramref name="name"/> whose source <paramref name="applies"/>: an entry about another
+    /// binding of the spelling is not the read's.
+    /// </summary>
+    internal bool TryGetNarrowing(
+        string name, Func<Expression?, bool> applies, out SemanticType? type, out NarrowedReadLowering? lowering)
     {
         foreach (var scope in _scopeStack)
         {
-            if (scope.TryGetValue(name, out var entry))
+            if (scope.TryGetValue(name, out var entry) && applies(entry.Source))
             {
                 type = entry.Type;
                 lowering = entry.Lowering;

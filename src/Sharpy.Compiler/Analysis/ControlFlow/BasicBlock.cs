@@ -103,14 +103,32 @@ internal sealed class BasicBlock
     public List<Parser.Ast.Expression> Expressions { get; } = new();
 
     /// <summary>
-    /// Expressions evaluated on ENTRY to this block, before its statements — a match case's guard.
+    /// What is evaluated on ENTRY to this block, before its statements — a match case's pattern (its values and the
+    /// guards inside it) and guard, a handler's <c>when</c> filter, the reads a <c>for</c> target performs.
     /// <see cref="Expressions"/> is the other position: evaluated after the statements, as an
     /// <c>if</c>/<c>while</c> condition or a match subject is. Keeping them apart is what lets
     /// definite assignment credit a guard's walrus to the arm body that reads it (#1739 a07); when
     /// the guard sat in <see cref="Expressions"/> it was credited only after the body's reads had
     /// already been judged, so `case 1 if (w2 := f()) > 0: print(w2)` reported SPY0600.
     /// </summary>
-    public List<Parser.Ast.Expression> EntryExpressions { get; } = new();
+    public List<Node> EntryExpressions { get; } = new();
+
+    /// <summary>
+    /// The nested <c>def</c>s this block makes, in order, each with the index of the statement it comes before. A
+    /// <c>def</c> is not a statement of the graph, but definite assignment judges the names its body reads by what is
+    /// assigned where it is made.
+    /// </summary>
+    public List<(int Index, FunctionDef Definition)> Definitions { get; } = new();
+
+    /// <summary>Every node this block evaluates, in order; <see cref="Definitions"/> are made, not evaluated.</summary>
+    public IEnumerable<Node> EvaluatedNodes
+    {
+        get
+        {
+            var nodes = EntryExpressions.Concat(Statements).Concat(Expressions);
+            return Terminator is ConditionalBranchTerminator branch ? nodes.Append(branch.Condition) : nodes;
+        }
+    }
 
     /// <summary>
     /// For async analysis: true if any statement in this block contains an await expression.
@@ -122,25 +140,10 @@ internal sealed class BasicBlock
     /// Narrowing keys rebound at this block's entry, before its statements execute — the targets of a
     /// <c>for</c> loop (<c>for x in …</c>), a <c>with … as x</c> binding, an <c>except E as e</c>
     /// handler, or a match case's capture bindings. The narrowing dataflow analysis kills facts about
-    /// these keys on entry (#1042); the definite-assignment and must-assign analyses treat them as
-    /// assigned before the block's first statement (#1635). Empty for ordinary blocks.
+    /// these keys on entry (#1042). Definite assignment does not read them: each of these names is a binding of its own.
+    /// Empty for ordinary blocks.
     /// </summary>
     public IReadOnlyList<string> EntryRebinds { get; internal set; } = System.Array.Empty<string>();
-
-    /// <summary>
-    /// The blocks whose <see cref="EntryRebinds"/> go out of scope at this block's entry — the
-    /// <c>for</c> body for the loop's exit/else blocks, the <c>with … as</c> body for the block that
-    /// follows the statement, and every <c>except E as e</c> handler for the block where handler
-    /// scope ends (the <c>finally</c> block when the statement has one, otherwise the try's merge
-    /// block). A rebound name is a block-scoped binder in Sharpy (#1647), so a must-assign analysis
-    /// restores, for those names, the state the binder's block was ENTERED with: an outer bare local
-    /// is assigned after the block only if it was assigned before it (#1635). Several binders can
-    /// end at one block (sibling <c>except</c> handlers), so this is a list; a name bound by more
-    /// than one of them is restored as assigned only when EVERY binder that binds it was entered
-    /// with it assigned. Empty for ordinary blocks (#1672 DA, #1668).
-    /// </summary>
-    public IReadOnlyList<BasicBlock> RebindScopeEntries { get; internal set; } =
-        System.Array.Empty<BasicBlock>();
 
     /// <summary>
     /// The source span of the first statement in this block (for diagnostics).

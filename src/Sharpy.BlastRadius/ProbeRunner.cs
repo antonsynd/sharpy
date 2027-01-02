@@ -88,15 +88,16 @@ internal sealed class ProbeRunner
     /// The source with each top-level statement that cannot stand at module level blanked out where
     /// it stood and repeated, indented, in a <c>main()</c> appended at the end. Those are the
     /// statements the compiler called executable (SPY0340) and, with them, the top-level variables,
-    /// so a name the example binds stays a local of the statements that use it. Null when SPY0340
-    /// is not the only error.
+    /// so a name the example binds stays a local of the statements that use it. A page that declares one
+    /// variable twice is SPY0204 at module level and no error in <c>main()</c>. Null for any other error.
     /// </summary>
     private static string? HoistLooseStatements(CorpusItem item, SemanticResult failed)
     {
         var errors = failed.Diagnostics.Where(d => d.IsError).ToList();
-        if (errors.Count == 0 || errors.Any(d => d.Code != DiagnosticCodes.Semantic.ModuleLevelExecutableStatement))
+        if (errors.Count == 0 || errors.Any(d => d.Code is not (DiagnosticCodes.Semantic.ModuleLevelExecutableStatement
+                or DiagnosticCodes.Semantic.DuplicateDefinition)))
             return null;
-        var flagged = errors.Where(d => d.Line != null).Select(d => d.Line!.Value).ToList();
+        var flagged = errors.Where(d => d.Code == DiagnosticCodes.Semantic.ModuleLevelExecutableStatement && d.Line != null).Select(d => d.Line!.Value).ToList();
         if (failed.Ast is not { } module)
             return null;
 

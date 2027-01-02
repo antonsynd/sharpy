@@ -86,6 +86,7 @@ public class Phase010ExitCriteriaTests
             { TokenType.Auto, "auto" },
             { TokenType.Const, "const" },
             { TokenType.Let, "let" },
+            { TokenType.Var, "var" },
             { TokenType.Lambda, "lambda" },
             { TokenType.Type, "type" },
 
@@ -453,6 +454,7 @@ x = 1";
     [InlineData("auto", TokenType.Auto)]
     [InlineData("const", TokenType.Const)]
     [InlineData("let", TokenType.Let)]
+    [InlineData("var", TokenType.Var)]
     [InlineData("lambda", TokenType.Lambda)]
     [InlineData("type", TokenType.Type)]
     [InlineData("match", TokenType.Match)]

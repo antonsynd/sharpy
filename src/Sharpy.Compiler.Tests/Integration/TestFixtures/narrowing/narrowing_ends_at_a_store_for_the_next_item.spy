@@ -1,0 +1,83 @@
+# What a comprehension stores for one item, the next item reads.
+
+
+class Box:
+    value: int?
+
+    def __init__(self, value: int?):
+        self.value = value
+
+
+def none() -> int?:
+    return None()
+
+
+def some(n: int) -> int?:
+    return Some(n)
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def length(x: object) -> int:
+    return 3
+
+
+def element(x: int?) -> None:
+    if x is not None:
+        print([(str(x), (x := none()))[0] for i in range(2)], x)
+
+
+def filter_(x: int?) -> None:
+    if x is not None:
+        print([i for i in range(2) if str(x) != "None" and true_of((x := none()))])
+
+
+def iterable(x: int?) -> None:
+    if x is not None:
+        print([i for i in range(x + 1) if true_of((x := none()))])
+
+
+def generator(x: int?) -> None:
+    if x is not None:
+        print(list((str(x), (x := none()))[0] for i in range(2)))
+
+
+def entries(x: int?) -> None:
+    if x is not None:
+        print({i: (str(x), (x := none()))[0] for i in range(2)})
+
+
+def type_test(x: object) -> None:
+    if isinstance(x, str):
+        print([(length(x), (x := i))[0] for i in range(2)], x)
+
+
+def chained(x: int?, y: int?) -> None:
+    if x is not None and y is not None:
+        print([((x := y), (y := none()))[0] is None for i in range(2)], x)
+        print(x)
+
+
+def target(box: Box) -> None:
+    if box.value is not None:
+        print([str(box.value) for box.value in [some(2), none()]], box.value)
+        print(box.value)
+
+
+def not_none_stays(x: int?) -> None:
+    if x is not None:
+        print([(x + 1, (x := 5))[0] for i in range(2)], x + 1)
+
+
+def main() -> None:
+    element(Some(1))
+    filter_(Some(1))
+    iterable(Some(1))
+    generator(Some(1))
+    entries(Some(1))
+    type_test("a")
+    chained(Some(1), Some(2))
+    target(Box(Some(1)))
+    not_none_stays(Some(1))

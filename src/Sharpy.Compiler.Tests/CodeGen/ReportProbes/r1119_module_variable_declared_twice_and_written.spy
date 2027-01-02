@@ -1,5 +1,4 @@
-# A module variable declared twice, the one accepted input that has an execution-order issue; read and
-# written from functions. The base keeps the first value.
+# A module variable declared twice, read and written from functions: the second declaration is refused (#2125).
 count: int = 1
 count: int = 2
 

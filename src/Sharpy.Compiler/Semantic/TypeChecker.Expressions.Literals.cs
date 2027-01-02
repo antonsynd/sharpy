@@ -315,7 +315,7 @@ internal partial class TypeChecker
         using (ScopedValue.Push(ref _currentFunctionIsAsync, _currentFunctionIsAsync || asyncMarker != null))
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(genExpr.Clauses);
+            CheckComprehensionClauses(genExpr.Clauses, genExpr.Element);
             elementType = CheckExpression(genExpr.Element);
         }
 
@@ -409,7 +409,7 @@ internal partial class TypeChecker
         SemanticType elementType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(clauses);
+            CheckComprehensionClauses(clauses, element);
 
             if (element is SpreadElement spread)
             {
@@ -456,7 +456,7 @@ internal partial class TypeChecker
         SemanticType valueType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(dictComp.Clauses);
+            CheckComprehensionClauses(dictComp.Clauses, dictComp.Key, dictComp.Value);
 
             using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, dictComp.Key))
                 keyType = CheckExpression(dictComp.Key);
@@ -496,7 +496,7 @@ internal partial class TypeChecker
         _symbolTable.EnterScope("dict-spread-comprehension");
 
         using (ClearExpectation(null))
-            CheckComprehensionClauses(dictSpreadComp.Clauses);
+            CheckComprehensionClauses(dictSpreadComp.Clauses, dictSpreadComp.Spread);
 
         var spreadType = CheckExpression(dictSpreadComp.Spread);
 
@@ -524,14 +524,15 @@ internal partial class TypeChecker
     /// comprehensions.
     /// </summary>
     /// <param name="clauses">The comprehension clauses to process</param>
-    private void CheckComprehensionClauses(IReadOnlyList<ComprehensionClause> clauses)
+    /// <param name="elements">What the comprehension evaluates for each item.</param>
+    private void CheckComprehensionClauses(IReadOnlyList<ComprehensionClause> clauses, params Expression[] elements)
     {
         for (int i = 0; i < clauses.Count; i++)
         {
             switch (clauses[i])
             {
                 case ForClause forClause:
-                    CheckComprehensionForClause(forClause, beginsBody: i == 0);
+                    CheckComprehensionForClause(forClause, body: i == 0 ? clauses.Concat<Node>(elements) : null);
                     break;
 
                 case IfClause ifClause:
@@ -550,10 +551,10 @@ internal partial class TypeChecker
     /// defining the loop variable in the current scope.
     /// </summary>
     /// <param name="forClause">The clause.</param>
-    /// <param name="beginsBody">Whether the clause is the comprehension's first: its iterable is read where the
-    /// comprehension stands, and everything after it is the comprehension's body, where a class body's names are not
-    /// visible by bare name (plan-777361 D4, N1; <see cref="SymbolTable.BeginComprehensionBody"/>).</param>
-    private void CheckComprehensionForClause(ForClause forClause, bool beginsBody)
+    /// <param name="body">What the comprehension evaluates for each item, when the clause is its first: the clause's
+    /// iterable is read where the comprehension stands, and everything after it is the comprehension's body, where a class
+    /// body's names are not visible by bare name (plan-777361 D4, N1; <see cref="SymbolTable.BeginComprehensionBody"/>).</param>
+    private void CheckComprehensionForClause(ForClause forClause, IEnumerable<Node>? body)
     {
         if (forClause.IsAsync && !_currentFunctionIsAsync)
         {
@@ -569,8 +570,12 @@ internal partial class TypeChecker
         var elemType = RecordIterationSourceFacts(
             forClause.Iterator, iterType, "comprehension iterator");
 
-        if (beginsBody)
+        if (body != null)
+        {
             _symbolTable.BeginComprehensionBody();
+            // The next item reads what the one before it stored.
+            EndNarrowingsIn(body, repeated: true);
+        }
 
         if (forClause.Target is Identifier id)
         {

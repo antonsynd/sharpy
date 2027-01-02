@@ -220,7 +220,7 @@ public partial class NameResolutionDifferentialTests
             case BindingKind.ModuleVar:
                 return new() { $"{name}: int = {init}" };
             case BindingKind.ModuleLet:
-                return new() { $"let {name} = {init}" };
+                return new() { $"let {name}: int = {init}" };
             case BindingKind.ModuleLiteralConst:
                 return new() { $"const {name}: int = {init}" };
             case BindingKind.ModuleComputedConst:

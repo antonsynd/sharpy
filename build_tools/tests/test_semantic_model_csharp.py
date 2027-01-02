@@ -21,9 +21,9 @@ from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.render import predict
 from build_tools.semantic_model.variants import VARIANTS
 
-# The shapes under a module `let` (the owner, 2026-12-11) are left out here: today each is refused
-# (SPY0340) and as ruled each is its module `const` twin, under the baseline and every variant, which
-# test_a_module_let_is_a_module_const_as_ruled (test_semantic_model.py) holds. The counts here are the rest.
+# The shapes under a module `let` (the owner, 2026-12-11) are left out here: each is its
+# module `const` twin, under the baseline and every variant, which
+# test_a_module_let_is_a_module_const (test_semantic_model.py) holds. The counts here are the rest.
 # The shapes open item 21 added (binding.reach_configs, 2026-12-13) are left out too, so each count keeps the
 # meaning its docstring gives it; test_semantic_model.py's test_open_item_21_* pin that family's own counts.
 EVERY = [c for c in configs() if c.module != "let"]
@@ -178,11 +178,10 @@ def test_where_sharpy_is_not_csharp():
         ("binders-no-reuse", "ruled", (159, 92, 46)),
         ("binders-ignore-module", "ruled", (129, 92, 16)),
         # each ruling undone at `ruled` (RULING_UNDO): rulings A and B move 96 twins toward C# (the
-        # old rule takes them away), Stage 2 with no-global 138; #1974's `let` has no twin; R-KX is
+        # old rule takes them away), Stage 2 with no-global 138; R-KX is
         # C#'s CS0841 (undoing it moves 379 away); `with ... as` rebindable has no twin
         ("nonlocal-required", "ruled", (96, 0, 96)),
         ("stage2-not-landed", "ruled", (171, 0, 138)),
-        ("let-stays-mutable", "ruled", (0, 0, 0)),
         ("rkx-not-landed", "ruled", (403, 0, 379)),
         ("binders-not-landed", "ruled", (0, 0, 0)),
         # the two designs not ruled (design B is `ruled`, 2026-12-13): binders write (C) and A

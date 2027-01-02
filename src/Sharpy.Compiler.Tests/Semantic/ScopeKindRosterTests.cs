@@ -35,9 +35,9 @@ public class ScopeKindRosterTests
     /// <summary>
     /// Distinct scope-name families reachable from <c>EnterScope(</c>, measured @ fb728b9be (35);
     /// re-measured @ 10c07bb60 (36) after <c>initializer:</c> was added for field/module-variable
-    /// initializer hosts (#1685).
+    /// initializer hosts (#1685); 37 since a header with a keyword walrus opens <c>header</c> (plan-892fe0 D7).
     /// </summary>
-    private const int ScopeNameFamilyCensus = 36;
+    private const int ScopeNameFamilyCensus = 37;
 
     /// <summary>
     /// <c>EnterScope(</c> call sites in the semantic pipeline, measured @ fb728b9be (41);
@@ -47,9 +47,10 @@ public class ScopeKindRosterTests
     /// (existing families) to resolve its declared members before any body (plan-777361 D2); 46 since it enters an
     /// interface body too, the existing <c>interface:</c> family (plan-777361 T5b, H3); 42 since the four type
     /// checkers and that pre-pass enter a type body through one helper, <c>EnterTypeBodyScope</c>, which pushes
-    /// the same four families (P78 final verification: the eight hand copies were five, and one drifted).
+    /// the same four families (P78 final verification: the eight hand copies were five, and one drifted);
+    /// 43 since <c>EnterHeader</c> (plan-892fe0 D7).
     /// </summary>
-    private const int EnterScopeCallSiteCensus = 42;
+    private const int EnterScopeCallSiteCensus = 43;
 
     /// <summary>
     /// Families the pipeline never reaches through an <c>EnterScope(</c> literal because they are
@@ -161,6 +162,7 @@ public class ScopeKindRosterTests
     [InlineData("delegate:D", SymbolTable.ScopeKind.TypeBody)]
     [InlineData("if-then", SymbolTable.ScopeKind.Block)]
     [InlineData("for-body", SymbolTable.ScopeKind.Block)]
+    [InlineData(SymbolTable.HeaderScope, SymbolTable.ScopeKind.Block)]
     [InlineData("match-case", SymbolTable.ScopeKind.Block)]
     [InlineData("list-comprehension", SymbolTable.ScopeKind.Block)]
     [InlineData("global", SymbolTable.ScopeKind.Module)]

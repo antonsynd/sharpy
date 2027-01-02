@@ -174,8 +174,41 @@ public partial class Parser
         }
     }
 
+    /// <summary>Whether <see cref="Current"/> starts <c>let x :=</c> or <c>var x :=</c>.</summary>
+    private bool IsIntroducingWalrusStart()
+        => Current.Type is TokenType.Let or TokenType.Var && Peek().Type == TokenType.Identifier && Peek(2).Type == TokenType.ColonAssign;
+
+    /// <summary>
+    /// Parses <c>let x := e</c>, which its own parentheses hold and nothing else: <c>(let x := e, 1)</c> is refused as the
+    /// walrus without them is.
+    /// </summary>
+    private WalrusExpression ParseIntroducingWalrus()
+    {
+        var introducer = Current;
+        var name = Peek();
+        Advance();
+        var walrus = (WalrusExpression)ParseExpression();
+        if (Current.Type != TokenType.RightParen)
+            throw IntroducingWalrusOutsideItsParentheses(introducer, name);
+
+        return walrus with
+        {
+            Introducer = IntroducerOf(introducer),
+            IntroducerLine = introducer.Line,
+            IntroducerColumn = introducer.Column,
+        };
+    }
+
+    private ParserAbortException IntroducingWalrusOutsideItsParentheses(Token introducer, Token name)
+        => ReportError(
+            $"'{introducer.Value} {name.Value} := ...' is an expression only in its own parentheses: write '({introducer.Value} {name.Value} := ...)'",
+            introducer.Line, introducer.Column, DiagnosticCodes.Parser.UnexpectedToken, span: GetSpanFromToken(introducer));
+
     private Expression ParseWalrusExpression()
     {
+        if (IsIntroducingWalrusStart())
+            throw IntroducingWalrusOutsideItsParentheses(Current, Peek());
+
         // Walrus operator: name := value
         // Check if we have identifier := pattern
         if (Current.Type == TokenType.Identifier && Peek().Type == TokenType.ColonAssign)

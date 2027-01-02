@@ -1014,11 +1014,17 @@ internal partial class RoslynEmitter
     /// binding-chain root (the flagged declaration), so every version of the local sets and tests the
     /// SAME flag. Returns null when the local is not runtime-checked.
     /// </summary>
-    private string? RuntimeAssignedFlagFor(Identifier id)
+    /// <param name="use">The identifier or the walrus that reads or stores the local.</param>
+    private string? RuntimeAssignedFlagFor(Expression use)
     {
         // Inside a with body (a nested emitter scope) LookupSymbol by name can miss the local, so
-        // resolve the node-keyed symbol the checker recorded for THIS identifier first.
-        var symbol = _context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name);
+        // resolve the node-keyed symbol the checker recorded for THIS node first.
+        var symbol = use switch
+        {
+            WalrusExpression walrus => _context.SemanticInfo?.GetWalrusSymbol(walrus),
+            Identifier id => _context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name),
+            _ => null,
+        };
         if (symbol == null)
             return null;
         // The chain root is the checker's recorded fact (plan-4f7aad D5); a symbol that rebinds
@@ -1038,7 +1044,7 @@ internal partial class RoslynEmitter
     /// <paramref name="target"/> is a runtime-checked local (#1839), so the store sets the local's
     /// assigned-flag inline; otherwise returns <paramref name="value"/> unchanged.
     /// </summary>
-    private ExpressionSyntax MaybeWrapRuntimeAssignedStore(Identifier target, ExpressionSyntax value)
+    private ExpressionSyntax MaybeWrapRuntimeAssignedStore(Expression target, ExpressionSyntax value)
     {
         if (RuntimeAssignedFlagFor(target) is not { } flagName)
             return value;

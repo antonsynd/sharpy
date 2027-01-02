@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 1000 s uncached on a dev machine (the owner's answer of 2026-12-04,
     /// #2424 comment 7422935752: "Raise to 1000 s (Recommended)"; it was 840 s), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 16224;
+    private const int CellBudget = 16422;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -318,8 +318,6 @@ public partial class NameResolutionDifferentialTests
     /// (plan-074752 A5): since P79 every N6 cell is refused by N6's own codes, or by the program's own other line its rule admits.</summary>
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
-        // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
-        [("S2-walrus", "SPY0600")] = 21,
         // R-LJ: an import its module redeclares is refused at the declaration, the collision, before the read (plan-777361 D6).
         [("N2-module", "SPY0204")] = 4,
         // D2.9: the imported outer's read is `len(digits)`, and over an int-valued member of the name that is the protocol refusal.
@@ -348,8 +346,7 @@ public partial class NameResolutionDifferentialTests
         // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
         // constant position and every read the outer binding would have typed.
         ["N2"] = new[] { "SPY0619" },
-        // SPY0340 is the module `let` declaration refused beside the cycle.
-        ["N3-cycle"] = new[] { "SPY0200", "SPY0278", "SPY0340" },
+        ["N3-cycle"] = new[] { "SPY0278" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
         // N2 at module level admits its own code, SPY0619 (a load-time read of a builtin its module declares at or after the
         // reader), and SPY0204: an import its module redeclares is refused at the declaration (R-LJ; plan-777361 D6, D9).
@@ -372,9 +369,8 @@ public partial class NameResolutionDifferentialTests
         ["R-SY"] = new[] { "SPY0621" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
-        // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses
-        // the read first where #2144's gap leaves one, until the rule's own code lands with #2425.
-        ["S2-walrus"] = new[] { "SPY0600", "SPY0621" },
+        // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS).
+        ["S2-walrus"] = new[] { "SPY0621" },
         ["R-KG"] = new[] { "SPY0200" },
         // R-KT: nothing refuses a struct `self` capture today, and the refusal's code lands with #2434.
         ["R-KT"] = Array.Empty<string>(),
@@ -396,7 +392,6 @@ public partial class NameResolutionDifferentialTests
         // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389). A consumer cell refused with SPY0390 or SPY0600
         // beside it is #2424's red (a nearer binding answered the store validation or definite assignment), judged FalseRefusal (WrongReasonIsAVerdict).
         ["kind:SPY0389"] = new[] { "SPY0389" },
-        ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
         ["kind:instance-at-initializer"] = new[] { "SPY0200" },

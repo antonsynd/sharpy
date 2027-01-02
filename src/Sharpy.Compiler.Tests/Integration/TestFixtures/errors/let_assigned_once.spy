@@ -1,0 +1,7 @@
+# #1974: a `let` binding is assigned once, in its own function too. `var` declares one that takes stores.
+def main():
+    let total = 1
+    var count = 1
+    count += 1
+    total += count
+    print(total)

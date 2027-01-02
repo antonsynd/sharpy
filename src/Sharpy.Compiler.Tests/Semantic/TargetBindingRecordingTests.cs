@@ -88,8 +88,8 @@ public class TargetBindingRecordingTests
     /// law writes through (<see cref="BlockKinds.StoreWritesThrough"/>), and <c>Declares</c> with NO
     /// predecessor link otherwise — so every <c>let</c> target, at every kind and over every
     /// predecessor, is a fresh chain root. The store node itself carries the spelling's
-    /// <c>IsLet</c>, so a cell cannot pass on a program the parser read as another spelling.
-    /// Mutations (commit bodies): with the checker ignoring <c>IsLet</c>, the <c>let</c>,
+    /// <c>Introducer</c>, so a cell cannot pass on a program the parser read as another spelling.
+    /// Mutations (commit bodies): with the checker ignoring <c>Introducer</c>, the <c>let</c>,
     /// <c>let-tuple</c> and <c>let-star</c> cells over an existing predecessor record
     /// <c>Rebinds</c> and are red; so are they with the seam's <c>introduces</c> gate deleted
     /// (<c>StatementStorePredecessor</c> always looks up); gating only the identifier arm leaves
@@ -127,17 +127,17 @@ public class TargetBindingRecordingTests
         var nodes = AstDescendants.SelfAndDescendants(a.Module).ToList();
         switch (spelling.Id)
         {
-            case "annotated" or "let-annotated":
+            case "annotated" or "let-annotated" or "var-annotated":
                 {
                     var decl = nodes.OfType<VariableDeclaration>().Last(d => d.Name == "x");
-                    decl.IsLet.Should().Be(spelling.IsLet, spelling.Id);
+                    decl.Introducer.Should().Be(spelling.Introducer, spelling.Id);
                     result.Add(("x", decl, a.Info.GetDeclarationSymbol(decl) as VariableSymbol));
                     break;
                 }
-            case "bare" or "let":
+            case "bare" or "let" or "var":
                 {
                     var store = nodes.OfType<Assignment>().Last(s => s.Target is Identifier { Name: "x" });
-                    store.IsLet.Should().Be(spelling.IsLet, spelling.Id);
+                    store.Introducer.Should().Be(spelling.Introducer, spelling.Id);
                     var id = (Identifier)store.Target;
                     result.Add(("x", id, a.Info.GetIdentifierSymbol(id) as VariableSymbol));
                     break;
@@ -145,7 +145,7 @@ public class TargetBindingRecordingTests
             default:
                 {
                     var store = nodes.OfType<Assignment>().Last(s => s.Target is TupleLiteral);
-                    store.IsLet.Should().Be(spelling.IsLet, spelling.Id);
+                    store.Introducer.Should().Be(spelling.Introducer, spelling.Id);
                     foreach (var id in TupleTargetNames((TupleLiteral)store.Target))
                         result.Add((id.Name, id, a.Info.GetIdentifierSymbol(id) as VariableSymbol));
 

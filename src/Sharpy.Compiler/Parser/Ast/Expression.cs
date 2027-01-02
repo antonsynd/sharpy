@@ -1007,28 +1007,28 @@ public record ModifiedArgument : Expression
 
     /// <summary>
     /// The type annotation for an inline out declaration (e.g., int in out value: int).
-    /// Non-null when InlineName is set, except for <c>out let value</c> (<see cref="IsLet"/>),
+    /// Non-null when InlineName is set, except for <c>out let value</c> (<see cref="Introducer"/>),
     /// whose type flows from the callee's parameter.
     /// </summary>
     public TypeAnnotation? InlineType { get; init; }
 
     /// <summary>
-    /// True for the inline declaration <c>out let x</c> / <c>out let x: T</c> (#1974, R-BM): the
+    /// The keyword of the inline declaration <c>out let x</c> / <c>out var x: T</c> (#1974, R-BM): with one the
     /// name is always a fresh binding, never a write-through to an existing one. Set only by the
-    /// parser, which refuses <c>let</c> after <c>ref</c> / <c>in</c>.
+    /// parser, which refuses a keyword after <c>ref</c> / <c>in</c>.
     /// </summary>
-    public bool IsLet { get; init; }
+    public Introducer Introducer { get; init; }
 
     /// <summary>
-    /// 1-based line of the <c>let</c> token when <see cref="IsLet"/> is set, else 0. Position-only
+    /// 1-based line of the <see cref="Introducer"/>'s token, or 0 without one. Position-only
     /// (like <see cref="Node.LineStart"/>, which is the modifier token's): the whitespace between
-    /// <c>out</c>, <c>let</c> and the name is arbitrary, so a consumer that highlights <c>let</c>
+    /// <c>out</c>, the keyword and the name is arbitrary, so a consumer that highlights the keyword
     /// cannot derive it from the other positions.
     /// </summary>
-    public int LetLine { get; init; }
+    public int IntroducerLine { get; init; }
 
-    /// <summary>1-based column of the <c>let</c> token when <see cref="IsLet"/> is set, else 0.</summary>
-    public int LetColumn { get; init; }
+    /// <summary>1-based column of the <see cref="Introducer"/>'s token, or 0 without one.</summary>
+    public int IntroducerColumn { get; init; }
 
     /// <inheritdoc/>
     public override void ValidateInvariants()
@@ -1041,12 +1041,12 @@ public record ModifiedArgument : Expression
         {
             Debug.Assert(Modifier == ParameterModifier.Out,
                 "ModifiedArgument: inline declarations are only valid with Out modifier");
-            Debug.Assert(InlineType != null || IsLet,
-                "ModifiedArgument: InlineType must be set when InlineName is set (except for 'out let')");
+            Debug.Assert(InlineType != null || Introducer != Introducer.None,
+                "ModifiedArgument: InlineType must be set when InlineName is set (except after a keyword, 'out let x')");
         }
 
-        Debug.Assert(!IsLet || (Modifier == ParameterModifier.Out && InlineName != null),
-            "ModifiedArgument: 'let' is only valid as the inline declaration 'out let x'");
+        Debug.Assert(Introducer == Introducer.None || (Modifier == ParameterModifier.Out && InlineName != null),
+            "ModifiedArgument: a keyword is only valid in the inline declaration 'out let x'");
     }
 
     /// <inheritdoc/>
@@ -1182,6 +1182,7 @@ public record SuperExpression : Expression;
 /// <summary>
 /// Walrus/assignment expression (name := value)
 /// Assigns value to name and returns the value.
+/// With an <see cref="Introducer"/>, <c>(let name := value)</c>, it always introduces the name.
 /// </summary>
 public record WalrusExpression : Expression
 {
@@ -1195,6 +1196,18 @@ public record WalrusExpression : Expression
     public bool IsNameBacktickEscaped { get; init; }
 
     public Expression Value { get; init; } = null!;
+
+    /// <summary>
+    /// The keyword that introduces <see cref="Target"/>. Set only by the parser, and only where the walrus stands in its
+    /// own parentheses. <see cref="Node.LineStart"/> / <see cref="Node.ColumnStart"/> are the name's with or without one.
+    /// </summary>
+    public Introducer Introducer { get; init; }
+
+    /// <summary>1-based line of the <see cref="Introducer"/>'s token, or 0 without one.</summary>
+    public int IntroducerLine { get; init; }
+
+    /// <summary>1-based column of the <see cref="Introducer"/>'s token, or 0 without one.</summary>
+    public int IntroducerColumn { get; init; }
 
     /// <inheritdoc/>
     public override void ValidateInvariants()

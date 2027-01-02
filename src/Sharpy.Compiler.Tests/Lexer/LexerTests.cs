@@ -89,6 +89,7 @@ public class LexerTests
     [InlineData("auto", TokenType.Auto)]
     [InlineData("const", TokenType.Const)]
     [InlineData("let", TokenType.Let)]
+    [InlineData("var", TokenType.Var)]
     [InlineData("lambda", TokenType.Lambda)]
     [InlineData("True", TokenType.True)]
     [InlineData("False", TokenType.False)]
@@ -138,17 +139,17 @@ public class LexerTests
     public void Tokenize_IdentifierWithHyphen_TokenizesAsThreeSeparateTokens()
     {
         // This test documents the correct behavior: hyphens are not part of identifiers,
-        // so "my-var" is tokenized as identifier "my", minus operator "-", and identifier "var"
-        var source = "my-var";
+        // so "my-value" is tokenized as identifier "my", minus operator "-", and identifier "value"
+        var source = "my-value";
         var tokens = Tokenize(source);
 
-        // Should have: identifier("my"), minus("-"), identifier("var"), EOF
+        // Should have: identifier("my"), minus("-"), identifier("value"), EOF
         tokens.Should().HaveCount(4);
         tokens[0].Type.Should().Be(TokenType.Identifier);
         tokens[0].Value.Should().Be("my");
         tokens[1].Type.Should().Be(TokenType.Minus);
         tokens[2].Type.Should().Be(TokenType.Identifier);
-        tokens[2].Value.Should().Be("var");
+        tokens[2].Value.Should().Be("value");
         tokens[3].Type.Should().Be(TokenType.Eof);
     }
 
@@ -1501,17 +1502,19 @@ y = 2";
         token.IsBacktickEscaped.Should().BeTrue();
     }
 
-    [Fact]
-    public void Tokenize_LetKeyword_BacktickEscapedIsAnIdentifier()
+    [Theory]
+    [InlineData("let", TokenType.Let)]
+    [InlineData("var", TokenType.Var)]
+    public void Tokenize_IntroducerKeyword_BacktickEscapedIsAnIdentifier(string keyword, TokenType type)
     {
-        // `let` is a keyword (#1974); the backtick escape is the ONE way to name an identifier
-        // `let`, so the escaped spelling must lex as an escaped Identifier, never as TokenType.Let.
-        var bare = SingleToken("let");
-        bare.Type.Should().Be(TokenType.Let);
+        // `let` and `var` are keywords (#1974); the backtick escape is the ONE way to name an identifier
+        // with their spelling, so the escaped spelling must lex as an escaped Identifier, never as the keyword.
+        var bare = SingleToken(keyword);
+        bare.Type.Should().Be(type);
 
-        var escaped = SingleToken("`let`");
+        var escaped = SingleToken($"`{keyword}`");
         escaped.Type.Should().Be(TokenType.Identifier);
-        escaped.Value.Should().Be("let");
+        escaped.Value.Should().Be(keyword);
         escaped.IsBacktickEscaped.Should().BeTrue();
     }
 

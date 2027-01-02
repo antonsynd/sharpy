@@ -1,31 +1,4 @@
 {
- "MayRefuse kind:SPY0340 family=Read route=- relation=- target=ModuleLet outer=None order=-,Earlier,Later": {
-  "category": "outside",
-  "cells": 66,
-  "gains": {
-   "module-let-above": 6
-  },
-  "line": 153,
-  "outside_cells": {
-   "binding kind": 12,
-   "host": 18,
-   "load-time position": 30,
-   "spelling": 6
-  },
-  "reason": "load-time position"
- },
- "MayRefuse kind:SPY0340 family=Read route=- target=ModuleLet outer=@PositionLocal position!=@ConstantOnly order=Earlier": {
-  "category": "outside",
-  "cells": 5,
-  "gains": {
-   "module-let-above": 3
-  },
-  "line": 154,
-  "outside_cells": {
-   "binding kind": 5
-  },
-  "reason": "binding kind"
- },
  "MustRefuse N1-arity family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark!=arity-match,int": {
   "category": "outside",
   "cells": 3,
@@ -488,7 +461,7 @@
  "MustRefuse R-KG family=Read route=- relation!=-,Base spelling=Bare outer=None position!=@Initializer order=-": {
   "category": "outside",
   "cells": 5,
-  "line": 118,
+  "line": 117,
   "outside_cells": {
    "member relation": 5
   },
@@ -497,7 +470,7 @@
  "MustRefuse R-KG family=Read route=- relation!=-,Base spelling=Bare target=@TypeLevel outer=None position=@Initializer order=-": {
   "category": "outside",
   "cells": 10,
-  "line": 119,
+  "line": 118,
   "outside_cells": {
    "member relation": 10
   },
@@ -506,7 +479,7 @@
  "MustRefuse R-KT family=Read route=struct relation!=- spelling=SelfDot target!=@TypeLevel outer=None position!=@StructClosureBody nesting!=-": {
   "category": "outside",
   "cells": 4,
-  "line": 120,
+  "line": 119,
   "outside_cells": {
    "route": 4
   },
@@ -515,7 +488,7 @@
  "MustRefuse R-KT family=Read route=struct relation!=- spelling=SelfDot target!=@TypeLevel outer=None position=@StructClosureBody": {
   "category": "outside",
   "cells": 8,
-  "line": 121,
+  "line": 120,
   "outside_cells": {
    "route": 8
   },
@@ -524,7 +497,7 @@
  "MustRefuse R1(b) family=Read route=- relation=Base spelling=Bare outer=None position!=@Initializer order=-": {
   "category": "outside",
   "cells": 15,
-  "line": 136,
+  "line": 135,
   "outside_cells": {
    "member relation": 15
   },
@@ -533,7 +506,7 @@
  "MustRefuse R1(b) family=Read route=- relation=Base spelling=Bare target=@TypeLevel outer=None position=@Initializer order=-": {
   "category": "outside",
   "cells": 30,
-  "line": 137,
+  "line": 136,
   "outside_cells": {
    "member relation": 30
   },
@@ -542,7 +515,7 @@
  "MustRefuse SPY0401 family=Read route=- relation!=- spelling!=Bare target=StaticField,StaticProperty,StaticMethod,ClassComputedConst,NestedType outer=None position=@ConstantOnly": {
   "category": "outside",
   "cells": 38,
-  "line": 138,
+  "line": 137,
   "outside_cells": {
    "spelling": 38
   },
@@ -551,7 +524,7 @@
  "MustRefuse SPY0401 family=Read route=- relation!=- spelling=Bare target=StaticField,StaticProperty,StaticMethod,ClassComputedConst,NestedType outer=None position=@ConstantOnly order!=-": {
   "category": "outside",
   "cells": 30,
-  "line": 139,
+  "line": 138,
   "outside_cells": {
    "load-time position": 30
   },
@@ -560,25 +533,25 @@
  "MustRefuse SPY0401 family=Read route=- relation!=Self target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly": {
   "category": "outside",
   "cells": 4,
-  "line": 144,
+  "line": 143,
   "outside_cells": {
    "member relation": 4
   },
   "reason": "member relation"
  },
- "MustRefuse SPY0401 family=Read route=- relation=- spelling=Bare target!=ModuleLet,ModuleLiteralConst,ModuleEnum outer=None position=@ConstantOnly": {
+ "MustRefuse SPY0401 family=Read route=- relation=- spelling=Bare target!=ModuleLiteralConst,ModuleEnum outer=None position=@ConstantOnly": {
   "category": "outside",
-  "cells": 42,
-  "line": 140,
+  "cells": 48,
+  "line": 139,
   "outside_cells": {
-   "load-time position": 42
+   "load-time position": 48
   },
   "reason": "load-time position"
  },
  "MustRefuse SPY0401 family=Read route=- relation=Base spelling=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier": {
   "category": "outside",
   "cells": 1,
-  "line": 141,
+  "line": 140,
   "outside_cells": {
    "member relation": 1
   },
@@ -587,7 +560,7 @@
  "MustRefuse SPY0401 family=Read route=- relation=Self spelling!=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly": {
   "category": "outside",
   "cells": 30,
-  "line": 145,
+  "line": 144,
   "outside_cells": {
    "spelling": 30
   },
@@ -596,7 +569,7 @@
  "MustRefuse SPY0401 family=Read route=- relation=Self spelling=Bare target!=@Instance,ClassLiteralConst outer!=None position=@ConstantOnly order=Earlier": {
   "category": "outside",
   "cells": 154,
-  "line": 146,
+  "line": 145,
   "outside_cells": {
    "load-time position": 154
   },
@@ -605,7 +578,7 @@
  "MustRefuse kind:SPY0212 family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark=int": {
   "category": "outside",
   "cells": 2,
-  "line": 147,
+  "line": 146,
   "outside_cells": {
    "spelling": 2
   },
@@ -614,7 +587,7 @@
  "MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified readForm=- target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=int mark!=arity-mismatch": {
   "category": "outside",
   "cells": 1,
-  "line": 148,
+  "line": 147,
   "outside_cells": {
    "spelling": 1
   },
@@ -623,7 +596,7 @@
  "MustRefuse kind:SPY0212 family=Read route=- spelling!=Qualified target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark=arity-mismatch mark=int": {
   "category": "outside",
   "cells": 1,
-  "line": 149,
+  "line": 148,
   "outside_cells": {
    "spelling": 1
   },
@@ -632,7 +605,7 @@
  "MustRefuse kind:SPY0290 family=Read route=- relation=- spelling!=Bare target!=@Module,@TypeLevel outer=None position!=ComprehensionElement": {
   "category": "outside",
   "cells": 12,
-  "line": 150,
+  "line": 149,
   "outside_cells": {
    "spelling": 12
   },
@@ -641,7 +614,7 @@
  "MustRefuse kind:SPY0290 family=Read route=- spelling!=Bare target=@Instance outer!=None position=@Initializer": {
   "category": "outside",
   "cells": 60,
-  "line": 151,
+  "line": 150,
   "outside_cells": {
    "spelling": 60
   },
@@ -650,26 +623,26 @@
  "MustRefuse kind:SPY0290 family=Read route=-,struct relation!=- spelling!=Bare,SelfDot target!=@TypeLevel outer=None": {
   "category": "outside",
   "cells": 230,
-  "line": 152,
+  "line": 151,
   "outside_cells": {
    "route": 28,
    "spelling": 202
   },
   "reason": "spelling"
  },
- "MustRefuse kind:enum-member-constant family=Read route=- relation=- spelling=Bare target!=ModuleLet,ModuleLiteralConst,ModuleEnum outer=None position=EnumMemberValue nesting=-": {
+ "MustRefuse kind:enum-member-constant family=Read route=- relation=- spelling=Bare target!=ModuleLiteralConst,ModuleEnum outer=None position=EnumMemberValue nesting=-": {
   "category": "outside",
-  "cells": 14,
-  "line": 155,
+  "cells": 16,
+  "line": 152,
   "outside_cells": {
-   "load-time position": 14
+   "load-time position": 16
   },
   "reason": "load-time position"
  },
  "MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling=Bare target!=@TypeLevel outer=None position=@Initializer nesting=-,ComprehensionIterable": {
   "category": "outside",
   "cells": 68,
-  "line": 156,
+  "line": 153,
   "outside_cells": {
    "load-time position": 68
   },
@@ -678,7 +651,7 @@
  "MustRefuse kind:instance-at-initializer family=Read route=- relation!=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=- order=Earlier": {
   "category": "outside",
   "cells": 348,
-  "line": 157,
+  "line": 154,
   "outside_cells": {
    "load-time position": 348
   },
@@ -687,7 +660,7 @@
  "MustRefuse kind:instance-at-initializer family=Read route=- spelling=Bare target=@Instance outer!=None position=@Initializer nesting=ComprehensionIterable order=Earlier": {
   "category": "outside",
   "cells": 6,
-  "line": 158,
+  "line": 155,
   "outside_cells": {
    "load-time position": 6
   },
@@ -696,7 +669,7 @@
  "MustRefuse kind:result-wrap family=Read route=result-form relation=- resultForm!=-,Err spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer": {
   "category": "outside",
   "cells": 2,
-  "line": 159,
+  "line": 156,
   "outside_cells": {
    "route": 2
   },
@@ -720,28 +693,19 @@
   },
   "reason": "spelling"
  },
- "MustRefuseOrThrow N3-cycle family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position=ModuleInitializer order=-,Self,Cycle nesting=-": {
+ "MustRefuseOrThrow N3-cycle family=Read route=- relation=- spelling=Bare outer=None position=ModuleInitializer order=-,Self,Cycle nesting=-": {
   "category": "outside",
-  "cells": 7,
+  "cells": 9,
   "line": 104,
   "outside_cells": {
-   "load-time position": 7
-  },
-  "reason": "load-time position"
- },
- "MustRefuseOrThrow N3-cycle family=Read route=- relation=- target=ModuleLet outer=None order=Self,Cycle": {
-  "category": "outside",
-  "cells": 2,
-  "line": 105,
-  "outside_cells": {
-   "load-time position": 2
+   "load-time position": 9
   },
   "reason": "load-time position"
  },
  "MustRefuseOrThrow N3-cycle family=Read route=cycle relation=- outer=None": {
   "category": "outside",
   "cells": 165,
-  "line": 106,
+  "line": 105,
   "outside_cells": {
    "route": 165
   },
@@ -750,7 +714,7 @@
  "MustRefuseOrThrow N3-cycle family=Read route=str relation=- spelling!=Bare target=@TypeLevel outer=None position!=ComprehensionElement mark=self": {
   "category": "outside",
   "cells": 1,
-  "line": 107,
+  "line": 106,
   "outside_cells": {
    "route": 1
   },
@@ -811,6 +775,49 @@
   },
   "reason": "spelling"
  },
+ "MustRun N1 family=Read route=- relation=- outer=None position=ComprehensionElement": {
+  "category": "derived",
+  "cells": 20,
+  "line": 35,
+  "outside_cells": {
+   "binding kind": 14,
+   "order": 2
+  },
+  "shapes": {
+   "read @ module:const/def/comp": {
+    "cells": [
+     "read/ModuleLiteralConst/ComprehensionElement/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:let/def/comp": {
+    "cells": [
+     "read/ModuleLet/ComprehensionElement/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var/def/comp": {
+    "cells": [
+     "read/ModuleVar/ComprehensionElement/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:var_after/def/comp": {
+    "cells": [
+     "read/ModuleVar/ComprehensionElement/Later/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   }
+  }
+ },
  "MustRun N1 family=Read route=- relation=- readForm!=Call target!=@ValueForm,InstanceMethod outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly,ModuleInitializer order!=Earlier mark=arity-match mark!=int": {
   "category": "outside",
   "cells": 3,
@@ -820,41 +827,41 @@
   },
   "reason": "spelling"
  },
- "MustRun N1 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=@Initializer order=Earlier": {
+ "MustRun N1 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLet,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=@Initializer order=Earlier": {
   "category": "outside",
-  "cells": 9,
+  "cells": 10,
   "line": 28,
   "outside_cells": {
-   "spelling": 9
+   "spelling": 10
   },
   "reason": "spelling"
  },
- "MustRun N1 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=ModuleInitializer order=Earlier": {
+ "MustRun N1 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLet,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=ModuleInitializer order=Earlier": {
   "category": "outside",
-  "cells": 9,
+  "cells": 10,
   "line": 29,
   "outside_cells": {
-   "spelling": 9
+   "spelling": 10
   },
   "reason": "spelling"
  },
- "MustRun N1 family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position!=@ConstantOnly,ComprehensionElement nesting=Lambda": {
+ "MustRun N1 family=Read route=- relation=- spelling=Bare outer=None position!=@ConstantOnly,ComprehensionElement nesting=Lambda": {
   "category": "outside",
-  "cells": 18,
+  "cells": 20,
   "line": 30,
   "outside_cells": {
-   "load-time position": 18
+   "load-time position": 20
   },
   "reason": "load-time position"
  },
- "MustRun N1 family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position!=@ConstantOnly,ComprehensionElement,EnumMemberValue order=Earlier nesting=-": {
+ "MustRun N1 family=Read route=- relation=- spelling=Bare outer=None position!=@ConstantOnly,ComprehensionElement,EnumMemberValue order=Earlier nesting=-": {
   "category": "derived",
-  "cells": 204,
+  "cells": 226,
   "line": 31,
   "outside_cells": {
    "binding kind": 39,
-   "host": 83,
-   "load-time position": 72
+   "host": 92,
+   "load-time position": 80
   },
   "shapes": {
    "read @ module:const/def": {
@@ -878,6 +885,32 @@
      "read/ModuleLiteralConst/LambdaStored/Earlier/Bare/outer=None",
      "read/ModuleLiteralConst/LambdaImmediate/Earlier/Bare/outer=None",
      "read/ModuleLiteralConst/LambdaPassed/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:let/def": {
+    "cells": [
+     "read/ModuleLet/FunctionBody/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:let/def/def": {
+    "cells": [
+     "read/ModuleLet/NestedDefInFunction/Earlier/Bare/outer=None"
+    ],
+    "expect": "reads:module",
+    "model": "reads:module",
+    "stage": "today"
+   },
+   "read @ module:let/def/lambda": {
+    "cells": [
+     "read/ModuleLet/LambdaStored/Earlier/Bare/outer=None",
+     "read/ModuleLet/LambdaImmediate/Earlier/Bare/outer=None",
+     "read/ModuleLet/LambdaPassed/Earlier/Bare/outer=None"
     ],
     "expect": "reads:module",
     "model": "reads:module",
@@ -911,15 +944,15 @@
    }
   }
  },
- "MustRun N1 family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer,ModulePropertyInitializer,EnumMemberValue order!=Earlier nesting=-": {
+ "MustRun N1 family=Read route=- relation=- spelling=Bare outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer,ModulePropertyInitializer,EnumMemberValue order!=Earlier nesting=-": {
   "category": "derived",
-  "cells": 141,
+  "cells": 156,
   "line": 32,
   "outside_cells": {
    "binding kind": 39,
-   "host": 83,
-   "load-time position": 9,
-   "order": 5
+   "host": 92,
+   "load-time position": 10,
+   "order": 10
   },
   "shapes": {
    "read @ module:var_after/def": {
@@ -967,41 +1000,6 @@
    "load-time position": 2
   },
   "reason": "load-time position"
- },
- "MustRun N1 family=Read route=- relation=- target!=ModuleLet outer=None position=ComprehensionElement": {
-  "category": "derived",
-  "cells": 18,
-  "line": 35,
-  "outside_cells": {
-   "binding kind": 14,
-   "order": 1
-  },
-  "shapes": {
-   "read @ module:const/def/comp": {
-    "cells": [
-     "read/ModuleLiteralConst/ComprehensionElement/Earlier/Bare/outer=None"
-    ],
-    "expect": "reads:module",
-    "model": "reads:module",
-    "stage": "today"
-   },
-   "read @ module:var/def/comp": {
-    "cells": [
-     "read/ModuleVar/ComprehensionElement/Earlier/Bare/outer=None"
-    ],
-    "expect": "reads:module",
-    "model": "reads:module",
-    "stage": "today"
-   },
-   "read @ module:var_after/def/comp": {
-    "cells": [
-     "read/ModuleVar/ComprehensionElement/Later/Bare/outer=None"
-    ],
-    "expect": "reads:module",
-    "model": "reads:module",
-    "stage": "today"
-   }
-  }
  },
  "MustRun N1 family=Read route=- spelling!=Qualified readForm!=- target=@NonWritableByMeaning outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier mark!=arity-mismatch": {
   "category": "outside",
@@ -1076,13 +1074,13 @@
   },
   "reason": "load-time position"
  },
- "MustRun N1 family=Read route=-,comprehension,result-form,type-position relation=- resultForm=-,Err spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer": {
+ "MustRun N1 family=Read route=-,comprehension,result-form,type-position relation=- resultForm=-,Err spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLet,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position!=@Initializer,ComprehensionElement,ModuleInitializer": {
   "category": "outside",
-  "cells": 126,
+  "cells": 128,
   "line": 44,
   "outside_cells": {
    "route": 108,
-   "spelling": 18
+   "spelling": 20
   },
   "reason": "route"
  },
@@ -1238,15 +1236,15 @@
    }
   }
  },
- "MustRun N1-innermost family=Read route=- target!=@Instance,ModuleLet outer=@PositionLocal position!=@ConstantOnly order=Earlier": {
+ "MustRun N1-innermost family=Read route=- target!=@Instance outer=@PositionLocal position!=@ConstantOnly order=Earlier": {
   "category": "derived",
-  "cells": 93,
+  "cells": 98,
   "line": 55,
   "outside_cells": {
    "binding kind": 55,
    "host": 12,
    "load-time position": 6,
-   "outer kind": 8
+   "outer kind": 10
   },
   "shapes": {
    "read @ module:const/def:param": {
@@ -1268,6 +1266,30 @@
    "read @ module:const/def:var/lambda": {
     "cells": [
      "read/ModuleLiteralConst/LambdaStored/Earlier/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:0",
+    "model": "reads:frame:0",
+    "stage": "today"
+   },
+   "read @ module:let/def:param": {
+    "cells": [
+     "read/ModuleLet/FunctionBody/Earlier/Bare/outer=Parameter"
+    ],
+    "expect": "reads:frame:0",
+    "model": "reads:frame:0",
+    "stage": "today"
+   },
+   "read @ module:let/def:var/def": {
+    "cells": [
+     "read/ModuleLet/NestedDefInFunction/Earlier/Bare/outer=EnclosingLocal"
+    ],
+    "expect": "reads:frame:0",
+    "model": "reads:frame:0",
+    "stage": "today"
+   },
+   "read @ module:let/def:var/lambda": {
+    "cells": [
+     "read/ModuleLet/LambdaStored/Earlier/Bare/outer=EnclosingLocal"
     ],
     "expect": "reads:frame:0",
     "model": "reads:frame:0",
@@ -1347,16 +1369,16 @@
    }
   }
  },
- "MustRun N1-nesting family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position!=@ConstantOnly,ComprehensionElement nesting!=-,Lambda": {
+ "MustRun N1-nesting family=Read route=- relation=- spelling=Bare outer=None position!=@ConstantOnly,ComprehensionElement nesting!=-,Lambda": {
   "category": "outside",
-  "cells": 36,
+  "cells": 40,
   "line": 64,
   "outside_cells": {
-   "load-time position": 36
+   "load-time position": 40
   },
   "reason": "load-time position"
  },
- "MustRun N1-nesting family=Read route=comprehension relation=- target!=ModuleLet outer=None position=ComprehensionElement": {
+ "MustRun N1-nesting family=Read route=comprehension relation=- outer=None position=ComprehensionElement": {
   "category": "outside",
   "cells": 112,
   "line": 65,
@@ -1365,30 +1387,30 @@
   },
   "reason": "route"
  },
- "MustRun N3 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=@Initializer order!=Earlier": {
+ "MustRun N3 family=Read route=- relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLet,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=@Initializer order!=Earlier": {
   "category": "outside",
-  "cells": 9,
+  "cells": 10,
   "line": 94,
   "outside_cells": {
-   "spelling": 9
+   "spelling": 10
   },
   "reason": "spelling"
  },
- "MustRun N3 family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position=ModuleInitializer order=Later nesting=-": {
+ "MustRun N3 family=Read route=- relation=- spelling=Bare outer=None position=ModuleInitializer order=Later nesting=-": {
   "category": "outside",
-  "cells": 9,
+  "cells": 10,
   "line": 95,
   "outside_cells": {
-   "load-time position": 9
+   "load-time position": 10
   },
   "reason": "load-time position"
  },
- "MustRun N3 family=Read route=- relation=- spelling=Bare target!=ModuleLet outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault,ModulePropertyInitializer order!=Earlier nesting=-": {
+ "MustRun N3 family=Read route=- relation=- spelling=Bare outer=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault,ModulePropertyInitializer order!=Earlier nesting=-": {
   "category": "outside",
-  "cells": 54,
+  "cells": 60,
   "line": 96,
   "outside_cells": {
-   "load-time position": 54
+   "load-time position": 60
   },
   "reason": "load-time position"
  },
@@ -1410,13 +1432,13 @@
   },
   "reason": "load-time position"
  },
- "MustRun N3 family=Read route=-,str relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=ModuleInitializer order!=Earlier": {
+ "MustRun N3 family=Read route=-,str relation=- spelling!=Bare target=@NonWritableByMeaning,ModuleVar,ModuleLet,ModuleLiteralConst,ModuleComputedConst,ModuleProperty outer=None position=ModuleInitializer order!=Earlier": {
   "category": "outside",
-  "cells": 17,
+  "cells": 18,
   "line": 99,
   "outside_cells": {
    "route": 8,
-   "spelling": 9
+   "spelling": 10
   },
   "reason": "spelling"
  },
@@ -1441,7 +1463,7 @@
  "MustRun N7 family=Read route=- relation!=- spelling!=Bare target=ClassLiteralConst outer=None position=@ConstantOnly": {
   "category": "outside",
   "cells": 8,
-  "line": 108,
+  "line": 107,
   "outside_cells": {
    "spelling": 8
   },
@@ -1450,7 +1472,7 @@
  "MustRun N7 family=Read route=- relation!=- spelling=SelfDot target!=@TypeLevel outer=None": {
   "category": "outside",
   "cells": 66,
-  "line": 109,
+  "line": 108,
   "outside_cells": {
    "spelling": 66
   },
@@ -1459,7 +1481,7 @@
  "MustRun N7 family=Read route=- relation=Self spelling!=Bare target!=@Instance outer!=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier": {
   "category": "outside",
   "cells": 42,
-  "line": 110,
+  "line": 109,
   "outside_cells": {
    "spelling": 42
   },
@@ -1468,7 +1490,7 @@
  "MustRun N7 family=Read route=- spelling!=Bare target=ClassLiteralConst outer!=@CallForm,@CtorForm,ModuleEnum,None position=@ConstantOnly order=Earlier": {
   "category": "outside",
   "cells": 3,
-  "line": 111,
+  "line": 110,
   "outside_cells": {
    "spelling": 3
   },
@@ -1477,7 +1499,7 @@
  "MustRun N7 family=Read route=- spelling!=Bare target=ClassLiteralConst outer!=None position=@ConstantOnly order!=Earlier": {
   "category": "outside",
   "cells": 3,
-  "line": 112,
+  "line": 111,
   "outside_cells": {
    "spelling": 3
   },
@@ -1486,7 +1508,7 @@
  "MustRun N7 family=Read route=- spelling=Qualified target!=@Instance outer=@Module,@TypeLevelMember,@Named position!=@ConstantOnly order=Earlier": {
   "category": "outside",
   "cells": 42,
-  "line": 113,
+  "line": 112,
   "outside_cells": {
    "spelling": 42
   },
@@ -1495,7 +1517,7 @@
  "MustRun N7 family=Read route=-,sibling,struct relation!=-,Other spelling!=Bare target=@TypeLevel outer=None position!=@ConstantOnly order=-,Earlier,Later": {
   "category": "outside",
   "cells": 657,
-  "line": 114,
+  "line": 113,
   "outside_cells": {
    "route": 60,
    "spelling": 597
@@ -1505,7 +1527,7 @@
  "MustRun N7 family=Read route=-,str relation=- spelling!=Bare target=@TypeLevel outer=None position!=ComprehensionElement mark!=self": {
   "category": "outside",
   "cells": 39,
-  "line": 115,
+  "line": 114,
   "outside_cells": {
    "route": 9,
    "spelling": 30
@@ -1515,16 +1537,16 @@
  "MustRun N7 family=Read route=struct relation!=- spelling=SelfDot target!=@TypeLevel outer=None position!=@StructClosureBody nesting=-": {
   "category": "outside",
   "cells": 16,
-  "line": 116,
+  "line": 115,
   "outside_cells": {
    "route": 16
   },
   "reason": "route"
  },
- "MustRun N7 family=Read route=type-position-alias relation=- spelling!=Bare target!=ModuleLet outer=None position!=ComprehensionElement": {
+ "MustRun N7 family=Read route=type-position-alias relation=- spelling!=Bare outer=None position!=ComprehensionElement": {
   "category": "outside",
   "cells": 42,
-  "line": 117,
+  "line": 116,
   "outside_cells": {
    "route": 42
   },
@@ -1562,7 +1584,7 @@
  "MustRun R-Y family=Read route=- relation!=- target=InstanceField,InstanceProperty outer!=None position!=@Initializer": {
   "category": "derived",
   "cells": 102,
-  "line": 122,
+  "line": 121,
   "outside_cells": {
    "binding kind": 36,
    "host": 28,
@@ -1617,7 +1639,7 @@
  "MustRun R-Y family=Read route=- relation!=- target=InstanceMethod outer!=@ValueForm position!=@Initializer": {
   "category": "outside",
   "cells": 18,
-  "line": 123,
+  "line": 122,
   "outside_cells": {
    "binding kind": 18
   },
@@ -1626,7 +1648,7 @@
  "MustRun R-Y family=Read route=- relation=Self spelling=Bare target!=@CallForm,@CtorForm,ModuleEnum,InstanceField,InstanceProperty outer!=None position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 16,
-  "line": 124,
+  "line": 123,
   "outside_cells": {
    "load-time position": 16
   },
@@ -1635,7 +1657,7 @@
  "MustRun R-Y family=Read route=- relation=Self spelling=Bare target=StaticMethod outer=@NonWritableByMeaning position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order!=Earlier nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 2,
-  "line": 125,
+  "line": 124,
   "outside_cells": {
    "load-time position": 2
   },
@@ -1644,7 +1666,7 @@
  "MustRun R-Y family=Read route=- relation=Self target!=@CallForm,@CtorForm,ModuleEnum,InstanceField,InstanceProperty outer!=None position!=@Initializer order!=Earlier": {
   "category": "derived",
   "cells": 103,
-  "line": 126,
+  "line": 125,
   "outside_cells": {
    "binding kind": 37,
    "host": 28,
@@ -1740,7 +1762,7 @@
  "MustRun R-Y family=Read route=- relation=Self target!=@ValueForm,InstanceMethod outer=@PositionLocal,@TypeLevelMember,@CtorForm,@Named,ModuleEnum position!=@Initializer order!=Earlier": {
   "category": "outside",
   "cells": 13,
-  "line": 127,
+  "line": 126,
   "outside_cells": {
    "binding kind": 13
   },
@@ -1749,7 +1771,7 @@
  "MustRun R-Y family=Read route=- relation=Self target=StaticMethod outer=ModuleDef position!=@Initializer order!=Earlier": {
   "category": "outside",
   "cells": 1,
-  "line": 128,
+  "line": 127,
   "outside_cells": {
    "binding kind": 1
   },
@@ -1758,7 +1780,7 @@
  "MustRun R-Y family=Read route=- spelling!=Qualified readForm=-,Call target!=@TypeLevelMember,@NonWritableByMeaning outer=@CtorForm,ModuleEnum,ModuleUnion,ModuleInterface position!=@Initializer order=Earlier mark!=PrintedValue": {
   "category": "outside",
   "cells": 4,
-  "line": 129,
+  "line": 128,
   "outside_cells": {
    "binding kind": 4
   },
@@ -1767,7 +1789,7 @@
  "MustRun R-Y family=Read route=- spelling!=Qualified target!=@CallForm,@CtorForm,ModuleEnum,InstanceField,InstanceProperty outer=@Module,StaticMethod,InstanceMethod,Builtin position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 16,
-  "line": 130,
+  "line": 129,
   "outside_cells": {
    "load-time position": 16
   },
@@ -1776,7 +1798,7 @@
  "MustRun R-Y family=Read route=- spelling!=Qualified target=StaticField,StaticProperty,ClassLiteralConst,ClassComputedConst outer=@Module,@TypeLevelMember,@Named position!=@Initializer order=Earlier": {
   "category": "derived",
   "cells": 103,
-  "line": 131,
+  "line": 130,
   "outside_cells": {
    "binding kind": 37,
    "host": 28,
@@ -1872,7 +1894,7 @@
  "MustRun R-Y family=Read route=- spelling!=Qualified target=StaticMethod outer=@CallForm position=StaticInitializer,InstanceFieldInitializer,DataclassInitFieldInitializer,StructInitFieldInitializer,ConstInitializer,StaticPropertyDefault,InstancePropertyDefault order=Earlier nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 2,
-  "line": 132,
+  "line": 131,
   "outside_cells": {
    "load-time position": 2
   },
@@ -1881,7 +1903,7 @@
  "MustRun R-Y family=Read route=- spelling!=Qualified target=StaticMethod outer=@TypeLevelMember,@CtorForm,@Named,ModuleDef,ModuleEnum position!=@Initializer order=Earlier": {
   "category": "outside",
   "cells": 10,
-  "line": 133,
+  "line": 132,
   "outside_cells": {
    "binding kind": 10
   },
@@ -1890,7 +1912,7 @@
  "MustRun R-Y family=Read route=- spelling=Bare target=InstanceField,InstanceProperty outer!=None position=@Initializer nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 16,
-  "line": 134,
+  "line": 133,
   "outside_cells": {
    "load-time position": 16
   },
@@ -1899,7 +1921,7 @@
  "MustRun R-Y family=Read route=- spelling=Bare target=InstanceMethod outer=@NonWritableByMeaning position=@Initializer nesting=ComprehensionElement,Lambda": {
   "category": "outside",
   "cells": 4,
-  "line": 135,
+  "line": 134,
   "outside_cells": {
    "load-time position": 4
   },

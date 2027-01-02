@@ -276,7 +276,7 @@ public class StructuralEqualityComparerTests
         Assert.False(Comparer.Equals(decorated, plain));
     }
 
-    // #1974: IsLet is syntax that changes meaning (fresh binding vs write-through), so it is part
+    // #1974: Introducer is syntax that changes meaning (fresh binding vs write-through), so it is part
     // of structural equality on all three nodes that carry it. Each flip has an equal-flag
     // positive control, so a comparer that ignored the flag would fail the flip, not the control.
 
@@ -284,7 +284,7 @@ public class StructuralEqualityComparerTests
     {
         Target = new Identifier { Name = "x", LineStart = line },
         Value = new IntegerLiteral { Value = "1", LineStart = line },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 
@@ -300,7 +300,7 @@ public class StructuralEqualityComparerTests
         Name = "x",
         Type = new TypeAnnotation { Name = "int" },
         InitialValue = new IntegerLiteral { Value = "1", LineStart = line },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 
@@ -317,7 +317,7 @@ public class StructuralEqualityComparerTests
         Argument = new Identifier { Name = "v", LineStart = line },
         InlineName = "v",
         InlineType = new TypeAnnotation { Name = "int" },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 
@@ -326,5 +326,23 @@ public class StructuralEqualityComparerTests
     {
         Assert.True(Comparer.Equals(OutArgument(isLet: true, line: 1), OutArgument(isLet: true, line: 7)));
         Assert.False(Comparer.Equals(OutArgument(isLet: true), OutArgument(isLet: false)));
+    }
+
+    private static WalrusExpression Walrus(Introducer introducer, int line = 1) => new()
+    {
+        Target = "x",
+        Value = new IntegerLiteral { Value = "1", LineStart = line },
+        Introducer = introducer,
+        LineStart = line
+    };
+
+    [Theory]
+    [InlineData(Introducer.None, Introducer.Let)]
+    [InlineData(Introducer.None, Introducer.Var)]
+    [InlineData(Introducer.Let, Introducer.Var)]
+    public void WalrusExpression_OfAnotherIntroducer_IsNotEqual(Introducer one, Introducer other)
+    {
+        Assert.True(Comparer.Equals(Walrus(one, line: 1), Walrus(one, line: 7)));
+        Assert.False(Comparer.Equals(Walrus(one), Walrus(other)));
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Shared;
@@ -27,7 +28,7 @@ internal static class KeywordBindingCells
         string Id, string Source, string? Output = null, string? Twin = null, (string Path, string Text)[]? Files = null, FeatureFlags? Features = null, bool Warm = false)
     {
         /// <summary>The refusals the law gives this program, as <c>CODE@line</c>.</summary>
-        internal IReadOnlyList<string> Refusals { get; } = Source.Split('\n')
+        internal IReadOnlyList<string> Refusals => Source.Split('\n')
             .SelectMany((line, i) => line.Split(Mark).Skip(1).Select(code => $"{code.Trim()}@{i + 1}"))
             .ToList();
     }
@@ -53,6 +54,8 @@ internal static class KeywordBindingCells
     private const string RedeclaredCode = "SPY0204";
     private const string WalrusPositionCode = "SPY0704";
     private const string NotAConstantCode = "SPY0401";
+    private const string NoSuchBindingCode = "SPY0623";
+    private const string NoSuchMemberCode = "SPY0203";
     private const string SyntaxCode = "SPY0100";
     private const string ConstantArgumentCode = "SPY0389";
 
@@ -82,19 +85,15 @@ internal static class KeywordBindingCells
     // introduce: `var` over the binding-law matrix (R-TN, R-TS, R-UB)
     // ================================================================
 
-    /// <summary>The <c>var</c> twins of <see cref="BlockKinds.Spellings"/>' <c>let</c> forms: each introduces a fresh binding over every predecessor.</summary>
-    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.IsLet)
-        .Select(s => new BlockKinds.Spelling(
-            "var" + s.Id["let".Length..], WritesThrough: false, IsLet: false,
-            (n, v) => "var" + s.Store(n, v)["let".Length..], s.SlotType))
-        .ToArray();
+    /// <summary>The <c>var</c> statements: each introduces a fresh binding over every predecessor.</summary>
+    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Var).ToArray();
 
     /// <summary>The introducers that are expressions: the keyword walrus and the inline <c>out</c> argument, with each keyword.</summary>
     internal static readonly BlockKinds.Spelling[] ExpressionSpellings = new[] { "let", "var" }
         .SelectMany(k => new BlockKinds.Spelling[]
         {
-            new($"{k}-walrus", WritesThrough: false, IsLet: k == "let", (n, v) => $"y = ({k} {n} := {v}) + 1"),
-            new($"out-{k}", WritesThrough: false, IsLet: k == "let", (n, v) => $"give{v}(out {k} {n})"),
+            new($"{k}-walrus", WritesThrough: false, Introducer: k == "let" ? Introducer.Let : Introducer.Var, (n, v) => $"y = ({k} {n} := {v}) + 1"),
+            new($"out-{k}", WritesThrough: false, Introducer: k == "let" ? Introducer.Let : Introducer.Var, (n, v) => $"give{v}(out {k} {n})"),
         })
         .ToArray();
 
@@ -118,9 +117,9 @@ internal static class KeywordBindingCells
 
     private static IEnumerable<Cell> Shadow()
     {
-        var constant = new BlockKinds.Spelling("const", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: int = {v}");
-        var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: str = \"{v}\"");
-        var keywords = BlockKinds.Spellings.Where(s => s.IsLet).Concat(VarSpellings).Concat(ExpressionSpellings).ToArray();
+        var constant = new BlockKinds.Spelling("const", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: int = {v}");
+        var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: str = \"{v}\"");
+        var keywords = BlockKinds.Spellings.Where(s => s.Introducer != Introducer.None).Concat(ExpressionSpellings).ToArray();
         var firsts = new (string Id, string Text)[] { ("const", "const x: int = 1"), ("let", "let x: int = 1"), ("var", "var x: int = 1"), ("annotated", "x: int = 1") };
         foreach (var kind in BlockKinds.StoreKinds)
             foreach (var (first, text) in firsts)
@@ -204,7 +203,9 @@ internal static class KeywordBindingCells
     /// <summary>An inline <c>out x: int</c> under <c>nonlocal x</c> is a declared name's binder target (SPY0623, R-KX), which the name-resolution differential owns.</summary>
     private static bool StoreNotApplicable(StoreForm form, string position) => form.Id == "inline-out" && position == "nested-def";
 
-    private static IEnumerable<Cell> Store()
+    private static IEnumerable<Cell> Store() => StoresInAFunction().Concat(StoresInTheOtherSpelling()).Concat(StoresInAModuleLevelValue());
+
+    private static IEnumerable<Cell> StoresInAFunction()
         => from intro in Introducers
            from form in StoreForms
            where form.Id == "Assign" || intro.Id is "let" or "var"
@@ -223,6 +224,60 @@ internal static class KeywordBindingCells
            let source = StorePrelude + InMain($"{intro.Text(form.First)}\n{store}\nprint({form.Read})")
            let features = form.Id == "MatMulAssign" ? FeatureFlags.None.Enable("matmul") : null
            select new Cell($"store/{intro.Id}/{form.Id}/{position}", source, Output: intro.IsLet ? null : form.After, Features: features);
+
+    /// <summary>A binding and a store of it that differ in the escape: one name to the question "is it a <c>let</c>?" (R5).</summary>
+    private static readonly (string Id, string Declared, string Stored)[] Mixes = { ("escaped-binding", "`x`", "x"), ("escaped-store", "x", "`x`") };
+
+    /// <summary><paramref name="text"/> with its variable <c>x</c> spelled <paramref name="spelling"/>.</summary>
+    private static string Spell(string text, string spelling) => Regex.Replace(text, @"\bx\b", spelling);
+
+    /// <summary>What a <c>let</c> answers to a store: SPY0225, and for an argument that reads the name bare, which an escaped binding is not, SPY0200 too.</summary>
+    private static string LetRefusal(string mix, string form)
+        => mix == "escaped-binding" && form is "out-argument" or "ref-argument" ? ReadOnlyCode + Mark + UnknownNameCode : ReadOnlyCode;
+
+    /// <summary>A store in the other spelling: a <c>let</c> refuses it, a <c>var</c> has the verdict of its keywordless twin.</summary>
+    private static IEnumerable<Cell> StoresInTheOtherSpelling()
+        => from keyword in new[] { "let", "var" }
+           from form in StoreForms
+           from position in StorePositions
+           where !StoreNotApplicable(form, position)
+           from mix in Mixes
+           let isLet = keyword == "let"
+           let store = Spell(form.Statement, mix.Stored)
+           let statement = isLet && position != "nested-def" ? Refused(store, LetRefusal(mix.Id, form.Id)) : store
+           // A bare `nonlocal x` names no escaped binding.
+           let declaration = isLet ? Refused($"nonlocal {mix.Stored}", mix.Id == "escaped-binding" ? NoSuchBindingCode : ReadOnlyCode) : $"nonlocal {mix.Stored}"
+           let body = position switch
+           {
+               "same-scope" => statement,
+               "nested-block" => "if True:\n    " + statement,
+               "loop" => "for i0 in range(1):\n    " + statement,
+               "nested-def" => $"def inner() -> None:\n    {declaration}\n    {statement}\ninner()",
+               _ => throw new ArgumentOutOfRangeException(position),
+           }
+           let rest = $"{mix.Declared} = {form.First}\n{body}\nprint({Spell(form.Read, mix.Declared)})"
+           let features = form.Id == "MatMulAssign" ? FeatureFlags.None.Enable("matmul") : null
+           select new Cell($"store/{keyword}/{form.Id}/{position}/{mix.Id}", StorePrelude + InMain($"{keyword} {rest}"),
+               Twin: isLet ? null : StorePrelude + InMain(rest), Features: features);
+
+    /// <summary>The stores an expression makes, in a module-level value: no function classifies their reach.</summary>
+    private static IEnumerable<Cell> StoresInAModuleLevelValue()
+        => from keyword in new[] { "let", "var" }
+           from store in new (string Id, string Type, string Text, string After)[]
+           {
+               ("out-argument", "bool", "give(out x)", "9"), ("ref-argument", "bool", "twice(ref x)", "14"),
+               ("inline-out", "bool", "give(out x: int)", "9"), ("walrus", "int", "(x := 9)", "9"),
+           }
+           from mix in Mixes.Prepend((Id: "same-spelling", Declared: "x", Stored: "x"))
+           let isArgument = store.Id is "out-argument" or "ref-argument"
+           let value = $"y: {store.Type} = {Spell(store.Text, mix.Stored)}"
+           let refusal = keyword == "let" ? LetRefusal(mix.Id, store.Id) : mix.Id == "escaped-binding" && isArgument ? UnknownNameCode : null
+           // To a `var`, a walrus and an inline `out` in the other spelling bind a name of their own.
+           let after = mix.Id == "same-spelling" || isArgument ? store.After : "7"
+           select new Cell($"store/{keyword}/{store.Id}/module-value/{mix.Id}",
+               Give(9) + "def twice(r: ref int) -> bool:\n    r = r * 2\n    return True\n\n" + $"{keyword} {mix.Declared}: int = 7\n"
+               + (refusal == null ? value : Refused(value, refusal)) + "\n\n" + InMain($"t0 = y\nprint({mix.Declared})"),
+               Output: refusal == null ? after : null);
 
     // ================================================================
     // header: the keyword walrus' construct scope (R-UC)
@@ -268,6 +323,13 @@ internal static class KeywordBindingCells
         ("while", "after-break", Reach.Own, "0", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    print(x)\n    break\nelse:\n    print(\"else\")"),
         ("while", "after-continue", Reach.Own, "2", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\n    if t:\n        continue\n    print(\"no\")\nelse:\n    print(x)"),
         ("while", "bare-beside", Reach.Own, "2", "n: int = 0\nwhile (y := f(n)) < 2 and (KW x := f(n)) < 2:\n    n += 1\nprint(y)"),
+        // A `break` or `continue` of the `else` belongs to the loop around it, past a `match` and under a `finally`.
+        ("while", "else-break-of-the-outer-loop", Reach.Own, "1", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        print(x)\n        break\n    print(\"no\")"),
+        ("while", "else-continue-in-a-match", Reach.Own, "2", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        match x:\n            case 1:\n                continue\n            case _:\n                pass\n        print(x)"),
+        ("while", "else-break-a-finally-cancels", Reach.Own, "1\n2", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        try:\n            try:\n                break\n            finally:\n                raise ValueError(\"c\")\n        except ValueError:\n            pass\n        print(x)"),
+        // A closure made where the name may have no value is refused there, though a later store would give it one.
+        ("while", "closure-of-a-pass-that-skips-it", Reach.OwnUnassigned, "", "fs: list[() -> object] = []\nn: int = 0\nwhile n < 2 and ((n != 0 and (KW x := f(7)) > 0) or n == 0):\n    fs.append(lambda: x)@\n    n += 1\nprint(len(fs))"),
+        ("while", "closure-stored-later", Reach.OwnUnassigned, "", "while t or (var x := f(4)) > 0:\n    g = lambda: x@\n    x = 7\n    print(g())\n    break"),
         ("while", "after", Reach.Outer, "", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\nprint(x)@"),
         ("for", "body", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    print(x)"),
         ("for", "else", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    pass\nelse:\n    print(x)"),
@@ -312,6 +374,7 @@ internal static class KeywordBindingCells
         ("generator", "later-operand", Reach.Own, "8", "print(sum((KW x := f(v)) + x for v in [4]))"),
         ("lambda", "later-operand", Reach.Own, "8", "g = lambda: (KW x := f(4)) + x\nprint(g())"),
         ("lambda", "operand-unassigned", Reach.OwnUnassigned, "", "g = lambda: (1 if t else (KW x := f(4))) + x@\nprint(g())"),
+        ("lambda", "closure-unassigned", Reach.OwnUnassigned, "", "g = lambda: (1 if t else (KW x := f(4))) + (lambda: x)()@\nprint(g())"),
         ("lambda", "after", Reach.Outer, "", "g = lambda: (KW x := f(4))\nprint(x)@"),
         ("statement", "later-operand", Reach.Own, "8", "print((KW x := f(4)) + x)"),
         ("statement", "next-statement", Reach.Own, "4", "y0 = (KW x := f(4)) + 1\nprint(x)"),
@@ -444,22 +507,32 @@ internal static class KeywordBindingCells
     // outside: a keyword walrus where no function body is (owner, 2027-01-01, Q3 and Q6)
     // ================================================================
 
-    /// <summary>A value outside a function body: where it stands, the text around <c>VALUE</c>, and how to read it. A constant position takes no closure.</summary>
-    private static readonly (string Id, string Text, string Read, bool Constant)[] OutsideHosts =
+    /// <summary>A value outside a function body: where it stands, the property of the syntax tree that holds it, the text around <c>VALUE</c>, and how to read
+    /// it. A constant position takes no closure.</summary>
+    internal static readonly (string Id, string Property, string Text, string Read, bool Constant)[] OutsideHosts =
     {
-        ("module-annotated", "y: int = VALUE\n\n", "y", false),
-        ("module-let", "let y: int = VALUE\n\n", "y", false),
-        ("module-var", "var y: int = VALUE\n\n", "y", false),
-        ("module-const", "const y: int = VALUE\n\n", "y", false),
-        ("module-property", "property y: int = VALUE\n\n", "y", false),
-        ("class-field", "class A:\n    y: int = VALUE\n\n", "A().y", false),
-        ("class-static", "class A:\n    @static\n    y: int = VALUE\n\n", "A.y", false),
-        ("class-const", "class A:\n    const y: int = VALUE\n\n", "A.y", false),
-        ("class-property", "class A:\n    property y: int = VALUE\n\n", "A().y", false),
-        ("struct-static", "struct A:\n    z: int\n    @static\n    y: int = VALUE\n\n", "A.y", false),
-        ("parameter-default", "def g(y: int = VALUE) -> int:\n    return y\n\n", "g()", true),
-        ("method-default", "class A:\n    def g(self, y: int = VALUE) -> int:\n        return y\n\n", "A().g()", true),
-        ("lambda-default", "def g() -> int:\n    h = lambda y: int = VALUE: y\n    return h()\n\n", "g()", true),
+        ("module-annotated", "VariableDeclaration.InitialValue", "y: int = VALUE\n\n", "y", false),
+        ("module-let", "VariableDeclaration.InitialValue", "let y: int = VALUE\n\n", "y", false),
+        ("module-var", "VariableDeclaration.InitialValue", "var y: int = VALUE\n\n", "y", false),
+        ("module-const", "VariableDeclaration.InitialValue", "const y: int = VALUE\n\n", "y", false),
+        ("module-property", "PropertyDef.DefaultValue", "property y: int = VALUE\n\n", "y", false),
+        ("class-field", "VariableDeclaration.InitialValue", "class A:\n    y: int = VALUE\n\n", "A().y", false),
+        ("class-static", "VariableDeclaration.InitialValue", "class A:\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("class-const", "VariableDeclaration.InitialValue", "class A:\n    const y: int = VALUE\n\n", "A.y", false),
+        ("class-property", "PropertyDef.DefaultValue", "class A:\n    property y: int = VALUE\n\n", "A().y", false),
+        ("struct-static", "VariableDeclaration.InitialValue", "struct A:\n    z: int\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("parameter-default", "Parameter.DefaultValue", "def g(y: int = VALUE) -> int:\n    return y\n\n", "g()", true),
+        ("method-default", "Parameter.DefaultValue", "class A:\n    def g(self, y: int = VALUE) -> int:\n        return y\n\n", "A().g()", true),
+        ("enum-member", "EnumMember.Value", "enum A:\n    Y = VALUE\n\n", "A.Y.value", true),
+        ("lambda-default", "Parameter.DefaultValue", "def g() -> int:\n    h = lambda y: int = VALUE: y\n    return h()\n\n", "g()", true),
+    };
+
+    /// <summary>The constants outside a function body that are no host of <see cref="OutsideHosts"/>, each with its reason.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> NotOutsideHosts = new Dictionary<string, string>
+    {
+        ["Decorator.Arguments"] = "an attribute's argument: a literal",
+        ["LiteralPattern.Literal"] = "a pattern stands in a function body",
+        ["RelationalPattern.Value"] = "a pattern stands in a function body",
     };
 
     private static IEnumerable<Cell> Outside()
@@ -467,7 +540,7 @@ internal static class KeywordBindingCells
         const string prelude = Identity + "def call(g: () -> int) -> int:\n    return g()\n\n";
         foreach (var keyword in new[] { "let", "var" })
         {
-            foreach (var (host, text, read, constant) in OutsideHosts)
+            foreach (var (host, _, text, read, constant) in OutsideHosts)
                 foreach (var (form, value) in new[]
                 {
                     // The name would belong to the module, the type body or the default itself: no reader, so refused.
@@ -767,7 +840,8 @@ internal static class KeywordBindingCells
             ("constructor", "print(Box(out x, x).n)"),
         })
             yield return new Cell($"argument/same-call/{host}", Program(Refused(statement, UnassignedCode)));
-        yield return new Cell("argument/same-call/conditional-access", Program("h: Host? = Some(Host())\nh?.give(out x)\n" + Refused("print(x)", UnassignedCode)));
+        foreach (var (host, callee) in new[] { ("conditional-access", "h?.give"), ("conditional-access-parenthesized", "(h?.give)") })
+            yield return new Cell($"argument/same-call/{host}", Program($"h: Host? = Some(Host())\n{callee}(out x)\n" + Refused("print(x)", UnassignedCode)));
 
         // Whatever the call's form, what it assigned is assigned after it. A callee with a `*` parameter loses the argument's `out` (SPY0908,
         // CS1620, #2944) whatever its local holds: no law of this matrix.
@@ -789,6 +863,19 @@ internal static class KeywordBindingCells
         })
             foreach (var (form, operand) in new[] { ("walrus", "(x := 5)"), ("out", "int(give(out x))") })
                 yield return new Cell($"argument/skipped-{form}/{host}", skipping + Program(statement.Replace("OPERAND", operand) + "\n" + Refused("print(x)", UnassignedCode)));
+
+        // A `with` that suppresses may leave a store unrun, which a flag the store sets tells at run time. The call that assigns an
+        // `out` argument sets none, so a read after it is refused; a read no such call can come before keeps the flag.
+        var suppressing = "class Sup:\n    def __enter__(self) -> int:\n        return 1\n\n    def __exit__(self, t: object?, v: Exception?, tb: object?) -> bool:\n        return True\n\n";
+        foreach (var (host, body, output) in new[]
+        {
+            ("walrus", "with Sup():\n    y0 = (x := 5) + 1\nprint(x)", "5"),
+            ("out", "with Sup():\n    give(out x)\n" + Refused("print(x)", UnassignedCode), null),
+            ("read-before-the-out", "with Sup():\n    x = 4\nprint(x)\ngive(out x)\nprint(x)", "4\n5"),
+            ("read-around-the-out", "for i0 in range(2):\n    with Sup():\n        x = 4\n    " + Refused("print(x)", UnassignedCode) + "\n    with Sup():\n        give(out x)", null),
+            ("closure", "with Sup():\n    give(out x)\n" + Refused("h0 = lambda: x", UnassignedCode) + "\nprint(h0())", null),
+        })
+            yield return new Cell($"argument/suppressed/{host}", suppressing + Program(body), Output: output);
 
         // And an inner call is complete before its outer call reads the next argument.
         yield return new Cell("argument/same-call/inner-call-first", Program("print(last(give(out x), x))"), Output: "True");
@@ -861,6 +948,7 @@ internal static class KeywordBindingCells
         (typeof(ReturnStatement), nameof(ReturnStatement.Value), "", "def g() -> int:\n    x: int\n    return x  @\n\ndef main() -> None:\n    print(g())\n"),
         (typeof(SetComprehension), nameof(SetComprehension.Element), "", "x: int\nprint({x for v in [1]})  @"),
         (typeof(SetLiteral), nameof(SetLiteral.Elements), "", "x: int\nprint({1, x})  @"),
+        (typeof(StarExpression), nameof(StarExpression.Operand), "", "x: int\nys = [[0]]\n(t0, *ys[x]) = [5, 6]  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Object), "", "xs: list[int]\nprint(xs[0:1])  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Start), "", "x: int\nprint([1, 2][x:])  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Stop), "", "x: int\nprint([1, 2][:x])  @"),
@@ -880,18 +968,21 @@ internal static class KeywordBindingCells
         (typeof(YieldStatement), nameof(YieldStatement.Value), "", "def g() -> int:\n    x: int\n    yield x  @\n\ndef main() -> None:\n    print(list(g()))\n"),
     };
 
+    internal const string AConstant = "a constant";
+
+    internal const string OutsideAFunction = "a value outside a function: the family outside";
+
     /// <summary>The expression-typed properties with no cell in <see cref="UnassignedReads"/>, each with its reason.</summary>
     internal static readonly IReadOnlyDictionary<string, string> NotReadWhereItStands = new Dictionary<string, string>
     {
         ["AsPattern.Name"] = "binds the name",
         ["BindingPattern.Name"] = "binds the name",
-        ["StarExpression.Operand"] = "binds the name; over a subscript it reads the index, which has no cell yet (#2144)",
-        ["Decorator.Arguments"] = "a constant",
-        ["EnumMember.Value"] = "a constant",
-        ["Parameter.DefaultValue"] = "a constant",
-        ["PropertyDef.DefaultValue"] = "a value outside a function: the family outside",
-        ["LiteralPattern.Literal"] = "a constant",
-        ["RelationalPattern.Value"] = "a constant",
+        ["Decorator.Arguments"] = AConstant,
+        ["EnumMember.Value"] = AConstant,
+        ["Parameter.DefaultValue"] = AConstant,
+        ["PropertyDef.DefaultValue"] = OutsideAFunction,
+        ["LiteralPattern.Literal"] = AConstant,
+        ["RelationalPattern.Value"] = AConstant,
         ["GuardPattern.Guard"] = "no pattern of its own: the arm's guard",
         ["RaiseStatement.Cause"] = "refused by the parser, SPY0122",
         ["MultiAxisAccess.Object"] = "numpy's subscript: the fixtures of numpy, and SliceAccess here",
@@ -986,7 +1077,7 @@ internal static class KeywordBindingCells
 
     /// <summary>The store positions, each with what the variable holds after it (it starts at 7). A construct's target is a store only through a member:
     /// a bare name there is the construct's own. A walrus takes only a name.</summary>
-    private static readonly (string Id, string Text, string After, bool Member, bool Name)[] ModuleStores =
+    internal static readonly (string Id, string Text, string After, bool Member, bool Name)[] ModuleStores =
     {
         ("assign", "NAME = 2", "2", true, true),
         ("augmented", "NAME += 2", "9", true, true),
@@ -1002,6 +1093,18 @@ internal static class KeywordBindingCells
         ("comprehension-target", "t0 = [0 for NAME in [2]]", "2", true, false),
         ("generator-target", "t0 = sum(0 for NAME in [2])", "2", true, false),
     };
+
+    /// <summary>The stores of <see cref="ModuleStores"/> through a target, by the checker's <c>UnpackingPosition</c> and the node that has the target.</summary>
+    internal static readonly (string Position, Type Node, string[] Stores)[] ModuleStoreTargets =
+    {
+        ("Assignment", typeof(Assignment), new[] { "assign", "augmented", "tuple-leaf", "nested-leaf", "star-head" }),
+        ("ForLoop", typeof(ForStatement), new[] { "for-target", "for-leaf" }),
+        ("WithStatement", typeof(WithItem), new[] { "with-target" }),
+        ("ComprehensionForClause", typeof(ForClause), new[] { "comprehension-target", "generator-target" }),
+    };
+
+    /// <summary>The stores of <see cref="ModuleStores"/> an expression makes, without a target.</summary>
+    internal static readonly string[] ModuleStoresWithoutTarget = { "out-argument", "ref-argument", "walrus" };
 
     private static readonly string ModuleStorePrelude = Give(9) + Bump + Manager("Two", "2");
 
@@ -1036,14 +1139,41 @@ internal static class KeywordBindingCells
            from route in Routes
            from store in ModuleStores
            where (route.IsMember ? store.Member : store.Name) && !RouteNotApplicable(keyword, route)
-           select ModuleStoreCell("module-store", keyword, route, store);
+           from cell in keyword == "let" ? LetInEitherSpelling("module-store", route, store) : new[] { ModuleStoreCell("module-store", keyword, route, store) }
+           select cell;
+
+    /// <summary>A module's <c>let</c> in the store's spelling and in the two where they differ.</summary>
+    private static IEnumerable<Cell> LetInEitherSpelling(string family, Route route, (string Id, string Text, string After, bool Member, bool Name) store)
+    {
+        var cell = ModuleStoreCell(family, "let", route, store);
+        yield return cell;
+        foreach (var mix in Mixes)
+        {
+            // A package's re-export of an escaped variable is no C# (SPY0908), with every introducer, so a warm project has no first build.
+            if (cell.Warm && route.ReExported && mix.Id == "escaped-binding")
+                continue;
+
+            // A bare name reaches no escaped binding, as a member or under `global`, with every introducer. A name the import gives it does,
+            // and so does a package's re-export.
+            var code = mix.Id == "escaped-store" || route.ReExported || route.Name == "w" ? ReadOnlyCode : route.IsMember ? NoSuchMemberCode : NoSuchBindingCode;
+            string Respelled(string line) => Spell(line, line.StartsWith("let ", StringComparison.Ordinal) || line.Contains("print(") ? mix.Declared : mix.Stored);
+            yield return cell with
+            {
+                Id = $"{cell.Id}/{mix.Id}",
+                Source = string.Join('\n', cell.Source.Split('\n').Select(Respelled)).Replace(Mark + ReadOnlyCode, Mark + code),
+                Files = cell.Files?.Select(f => (f.Path, f.Text == route.PackageInit ? f.Text : Respelled(f.Text))).ToArray(),
+            };
+        }
+    }
 
     /// <summary>The fact travels through the incremental cache: the same verdicts when only the storing module is built again.</summary>
     private static IEnumerable<Cell> Warm()
         => from keyword in new[] { "let", "var", "const" }
            from route in Routes
            where route.Form != null && !RouteNotApplicable(keyword, route)
-           select ModuleStoreCell("warm", keyword, route, ModuleStores.Single(store => store.Id == "assign"));
+           let assign = ModuleStores.Single(store => store.Id == "assign")
+           from cell in keyword == "let" ? LetInEitherSpelling("warm", route, assign) : new[] { ModuleStoreCell("warm", keyword, route, assign) }
+           select cell;
 
     // ================================================================
     // redeclare: a second module-level declaration of a name (#2125, R-CY)

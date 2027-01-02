@@ -426,7 +426,7 @@ internal static class NameResolutionRosters
     // ---------------------------------------------------------------------------------------------------------
 
     /// <summary><c>VariableSymbol</c> bools with the <c>Symbol</c> base's: 9 + 3.</summary>
-    internal const int VariableSymbolBoolCensus = 12;
+    internal const int VariableSymbolBoolCensus = 13;
 
     /// <summary><c>FunctionSymbol</c>'s own bools (<c>BindingFlags.DeclaredOnly</c>, finding 8): the base's three are
     /// D3.a's flags, already mapped on <see cref="VariableFlags"/>, and no function reads them as a position.</summary>
@@ -442,8 +442,10 @@ internal static class NameResolutionRosters
     /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
     /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
     /// a module function at one site, whether the name is free or a builtin's. 59 since a transitive base and a transitive
-    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>.</summary>
-    internal const int BinderSiteCensus = 59;
+    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>. 63 since plan-892fe0 D7: a keyword
+    /// walrus is a binder beside the bare one, and its refused position a third; <c>SymbolTable</c> has two wrappers more. 66 with the three stores of
+    /// <c>SymbolTable.AsOf</c>, which checks the needle of an <c>in</c> with the names as they were.</summary>
+    internal const int BinderSiteCensus = 66;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -456,7 +458,7 @@ internal static class NameResolutionRosters
     /// <summary>32 since plan-074752 D1 added <c>GlobalStatement</c> and <c>NonlocalStatement</c>.</summary>
     internal const int StatementSubclassCensus = 32;
 
-    internal const int BlockFamilyCensus = 20;
+    internal const int BlockFamilyCensus = 21;
 
     internal const int FunctionLikeFamilyCensus = 7;
 
@@ -547,6 +549,7 @@ internal static class NameResolutionRosters
         ("IsCompileTimeConstant", Roster.To(
             BindingKind.ModuleLiteralConst, BindingKind.ClassLiteralConst, BindingKind.LocalLiteralConst)),
         ("IsModuleProperty", Roster.To(BindingKind.ModuleProperty)),
+        ("IsLet", Roster.To(BindingKind.ModuleLet, BindingKind.LocalLet)),
         ("IsFinal", Roster.Out<BindingKind>(ExcludedAxis.NotAKind,
             "reads as its field kind; the @final store refusal is a kind rule (fidelity row 2), so it is no STORE outer")),
         ("HasDefaultValue", Roster.Out<BindingKind>(ExcludedAxis.DeclarationWithoutInitializer,
@@ -572,7 +575,7 @@ internal static class NameResolutionRosters
     private const string NotInThisScope = "no binder of this scope sets the flag (D3.e's census)";
 
     /// <summary><c>SymbolKind.Variable</c> × defining <see cref="ScopeKind"/> × deciding flag: the whole product, so a
-    /// flag alone never decides a kind. <c>let</c> / <c>var</c> is the AST's <c>IsLet</c>, not a symbol flag.</summary>
+    /// flag alone never decides a kind. <c>IsLet</c> is no axis: it refuses the binding's stores and moves it to no other row.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<BindingKind>> VariableCube = Roster.Map(
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, NoFlag), Roster.To(BindingKind.ModuleVar, BindingKind.ModuleLet)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsConstant"), Roster.To(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
@@ -658,7 +661,7 @@ internal static class NameResolutionRosters
         ("TypeChecker.Statements.cs:CheckAssignment(newSymbol)", BinderImage.Store(StoreForm.Assign, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
         // A module variable or `let` is NameResolver's declaration (plan-777361 D1): this store declares locals only.
         ("TypeChecker.Statements.cs:CheckVariableDeclaration(newSymbol)", BinderImage.Store(StoreForm.LetOrVar, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
-        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Store(StoreForm.Walrus, BindingKind.LocalVar, BindingKind.Inner)),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#3", BinderImage.Store(StoreForm.Walrus, BindingKind.LocalVar, BindingKind.Inner)),
         (CheckModifiedArgumentSite, BinderImage.StoreAndLocal(StoreForm.OutLet, LocalTarget.OutLet, BindingKind.LocalLet)),
 
         // LOCAL construct targets
@@ -703,6 +706,13 @@ internal static class NameResolutionRosters
         (ImportBinderSite, BinderImage.Declaring(BindingKind.ImportedName)),
 
         // Excluded: the census's own subject
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Out(ExcludedAxis.NotAKind, "a keyword walrus with no home is refused (SPY0704): bound so that its reads are not refused too")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", BinderImage.Out(ExcludedAxis.NotAKind, "the keyword walrus: StoreSpelling.LetWalrus and VarWalrus, which declare as StoreForm.LetOrVar does")),
+        ("SymbolTable.cs:Define(symbol, CurrentScope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.Define over the wrapper that takes a scope: every other row is its caller")),
+        ("SymbolTable.cs:DefineInBlock(symbol, scope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.DefineInBlock over the wrapper that takes a scope: every other row is its caller")),
+        ("SymbolTable.cs:AsOf(name, was)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf puts back what a name meant before the container of an `in` was checked: no new binding")),
+        ("SymbolTable.cs:AsOf(name, now)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf keeps in view a variable of the container that the needle stores too: no new binding")),
+        ("SymbolTable.cs:AsOf(name, now)#2", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.AsOf brings back what the container defined: no new binding")),
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 
@@ -741,7 +751,7 @@ internal static class NameResolutionRosters
     /// The spellings <c>CheckModifiedArgument(newSymbol)</c> binds, one site with four spellings. <c>out let</c> always
     /// introduces (R-BM, #1974), which is the <see cref="StoreForm.OutLet"/> a let by another spelling; <c>out v: T</c> and
     /// <c>out v: auto</c> rebind an existing variable as a walrus does (the checker's own comment), so they are the
-    /// <c>out</c> store of excluded axis (iii) and NOT that form. Asserted against the parser's <c>IsLet</c>.
+    /// <c>out</c> store of excluded axis (iii) and NOT that form. Asserted against the parser's <c>Introducer</c>.
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<StoreForm>> OutSpellings = Roster.Map(
         ("out let v", Roster.To(StoreForm.OutLet)),
@@ -1041,6 +1051,7 @@ internal static class NameResolutionRosters
         ("dict-comprehension", ComprehensionTarget()),
         ("dict-spread-comprehension", ComprehensionTarget()),
         ("generator-expression", ComprehensionTarget()),
+        ("header", Roster.Out<ConstructCell>(ExcludedAxis.NotAKind, "holds the name of its header's keyword walrus and no other: KeywordBindingMatrixTests' `header` family")),
         ("defer", Roster.Out<ConstructCell>(ExcludedAxis.GatedConstruct, "behind the defer feature; the harness deploys no flags")));
 
     // ---------------------------------------------------------------------------------------------------------
@@ -1110,13 +1121,15 @@ internal static class NameResolutionRosters
 
     private const string SameFunctionIsTargetScope = "a binding of the same function is the target-scope axis, not an outer: EnclosingLocal keeps the arm that crosses a boundary, and as an ENCLOSING function's binding the kind is N6EnclosingTargets' (axis 13)";
 
+    private const string AsModuleVarButItsStores = "ModuleVar's binding under a keyword that refuses its stores and nothing else (SPY0225): KeywordBindingMatrixTests' `store` family holds them, and ModuleVar stays";
+
     private const string NoSelfOrBareSpelling = "TYPEMEMBER's member axis only: never a bare-name binding";
 
     /// <summary>STORE's outer axis (finding 1): module-level ∪ type-level and instance kinds ∪ {EnclosingLocal, Builtin, None},
     /// replacing the plan's <c>ClassMember</c>, which is no <see cref="BindingKind"/>.</summary>
     internal static readonly IReadOnlyDictionary<BindingKind, AxisMembership> StoreOuter = Roster.Map(
         (BindingKind.ModuleVar, AxisMembership.Everywhere),
-        (BindingKind.ModuleLet, AxisMembership.Pruned("refused at its own declaration (SPY0340), so the program never reaches the store: as READ's outer ModuleLet")),
+        (BindingKind.ModuleLet, AxisMembership.Pruned(AsModuleVarButItsStores)),
         (BindingKind.ModuleLiteralConst, AxisMembership.Everywhere),
         (BindingKind.ModuleComputedConst, AxisMembership.Everywhere),
         (BindingKind.ModuleProperty, AxisMembership.Everywhere),
@@ -1165,7 +1178,7 @@ internal static class NameResolutionRosters
         (BindingKind.ModuleStruct, AxisMembership.Everywhere),
         (BindingKind.ModuleEnum, AxisMembership.Everywhere),
         (BindingKind.ModuleTypeAlias, AxisMembership.Everywhere),
-        (BindingKind.ModuleLet, AxisMembership.Out(ExcludedAxis.RefusedByKind, "SPY0340 at its own declaration")),
+        (BindingKind.ModuleLet, AxisMembership.Pruned(AsModuleVarButItsStores)),
         (BindingKind.ModuleUnion, AxisMembership.Out(ExcludedAxis.NotAKind, "no expression read")),
         (BindingKind.ModuleInterface, AxisMembership.Out(ExcludedAxis.NotAKind, "no expression read")));
 
@@ -1303,7 +1316,7 @@ internal static class NameResolutionRosters
         (BindingKind.ClassComputedConst, AxisMembership.Everywhere),
         (BindingKind.ModuleLiteralConst, AxisMembership.Out(ExcludedAxis.NotAKind, "a literal reads no name, so no cycle passes through it")),
         (BindingKind.ClassLiteralConst, AxisMembership.Out(ExcludedAxis.NotAKind, "a literal reads no name, so no cycle passes through it")),
-        (BindingKind.ModuleLet, AxisMembership.Out(ExcludedAxis.RefusedByKind, "SPY0340 at its own declaration, so the program never reaches the cycle")),
+        (BindingKind.ModuleLet, AxisMembership.Pruned(AsModuleVarButItsStores)),
         (BindingKind.ModuleDef, AxisMembership.Out(ExcludedAxis.NotAKind, NoInitializerToCycle)),
         (BindingKind.ModuleClass, AxisMembership.Out(ExcludedAxis.NotAKind, NoInitializerToCycle)),
         (BindingKind.ModuleStruct, AxisMembership.Out(ExcludedAxis.NotAKind, NoInitializerToCycle)),
@@ -1372,7 +1385,7 @@ internal static class NameResolutionRosters
         (BindingKind.ClassComputedConst, AxisMembership.Everywhere),
         (BindingKind.InstanceField, AxisMembership.Everywhere),
         (BindingKind.InstanceProperty, AxisMembership.Everywhere),
-        (BindingKind.ModuleLet, AxisMembership.Out(ExcludedAxis.RefusedByKind, "SPY0340 at its own declaration")),
+        (BindingKind.ModuleLet, AxisMembership.Pruned(AsModuleVarButItsStores)),
         (BindingKind.ModuleLiteralConst, AxisMembership.Out(ExcludedAxis.NotAKind, "a literal calls no helper, so it has no order to observe")),
         (BindingKind.ClassLiteralConst, AxisMembership.Out(ExcludedAxis.NotAKind, "a literal calls no helper, so it has no order to observe")),
         (BindingKind.ModuleDef, AxisMembership.Out(ExcludedAxis.NotAKind, NoInitializerToObserve)),
@@ -1664,14 +1677,13 @@ internal static class NameResolutionRosters
         (LocalTarget.OutLet, Roster.To(DeclarationShapes.GlobalOverOutLet, DeclarationShapes.NonlocalOverOutLet)));
 
     /// <summary>Axis 12's shapes no program can spell without a second error, each out with its reason as STORE's outer roster prunes
-    /// <c>ModuleLet</c>: a module <c>let</c> is refused at its own declaration (SPY0340), so <c>global</c> over it never reaches the
-    /// declaration's own refusal (plan-074752 T7; the lead's ruling of 2026-12-03, option (a)). "A declaration over a <c>let</c> or a
+    /// <c>ModuleLet</c>: the store it would allow is refused whether or not a declaration stands above it. "A declaration over a <c>let</c> or a
     /// constant" stays covered by <c>NonlocalOverLet</c>, <c>GlobalOverConst</c> and <c>GlobalOverImportedConst</c>. Every shape not
     /// named here is generated (<c>DeclarationShapeFedFailures</c>), and a shape named here that has a cell is red.</summary>
     internal static readonly IReadOnlyDictionary<DeclarationShapes, AxisMembership> N6PrunedDeclarationShapes = new Dictionary<DeclarationShapes, AxisMembership>
     {
         [DeclarationShapes.GlobalOverLet] = AxisMembership.Pruned(
-            "refused at its own declaration (SPY0340): a module `let` is no binding, so `global` over it never reaches its own refusal; as STORE's outer ModuleLet"),
+            AsModuleVarButItsStores),
     };
 
     private const string StoreWritesTheDeclaredBinding = "under a declaration this store writes the declared binding and binds nothing: axis 13's declared half";
@@ -1685,7 +1697,9 @@ internal static class NameResolutionRosters
     /// generator owes.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<DeclarationShapes>> N6DeclaredBinders = Roster.Map(
         ("TypeChecker.Statements.cs:CheckAssignment(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
-        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, "a refused position: no body holds it")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, "a keyword walrus makes a binding beside the declared one: KeywordBindingMatrixTests")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#3", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         ("TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         ("TypeChecker.Statements.Unpacking.cs:DefineUnpackingSymbol(symbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         // R-KX: a `let` or an annotated declaration of a declared name.
@@ -2030,7 +2044,7 @@ public partial class NameResolutionDifferentialTests
 {
     private const string SyntheticBinderFile = "SyntheticBinders.cs";
 
-    private static readonly string[] BinderMethodNames = { "Define", "DefineAs", "TryDefine" };
+    private static readonly string[] BinderMethodNames = { "Define", "DefineAs", "TryDefine", "DefineInBlock" };
 
     private static readonly string[] BinderReceiverTypes =
     {
@@ -2636,12 +2650,12 @@ public partial class NameResolutionDifferentialTests
             }
 
             bool isOutLetForm = entry.Image.Contains(StoreForm.OutLet);
-            if (argument.IsLet != isOutLetForm)
-                problems.Add($"'{spelling}': the parser says IsLet={argument.IsLet}, the roster says StoreForm.OutLet={isOutLetForm}");
+            if ((argument.Introducer == Introducer.Let) != isOutLetForm)
+                problems.Add($"'{spelling}': the parser says {argument.Introducer}, the roster says StoreForm.OutLet={isOutLetForm}");
         }
 
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.OutSpellings));
-        AssertNoProblems(problems, "StoreForm.OutLet is exactly the spellings CheckModifiedArgument treats as introducing (IsLet, R-BM)");
+        AssertNoProblems(problems, "StoreForm.OutLet is exactly the spellings CheckModifiedArgument treats as introducing (Introducer, R-BM)");
     }
 
     private static IEnumerable<Node> Descendants(Node node)
@@ -2657,11 +2671,14 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"StoreOuter: {kind} is an outer at every body (finding 1)");
         }
 
-        // ModuleLet is out because its declaration is refused: this reads that reason, so the exclusion cannot outlive it.
+        // ModuleLet is out because its stores are refused by the keyword: this reads that reason, so the exclusion cannot outlive it.
         if (NameResolutionRosters.StoreOuter[BindingKind.ModuleLet].Generated)
-            problems.Add("StoreOuter: ModuleLet is generated, and a store under it is never reached");
-        if (!RunSharpy("let x = 5\ndef main() -> None:\n    print(x)\n").AllCodes.Contains("SPY0340"))
-            problems.Add("StoreOuter: ModuleLet's exclusion says SPY0340 refuses the declaration, and it no longer does: generate it");
+            problems.Add("StoreOuter: ModuleLet is generated, and no store under it is accepted");
+        foreach (var (keyword, refused) in new[] { ("let", true), ("var", false) })
+        {
+            if (RunSharpy($"{keyword} x: int = 5\ndef main() -> None:\n    global x\n    x = 6\n    print(x)\n").AllCodes.Contains("SPY0225") != refused)
+                problems.Add($"StoreOuter: a store to a module `{keyword}` is {(refused ? "not " : "")}refused, and ModuleLet's exclusion says otherwise");
+        }
 
         foreach (var kind in new[]
         {
@@ -2862,11 +2879,10 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"{statement}: the roster says refused-by-kind={refused}, ModuleLevelValidator says executable={executable}");
         }
 
-        foreach (var let in new[] { nameof(Assignment), nameof(VariableDeclaration) })
-        {
-            if (!split.Let.Contains(let))
-                problems.Add($"{let} {{ IsLet }} is the ModuleLet kind's module route, but the validator's let arm does not name it");
-        }
+        if (!split.Let.Contains(nameof(Assignment)))
+            problems.Add("Assignment { Introducer } is a module `let` with no type, but the validator's arm for it does not name it");
+        if (!split.Admitted.Contains(nameof(VariableDeclaration)) || split.Let.Contains(nameof(VariableDeclaration)))
+            problems.Add("VariableDeclaration { Introducer } is the ModuleLet kind's module route, and the validator does not admit it");
 
         split.Text.Should().Contain("UnwrapDecorated()", "DecoratedStatement's transparency is the validator's unwrap");
 
@@ -2876,7 +2892,7 @@ public partial class NameResolutionDifferentialTests
     private sealed record ValidatorSplit(HashSet<string> Admitted, HashSet<string> Executable, HashSet<string> Let, string Text);
 
     /// <summary>The first <c>switch</c> of <c>ModuleLevelValidator</c>, by arm: an arm that files <c>executableStatements</c> or
-    /// <c>letStatements</c>, and every other arm, which admits. A label's own pattern gives the statement type; a <c>default</c> has
+    /// <c>introductions</c>, and every other arm, which admits. A label's own pattern gives the statement type; a <c>default</c> has
     /// none, so a statement in no arm is executable by the validator's default.</summary>
     private static ValidatorSplit ModuleLevelValidatorSplit()
     {
@@ -2892,7 +2908,7 @@ public partial class NameResolutionDifferentialTests
         {
             var body = string.Concat(section.Statements.Select(s => s.ToString()));
             var side = body.Contains("executableStatements.Add", StringComparison.Ordinal) ? executable
-                : body.Contains("letStatements.Add", StringComparison.Ordinal) ? let
+                : body.Contains("introductions.Add", StringComparison.Ordinal) ? let
                 : admitted;
 
             foreach (var label in section.Labels)

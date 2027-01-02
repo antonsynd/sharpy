@@ -247,6 +247,11 @@ public record VariableSymbol : Symbol
     public SemanticType Type { get; internal set { ThrowIfFrozen(); field = value; } } = SemanticType.Unknown;
     public bool IsParameter { get; init; }
     public bool IsConstant { get; init; }
+
+    /// <summary>
+    /// <c>let</c> declares this variable: it is assigned once (#1974). A rebinding chain's fact is its root's.
+    /// </summary>
+    public bool IsLet { get; init; }
     public bool IsStatic { get; init; }
 
     /// <summary>

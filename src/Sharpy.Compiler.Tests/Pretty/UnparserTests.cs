@@ -26,6 +26,30 @@ public class UnparserTests
         result.Should().Be(source);
     }
 
+    /// <summary>Every form that carries an introducer, with each: the keyword is the binding's meaning (#1974).</summary>
+    [Theory]
+    [InlineData("KWx = 1\n")]
+    [InlineData("KWx: int = 1\n")]
+    [InlineData("KW(a, b) = f()\n")]
+    [InlineData("f(out KWx)\n")]
+    [InlineData("f(out KWx: int)\n")]
+    [InlineData("if (KWx := f()) > 1:\n    pass\n")]
+    [InlineData("while (KWx := f()):\n    pass\n")]
+    [InlineData("print((KWx := 1))\n")]
+    [InlineData("ys = [x for y in zs if (KWx := f(y)) > 0]\n")]
+    [InlineData("g = lambda y: (KWx := 1) + x\n")]
+    public void Roundtrip_Introducer(string form)
+    {
+        foreach (var keyword in form.Contains("out KWx)") ? new[] { "let ", "var " } : new[] { "", "let ", "var " })
+        {
+            var source = form.Replace("KW", keyword);
+            var once = Unparser.Unparse(Parse(source));
+
+            once.Should().Be(source);
+            Unparser.Unparse(Parse(once)).Should().Be(once, "a formatted program is stable");
+        }
+    }
+
     [Fact]
     public void Roundtrip_FunctionDefinition()
     {

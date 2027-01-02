@@ -335,6 +335,7 @@ internal sealed partial class UnparseVisitor
 
     public override void VisitWalrusExpression(WalrusExpression node)
     {
+        _w.Write(node.Introducer.Prefix());
         WriteName(node.Target, node.IsNameBacktickEscaped);
         _w.Write(" := ");
         Visit(node.Value);
@@ -377,8 +378,7 @@ internal sealed partial class UnparseVisitor
         _w.Write(" ");
         if (node.InlineName != null)
         {
-            if (node.IsLet)
-                _w.Write("let ");
+            _w.Write(node.Introducer.Prefix());
             WriteName(node.InlineName, node.IsNameBacktickEscaped);
             if (node.InlineType != null)
             {

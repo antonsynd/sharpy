@@ -14,7 +14,7 @@ namespace Sharpy.Compiler.Tests.Integration;
 /// #2209 (ruling R-ED) — a reserved word written where a name is introduced is refused with a
 /// diagnostic that NAMES the word and its backtick escape. Matrix: <b>every keyword of the lexer's
 /// table × position {local <c>=</c>, local annotation, class field, decorated class field,
-/// parameter, function name}</b> = 53 × 6 = 318 parse cells, plus the backtick positive control
+/// parameter, function name}</b> = 54 × 6 = 324 parse cells, plus the backtick positive control
 /// (every keyword escaped, in every position, compiled and RUN).
 ///
 /// <para><b>Base classification (measured with <c>sharpyc run</c> at 6b208066e):</b> the refusals
@@ -38,7 +38,7 @@ public class ReservedWordAsNameMatrixTests : IntegrationTestBase
     {
         "def", "class", "struct", "interface", "enum", "union", "if", "else", "elif", "while", "for",
         "in", "return", "break", "continue", "pass", "try", "except", "finally", "raise", "assert",
-        "with", "import", "from", "as", "auto", "const", "let", "lambda", "type", "match", "case",
+        "with", "import", "from", "as", "auto", "const", "let", "var", "lambda", "type", "match", "case",
         "async", "await", "yield", "property", "event", "delegate", "del", "maybe", "super", "Self",
         "defer", "do", "global", "nonlocal", "True", "False", "None", "and", "or", "not", "is",
     };
@@ -65,7 +65,7 @@ public class ReservedWordAsNameMatrixTests : IntegrationTestBase
     [Fact]
     public void Roster_IsTheLexerKeywordTable()
     {
-        Keywords.Should().HaveCount(53).And.OnlyHaveUniqueItems();
+        Keywords.Should().HaveCount(54).And.OnlyHaveUniqueItems();
         LexerNs.Lexer.KeywordNames.Where(k => k != "self")
             .Should().BeEquivalentTo(Keywords, "the matrix must cover every keyword of the lexer's table");
     }

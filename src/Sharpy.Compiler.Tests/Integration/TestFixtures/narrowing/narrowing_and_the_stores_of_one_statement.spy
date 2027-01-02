@@ -1,0 +1,118 @@
+def none() -> int?:
+    return None()
+
+
+def none_of(n: int) -> int?:
+    return None()
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def copies() -> None:
+    # The value stores `x` before it copies it.
+    x: int? = Some(1)
+    z: int? = Some(1)
+    if x is not None and z is not None:
+        z = x if true_of((x := none())) else x
+        print(z)
+    x = Some(1)
+    z = Some(1)
+    if x is not None and z is not None:
+        a, z = (x := none()), x
+        print(a, z)
+
+
+def targets() -> None:
+    # Each target is stored before the next is evaluated; the values are read before any.
+    l = [1, 2, 3]
+    x: int | None = 1
+    if x is not None:
+        x, l[x] = 2, 9
+        print(x, l)
+        y: int | None = 0
+        if y is not None:
+            l[y], l[x], y = x, y, x
+            print(y, l)
+        (l[x], x), l[0] = (7, 1), x
+        print(x, l)
+        *l, x = l
+        print(x, l)
+
+
+def kept() -> None:
+    # A value copied from a path that is not None keeps its target so, whatever the other stores are.
+    l: list[int | None] = [0, 1]
+    row = [0, 0]
+    if l[0] is not None and l[1] is not None:
+        l[1], l[0], row[l[0]] = None, l[1], 9
+        print(row, l)
+    i: int | None = 0
+    j: int | None = 1
+    if i is not None and j is not None:
+        print([(i := j) for row[i] in [7, 8]], row)
+
+
+def membership(x: int?) -> None:
+    # The container runs after the needle and is checked before it: each reads what is stored when it runs.
+    print(x is not None and x + (1 if (x := none()) is None else 2) in [3])
+    x = Some(1)
+    if x is not None:
+        print((x := x) in [x + 1], (x := 2) in [x])
+    x = Some(1)
+    if x is not None:
+        print(str((x := none())) in [str(x)] == ["None"])
+    x = Some(1)
+    if x is not None:
+        print(4 in [len(str((x := none())))] == [4], x)
+
+
+def in_turn(x: int?, y: int?) -> None:
+    # A copy is judged when it is made, not by what the path it copies holds at the end.
+    if x is not None and y is not None:
+        print((x := y) + len(str((y := none()))) in [x + 4], y)
+    y = Some(2)
+    if x is not None and y is not None:
+        print((x := y) + len(str((y := none()))) in [x + 4] == [6], y)
+    y = Some(3)
+    if y is not None:
+        y = 0 |> none_of
+        print(y)
+
+
+def first_of(a: int, b: object) -> int:
+    return a
+
+
+def under_one_condition(x: int?, y: int?) -> None:
+    # A copy counts whether a statement or the expression itself says that what it copies is not None.
+    print("and", x is not None and y is not None and ((x := y), x + 1)[1] == 3)
+    print("or", x is None or y is None or len([((x := y), (y := x), x + 1) for i in range(2)]) == 2)
+    print("arm", first_of(x + 1, (x := y)) in [x + 1, 2] == [3, 2] if x is not None and y is not None else False)
+
+
+def both_store(x: int?) -> None:
+    # The container runs last: its store is the one that is read after.
+    if x is not None:
+        print((x := 5) in [5, 1 if (x := none()) is None else 2], x is None, 0 if x is None else x + 1)
+    x = Some(1)
+    if x is not None:
+        print((x := 5) in [5, 1 if (x := none()) is None else 2] == [5, 1], x is None)
+
+
+def rest(x: object) -> None:
+    if isinstance(x, str):
+        a, *x = [1, 2, 3]
+        print(a, x)
+
+
+def main() -> None:
+    copies()
+    targets()
+    kept()
+    membership(Some(2))
+    in_turn(Some(1), Some(2))
+    under_one_condition(Some(1), Some(2))
+    both_store(Some(1))
+    rest("old")

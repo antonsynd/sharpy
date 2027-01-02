@@ -66,22 +66,22 @@ def test_each_row_is_one_category_with_its_evidence():
 
 
 def test_the_classification_is_counted():
-    """10 rows derived, 123 outside the bound, none disagrees. The outside reasons, by the most
-    cells of each row: 55 load-time positions (piece 3), 35 spellings, 13 routes, 10 binding kinds,
-    9 member relations, 1 host. 104 of the Read section's 6,271 cells map to 78 model shapes; 32 of
-    them, in rows 52, 58 and 126, are a class member declared below its method (slice 5)."""
+    """10 rows derived, 120 outside the bound, none disagrees. The outside reasons, by the most
+    cells of each row: 53 load-time positions (piece 3), 35 spellings, 13 routes, 9 binding kinds,
+    9 member relations, 1 host. 113 of the Read section's 6,271 cells map to 85 model shapes; 32 of
+    them, in rows 52, 58 and 125, are a class member declared below its method (slice 5)."""
     tally = collections.Counter(e["category"] for e in MAP.values())
-    assert dict(tally) == {"derived": 10, "outside": 123}
+    assert dict(tally) == {"derived": 10, "outside": 120}
     reasons = collections.Counter(
         e["reason"] for e in MAP.values() if e["category"] == "outside"
     )
     assert dict(reasons) == {
-        "load-time position": 55, "spelling": 35, "route": 13, "binding kind": 10,
+        "load-time position": 53, "spelling": 35, "route": 13, "binding kind": 9,
         "member relation": 9, "host": 1,
     }  # fmt: skip
     assert sum(e["cells"] for e in MAP.values()) == 6271
-    assert len(DERIVED) == 78
-    assert sum(len(s["cells"]) for _, _, s in DERIVED) == 104
+    assert len(DERIVED) == 85
+    assert sum(len(s["cells"]) for _, _, s in DERIVED) == 113
     below = [s for _, k, s in DERIVED if "class:static_after/" in k or "class:const_after/" in k]
     assert sum(len(s["cells"]) for s in below) == 32
 
@@ -101,7 +101,7 @@ def test_every_row_speaks_for_today():
     """No mapped cell is a known red of the differential allowlist, so every derived row states
     what today's compiler does, and no pending ruling moves a mapped shape. Ruling 2 of 2026-12-11
     (a module variable is seen from a function only under `global x`) moved 28 shapes in 6 MustRun
-    rows (lines 31, 32, 35, 122, 126 and 131 of the table; 42 cells); no-global (2026-12-12)
+    rows (lines 31, 32, 35, 121, 125 and 130 of the table; 42 cells); no-global (2026-12-12)
     superseded it, so those rows read the module as the table says, today and as ruled."""
     assert {s["stage"] for _, _, s in DERIVED} == {"today"}
     rows = {text: n for n, text in ROWS}
@@ -117,5 +117,5 @@ def test_every_row_speaks_for_today():
         if s["expect"] == "reads:module" and k.split(" @ ")[1].startswith(("module:var/", "module:var_after/"))
         and "global" not in k and k.startswith("read @") and "/def" in k
     ]  # fmt: skip
-    assert {31, 32, 35, 122, 126, 131} <= {rows[text] for text, _ in module}  # ruling 2's rows, positive control
+    assert {31, 32, 35, 121, 125, 130} <= {rows[text] for text, _ in module}  # ruling 2's rows, positive control
     assert all(model_verdict(k, "ruled") == "reads:module" for _, k in module)

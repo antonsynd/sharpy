@@ -211,7 +211,7 @@ deviations:
     audience: python
     severity: none
     python_behavior: "A for-loop variable, and any name bound in a loop body, is one binding for the whole loop, so every closure created in the loop sees its last value."
-    sharpy_behavior: "A for-loop (and comprehension) variable is a fresh binding per iteration, as in C# `foreach`, Rust and Swift, so a closure captures that iteration's value. The same holds for every binding made in a loop body (`for` or `while`), including inside a `with` or `except` body in the loop. Designed deviation (docs/design/name-resolution.md N5)."
+    sharpy_behavior: "A for-loop (and comprehension) variable is a fresh binding per iteration, as in C# `foreach`, Rust and Swift, so a closure captures that iteration's value. The same holds for every binding made in a loop body (`for` or `while`), including inside a `with` or `except` body in the loop. A name that `(let n := e)` or `(var n := e)` makes in a `while` test is fresh in every pass too; a bare `n := e` there writes one variable, as in Python. Designed deviation (docs/design/name-resolution.md N5)."
     spec_ref: docs/language_specification/variable_scoping.md
     existing_diagnostic: null
     planned_diagnostic: null
@@ -458,7 +458,7 @@ deviations:
     audience: python
     severity: error
     python_behavior: "Python 3.8+: walrus (`:=`) inside a comprehension binds in the *enclosing* scope and leaks out."
-    sharpy_behavior: "A name the walrus introduces inside a comprehension cannot be read after the comprehension (SPY0200, as in the example). A walrus over a name that already exists is an assignment to it (R-QS): over a local of the same function it writes through, as Python does. Ruled and not all built: over a let, a parameter, or a module or enclosing-function name it is refused (today a let target is written, and the parameter and outer cases are SPY0600 when the name is read in the comprehension; the rule's own code lands with #2425)."
+    sharpy_behavior: "A name the walrus introduces inside a comprehension cannot be read after the comprehension (SPY0200, as in the example). A walrus over a name that already exists is an assignment to it (R-QS): over a local or a parameter of the same function it writes through, as Python does; over a `let` it is refused (SPY0225), and over a module or enclosing-function name it needs `global` / `nonlocal` (SPY0621). `(let y := e)` and `(var y := e)` always make a name of the comprehension's own."
     spec_ref: docs/language_specification/walrus_operator.md
     existing_diagnostic: SPY0200
     planned_diagnostic: null
@@ -469,6 +469,22 @@ deviations:
       sharpy: |
         results = [y for x in data if (y := transform(x)) > 0]
         print(y)  # ERROR SPY0200: 'y' is comprehension-local
+
+  - id: walrus-writes-comprehension-target
+    code: null
+    category: scoping
+    audience: python
+    severity: none
+    python_behavior: "A walrus to a comprehension's iteration variable is a SyntaxError (PEP 572)."
+    sharpy_behavior: "The iteration variable is a variable like any other, so a walrus in the element or a condition writes it for the rest of that item (#1974)."
+    spec_ref: docs/language_specification/walrus_operator.md
+    existing_diagnostic: null
+    planned_diagnostic: null
+    example:
+      python: |
+        print([(i := i * 10) + i for i in [1, 2, 3]])  # SyntaxError
+      sharpy: |
+        print([(i := i * 10) + i for i in [1, 2, 3]])  # [20, 40, 60]
 
   - id: builtin-type-name-shadowing-refused
     code: SPY0212

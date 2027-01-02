@@ -396,9 +396,7 @@ internal partial class NameResolver
     /// export is this object, cold and warm. <c>TypeChecker.CheckVariableDeclaration</c> completes it
     /// (its type) and creates none. A name this module already binds — the first declaration of the
     /// same variable (#2125), a const, function, type, alias or property — is left as it is, and the
-    /// checker reports this declaration's collision at it exactly as it did before the symbol moved
-    /// here. A module <c>let</c> is declared too: SPY0340 refuses it, and the symbol only keeps a
-    /// read of it from becoming a second diagnostic.
+    /// checker reports this declaration's collision at it.
     /// </summary>
     private void ResolveModuleVariableDeclaration(VariableDeclaration varDecl)
     {
@@ -412,6 +410,8 @@ internal partial class NameResolver
         {
             Name = varDecl.Name,
             Kind = SymbolKind.Variable,
+            IsLet = varDecl.Introducer == Introducer.Let,
+            HasDefaultValue = varDecl.InitialValue != null,
             IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
             DeclaringFilePath = _currentFilePath,
             DeclarationSpan = varDecl.Span,
@@ -585,7 +585,7 @@ internal partial class NameResolver
                 ResolveMethodDeclaration(method, owner);
                 break;
 
-            case VariableDeclaration { IsLet: true }:
+            case VariableDeclaration { Introducer: Introducer.Let }:
                 // A `let` in a type body is refused (SPY0340) by TypeBodyStatementValidator; it
                 // must not also register a field (#1974).
                 break;

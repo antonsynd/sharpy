@@ -65,7 +65,6 @@ def one(config, python):
 EXCLUDED = {
     "def/class": "def main() -> None:\n    class C:\n        pass\n",
     "block/class": "def main() -> None:\n    if True:\n        class C:\n            pass\n",
-    "module/let": "let x: int = 1\ndef main() -> None:\n    pass\n",
 }
 
 

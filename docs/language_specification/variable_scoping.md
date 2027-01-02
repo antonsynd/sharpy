@@ -92,8 +92,8 @@ use of the name in that function. It writes an existing binding and never create
   captured from the outer function (SPY0623; R-SZ).
 - A store, declared or not, to a name that is not a variable (a `def`, a type, an alias, an
   imported module) is refused (SPY0622).
-- A `const` or a `let` binding is never written from another function: declaring it, or storing to
-  it, is refused (SPY0225).
+- A `const` or a `let` binding is never written after its declaration, from its own function or
+  another: storing to it, or declaring it `global` / `nonlocal`, is refused (SPY0225).
 - Assigning a module property from a function calls its setter under `global`, as a module
   variable is written.
 - A declared store over an imported variable writes the variable in the module that declares it.
@@ -141,7 +141,7 @@ def main() -> None:
 ```
 
 Within one function, a store to a name bound in an enclosing block writes through to that binding;
-use `let` (`let x = ...`) or a new name to shadow instead. In Stage 1 an annotated declaration
+use `let` or `var` (`let x = ...`) or a new name to shadow instead. In Stage 1 an annotated declaration
 (`x: T = ...`) also shadows (#1974).
 
 ## Block Scoping
@@ -158,9 +158,11 @@ Sharpy uses C#-style block scoping: **all compound statement bodies introduce a 
 - `else` body (in `try`/`except`/`else`)
 - `finally` body
 - `with` body
-- Comprehensions (including walrus assignments inside comprehensions)
+- Comprehensions (including names a walrus introduces inside them)
+- A statement or expression whose header holds a `(let x := e)` or a `(var x := e)`: see
+  [Walrus Operator](walrus_operator.md#let-and-var-in-a-walrus)
 
-A `let`, an annotated declaration, a `const`, a local `def` and a lambda-typed local behave alike in
+A `let`, a `var`, an annotated declaration, a `const`, a local `def` and a lambda-typed local behave alike in
 each of these bodies (`docs/deviations.yaml`, the `block-scoping-*` rows):
 
 <!-- spec-sweep: error SPY0200 -->
@@ -199,7 +201,7 @@ finally:
 
 **Walrus Operator Scoping:**
 
-The walrus operator (`:=`) is an assignment and has no scope of its own: a new name it introduces belongs to the block of the statement it sits in. Inside a comprehension, a new name cannot be read after the comprehension:
+The bare walrus operator (`x := e`) is an assignment and has no scope of its own: a new name it introduces belongs to the block of the statement it sits in. The keyword forms `(let x := e)` and `(var x := e)` always introduce a new variable, which lives in the construct whose header they sit in. Inside a comprehension, a new name cannot be read after the comprehension:
 
 <!-- spec-sweep: output -->
 ```python
@@ -231,7 +233,7 @@ def main() -> None:
     print(y)          # ERROR: 'y' does not exist in this scope
 ```
 
-**Note:** This differs from Python 3.8+, where a name a walrus introduces in a comprehension leaks to the outer scope. A walrus over a name that already exists is an assignment to it: over a local of the same function it writes through, as Python does; over a `let`, a parameter, or a module or enclosing-function name it is refused. Not all of this is built: [walrus_operator.md](walrus_operator.md) lists the shapes that do not hold yet.
+**Note:** This differs from Python 3.8+, where a name a walrus introduces in a comprehension leaks to the outer scope. A walrus over a name that already exists is an assignment to it: over a local of the same function it writes through, as Python does; over a `let`, or a module or enclosing-function name, it is refused (see [walrus_operator.md](walrus_operator.md)).
 
 ### Example
 
@@ -325,7 +327,7 @@ def main():
 11
 ```
 
-To create a **new** local that shadows an outer name, use `let`:
+To create a **new** local that shadows an outer name, use `let` or `var`:
 
 <!-- spec-sweep: output -->
 ```python
@@ -343,8 +345,8 @@ def main():
 1
 ```
 
-A bare `x = 2` in `shadow_it` is refused (SPY0225: the outer `x` is a `let`, which no other
-function may write; over a `var` local it is SPY0621). In Stage 1 an annotated declaration
+A bare `x = 2` in `shadow_it` is refused (SPY0225: the outer `x` is a `let`, which nothing
+may write; over a `var` local it is SPY0621). In Stage 1 an annotated declaration
 (`x: int = 2`) also creates the new local (#1974).
 
 ## Scope Decides Meaning (N1)
@@ -1352,29 +1354,31 @@ def main():
 
 ## Variable Shadowing
 
-`let` always introduces a new variable, so a name can be redeclared in the same scope, with the same
-or a different type; the new variable shadows the old one for the rest of the scope:
+`let` and `var` always introduce a new variable, so a name can be redeclared in the same block of a
+function, with the same or a different type; the new variable shadows the old one (a `const` too) for the
+rest of the block. A module has no such shadowing: a second declaration of a name there is SPY0204
+(SPY0225 after a `const`).
 
 <!-- spec-sweep: output -->
 ```python
 def main():
-    let x = 5               # Initial declaration
+    var x = 5               # Initial declaration
     x = 10                  # Assignment (same type)
     let x = "hello"         # Shadowing: a new variable of type str
     print(x)                # hello
 ```
 
 Stage 1 also accepts the keywordless shadowing forms, which Stage 2 retires (#1974): an annotated
-declaration shadows, and `x: auto = e` is the deprecated spelling of `let x = e`:
+declaration shadows, and `x: auto = e` is the deprecated spelling of `var x = e`:
 
 <!-- spec-sweep: output -->
 ```python
 def main():
     x: int = 5
     x: str = "hello"        # Stage 1: an annotated declaration shadows
-    x: auto = [1, 2, 3]     # Deprecated: write 'let x = [1, 2, 3]'
+    x: auto = [1, 2, 3]     # Deprecated: write 'var x = [1, 2, 3]'
     print(x)                # [1, 2, 3]
 ```
 
 *Implementation:*
-- *🔄 Lowered — `LocalNameAllocator` assigns C# spellings with monotonic integer versioning (`x`, `x_1`, `x_2`) during `CodeGenInfoComputer.ComputeForModule`. Rebinding chains link each redefinition to its predecessor; chain members share the root's spelling. A `let` target never joins a chain: `let` re-points the trigger that starts a new binding (formerly only the annotation), and the allocator is unchanged — a `let` shadow is versioned exactly like an annotated one. The emitter reads `CodeGenInfo` and `TargetBinding` and owns no local-slot state.*
+- *🔄 Lowered — `LocalNameAllocator` assigns C# spellings with monotonic integer versioning (`x`, `x_1`, `x_2`) during `CodeGenInfoComputer.ComputeForModule`. Rebinding chains link each redefinition to its predecessor; chain members share the root's spelling. A `let` or `var` target never joins a chain: the keyword re-points the trigger that starts a new binding (formerly only the annotation), and the allocator is unchanged — the shadow is versioned exactly like an annotated one. The emitter reads `CodeGenInfo` and `TargetBinding` and owns no local-slot state.*

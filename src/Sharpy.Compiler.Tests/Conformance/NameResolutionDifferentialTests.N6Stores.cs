@@ -1,5 +1,6 @@
 using System.Reflection;
 using FluentAssertions;
+using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Xunit;
 using ParameterModifier = Sharpy.Compiler.Parser.Ast.ParameterModifier;
@@ -485,7 +486,7 @@ public partial class NameResolutionDifferentialTests
             .Select(e => e.Key).ToList();
         var problems = new List<string>();
         int owed = 0;
-        // The module-level kinds from the vocabulary, never from the roster: ModuleLet is refused at its own declaration (SPY0340).
+        // The module-level kinds from the vocabulary, never from the roster: ModuleLet takes no store (SPY0225).
         var kinds = Enum.GetValues<BindingKind>().Where(k => k.ToString().StartsWith("Module", StringComparison.Ordinal) && k != BindingKind.ModuleLet).ToList();
         foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" })
             foreach (var body in bodies)
@@ -517,7 +518,7 @@ public partial class NameResolutionDifferentialTests
                 }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        kinds.Should().HaveCount(11, "a measured literal: the module-level kinds, ModuleLet pruned at its own declaration");
+        kinds.Should().HaveCount(11, "a measured literal: the module-level kinds, ModuleLet pruned with its stores");
         owed.Should().Be(7 * 11 * (11 + 2) * 2);
         AssertNoProblems(problems, "form × body × target × declaration is generated whole");
     }
@@ -540,8 +541,8 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"'{text}': the parser says it {(declares ? "declares" : "declares nothing")}, the roster says the opposite");
             if (!declares)
                 continue;
-            if (argument.IsLet != let || (argument.InlineType?.Name ?? "") != annotation)
-                problems.Add($"'{text}' parses as let={argument.IsLet}, annotation='{argument.InlineType?.Name}'");
+            if ((argument.Introducer == Introducer.Let) != let || (argument.InlineType?.Name ?? "") != annotation)
+                problems.Add($"'{text}' parses as introducer={argument.Introducer}, annotation='{argument.InlineType?.Name}'");
             var spelling = Enum.Parse<StoreSpelling>(entry.Image.Single());
             if (StoreText(spelling, "x") != $"f0({text})")
                 problems.Add($"'{text}' maps to {spelling}, which spells '{StoreText(spelling, "x")}'");
@@ -605,7 +606,7 @@ public partial class NameResolutionDifferentialTests
         }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        kinds.Should().HaveCount(10, "a measured literal: the module-level kinds beside the variable, ModuleLet pruned at its own declaration");
+        kinds.Should().HaveCount(10, "a measured literal: the module-level kinds beside the variable, ModuleLet pruned with its stores");
         owed.Should().Be(5 * (11 * 3 + 10 * 2));
         AssertNoProblems(problems, "spelling × body × target and spelling × module-level kind are generated whole");
     }
@@ -696,7 +697,7 @@ public partial class NameResolutionDifferentialTests
         AssertNoProblems(problems, "every binder site of the checker refuses a declared name, is a construct target, or is out with its reason");
 
         // Literals, not the roster again.
-        sites.Should().HaveCount(29, "a measured literal: the checker's binder sites in the compiler scan");
+        sites.Should().HaveCount(31, "a measured literal: the checker's binder sites in the compiler scan");
         NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.Image.Count > 0).Should().Be(5);
         NameResolutionRosters.N6DeclaredBinders.Count(e => e.Value.RefinedBy != null).Should().Be(7);
         owed.Should().Be((4 + 2 * 4 + 1) * 2);

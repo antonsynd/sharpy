@@ -342,6 +342,7 @@ internal class ModuleLoader
                     Kind = SymbolKind.Variable,
                     Type = varType,
                     IsConstant = varDecl.IsConst,
+                    IsLet = varDecl.Introducer == Parser.Ast.Introducer.Let,
                     IsFinal = varDecl.Decorators.Any(d => d.Name == DecoratorNames.Final),
                     HasDefaultValue = !varDecl.IsConst && varDecl.InitialValue != null,
                     ConstantValue = varConstValue,

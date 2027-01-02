@@ -258,39 +258,39 @@ public partial class NameResolutionDifferentialTests
         return (problems, reachedCells, noSymbolCells, outRows);
     }
 
-    /// <summary>What a kind's declaration says in the parser's own nodes, for the kinds a declaration of the name spells. <c>let</c> is no symbol flag (the cube's comment says so), so a <c>let</c> spelled as a
+    /// <summary>What a kind's declaration says in the parser's own nodes, for the kinds a declaration of the name spells. <c>IsLet</c> is a symbol flag that decides no row of the cube, so a <c>let</c> spelled as a
     /// variable lands on the same row of the same cube: only the node tells them apart. <c>Lambda</c> is the initializer's node, which tells a lambda-typed local from a variable holding anything else.</summary>
-    private static readonly IReadOnlyDictionary<BindingKind, (bool IsLet, bool IsConst, bool Lambda)> DeclarationSpellings = new Dictionary<BindingKind, (bool, bool, bool)>
+    private static readonly IReadOnlyDictionary<BindingKind, (Introducer Introducer, bool IsConst, bool Lambda)> DeclarationSpellings = new Dictionary<BindingKind, (Introducer, bool, bool)>
     {
-        [BindingKind.ModuleVar] = (false, false, false),
-        [BindingKind.ModuleLet] = (true, false, false),
-        [BindingKind.ModuleLiteralConst] = (false, true, false),
-        [BindingKind.ModuleComputedConst] = (false, true, false),
-        [BindingKind.StaticField] = (false, false, false),
-        [BindingKind.InstanceField] = (false, false, false),
-        [BindingKind.ClassLiteralConst] = (false, true, false),
-        [BindingKind.ClassComputedConst] = (false, true, false),
-        [BindingKind.LocalVar] = (false, false, false),
-        [BindingKind.LocalLet] = (true, false, false),
-        [BindingKind.LocalLiteralConst] = (false, true, false),
-        [BindingKind.LocalComputedConst] = (false, true, false),
-        [BindingKind.EnclosingLocal] = (false, false, false),
-        [BindingKind.LambdaTypedLocal] = (false, false, true),
+        [BindingKind.ModuleVar] = (Introducer.None, false, false),
+        [BindingKind.ModuleLet] = (Introducer.Let, false, false),
+        [BindingKind.ModuleLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.ModuleComputedConst] = (Introducer.None, true, false),
+        [BindingKind.StaticField] = (Introducer.None, false, false),
+        [BindingKind.InstanceField] = (Introducer.None, false, false),
+        [BindingKind.ClassLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.ClassComputedConst] = (Introducer.None, true, false),
+        [BindingKind.LocalVar] = (Introducer.None, false, false),
+        [BindingKind.LocalLet] = (Introducer.Let, false, false),
+        [BindingKind.LocalLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.LocalComputedConst] = (Introducer.None, true, false),
+        [BindingKind.EnclosingLocal] = (Introducer.None, false, false),
+        [BindingKind.LambdaTypedLocal] = (Introducer.None, false, true),
     };
 
-    /// <summary>The declaration of the name in the program is the node the kind says: <c>let x = e</c> is an <see cref="Assignment"/> with <c>IsLet</c>, and every other spelling a <see cref="VariableDeclaration"/>.</summary>
+    /// <summary>The declaration of the name in the program is the node the kind says: <c>let x = e</c> is an <see cref="Assignment"/> with <c>Introducer</c>, and every other spelling a <see cref="VariableDeclaration"/>.</summary>
     private static IEnumerable<string> DeclarationSpellingProblems(BindingKind kind, IEnumerable<Node> program)
     {
         if (!DeclarationSpellings.TryGetValue(kind, out var says))
             yield break;
         var nodes = program.SelectMany(Descendants).ToList();
-        var declared = nodes.OfType<VariableDeclaration>().Where(d => d.Name == RoundTripName).Select(d => (d.IsLet, d.IsConst, Lambda: d.InitialValue is LambdaExpression))
-            .Concat(nodes.OfType<Assignment>().Where(a => a.IsLet && a.Target is Identifier { Name: RoundTripName }).Select(a => (a.IsLet, IsConst: false, Lambda: a.Value is LambdaExpression)))
+        var declared = nodes.OfType<VariableDeclaration>().Where(d => d.Name == RoundTripName).Select(d => (d.Introducer, d.IsConst, Lambda: d.InitialValue is LambdaExpression))
+            .Concat(nodes.OfType<Assignment>().Where(a => a.Introducer != Introducer.None && a.Target is Identifier { Name: RoundTripName }).Select(a => (a.Introducer, IsConst: false, Lambda: a.Value is LambdaExpression)))
             .ToList();
         if (declared.Count != 1)
             yield return $"{kind}: {declared.Count} declarations of {RoundTripName} in its program";
         else if (declared[0] != says)
-            yield return $"{kind}: the parser says (IsLet, IsConst, lambda initializer) = {declared[0]}, and the kind is {says}";
+            yield return $"{kind}: the parser says (Introducer, IsConst, lambda initializer) = {declared[0]}, and the kind is {says}";
     }
 
     /// <summary>D3.1: totality can only say each source value is mapped. The verify round swapped <c>TypeKind.Struct ↔ ModuleEnum</c>, two binder rows and a
@@ -306,9 +306,8 @@ public partial class NameResolutionDifferentialTests
         foreach (var (kind, source, find) in programs)
         {
             var result = api.Analyze(source);
-            // The refusal of a module `let` is its own declaration's (fidelity row 2), and the symbol is bound beside it.
             var errors = result.Diagnostics.Where(d => d.Severity == CompilerDiagnosticSeverity.Error).Select(d => d.Code).Distinct().ToList();
-            if (kind == BindingKind.ModuleLet ? !errors.SequenceEqual(new[] { "SPY0340" }) : errors.Count > 0)
+            if (errors.Count > 0)
                 problems.Add($"{kind}: analysis says [{string.Join(",", errors)}] on\n{source}");
             var found = result.SymbolTable == null ? null : find(result);
             if (found == null)
@@ -611,8 +610,8 @@ public partial class NameResolutionDifferentialTests
         // Measured literals: a generator that stops spelling the order token pairs nothing, and an absence of failures would read green. This counts the pairs read and is no
         // coverage claim on the models: most of them python or Sharpy reads as well, and the sweep's judgedPairsReadByNothingElse says how many the pairing alone holds.
         judged.Count.Should().BeGreaterThanOrEqualTo(1000, "D3.2's floor, ahead of the literal so that it can be the assertion that fails");
-        pairs.Should().Be(1741);
-        judged.Count.Should().Be(1280);
+        pairs.Should().Be(1747);
+        judged.Count.Should().Be(1282);
     }
 
     /// <summary>Why no check reads a model, each a key of <see cref="ModelsReadByNothingCensus"/>.</summary>
@@ -825,8 +824,9 @@ public partial class NameResolutionDifferentialTests
         // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 45 rules of this
         // pool (Q-T5(a) since plan-777361 T5; `unruled:global-creates-binding` left at P79's stage 0, R-RK; N6-inline-out joined with the owner's O2 ruling), and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4,
         // #1938, SPY0425, kind:SPY0336, N1-alias-target, #2769). 56 since P79b's stage 0: R-TA and R-SY (#2424, #2151).
-        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(56);
-        // 30 rules with an entry (R-SY since P79b's stage 0), and the seeds', which carry their own codes.
-        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(32);
+        // 55 since a module `let` runs (plan-892fe0 D4): kind:SPY0340 has no cell.
+        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(55);
+        // 30 rules with an entry (R-SY since P79b's stage 0; kind:SPY0340 left with the module `let`), and the seeds', which carry their own codes.
+        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(31);
     }
 }

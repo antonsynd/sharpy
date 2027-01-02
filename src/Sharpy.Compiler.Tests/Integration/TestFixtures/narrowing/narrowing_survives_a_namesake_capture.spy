@@ -1,0 +1,15 @@
+def f(x: int?, t: int) -> None:
+    if x is not None:
+        match t:
+            case x if (w := x) > 3:
+                print("capture", x, w)
+            case 2 if any(i > x for i in [0, 1]):
+                print("guard", x + 1)
+            case _:
+                print("other", x + 1)
+
+
+def main() -> None:
+    f(Some(1), 5)
+    f(Some(0), 2)
+    f(Some(1), 2)

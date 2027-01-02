@@ -46,6 +46,9 @@ internal partial class RoslynEmitter
                 + "ControlFlowValidator, so reaching codegen without a fact is a bug.");
         }
 
+        if (LeaveFreshLoop(breakStmt, target.TargetLoop) is { } leave)
+            return leave;
+
         if (_loopElseFlags.TryGetValue(target.TargetLoop, out var flagName))
         {
             return Block(
@@ -59,6 +62,12 @@ internal partial class RoslynEmitter
 
         return SyntaxFactory.BreakStatement();
     }
+
+    private StatementSyntax GenerateContinue(ContinueStatement continueStmt)
+        => _context.SemanticInfo?.GetLoopTransferTarget(continueStmt) is { } target
+            && LeaveFreshLoop(continueStmt, target.TargetLoop) is { } leave
+                ? leave
+                : SyntaxFactory.ContinueStatement();
 
     private StatementSyntax GenerateAssert(AssertStatement assert)
     {
@@ -403,10 +412,12 @@ internal partial class RoslynEmitter
     private StatementSyntax GenerateWhile(WhileStatement whileStmt)
     {
         ExpressionSyntax condition = null!;
-        var testEvals = WithEvaluationSink(() =>
+        var (fresh, testEvals) = WithPassSink(() =>
         {
             condition = WrapTruthinessIfNeeded(GenerateExpression(whileStmt.Test), whileStmt.Test);
         });
+        if (fresh.Count > 0)
+            return GenerateWhileWithFreshNames(whileStmt, fresh, testEvals, condition);
 
         var flagName = OpenLoopElse(whileStmt, whileStmt.ElseBody);
         BlockSyntax body;
@@ -426,18 +437,73 @@ internal partial class RoslynEmitter
         // Hoists run on every iteration but only ONCE per iteration, inside the loop. A
         // declaring walrus's pre-declaration is NOT here: it is scope-lifetime and routes to the
         // enclosing scope sink, so a read in the `while … else` still sees it (#1724, g23).
-        var loopBodyStatements = new List<StatementSyntax>();
-        loopBodyStatements.AddRange(testEvals);
-        loopBodyStatements.Add(IfStatement(
-            PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                ParenthesizedExpression(condition!)),
-            BreakStatement()));
-        loopBodyStatements.AddRange(body.Statements);
+        return CloseLoopElse(flagName, LoopUntilFalse(testEvals, condition!, BreakStatement(), body), whileStmt.ElseBody);
+    }
 
-        return CloseLoopElse(
-            flagName,
-            WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(loopBodyStatements)),
-            whileStmt.ElseBody);
+    /// <summary><c>while (true) { prologue; if (!(condition)) exit; body }</c>.</summary>
+    private static WhileStatementSyntax LoopUntilFalse(
+        IEnumerable<StatementSyntax> prologue, ExpressionSyntax condition, StatementSyntax exit, BlockSyntax body)
+        => WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(
+            prologue
+                .Append(IfStatement(
+                    PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, ParenthesizedExpression(condition)), exit))
+                .Concat(body.Statements)));
+
+    /// <summary>
+    /// A <c>while</c> whose test holds a keyword walrus. Its name is fresh in every pass and lives in the test, the body
+    /// and the <c>else</c> (R-UC), so all three stand where it is declared:
+    /// <c>while (true) { T x; if (!(test)) { else; break; } body }</c>. A <c>break</c> or <c>continue</c> in the
+    /// <c>else</c> is an outer loop's, and leaves this one first (<see cref="LeaveFreshLoop"/>).
+    /// </summary>
+    private StatementSyntax GenerateWhileWithFreshNames(
+        WhileStatement whileStmt, List<StatementSyntax> fresh, List<StatementSyntax> testEvals, ExpressionSyntax condition)
+    {
+        var body = GenerateSuiteBlock(whileStmt.Body);
+
+        var leaves = new Dictionary<Statement, string>(ReferenceEqualityComparer.Instance);
+        _freshLoopElses.Push((whileStmt, leaves));
+        var exit = GenerateSuiteBlock(whileStmt.ElseBody).Statements.ToList();
+        _freshLoopElses.Pop();
+        AddBreakUnlessItJumps(exit);
+
+        var loop = LoopUntilFalse(fresh.Concat(testEvals), condition, Block(exit), body);
+        if (leaves.Count == 0)
+            return loop;
+
+        // { loop; goto done; leave1: <the transfer>; ...; done: ; } — a `goto` passes through a C# switch and runs a
+        // `finally` on its way, and a `finally` that transfers itself cancels it, as it does the source's transfer.
+        var done = GenerateTempVarName("done");
+        var statements = new List<StatementSyntax> { loop, GotoLabel(done) };
+        foreach (var (transfer, label) in leaves)
+            statements.Add(SyntaxFactory.LabeledStatement(EscapedIdentifier(label),
+                transfer is BreakStatement b ? GenerateBreak(b) : GenerateContinue((ContinueStatement)transfer)));
+        statements.Add(SyntaxFactory.LabeledStatement(EscapedIdentifier(done), SyntaxFactory.EmptyStatement()));
+        return Block(statements);
+    }
+
+    private static GotoStatementSyntax GotoLabel(string label)
+        => SyntaxFactory.GotoStatement(SyntaxKind.GotoStatement, IdentifierName(label));
+
+    /// <summary>
+    /// The loops whose <c>else</c> body is being generated inside them (<see cref="GenerateWhileWithFreshNames"/>),
+    /// innermost first, each with the label of every transfer that leaves it.
+    /// </summary>
+    private readonly Stack<(WhileStatement Loop, Dictionary<Statement, string> Leaves)> _freshLoopElses = new();
+
+    /// <summary>
+    /// The jump of a <c>break</c> or <c>continue</c> out of the loop whose <c>else</c> is being generated inside it, when
+    /// its target is a loop further out; null for any other transfer. It is generated again at its label, one loop
+    /// further out.
+    /// </summary>
+    private StatementSyntax? LeaveFreshLoop(Statement transfer, Statement target)
+    {
+        if (!_freshLoopElses.TryPeek(out var inside)
+            || inside.Loop.ElseBody.Any(s => AstHelper.ContainsDescendant(s, n => ReferenceEquals(n, target))))
+            return null;
+
+        if (!inside.Leaves.TryGetValue(transfer, out var label))
+            inside.Leaves[transfer] = label = GenerateTempVarName("leave");
+        return GotoLabel(label);
     }
 
     /// <summary>
@@ -1049,6 +1115,8 @@ internal partial class RoslynEmitter
     /// <c>var __t2 = __withTarget_1;</c> before <c>__withTarget_1</c> existed (CS0103 behind
     /// SPY0908). Draining the channel here puts those statements where their temp is in scope
     /// (#1672 E2).</para>
+    ///
+    /// <para>An unpacking stores each of its targets with it, so what one evaluates runs after the store before it.</para>
     /// </summary>
     private List<StatementSyntax> GenerateWithTargetStore(Expression target, ExpressionSyntax value)
     {

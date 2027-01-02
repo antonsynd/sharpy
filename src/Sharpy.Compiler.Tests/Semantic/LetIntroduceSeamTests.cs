@@ -106,14 +106,13 @@ public class LetIntroduceSeamTests : IntegrationTestBase
     }
 
     [Fact]
-    public void OutLet_OverASameScopeConst_IsSpy0225()
+    public void OutLet_OverASameScopeConst_IsAFreshVariable()
     {
         var run = CompileAndExecute(TryParse
-            + "def main():\n    const v: int = 1\n    ok = try_parse(\"42\", out let v)\n    print(v)\n");
+            + "def main():\n    const v: int = 1\n    get: () -> int = lambda: v\n    ok = try_parse(\"42\", out let v)\n    print(v)\n    print(get())\n");
 
-        run.Success.Should().BeFalse();
-        run.RawDiagnostics.Should().Contain(d => d.Code == DiagnosticCodes.Semantic.InvalidAssignmentTarget
-            && d.Message.Contains("Cannot redefine constant variable 'v'"), Describe(run));
+        run.Success.Should().BeTrue(Describe(run));
+        run.StandardOutput.ReplaceLineEndings("\n").Trim().Should().Be("42\n1");
     }
 
     [Fact]

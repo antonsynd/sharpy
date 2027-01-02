@@ -187,29 +187,37 @@ results = [y * 2 for x in items if (y := expensive(x)) > 0]
 print(y)  # ERROR: 'y' does not exist in this scope
 ```
 
-**Note:** This differs from Python 3.8+, where walrus assignments leak. In Sharpy a name the walrus introduces cannot be read after the comprehension. A walrus over a local of the same function is an assignment and writes through, as Python does (R-QS); over a `let` or a parameter it is refused as any write to them is, and over a module variable or an enclosing function's local it is refused without `global` / `nonlocal`. Not all of this is built: [walrus_operator.md](walrus_operator.md) lists the shapes that do not hold yet.
+**Note:** This differs from Python 3.8+, where walrus assignments leak. In Sharpy a name the walrus introduces cannot be read after the comprehension. A walrus over a local of the same function is an assignment and writes through, as Python does (R-QS); over a `let` it is refused as any write to one is, and over a module variable or an enclosing function's local it is refused without `global` / `nonlocal`. `(let y := e)` and `(var y := e)` always introduce a name of the comprehension's own. See [walrus_operator.md](walrus_operator.md).
 
 **PEP 572 Prohibited Positions (SPY0704):**
 
 Following PEP 572, a walrus in a comprehension's **iterable** is refused — the iterable
-evaluates once before the loop begins, so a walrus there would bind in the wrong scope.
-Rebinding the iteration variable with a walrus in the element or condition is also refused:
+evaluates once before the loop begins, so a walrus there would bind in the wrong scope:
 
 <!-- spec-sweep: error SPY0704 -->
 ```python
 def main() -> None:
     xs: list[int] = [1, 2, 3]
     r = [y for y in (t := xs)]    # error SPY0704: walrus in iterable
-    r = [i := 0 for i in xs]      # error SPY0704: walrus rebinds 'i'
 ```
 
 A walrus in the **element** or **condition** position is accepted — it is local to the
-comprehension, unless it reuses a visible outer name read after it (see above):
+comprehension, unless it reuses a visible outer name (see above):
 
 ```python
 xs: list[int] = [1, 2, 3]
 r = [v for x in xs if (v := x * 2) > 2]
 print(r)   # [4, 6]
+```
+
+The iteration variable is a variable like any other, so a walrus in the element or condition may write
+it; Python refuses that program:
+
+<!-- spec-sweep: output -->
+```python
+def main() -> None:
+    xs: list[int] = [1, 2, 3]
+    print([(i := i * 10) + i for i in xs])   # [20, 40, 60]
 ```
 
 See [Walrus Operator — PEP 572](walrus_operator.md#pep-572-prohibited-positions-spy0704).

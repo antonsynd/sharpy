@@ -1,0 +1,6 @@
+# #1974: a module-level `let` with a type is a module variable that no store writes. Its store is
+# refused in errors/let_assigned_once.spy.
+let limit: int = 10
+
+def main():
+    print(limit)

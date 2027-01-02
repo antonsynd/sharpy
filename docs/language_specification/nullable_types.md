@@ -96,7 +96,7 @@ nullable annotations reports no state, and its members are typed non-nullable.
 name: str | None = None
 
 # ✅ Prefer T? for Sharpy-native optionals
-name: str? = None()
+nickname: str? = None()
 ```
 
 The two spellings take different values, and the compiler enforces the split:

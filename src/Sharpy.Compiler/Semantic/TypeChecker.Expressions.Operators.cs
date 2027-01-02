@@ -1,3 +1,4 @@
+using Sharpy.Compiler.Analysis.ControlFlow;
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
@@ -32,22 +33,31 @@ internal partial class TypeChecker
             // #1792: the container goes through the protocol-receiver seam, so a loose `T | None`
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
-            var containerType = ProtocolReceiver(binOp.Right, CheckExpression(binOp.Right));
+            // It is checked first and runs second, unless one introduces a name for the other.
+            var before = _symbolTable.NamesOfBlock();
+            var typedFirst = NeedleIsCheckedFirst(binOp.Left, binOp.Right)
+                ? CheckMembershipNeedle(binOp.Left, elementType: null)
+                : null;
+            var containerType = ProtocolReceiver(binOp.Right, typedFirst != null
+                ? CheckExpression(binOp.Right)
+                : CheckAfter(binOp.Left, binOp.Right));
             if (containerType is UnknownType)
             {
-                CheckExpression(binOp.Left);
+                if (typedFirst == null)
+                    CheckExpression(binOp.Left);
                 return SemanticType.Unknown;
             }
 
-            var needleType = CheckMembershipNeedle(
-                binOp.Left, MembershipNeedleSlot(binOp.Right, containerType));
+            var slot = MembershipNeedleSlot(binOp.Right, containerType);
+            var needleType = typedFirst ?? CheckNeedleBefore(binOp.Right, binOp.Left, slot, before);
             if (needleType is UnknownType)
                 return SemanticType.Unknown;
 
             // The membership kind is the checker's fact (#2635, Rule 2), decided by the ONE link
             // routine every chain link also takes (P93 D3): the emitter's In/NotIn arm reads it and
             // never tests a type. Nothing below this return writes the node again.
-            var membership = CheckOperatorLink(OperatorSite.Of(binOp), needleType, containerType, operandSlot: null);
+            var membership = CheckOperatorLink(OperatorSite.Of(binOp), needleType, containerType, operandSlot: null,
+                needleByTypeAlone: typedFirst != null);
             RecordOperatorLink(binOp, membership);
             return membership.Type;
         }
@@ -774,6 +784,7 @@ internal partial class TypeChecker
             // `out x: auto` / `out let x` of the pipe's call still Unknown never met a resolved
             // parameter, and is refused by name (SPY0203), never left to the emitter (plan-775c50 D6).
             RefuseUnresolvedAutoOutBindings(funcCall);
+            EndStoresOf(funcCall);
             return pipedCallType;
         }
 
@@ -1197,7 +1208,8 @@ internal partial class TypeChecker
             (k == 0 || IsNoneTestLink(k - 1, k - 1))
             && (k == chain.Operators.Length || IsNoneTestLink(k, k + 1));
 
-        var headIsNeedle = needleIndices.Contains(0);
+        var headIsNeedle = needleIndices.Contains(0) && !NeedleIsCheckedFirst(chain.Operands[0], chain.Operands[1]);
+        var before = _symbolTable.NamesOfBlock();
         for (int i = 0; i < chain.Operands.Length; i++)
         {
             if (i == 0 && headIsNeedle)
@@ -1214,6 +1226,10 @@ internal partial class TypeChecker
                     (operandTypes[i], operandSlots[i]) = CheckOperatorOperand(
                         linkOperator, previous, chain.Operands[i], chain.Operands[i - 1]);
                 }
+                else if (i == 1 && headIsNeedle)
+                {
+                    operandTypes[1] = CheckAfter(chain.Operands[0], chain.Operands[1]);
+                }
                 else
                 {
                     operandTypes[i] = CheckExpression(chain.Operands[i]);
@@ -1221,14 +1237,16 @@ internal partial class TypeChecker
             }
 
             if (i == 1 && headIsNeedle)
-                operandTypes[0] = CheckMembershipNeedle(chain.Operands[0], SetUpContainer(0));
+            {
+                operandTypes[0] = CheckNeedleBefore(chain.Operands[1], chain.Operands[0], SetUpContainer(0), before);
+            }
         }
 
         // Pass 2, in source order: every other `in` link's container takes the twin's setup whether or
         // not it is also a needle (`a in b in c`); the slot it returns is discarded, since a middle
         // needle is typed as its left twin types it (R2) and admitted at the slot by the link routine:
         // by its type, or by its value when it is a constant (R3).
-        for (int ni = 1; ni < chain.Operators.Length; ni++)
+        for (int ni = headIsNeedle ? 1 : 0; ni < chain.Operators.Length; ni++)
         {
             if (needleIndices.Contains(ni))
                 _ = SetUpContainer(ni);
@@ -1245,7 +1263,7 @@ internal partial class TypeChecker
             var link = CheckOperatorLink(
                 OperatorSite.OfLink(chain, i), operandTypes[i]!, operandTypes[i + 1]!, operandSlots[i + 1],
                 headCheckType: i == 0 ? chain.HeadCheckType : null,
-                isChainLink: true, needleByTypeAlone: i > 0 && !IsConstantNeedle(chain.Operands[i]));
+                isChainLink: true, needleByTypeAlone: (i > 0 || !headIsNeedle) && !IsConstantNeedle(chain.Operands[i]));
             links.Add(link.Lowering);
             if (link.NoneSlot is { } slot)
                 noneSlots[i, link.NoneOnLeft ? 0 : 1] = slot;
@@ -2085,6 +2103,7 @@ internal partial class TypeChecker
                         slotStore.CalleeDisplay, slotStore.ArgumentOrdinal, slotStore.KeywordName)
                     : null;
 
+        var factsAfterTest = _currentFacts;
         SemanticType thenType;
         using (_narrowingContext.EnterScope())
         {
@@ -2093,6 +2112,9 @@ internal partial class TypeChecker
                 thenType = CheckExpression(cond.ThenValue);
         }
 
+        // One arm runs: a store in the first is none of the second's, and the facts after both are those neither ended.
+        var factsAfterThen = _currentFacts;
+        _currentFacts = factsAfterTest;
         SemanticType elseType;
         using (_narrowingContext.EnterScope())
         {
@@ -2100,6 +2122,7 @@ internal partial class TypeChecker
             using (BranchStore(cond.ElseValue))
                 elseType = CheckExpression(cond.ElseValue);
         }
+        _currentFacts = factsAfterThen.Intersect(_currentFacts).ToList();
 
         // R-K: distribute truthiness per branch. Each branch gets its own TruthinessLowering
         // fact; the conditional itself records Distributed so the emitter wraps each branch.

@@ -33,7 +33,7 @@ def region_value(i: int) -> int:
     return 50 + i
 
 
-def _region(region: str, i: int, inner: str = "") -> List[str]:
+def _region(region: str, i: int, inner: str = "", py: bool = False) -> List[str]:
     """The construct of frame i that binds `x` inside it (binding.REGIONS); with `inner`, a binder
     of `x` written in its body (slice 7), binding `x` to 60 + i."""
     if inner:
@@ -45,7 +45,7 @@ def _region(region: str, i: int, inner: str = "") -> List[str]:
         indent = outer[-1][: -len("pass")]
         return outer[:-1] + [indent + ln for ln in nested]
     if region in WALRUS_HEADERS:  # the header alone, each arm one `pass` (a card's example)
-        return _walrus_header(region, i, "", [])
+        return _walrus_header(region, i, "", [], py)
     v = region_value(i)
     if region == "for-target":
         return [f"for x in [{v}]:", "    pass"]
@@ -88,7 +88,19 @@ def _binder_body(region: str, i: int, use: str) -> List[str]:
     return outer[:-1] + [indent + ln for ln in site]
 
 
-def _walrus_header(region: str, i: int, at: str, site: List[str]) -> List[str]:
+# A match expression's value: python has none, so its twin is a conditional expression over the same walrus.
+_MATCH_VALUES = {"match-expression-walrus": ("match (x := {v}):", "    case 9: 0", "    case _: x"),
+                 "match-expression-guard-walrus": ("match 1:", "    case 1 if (x := {v}) > 0: x", "    case _: 0")}
+# The value of the expression that holds the walrus, which reads the name ("own").
+_OWN_VALUES = {"list-walrus": "[x for _k in [0] if (x := {v}) > 0][0]",
+               "set-walrus": "list({{x for _k in [0] if (x := {v}) > 0}})[0]",
+               "dict-walrus": "{{1: x for _k in [0] if (x := {v}) > 0}}[1]",
+               "dict-spread-walrus": "{{**{{1: x}} for _k in [0] if (x := {v}) > 0}}[1]",
+               "generator-walrus": "sum(x for _k in [0] if (x := {v}) > 0)",
+               "lambda-walrus": "(lambda: (x := {v}) * 0 + x)()"}
+
+
+def _walrus_header(region: str, i: int, at: str, site: List[str], py: bool = False) -> List[str]:
     """A walrus header (binding.WALRUS_SITES) with the use at `at`; each test is chosen so that the arm
     holding the use runs, in Sharpy and in python alike."""
     v = region_value(i)
@@ -108,6 +120,26 @@ def _walrus_header(region: str, i: int, at: str, site: List[str]) -> List[str]:
         return ["_t: bool = True", f"if _t and (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after
     if region == "or-walrus":
         return ["_f: bool = False", f"if _f or (x := {v}) > {test}:"] + arm("body") + ["else:"] + arm("else") + after
+    if region == "while-walrus" and at == "else":
+        return [f"while (x := {v}) > {test}:", "    pass", "else:"] + arm("else")
+    if region == "for-walrus":
+        return [f"for _v in [(x := {v})]:"] + arm("body") + ["else:"] + arm("else") + after
+    if region == "with-walrus":
+        return [f'with open(["/dev/null"][(x := {v}) - {v}]) as _fh:'] + arm("body") + after
+    if region == "match-walrus":
+        return [f"match (x := {v}):", "    case _:"] + _indent(arm("body")) + after
+    if region == "guard-walrus":
+        test = 99 if at == "later" else 0
+        return (["match 1:", f"    case 1 if (x := {v}) > {test}:"] + _indent(arm("body"))
+                + ["    case _:"] + _indent(arm("later")) + after)
+    if region == "except-walrus":
+        handler = ["except ValueError:", f"    if (x := {v}) > 0:"] if py else [f"except ValueError when (x := {v}) > 0:"]
+        return ["try:", '    raise ValueError("v")'] + handler + (_indent(arm("body")) if py else arm("body")) + after
+    if region in _MATCH_VALUES or region in _OWN_VALUES:
+        value = [ln.format(v=v) for ln in _MATCH_VALUES.get(region, (_OWN_VALUES.get(region, ""),))]
+        if py and region in _MATCH_VALUES:
+            value = [f"x if (x := {v}) > 0 else 0"]
+        return [f"_y: int = {value[0]}"] + value[1:] + ['print("r", _y)'] * (at == "own") + after
     if region == "while-walrus":
         return [f"while (x := {v}) > 0:"] + _indent((site if at == "body" else []) + ["break"]) + after
     if region in ("stmt-walrus", "stmt-walrus-var"):
@@ -220,10 +252,10 @@ def render(c: Config, py: bool = False, cs: bool = False, spelling: str = "keywo
         if frame.kind == "def" and frame.binding in ("var", "let"):
             lines += _decl(frame.binding, frame_value(i), py)
         if frame.region and frame.at:  # the use sits in or beside the construct (open item 21)
-            lines += (_walrus_header(frame.region, i, frame.at, _site(c.use)) if frame.region in WALRUS_HEADERS
+            lines += (_walrus_header(frame.region, i, frame.at, _site(c.use), py) if frame.region in WALRUS_HEADERS
                       else _binder_body(frame.region, i, c.use))
         elif frame.region:
-            lines += _region(frame.region, i, frame.inner)
+            lines += _region(frame.region, i, frame.inner, py)
         if last:
             lines += [] if frame.at else _site(c.use)
             if below:

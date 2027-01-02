@@ -54,7 +54,7 @@ public sealed partial class InitializerDependencyDifferentialTests
 
     internal static readonly IReadOnlyDictionary<BindingKind, Exclusion> ExcludedOperandKinds = new Dictionary<BindingKind, Exclusion>
     {
-        [BindingKind.ModuleLet] = new("a module `let` is refused where it is declared: no program holds one", "let t = 3\n" + MainPrintingT, "SPY0340"),
+        [BindingKind.ModuleLet] = AsModuleVariable,
         [BindingKind.ModuleDef] = new(NotAnIntValue),
         [BindingKind.ModuleClass] = new(NotAnIntValue),
         [BindingKind.ModuleStruct] = new(NotAnIntValue),

@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Tests.Integration;
@@ -96,7 +97,7 @@ internal static class BlockKinds
     /// One spelling of a statement store of a name. <see cref="WritesThrough"/> IS the spelling's
     /// law: <c>true</c> — the store writes through to the nearest existing binding of the name and
     /// declares only when none exists (bare <c>x = e</c>, Stage 1 and Stage 2 alike); <c>false</c> —
-    /// the store always introduces a fresh binding (every <c>let</c> form, #1974; and, in Stage 1,
+    /// the store always introduces a fresh binding (every <c>let</c> and <c>var</c> form, #1974; and, in Stage 1,
     /// the annotated <c>x: T = e</c>, which shadows today). <see cref="Store"/> spells the store of
     /// <c>name</c> with the int <c>value</c>; the tuple and star forms also bind a fresh <c>y</c> /
     /// <c>rest</c>, which no predecessor ever names. <see cref="SlotType"/> is the stored name's
@@ -104,7 +105,7 @@ internal static class BlockKinds
     /// and receives a list — and <see cref="Literal"/> spells an int value in that slot.
     /// </summary>
     public sealed record Spelling(
-        string Id, bool WritesThrough, bool IsLet, System.Func<string, string, string> Store, string SlotType = "int")
+        string Id, bool WritesThrough, Introducer Introducer, System.Func<string, string, string> Store, string SlotType = "int")
     {
         public string Literal(string value) => SlotType == "int" ? value : $"[{value}]";
     }
@@ -118,23 +119,30 @@ internal static class BlockKinds
     /// refused SPY0225 on reaching a const (lead ruling, P21a: in contract — the star binder had no
     /// const refusal and crashed instead).
     /// </summary>
-    public static readonly Spelling[] Spellings =
-    {
-        new("bare", WritesThrough: true, IsLet: false, (n, v) => $"{n} = {v}"),
-        new("annotated", WritesThrough: false, IsLet: false, (n, v) => $"{n}: int = {v}"),
-        new("let", WritesThrough: false, IsLet: true, (n, v) => $"let {n} = {v}"),
-        new("let-annotated", WritesThrough: false, IsLet: true, (n, v) => $"let {n}: int = {v}"),
-        new("let-tuple", WritesThrough: false, IsLet: true, (n, v) => $"let {n}, y = {v}, 3"),
-        new("let-star", WritesThrough: false, IsLet: true, (n, v) => $"let {n}, *rest = [{v}, 3]"),
-        new("bare-tuple", WritesThrough: true, IsLet: false, (n, v) => $"{n}, y = {v}, 3"),
-        new("bare-star", WritesThrough: true, IsLet: false, (n, v) => $"{n}, *rest = [{v}, 3]"),
+    public static readonly Spelling[] Spellings = WithVarTwins(
+        new("bare", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n} = {v}"),
+        new("annotated", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"{n}: int = {v}"),
+        new("let", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n} = {v}"),
+        new("let-annotated", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}: int = {v}"),
+        new("let-tuple", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}, y = {v}, 3"),
+        new("let-star", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}, *rest = [{v}, 3]"),
+        new("bare-tuple", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n}, y = {v}, 3"),
+        new("bare-star", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n}, *rest = [{v}, 3]"),
         // The star-LEAF position (#1974, P21a): the predecessor's name is the starred target, not
         // the head — the star arm of BindUnpackingLeaf, flat and nested.
-        new("bare-star-leaf", WritesThrough: true, IsLet: false, (n, v) => $"y, *{n} = [0, {v}]", "list[int]"),
-        new("let-star-leaf", WritesThrough: false, IsLet: true, (n, v) => $"let y, *{n} = [0, {v}]", "list[int]"),
-        new("bare-nested-star-leaf", WritesThrough: true, IsLet: false, (n, v) => $"y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
-        new("let-nested-star-leaf", WritesThrough: false, IsLet: true, (n, v) => $"let y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
-    };
+        new("bare-star-leaf", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"y, *{n} = [0, {v}]", "list[int]"),
+        new("let-star-leaf", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let y, *{n} = [0, {v}]", "list[int]"),
+        new("bare-nested-star-leaf", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
+        new("let-nested-star-leaf", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let y, (z, *{n}) = 0, [0, {v}]", "list[int]"));
+
+    /// <summary>The spellings, each <c>let</c> form followed by the same form under <c>var</c>: both introduce, over every predecessor.</summary>
+    private static Spelling[] WithVarTwins(params Spelling[] spellings) => spellings
+        .SelectMany(s => s.Introducer != Introducer.Let ? new[] { s } : new[]
+        {
+            s,
+            s with { Id = "var" + s.Id["let".Length..], Introducer = Introducer.Var, Store = (n, v) => "var" + s.Store(n, v)["let".Length..] },
+        })
+        .ToArray();
 
     public enum PredecessorScope { None, SameScope, EnclosingBlock, EnclosingFunction, Module }
 
@@ -188,12 +196,13 @@ internal static class BlockKinds
 
     /// <summary>
     /// The law's refusal (SPY0225): a store is refused when it would reach a <c>const</c> — by
-    /// writing through to it, or by re-declaring it in the SAME scope (an introducing spelling
-    /// shadows an OUTER const, as the annotated form does today).
+    /// writing through to it, or, without a keyword, by re-declaring it in the SAME scope. A <c>let</c> or <c>var</c>
+    /// shadows a <c>const</c> of any scope of the function (Q1), the annotated form an OUTER one.
     /// </summary>
     public static bool StoreRefused(Spelling spelling, Predecessor predecessor)
         => predecessor.IsConst
-           && (predecessor.Scope == PredecessorScope.SameScope || StoreWritesThrough(spelling, predecessor));
+           && ((predecessor.Scope == PredecessorScope.SameScope && spelling.Introducer == Introducer.None)
+               || StoreWritesThrough(spelling, predecessor));
 
     /// <summary>
     /// The law's refusal code for a cell, or null when it runs: SPY0204 for EVERY spelling over a
@@ -263,7 +272,7 @@ internal static class BlockKinds
         // The storing function declares the name: inner1 for the nested-def kind, main otherwise (below).
         if (declared && kind == "nested-def")
             inner.Add($"{DeclarationKeyword(predecessor)} x");
-        var capturesPredecessor = scope == PredecessorScope.SameScope && !predecessor.IsConst && !predecessor.IsDef;
+        var capturesPredecessor = scope == PredecessorScope.SameScope && RefusalCode(spelling, predecessor) == null;
         if (predecessor.IsDef)
         {
             inner.Add("def x() -> None:");

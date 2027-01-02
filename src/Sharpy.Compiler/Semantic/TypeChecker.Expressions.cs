@@ -1,3 +1,4 @@
+using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
@@ -42,7 +43,7 @@ internal partial class TypeChecker
             SuperExpression superExpr => CheckSuperExpression(superExpr),
             MemberAccess memberAccess => CheckMemberAccess(memberAccess),
             IndexAccess indexAccess => CheckIndexAccess(indexAccess),
-            FunctionCall call => CheckFunctionCall(call),
+            FunctionCall call => CheckFunctionCallAndEndItsStores(call),
             ListLiteral or SetLiteral => CheckListOrSetLiteral(expr),
             DictLiteral dict => CheckDictLiteral(dict),
             TupleLiteral tuple => CheckTupleLiteral(tuple),
@@ -243,7 +244,7 @@ internal partial class TypeChecker
 
     private SemanticType CheckModifiedArgument(ModifiedArgument modArg)
     {
-        // Handle inline out declarations: out value: int, out value: auto, out let value[: int]
+        // Handle inline out declarations: out value: int, out value: auto, out let value[: int], out var value[: int]
         if (modArg.InlineName != null)
         {
             // Resolve the inline type annotation via TypeResolver (TypeResolver returns UnknownType
@@ -261,28 +262,30 @@ internal partial class TypeChecker
             if (TryReportNonVariableRedefinition(modArg.InlineName, modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span))
                 return SemanticType.Unknown;
 
-            // `out let v` introduces (#1974, R-BM): it has no predecessor and, like a `let`
-            // statement, is refused only by a const of the name in the SAME scope. `out v: T` /
-            // `out v: auto` rebind an existing variable only where it is the calling function's own
-            // (N6 D8, the owner's O2 ruling): a name bound outside the function is no predecessor, so
-            // the declaration is a fresh local, reaching no const, type or N6 check of the outer name.
-            var candidate = modArg.IsLet
-                ? _symbolTable.Lookup(modArg.InlineName, searchParents: false)
-                : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
-                    ?? InlineOutSameFunctionBinding(modArg.InlineName);
+            // `out let v` and `out var v` introduce (#1974, R-BM): they have no predecessor and shadow
+            // whatever holds the name, as a `let` statement does. `out v: T` / `out v: auto` rebind an
+            // existing variable only where it is the calling function's own (N6 D8, the owner's O2
+            // ruling): a name bound outside the function is no predecessor, so the declaration is a
+            // fresh local, reaching no const, type or N6 check of the outer name.
+            var candidate = modArg.Introducer != Introducer.None
+                ? null
+                : InlineOutPredecessor(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
-                AddError(modArg.IsLet
-                        ? $"Cannot redefine constant variable '{modArg.InlineName}'"
-                        : $"Cannot reassign constant variable '{modArg.InlineName}'",
+                AddError($"Cannot reassign constant variable '{modArg.InlineName}'",
                     modArg.Argument.LineStart, modArg.Argument.ColumnStart,
                     code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: modArg.Span);
                 return SemanticType.Unknown;
             }
 
-            var predecessor = modArg.IsLet
-                ? null
-                : ExpressionRebindingPredecessor(candidate, modArg.IsNameBacktickEscaped);
+            // Of either spelling: `x` in backticks and x are one name to this question (R5).
+            if (candidate is VariableSymbol held && IsLetBinding(held))
+            {
+                ReportStoreToLet(modArg.InlineName, modArg);
+                return SemanticType.Unknown;
+            }
+
+            var predecessor = ExpressionRebindingPredecessor(candidate, modArg.IsNameBacktickEscaped);
             var bindingType = resolvedType;
             if (predecessor != null)
             {
@@ -311,10 +314,9 @@ internal partial class TypeChecker
 
             var newSymbol = NewVariable(modArg.InlineName, modArg.IsNameBacktickEscaped, bindingType,
                 modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
-                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart);
-            _symbolTable.Define(newSymbol);
-            if (modArg.IsLet)
-                RecordLetBinding(newSymbol);
+                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart,
+                isLet: modArg.Introducer == Introducer.Let);
+            _symbolTable.DefineInBlock(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
 
@@ -514,8 +516,8 @@ internal partial class TypeChecker
         }
 
         AddError(
-            (modArg.IsLet
-                ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
+            (modArg.Introducer != Introducer.None
+                ? $"Cannot infer the type of 'out {modArg.Introducer.Prefix()}{modArg.InlineName}'"
                 : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
             + ": the callee has no resolved signature",
             modArg.Argument.LineStart, modArg.Argument.ColumnStart,
@@ -680,6 +682,11 @@ internal partial class TypeChecker
                         + " — in Sharpy, comprehension variables (including walrus assignments)"
                         + " don't leak to outer scope (unlike Python 3.8+)";
                 }
+                else if (blockType == SymbolTable.HeaderScope)
+                {
+                    message += $". Note: '{id.Name}' was declared in a header at line {declLine}"
+                        + " — a name that 'let' or 'var' introduces there lives in that construct only";
+                }
                 else
                 {
                     message += $". Note: '{id.Name}' was declared inside a {blockType} block"
@@ -744,7 +751,7 @@ internal partial class TypeChecker
         bool narrows = NarrowsRoot(rootBinding);
         if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
+            if (_narrowingContext.TryGetNarrowing(id.Name, source => SharesItsBindings(id, source), out var contextNarrowed, out var contextLowering))
             {
                 // Persist the narrowed type for code generation and tooling (ISemanticQuery).
                 _semanticInfo.SetNarrowedType(id, contextNarrowed!);
@@ -754,7 +761,7 @@ internal partial class TypeChecker
             }
 
             if (symbol is VariableSymbol narrowableVar
-                && ResolveNarrowedTypeFromFacts(id.Name, GetVariableType(narrowableVar)) is { } factRead)
+                && ResolveNarrowedTypeFromFacts(id.Name, id, GetVariableType(narrowableVar)) is { } factRead)
             {
                 _semanticInfo.SetNarrowedType(id, factRead.Type);
                 RecordNarrowedReadLowering(id, factRead.Lowering);
@@ -922,22 +929,46 @@ internal partial class TypeChecker
         };
     }
 
+    /// <summary>The scope a parameter's default is being checked in, which takes no name of the default's (Q3).</summary>
+    private Scope? _defaultValueScope;
+
+    /// <summary>
+    /// Whether a keyword walrus here has a construct or a block its name can live in (R-UC). The value of a module
+    /// variable, of a member of a type body and of a default is neither; a lambda, a comprehension or a <c>match</c> in
+    /// one is.
+    /// </summary>
+    private bool KeywordWalrusHasAHome
+        => _symbolTable.CurrentScope.ShadowsItsOwnNames
+            && !ReferenceEquals(_symbolTable.CurrentScope, _defaultValueScope);
+
     private SemanticType CheckWalrusExpression(WalrusExpression walrus)
     {
-        if (TryReportNonVariableRedefinition(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span))
+        var introduces = walrus.Introducer != Introducer.None;
+        var homeless = introduces && !KeywordWalrusHasAHome;
+        if (homeless)
+        {
+            AddError(
+                $"'({walrus.Introducer.Prefix()}{walrus.Target} := ...)' has no block or construct to live in: a module-level "
+                + "value, a class-body value and a default take no keyword walrus",
+                walrus, code: DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
+        }
+        else if (TryReportNonVariableRedefinition(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span))
+        {
             return SemanticType.Unknown;
+        }
 
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
+        if (!introduces && TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
             return SemanticType.Unknown;
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
         // N6 (plan-074752 D2, plan-4f7aad D2): a declared name's candidate is the binding its declaration
         // names, read from the declaration (StoreValidationBinding), never a nearer binding of the spelling.
-        var candidate = StoreValidationBinding(walrus.Target);
+        // A keyword walrus stores to no binding: it makes one.
+        var candidate = introduces ? null : StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
             ReportStoreToConstant(walrus.Target, introduces: false, walrus);
@@ -1000,28 +1031,148 @@ internal partial class TypeChecker
             {
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (RebindingTypeOfStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
-                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target), walrus) is not { } versionType)
+                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target, walrus), walrus) is not { } versionType)
                     return SemanticType.Unknown;
                 bindingType = versionType;
             }
         }
 
         var newSymbol = NewVariable(walrus.Target, walrus.IsNameBacktickEscaped, bindingType, walrus,
-            walrus.LineStart, walrus.ColumnStart);
-        _symbolTable.Define(newSymbol);
+            walrus.LineStart, walrus.ColumnStart, isLet: walrus.Introducer == Introducer.Let);
+        if (homeless)
+            _symbolTable.TryDefine(newSymbol); // refused above: defined where it can be, so its reads are not refused too
+        else if (introduces)
+            _symbolTable.Define(newSymbol);
+        else
+            _symbolTable.DefineInBlock(newSymbol);
         RecordExpressionBinding(walrus, newSymbol, predecessor, bindingType);
         _semanticInfo.SetWalrusSymbol(walrus, newSymbol);
 
-        if (predecessor != null && !ReferenceEquals(bindingType, DeclaredBindingType(predecessor)))
+        if (predecessor != null && DeclaredBindingType(predecessor) is var declaredType && !bindingType.Equals(declaredType))
         {
-            var declaredType = DeclaredBindingType(predecessor);
             if (LoweringForRemoveNone(declaredType) is { } lowering)
                 RecordNarrowedReadLowering(walrus, lowering.Lowering);
             else if (bindingType is not UnknownType)
                 RecordNarrowedReadLowering(walrus, new NarrowedReadLowering(NarrowedReadKind.Cast, bindingType));
         }
 
+        if (walrus.Introducer == Introducer.None)
+        {
+            // The rest of the expression reads the stored value, whatever a condition said of the one before it.
+            EndNarrowings(new[] { (walrus.Target, (Expression?)walrus.Value) });
+        }
+
         return bindingType;
+    }
+
+    /// <summary>A call stores its <c>out</c> and <c>ref</c> arguments when it returns: what follows it reads the new values.</summary>
+    private SemanticType CheckFunctionCallAndEndItsStores(FunctionCall call)
+    {
+        var type = CheckFunctionCall(call);
+        EndStoresOf(call);
+        return type;
+    }
+
+    private void EndStoresOf(FunctionCall call)
+    {
+        foreach (var argument in call.Arguments.Concat(call.KeywordArguments.Select(static keyword => keyword.Value)))
+        {
+            if (argument is ModifiedArgument stored)
+                EndNarrowings(NarrowingFlowAnalysis.StoresIn(stored));
+        }
+    }
+
+    /// <summary>
+    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="stores"/> store, in turn.
+    /// A path that is not None stays so when the value stored to it is not.
+    /// </summary>
+    /// <returns>Whether a narrowing ended.</returns>
+    private bool EndNarrowings(IEnumerable<(string Key, Expression? Value)> stores)
+    {
+        var ended = false;
+        foreach (var (key, value) in stores)
+        {
+            var isNotNone = value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, IsNotNone);
+            var before = _currentFacts.Count;
+            _currentFacts = NarrowingFlowAnalysis.After(key, isNotNone, _currentFacts);
+            ended |= _narrowingContext.EndAtStore(key, isNotNone) || _currentFacts.Count < before;
+        }
+
+        return ended;
+    }
+
+    /// <summary>
+    /// Whether a condition, of a statement around this expression or of the expression itself, says that the path
+    /// <paramref name="value"/> is not None. None says it of a variable that a function inside stores to.
+    /// </summary>
+    private bool IsNotNone(Expression value)
+        => ExtractNarrowingKey(value) is { } path
+            && NarrowsBinding(_symbolTable.Lookup(NarrowingFlowAnalysis.PathNames(value).First().Name))
+            && (HasRemoveNoneFact(path, value)
+                || (_narrowingContext.TryGetNarrowing(path, source => SharesItsBindings(value, source) && (source == null || _narrowingFlow?.NameTheSame(source, value) != false), out _, out var lowering)
+                    && lowering is { Kind: not NarrowedReadKind.Cast }));
+
+    /// <summary>
+    /// <see cref="EndNarrowings"/> for every store in <paramref name="evaluated"/>. What is <paramref name="repeated"/>, by
+    /// a comprehension around or inside it, copies what the pass before it left, so the stores are gone through until they
+    /// end nothing more.
+    /// </summary>
+    private void EndNarrowingsIn(IEnumerable<Node> evaluated, bool repeated = false)
+    {
+        var stores = evaluated.SelectMany(NarrowingFlowAnalysis.StoresIn).ToList();
+        repeated |= evaluated.SelectMany(static node => NarrowingFlowAnalysis.CollectExpressionStores(node)).Any(static store => store is ForClause);
+        while (EndNarrowings(stores) && repeated)
+        {
+        }
+    }
+
+    /// <summary>
+    /// The type of <paramref name="expression"/>, which runs after <paramref name="earlier"/> and is checked before it: it
+    /// reads what <paramref name="earlier"/> stores, which itself reads what was there.
+    /// </summary>
+    private SemanticType CheckAfter(Expression earlier, Expression expression)
+    {
+        var facts = _currentFacts;
+        using var narrowings = _narrowingContext.RestoreOnDispose();
+        EndNarrowingsIn(new[] { earlier });
+        var type = CheckExpression(expression);
+        _currentFacts = facts;
+        return type;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="needle"/> is checked before its <paramref name="container"/>, without the slot that gives
+    /// it, since it introduces a name that the container holds: <c>(let n := 2) in [n]</c>.
+    /// </summary>
+    private bool NeedleIsCheckedFirst(Expression needle, Expression container)
+    {
+        return NarrowingFlowAnalysis.CollectExpressionStores(needle, comprehensions: false).Any(store => store switch
+        {
+            WalrusExpression walrus => Holds(walrus.Target, walrus.Introducer, walrus.IsNameBacktickEscaped, StoreValidationBinding(walrus.Target)),
+            ModifiedArgument { InlineName: { } name } argument => Holds(name, argument.Introducer, argument.IsNameBacktickEscaped, InlineOutPredecessor(name)),
+            _ => false,
+        });
+
+        // A keyword hides the name from the container's stores too; two bare ones make one variable whichever is checked first.
+        bool Holds(string name, Introducer introducer, bool isNameBacktickEscaped, Symbol? predecessor)
+            => introducer != Introducer.None
+                ? NarrowingFlowAnalysis.NamesIn(container, stored: true).Any(held => held.Name == name)
+                : ExpressionRebindingPredecessor(predecessor, isNameBacktickEscaped) == null
+                    && NarrowingFlowAnalysis.NamesIn(container, stored: false).Contains((name, isNameBacktickEscaped));
+    }
+
+    /// <summary>
+    /// The type of <paramref name="needle"/>, which runs before its <paramref name="container"/> and is checked after it,
+    /// for the <paramref name="slot"/>. It reads what the names meant <paramref name="before"/> the container was checked;
+    /// what follows both reads what the container left.
+    /// </summary>
+    private SemanticType CheckNeedleBefore(Expression container, Expression needle, SemanticType? slot,
+        IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before)
+    {
+        var type = _symbolTable.AsOf(before, NarrowingFlowAnalysis.StoredIn(container, introduced: true).Select(static store => store.Name),
+            NarrowingFlowAnalysis.StoredIn(needle, introduced: false, comprehensions: true), () => CheckMembershipNeedle(needle, slot));
+        EndNarrowingsIn(new[] { container });
+        return type;
     }
 
     /// <summary>
@@ -1048,6 +1199,15 @@ internal partial class TypeChecker
     }
 
     private SemanticType CheckMatchExpression(MatchExpression matchExpr)
+    {
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(matchExpr.Scrutinee);
+        var type = CheckMatchExpressionArms(matchExpr);
+        LeaveHeaders(outer);
+        return type;
+    }
+
+    private SemanticType CheckMatchExpressionArms(MatchExpression matchExpr)
     {
         var scrutineeType = CheckMatchSubject(matchExpr.Scrutinee);
 

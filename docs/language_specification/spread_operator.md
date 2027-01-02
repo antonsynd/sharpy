@@ -187,7 +187,7 @@ str_list: list[str] = ["a", "b"]
 mixed = [*int_list, *str_list]  # ERROR: cannot mix int and str
 
 # ✅ Use a common base type (e.g., object)
-mixed: list[object] = [*int_list, *str_list]
+objects: list[object] = [*int_list, *str_list]
 ```
 
 ## Nested Spreading

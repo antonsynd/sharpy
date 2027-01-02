@@ -645,7 +645,6 @@ read/type-position-alias/base-list/Earlier FalseRefusal # #1925 false-refusal
 read/type-position-alias/base-list/Later FalseRefusal # #1925 false-refusal
 read/type-position-alias/isinstance/Earlier Ice # #1925 ice
 read/type-position-alias/isinstance/Later Ice # #1925 ice
-seed/A12 SilentWrong # #1974 missing-refusal
 seed/B16 SilentWrong # #2425 missing-refusal
 seed/B21 SilentWrong # #2425 missing-refusal
 seed/B22 SilentWrong # #2425 missing-refusal
@@ -656,6 +655,8 @@ store/Annotated/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ic
 store/Annotated/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
 store/Let/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
 store/Let/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
+store/LetWalrus/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
+store/LetWalrus/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
 # Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covered the SilentWrong #2424 rows of this store form; they drained with plan-074752, and the rows below cite their own issues.
 # owner-ruling R-RK store/OutAuto/*
 # Owner, 2026-12-03 (plan-074752; #2424 issuecomment-7388070048): R-GV covers this row's move to a worse class; it is #2153's defect (a setter's value parameter rewritten by name), not N6's, and the cure is #2153's.
@@ -740,6 +741,10 @@ store/StarHead/outer=EnclosingLocal/Parameter/AccessorSetBody/nonlocal Ice # #21
 # Owner, 2026-12-03 (plan-074752; #2424 issuecomment-7388070048): R-GV covers this row's move to a worse class; it is #2153's defect (a setter's value parameter rewritten by name), not N6's, and the cure is #2153's.
 # owner-ruling R-GV store/TupleLeaf/outer=EnclosingLocal/Parameter/AccessorSetBody/nonlocal
 store/TupleLeaf/outer=EnclosingLocal/Parameter/AccessorSetBody/nonlocal Ice # #2153 ice
+store/Var/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
+store/Var/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
+store/VarWalrus/outer=ModuleTypeAlias/FunctionBody/no-decl/Earlier/later-read Ice # #1925 ice
+store/VarWalrus/outer=ModuleTypeAlias/MethodBody/no-decl/Earlier/later-read Ice # #1925 ice
 # Owner, 2026-12-02 (plan-074752; #2424 issuecomment-7357121231): R-RK covered the SilentWrong #2424 rows of this store form; they drained with plan-074752, and the rows below cite their own issues.
 # owner-ruling R-RK store/Walrus/*
 # Owner, 2026-12-03 (plan-074752; #2424 issuecomment-7388070048): R-GV covers this row's move to a worse class; it is #2153's defect (a setter's value parameter rewritten by name), not N6's, and the cure is #2153's.

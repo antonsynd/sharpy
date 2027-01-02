@@ -1,0 +1,116 @@
+# After `(x := …)` the rest of the expression reads the stored value, whatever a condition said of the one before it.
+
+
+def none() -> int?:
+    return None()
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def kind(x: object) -> str:
+    return "str" if isinstance(x, str) else "other"
+
+
+def arguments(x: int?) -> None:
+    if x is not None:
+        print("arguments", (x := none()), x)
+
+
+def third_operand(x: int?) -> None:
+    if x is not None and true_of((x := none())) and x is None:
+        print("and", x)
+    print("or", x is None or not true_of((x := none())) or str(x) == "None")
+
+
+def nested_operand(x: int?) -> None:
+    print("nested", x is not None and (true_of((x := none())) and str(x) == "None"))
+
+
+def arm(x: int?) -> None:
+    print("arm", str(x) if x is not None and true_of((x := none())) else "no")
+
+
+def one_arm_stores(x: int?, first: bool) -> None:
+    if x is not None:
+        print("arms", str((x := none())) if first else str(x + 1), x)
+
+
+def not_none_stays(x: int?) -> None:
+    if x is not None:
+        print("stays", (x := 5), x + 1)
+
+
+def type_test(x: object) -> None:
+    if isinstance(x, str):
+        print(x.upper(), (x := 5), kind(x))
+
+
+def replaced(x: out object, old: str) -> str:
+    x = 9
+    return old.upper()
+
+
+def out_argument(x: object) -> None:
+    if isinstance(x, str):
+        print("out", replaced(out x: object, x), x)
+
+
+def failed_guard(x: int?) -> None:
+    if x is not None:
+        r = match 1:
+            case 1 if (x := none()) is not None: 0
+            case _: x ?? -5
+        print("next arm", r)
+
+
+def replaced_piped(n: int, x: out object) -> int:
+    x = n
+    return n
+
+
+def piped(x: object) -> None:
+    if isinstance(x, str):
+        print("piped", 7 |> replaced_piped(out x: object), x)
+
+
+def needle(x: int?) -> None:
+    if x is not None:
+        print("needle", str((x := none())) in [str(x)])
+
+
+def container(x: int?) -> None:
+    if x is not None:
+        print("container", x + 1 in [4, len(str((x := none())))], x)
+
+
+def under_a_condition(a: object, b: object, c: object) -> None:
+    # The needle reads what the condition says of the value before its own store, and before the container's.
+    print("and", isinstance(a, str) and (a := a.upper()) in ["AB"], a)
+    print("or", not isinstance(b, str) or (b := b.upper()) not in ["AB"], b)
+    print("arm", (c := c.upper()) in ["AB"] if isinstance(c, str) else False, c)
+
+
+def before_the_container(a: object, b: object, c: object) -> None:
+    print("and", isinstance(a, str) and a.upper() in ["AB", (a := "q")], a)
+    print("arm", b.upper() in ["AB", (b := "q")] if isinstance(b, str) else False, b)
+    print("chain", isinstance(c, str) and c.upper() in [(c := "AB")] == ["AB"], c)
+
+
+def main() -> None:
+    arguments(Some(3))
+    third_operand(Some(3))
+    nested_operand(Some(3))
+    arm(Some(3))
+    one_arm_stores(Some(3), True)
+    one_arm_stores(Some(3), False)
+    not_none_stays(Some(3))
+    type_test("a")
+    out_argument("old")
+    failed_guard(Some(3))
+    piped("old")
+    needle(Some(3))
+    container(Some(3))
+    under_a_condition("ab", "ab", "ab")
+    before_the_container("ab", "ab", "ab")

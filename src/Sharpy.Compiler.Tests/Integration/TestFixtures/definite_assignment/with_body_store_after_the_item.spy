@@ -1,0 +1,12 @@
+from system.io import StringReader
+
+
+def make(n: int) -> StringReader:
+    return StringReader(str(n))
+
+
+def main() -> None:
+    x: int
+    with make(x):
+        x = 5
+    print(x)

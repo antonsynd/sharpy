@@ -103,6 +103,7 @@ public class DispatchSiteInventoryTests
         ["Semantic/ModuleLoader.cs::ModuleLoader.CreateStubModuleInfo"] = "guarded-by:ModuleLoaderTotalityTests",
 
         // NameResolver — declaration resolution
+        ["Semantic/NameResolver.cs::NameResolver.ResolveDeclarations"] = "walker-default-contract",
         ["Semantic/NameResolver.Declarations.cs::NameResolver.ResolveDeclaration"] = "guarded-by:NameResolverDeclarationsTotalityTests",
         ["Semantic/NameResolver.Declarations.cs::NameResolver.ResolveNestedTypeDeclaration"] = "guarded-by:NameResolverDeclarationsTotalityTests",
         // The one type-body member dispatcher (P21g D2, #2360).
@@ -111,7 +112,7 @@ public class DispatchSiteInventoryTests
         // NarrowingFlowAnalysis — narrowing recognizers
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.Recognize"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.RecognizeLeaf"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
-        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.CollectAssignedKeys"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.CollectAssignedTargets"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
 
         // ══════════════════════════════════════════════════════════════════════
         // documented-by-design: deliberately partial dispatch, contract at cited location
@@ -208,6 +209,7 @@ public class DispatchSiteInventoryTests
         // keeps a LiteralPattern arm for the later (non-head) arm it compares against.
         ["Semantic/Validation/MatchArmOrderValidator.cs::MatchArmOrderValidator.GetPatternRecordedType"] = "walker-default-contract",
         ["Semantic/Validation/ModuleLevelValidator.cs::ModuleLevelValidator.Validate"] = "walker-default-contract",
+        // A store's target, taken apart to its leaves; a leaf that is no module member is another validator's.
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateInterfaceMemberName"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateTypeDeclaration"] = "walker-default-contract",
@@ -284,6 +286,15 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Expressions.Comprehensions.cs::RoslynEmitter.BindComprehensionLoopTarget"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Expressions.Comprehensions.cs::RoslynEmitter.TargetBoundNames"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
+        ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.RuntimeAssignedFlagFor"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.PathNames"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.StoresIn"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.KillExpressionStores"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.NamesIn"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.StoredIn"] = "refusal-net:FileBasedIntegrationTests",
+        ["Semantic/TypeChecker.Expressions.cs::TypeChecker.NeedleIsCheckedFirst"] = "refusal-net:FileBasedIntegrationTests",
+        // Every use in the keyword-binding matrix and the fixture corpus has the introduction of the binding the checker gave it.
+        ["Analysis/ControlFlow/IntroducedNames.cs::IntroducedNames.After"] = "refusal-net:IntroducedNamesAgreementTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateTestAssert"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.UnittestCalleeName"] = "refusal-net:FileBasedIntegrationTests",
@@ -315,7 +326,7 @@ public class DispatchSiteInventoryTests
         // (SPY0107 at the offending element). The refusal matrix in LetStatementParserTests asserts
         // code and @line:col for member, index, self-member, call, tuple-element and annotated
         // targets (per-guard mutation 742849c21 M18: default arm bypassed -> 7 red).
-        ["Parser/Parser.Definitions.cs::Parser.RefuseNonNameLetTarget"] = "refusal-net:LetStatementParserTests",
+        ["Parser/Parser.Definitions.cs::Parser.RefuseNonNameTarget"] = "refusal-net:LetStatementParserTests",
         // P21a (#1974): the one type-body statement classifier (class/struct/interface/union). Its
         // `let` arms refuse with SPY0340 and are netted by LetPositionRefusalTests (exactly one
         // diagnostic per host x spelling). The default arm is NOT a contractual ignore — executable
@@ -364,31 +375,21 @@ public class DispatchSiteInventoryTests
         // --- New pending-guard rows found by typed census (residue issue) ---
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.BuildTry"] = "documented-by-design:Analysis/ControlFlow/ControlFlowGraphBuilder.cs:BuildTry",
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.CollectBindingKeysInto"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectAssignedNames"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectTargetReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectDeferredTargetReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        // ScopedChildren / CollectBodyFlatBindings: the ONE binding-form roster the deferred-read,
-        // flow-positioned-read and write-through walks all descend through (#1910). An arm per
-        // construct that BINDS a name; a construct that binds nothing takes the default and passes
-        // the shadow set through. A missing arm is exactly the defect these guard — it makes a
-        // deferred body's own binding look like a read of a same-named outer local.
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.ScopedChildren"] = "guarded-by:ScopeBindingFormMatrixTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectBodyFlatBindings"] = "guarded-by:ScopeBindingFormMatrixTests",
-        // ComputeWalrusWhenTrueFalse: one arm per construct that evaluates a sub-expression
-        // conditionally (and/or/not, ternary, comparison chain, `??`, comprehension, lambda, walrus)
-        // plus a default arm that unions every child. The default arm is the SAFE direction for an
-        // unlisted kind — it credits the walrus, which is what the pre-existing behaviour did — so
-        // partiality cannot refuse a legal program; the behaviour of the cells that MUST be
-        // conditional is pinned by the DA rows of HoistProducerContextMatrixTests.
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.ComputeWalrusWhenTrueFalse"] = "documented-by-design:Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs:ComputeWalrusWhenTrueFalse",
+        // The expression kinds with an order or a condition of their own, and the node kinds that store: the roster test ties each
+        // to the AST, so a new kind is classified rather than taking the default arm (every part evaluated, in order).
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Condition"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Statement"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Matched"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoresIn"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/TrackedLocals.cs::TrackedLocals.TrackIn"] = "guarded-by:DefiniteAssignmentRosterTests",
         // TryGetConstantTruth: the constant-operand rule of C# §9.4.4 (?:, and, or) keys on a boolean
         // literal or `not` of one — deliberately NOT a general fold, because this is a reachability
         // judgement and a fold that disagreed with the emitter's would refuse a program that runs;
         // the default arm returns null and the general formula applies (the safe direction).
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.TryGetConstantTruth"] = "documented-by-design:Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs:TryGetConstantTruth",
-        // AddWithTargetBaseReads: an assignment-target-shape dispatch, the same universe the other
+        // TargetBaseReads: an assignment-target-shape dispatch, the same universe the other
         // target walkers range over.
-        ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.AddWithTargetBaseReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
+        ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.TargetBaseReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.DescribeTupleTypeExpression"] = "documented-by-design:Analysis/ControlFlow/NarrowingFlowAnalysis.cs:DescribeTupleTypeExpression",
         // ValueIsDefinitelyNotNone — the RemoveNone-survival predicate of Kill (plan-757fbb Decision 4): a
         // shape it does not list answers "possibly None" and kills, so partiality is the safe direction.
@@ -518,7 +519,7 @@ public class DispatchSiteInventoryTests
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectExpressionTokens"] = "guarded-by:SemanticTokensDispatchTotalityTests",
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectComprehensionClauseTokens"] = "guarded-by:SemanticTokensDispatchTotalityTests",
         // P21a (#1974): declaration tokens under a `let` target. Arms mirror the shapes the parser
-        // admits (RefuseNonNameLetTarget: name, tuple, star, sole spread); the default arm is
+        // admits (RefuseNonNameTarget: name, tuple, star, sole spread); the default arm is
         // unreachable from the parser and falls back to the keywordless expression walk. Netted by
         // SemanticTokensTests' let region (name, annotated, starred and nested-tuple targets).
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectLetTargetTokens"] = "refusal-net:SemanticTokensTests",

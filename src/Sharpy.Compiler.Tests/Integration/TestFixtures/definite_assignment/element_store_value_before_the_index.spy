@@ -1,0 +1,5 @@
+def main() -> None:
+    l = [10, 20, 30]
+    k: int
+    l[(k := 1)] = 5 + k
+    print(l, k)

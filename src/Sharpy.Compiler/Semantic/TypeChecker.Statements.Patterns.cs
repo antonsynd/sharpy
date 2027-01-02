@@ -88,6 +88,14 @@ internal partial class TypeChecker
 
     private void CheckMatch(MatchStatement matchStmt)
     {
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(matchStmt.Scrutinee);
+        CheckMatchArms(matchStmt);
+        LeaveHeaders(outer);
+    }
+
+    private void CheckMatchArms(MatchStatement matchStmt)
+    {
         var scrutineeType = CheckMatchSubject(matchStmt.Scrutinee);
 
         foreach (var matchCase in matchStmt.Cases)
@@ -658,12 +666,14 @@ internal partial class TypeChecker
     /// file or name end, unlike the symbol of a statement's declaration, and only the comprehension
     /// passes the escape of the name.
     /// </summary>
-    private static VariableSymbol NewCapture(Identifier name, SemanticType type, bool isNameBacktickEscaped = false)
+    private static VariableSymbol NewCapture(
+        Identifier name, SemanticType type, bool isNameBacktickEscaped = false, bool isLet = false)
         => new()
         {
             Name = name.Name,
             Kind = SymbolKind.Variable,
             Type = type,
+            IsLet = isLet,
             AccessLevel = AccessLevel.Public,
             IsNameBacktickEscaped = isNameBacktickEscaped,
             DeclarationLine = name.LineStart,
@@ -1469,13 +1479,13 @@ internal partial class TypeChecker
     /// a tuple-TYPED expression rather than a literal: there is no per-element node then, and the
     /// classification is type-only.
     /// </param>
-    /// <param name="introduces">
-    /// True for a <c>let</c> tuple (<c>let a, b = e</c>, #1974): every name under the target is a
+    /// <param name="introducer">
+    /// The keyword of <c>let a, b = e</c> or <c>var a, b = e</c> (#1974): every name under the target is a
     /// fresh binding (see <see cref="StatementStorePredecessor"/>), including nested tuple targets.
     /// </param>
     private void CheckTupleUnpackingElements(
         ImmutableArray<Expression> targets, IReadOnlyList<SemanticType> valueTypes,
-        IReadOnlyList<Expression>? valueNodes = null, bool introduces = false)
+        IReadOnlyList<Expression>? valueNodes = null, Introducer introducer = Introducer.None)
     {
         for (int i = 0; i < targets.Length; i++)
         {
@@ -1489,13 +1499,13 @@ internal partial class TypeChecker
                 // by name like the plain form. Without this the element declared a fresh local and
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
-                if (!introduces
+                if (introducer == Introducer.None
                     && TryRefuseBareStore(tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement, tupleTargetId))
                 {
                     continue;
                 }
 
-                if (!introduces)
+                if (introducer == Introducer.None)
                     RecordModuleAccessCrossingClassMember(tupleTargetId.Name, tupleTargetId);
 
                 // A hoisted def/class of the name in this scope makes the element a duplicate
@@ -1508,10 +1518,10 @@ internal partial class TypeChecker
                 }
 
                 // The one introduce-vs-write-through decision (#1974).
-                var store = StatementStorePredecessor(tupleTargetId.Name, introduces);
+                var store = StatementStorePredecessor(tupleTargetId.Name, introducer);
                 if (store.RefusedConstant != null)
                 {
-                    ReportStoreToConstant(tupleTargetId.Name, introduces, tupleTargetId, " in tuple unpacking");
+                    ReportStoreToConstant(tupleTargetId.Name, introducer != Introducer.None, tupleTargetId, " in tuple unpacking");
                     continue;
                 }
 
@@ -1537,7 +1547,7 @@ internal partial class TypeChecker
                 {
                     // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                     if (RebindingTypeOfStore(StorePosition.TupleElement, valueElemNode, elementType, declaredSlot,
-                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(tupleTargetId.Name), targetElem) is not { } versionType)
+                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(tupleTargetId.Name, tupleTargetId), targetElem) is not { } versionType)
                         continue;
                     elementType = versionType;
                 }
@@ -1551,10 +1561,8 @@ internal partial class TypeChecker
 
                 // In Sharpy, tuple unpacking creates new variable versions
                 // Create/redefine with inferred type from tuple element
-                var newSymbol = NewCapture(tupleTargetId, elementType);
+                var newSymbol = NewCapture(tupleTargetId, elementType, isLet: introducer == Introducer.Let);
                 _symbolTable.Define(newSymbol);
-                if (introduces)
-                    RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
 
@@ -1582,7 +1590,7 @@ internal partial class TypeChecker
                 CheckUnpackingTargets(nestedTuple.Elements, valueElemType,
                     UnpackingPosition.Assignment,
                     targetElem.LineStart, targetElem.ColumnStart, targetElem.Span,
-                    valueNode: valueElemNode, nested: true, introduces: introduces);
+                    valueNode: valueElemNode, nested: true, introducer: introducer);
             }
             else
             {
@@ -1592,7 +1600,7 @@ internal partial class TypeChecker
                 SemanticType targetElemType;
                 using (ScopedValue.Push(ref _indexStoreTarget, IndexStoreTarget.Of(targetElem)))
                 using (ScopedValue.Push(ref _plainStoreTarget, targetElem))
-                    targetElemType = CheckExpression(targetElem);
+                    targetElemType = CheckAfterTheStoresBefore(targetElem);
 
                 // Push the target's type and re-check so value-shape arms classify correctly
                 // (#1785). Same slot push the identifier arm does for its declared type.
@@ -1614,6 +1622,13 @@ internal partial class TypeChecker
                 }
             }
         }
+    }
+
+    /// <summary>Checks a target of an unpacking that is no name: what it reads, the targets before it may have stored.</summary>
+    private SemanticType CheckAfterTheStoresBefore(Expression target)
+    {
+        using (ScopedValue.Push(ref _currentFacts, _narrowingFlow?.FactsBeforeStore(UnwrapParenthesized(target)) ?? _currentFacts))
+            return CheckExpression(target);
     }
 
     /// <summary>
@@ -1657,7 +1672,7 @@ internal partial class TypeChecker
     /// </remarks>
     private IReadOnlyList<SemanticType> CheckStarValueElements(
         ImmutableArray<Expression> targets, IReadOnlyList<Expression> valueNodes,
-        int targetsBefore, int targetsAfter, bool introduces)
+        int targetsBefore, int targetsAfter, Introducer introducer)
     {
         var types = new List<SemanticType>(valueNodes.Count);
 
@@ -1667,7 +1682,7 @@ internal partial class TypeChecker
             // The slot is the declared type of the binding the target writes through to — none for
             // a fresh (`let`) target or a refused const, whose leaf binder reports it (#1974).
             var slot = target is Identifier id
-                && StatementStorePredecessor(id.Name, introduces).Predecessor is { } predecessor
+                && StatementStorePredecessor(id.Name, introducer).Predecessor is { } predecessor
                 ? DeclaredBindingType(predecessor)
                 : null;
 
