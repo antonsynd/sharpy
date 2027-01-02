@@ -3455,6 +3455,7 @@ rulings:
         runs:2
         2
       python: no-twin
+      after: refused:SPY0225
 - id: R-GW
   seed: audit-2026-11-21
   round: '2026-09-20'
@@ -7827,7 +7828,7 @@ rulings:
         runs:2
         2
       python: no-twin
-      after: refused:code_not_ruled
+      after: refused:SPY0225
   - family: walrus-target
     coords:
       position: statement
@@ -7961,7 +7962,8 @@ rulings:
         def main() -> None:
             print(f([1, 2, 3], 0))
         main()
-      sharpy: refused:SPY0600
+      sharpy: |
+        runs:3
       python: |
         runs:3
       after: refused:code_not_ruled
@@ -7980,7 +7982,7 @@ rulings:
       sharpy: |
         runs:[1, 2, 3] 3
       python: no-twin
-      after: refused:code_not_ruled
+      after: refused:SPY0225
   - family: walrus-target
     coords:
       position: statement
@@ -10245,7 +10247,7 @@ rulings:
     locals and our types are meaningful, rather than pure annotations)
   - if a class's unassigned fields are all value types, then zero'd out makes sense
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
   amends: [R-RM, R-RN, R-RO]
   note: 'The owner, 2026-11-25: "i would say zero is fine... i know this is backtracking, but the idea is that
@@ -10326,7 +10328,8 @@ rulings:
         def main() -> None:
             p = P()
             print(p.name)
-      sharpy: refused:SPY0103
+      sharpy: |
+        runs:None
       python: no-twin
       after: refused:code_not_ruled
   - family: field-assignment
@@ -10804,7 +10807,7 @@ rulings:
     anyway, the reason they exist is to be set once during __init__, maybe as part of some passed in params or other non-trivial
     code that can't be done in a simple initializer or shouldn't be, whereas a simple get would suffice in other cases)
   door: one-way
-  breaks_running: false
+  breaks_running: true
   undo_breaks: true
   amends: [R-RH]
   note: 'The owner, 2026-11-25: "to keep things consistent, locals need an initializer (except local `var` for
@@ -10831,7 +10834,7 @@ rulings:
         def main() -> None:
             var x: int
             print(x)
-      sharpy: refused:SPY0103
+      sharpy: refused:SPY0600
       python: no-twin
       after: |
         runs:0
@@ -10846,7 +10849,7 @@ rulings:
         def main() -> None:
             var s: str | None
             print(s)
-      sharpy: refused:SPY0103
+      sharpy: refused:SPY0600
       python: no-twin
       after: |
         runs:None
@@ -10861,7 +10864,7 @@ rulings:
         def main() -> None:
             var s: str?
             print(repr(s))
-      sharpy: refused:SPY0103
+      sharpy: refused:SPY0600
       python: no-twin
       after: |
         runs:None()
@@ -10877,7 +10880,8 @@ rulings:
             var s: str
             s = "a"
             print(s)
-      sharpy: refused:SPY0103
+      sharpy: |
+        runs:a
       python: no-twin
       after: refused:code_not_ruled
   - family: declaration-initializer
@@ -13818,7 +13822,7 @@ rulings:
       python: |
         runs:1
         2
-      after: refused:code_not_ruled
+      after: refused:SPY0100
 - id: R-UB
   date: '2026-12-13'
   issue: '#1974'
@@ -14048,7 +14052,7 @@ rulings:
             print(m)
       sharpy: refused:SPY0100
       python: no-twin
-      after: refused:code_not_ruled
+      after: refused:SPY0200
   - family: keyword-walrus
     coords:
       keyword: let

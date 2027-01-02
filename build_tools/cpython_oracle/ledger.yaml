@@ -1053,6 +1053,14 @@ deviations:
   spec_ref: docs/language_specification/walrus_operator.md
   existing_diagnostic: null
   planned_diagnostic: null
+- id: walrus-writes-comprehension-target
+  category: scoping
+  audience: python
+  severity: none
+  code: null
+  spec_ref: docs/language_specification/walrus_operator.md
+  existing_diagnostic: null
+  planned_diagnostic: null
 entries:
 - kind: not-ported
   module: cpython_int_tests
