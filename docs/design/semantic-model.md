@@ -1153,7 +1153,7 @@ and a `defer` runs where its block is left. Which value of a variable does such 
 `python3 -m build_tools.semantic_model.measure_pieces later`.
 
 (N3 itself, the order in which modules and classes get their values, is not asked again: `InitializerDependencyDifferentialTests`
-holds it. The fields of an object while its `__init__` runs are the next slice.)
+holds it. The fields of an object while its `__init__` runs are slice 2, below.)
 
 - **`BODIES`**, 11 rows, by what makes each run: a call (`def`, lambda), an iteration (a generator function; the element, the
   condition and the second iterable of a generator expression), the end of its block (`defer`), or nothing, as it runs where it
@@ -1227,6 +1227,79 @@ What it found:
 Left out, with reasons, in `later.LEFT_OUT`; among them a narrowing that a later body relies on, for which there is no sentence.
 Outside the listed shapes, 1,300 random longer programs were measured. CPython did what was predicted for each, and the compiler
 for all but one, two `defer`s in an inner block, which are among the shapes since.
+
+### Slice 2: the fields of an object while its `__init__` runs
+
+Slice 2 (`fields.py`, built 2027-01-02) asks of an object what slice 1 asks of a variable: has each field a value by the time
+something reads it, and at the end? The owner has ruled on this (R-RM to R-RV, 2026-11), and none of it is built. So the stage
+`today` is what the pages say, `ruled` adds the rulings, and the compiler is compared with the first. Its gate is
+`pytest build_tools/tests/test_semantic_model_fields.py build_tools/tests/test_semantic_model_pieces.py`, which read the cache
+`measured/fields.json` and, marked `semantic_live`, re-measure 129 shapes. Measured @ 434923887 with
+`python3 -m build_tools.semantic_model.measure_pieces fields`.
+
+- **`SLOTS`**, 9 rows, what the field is: `str`, `int`, `str | None`, `str?`, `@final`, and the four kinds of auto-property.
+- **`HOSTS`**, 3 rows: a class, a struct, a `@dataclass`. **`BASES`**, 5 rows: none, or a base without an `__init__`, with one that
+  sets its own field, with one that calls a method this class overrides, and with one that has a parameter.
+- **What `__init__` does**, in order: store to the field (plainly, under an `if`, in a `try` that swallows, with the value of a method),
+  read it, or use `self` in one of seven other ways; call `super().__init__(...)` or `self.__init__(...)`; and a second `__init__`.
+- **18 claims that hold today**, and ten pending. Each answers one of seven questions: may the field rest on the default of its type,
+  does the base's `__init__` run where nothing calls it, does a generated `__init__` assign before the base runs or after, has
+  every field a value at the end, does the base's call stand at the right place, may `self` be used yet, and what does a read give that
+  finds no value.
+
+That makes 5,160 shapes. "On every path" is asked by running every path, as in slice 1. All have one answer at both stages.
+
+| Against | Shapes | Agree |
+|---|---|---|
+| CPython, where an annotation makes no attribute, a base's `__init__` runs only if it is called, and nothing is refused | 5,160 | 5,160 |
+| Roslyn, for what has a C# twin: the base's constructor first, and the zero of the type in every field | 3,973 | 3,973 |
+| `sharpyc`, with the pages | 5,160 | 3,774 |
+
+The 1,386 differences are five defects, in `fields_today.py`. **With all five it predicts what `sharpyc` does with each of the 5,160,
+to the last line; with none it does what the pages say.**
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `a-field-is-not-asked-for` | a class whose `__init__` leaves a field without a value is accepted; only `property init` is asked for | 1,125 | #2788 |
+| `a-read-too-early-is-the-default` | a read that finds no value gives the zero of the type: `None` for a `str` | 905 | #2788 |
+| `a-base-argument-names-self` | `super().__init__(self.x)` ends in the C# compiler (CS0027, SPY0908) | 72 | #2789 |
+| `a-missing-base-call-is-an-internal-error` | so does an `__init__` that does not call a base that needs an argument (CS7036, SPY0908) | 62 | #2789 |
+| `a-chained-struct-init-is-refused` | a struct's `self.__init__(...)` counts as assigning nothing (SPY0252) | 26 | #2788 |
+
+(The counts are the shapes left unexplained without the defect; many shapes need two.)
+
+What it found:
+
+1. **The rulings do what they are for, if three things are added.** R-RN's reason is that "a T reference type is supposed to be
+   non-null". Under the rulings as the model has them, none of the 2,328 accepted programs reads a field without a value, on any path
+   (`test_no_accepted_program_reads_an_empty_field`). Three parts of that are not in the text of a ruling, and without each of them there
+   are accepted programs that do (`test_what_the_guarantee_rests_on`):
+
+   | Left out | Programs that read `None` from a `str` | Item |
+   |---|---|---|
+   | R-RN holds for a struct too; it says "class" | 14, as `self.show()` above `self.x = "a"` | 38 |
+   | "every field of the class" has the inherited fields too | 56, as `super().__init__(self.hello())`, where `hello` is the base's and reads its field | 39 |
+   | a generated `__init__` of a `@dataclass` assigns before the base's runs, as R-RO has it for a written one | 2, where the base's `__init__` calls a method that the `@dataclass` overrides | 40 |
+
+2. **987 of these programs run today and read a field that, by the rulings, has no value.** The smallest is a class that never sets its field:
+
+   ```python
+   class P:
+       x: str
+   def main() -> None:
+       print(P().x)      # prints None; Python raises AttributeError
+   ```
+3. **What the rulings cost**: of the 3,703 programs that run today, 1,503 are refused as ruled. 518 of them never read an empty field. 208 of
+   the 518 leave out the base's call (R-RS). The others use `self` before the last assignment, have the order of Python, base first, or
+   leave a field without a value that nothing reads.
+   128 programs that are refused today will run, 90 of them with R-RO's order.
+4. **One part of R-RO is not needed for that guarantee**: that only assignments may stand ahead of the base's call. A `print` or a read of an
+   assigned field there is harmless (`test_one_rule_guards_nothing`). It is a rule about what C# can express, as R-ML was.
+5. **Two cells are new**: `super().__init__(self.x)`, which R-RN allows once `x` is assigned, and the chained `__init__` of a struct.
+
+Left out, with reasons, in `fields.LEFT_OUT`; among them a property of a struct and a base that is a .NET class, which are not ruled.
+Outside the listed shapes, 750 random longer programs were measured. CPython did what was predicted for each, and the compiler for all
+but the eight of them whose program was not right, all with a `str?` (two forms, left out since).
 
 ## Piece 4: a member through a receiver
 
@@ -2935,7 +3008,7 @@ enumeration, a measurement, and a list of findings for the owner.
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
 | 2. Reads and visibility (slices 1 to 7 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
-| 3. Readiness (slice 1 done: a body that runs later) | Whether a value is initialized when read, and in what order initializers run | body, home, event (slice 1); phase of a slot, host | variable_declaration, generators, lambdas; N3 and its residue |
+| 3. Readiness (slices 1 and 2 done: a body that runs later, the fields of an object) | Whether a value is initialized when read, and in what order initializers run | body, home, event (slice 1); slot, host, base (slice 2) | variable_declaration, generators, lambdas; R-RM to R-RV, constructors, structs, properties |
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
 | 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
@@ -2943,7 +3016,7 @@ enumeration, a measurement, and a list of findings for the owner.
 
 Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; piece 6's slice 1 and piece 7
 were built ahead of piece 3 at the owner's request (2027-01-01). Piece 3's slice 1 has the closures and `defer` that piece 5 leaves
-out. Next: its slice 2, the fields of an object while its `__init__` runs, and a narrowing that a later body relies on.
+out, and its slice 2 the fields of an object while its `__init__` runs. Next: a narrowing that a later body relies on.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -3233,3 +3306,13 @@ construct header around it) lives in the enclosing block. Item 22 below.
     finding 5 of slice 1.) It said "after every statement of the enclosing scope", so that what the body reads is assigned. That is
     not so where a `return` or a `raise` leaves the block before the store. The option not taken: (b) the sentence goes with
     R-RT, as the whole section does.
+38. **Open: does R-RN hold for a struct?** (Piece 3, finding 1 of slice 2.) Its text says "until every field of the class has been
+    assigned". (a) Yes, one rule for every host, which is #2788's contract; the model's `ruled` has it. (b) No: `self.show()` above
+    `self.x = "a"` stays accepted in a struct, and reads `None` from a `str`.
+39. **Open: are the inherited fields among "every field of the class"?** (Piece 3, finding 1 of slice 2.) They get their values in the base's
+    `__init__`, so this says that `self` is used for nothing but the class's own fields until `super().__init__(...)` has run. (a) Yes, as
+    in Swift; the model's `ruled` has it. (b) No: `super().__init__(self.hello())` stays accepted, where `hello` is the base's and reads
+    its field too early.
+40. **Open: when does the generated `__init__` of a `@dataclass` assign its fields, where the base has an `__init__`?** (Piece 3, finding 1 of
+    slice 2; R-RO's record lists it as not ruled.) (a) Before the base's runs, as R-RO has it for a written one; the model's `ruled` has it.
+    (b) After, as today and as dataclass.md's C# shows: a base that calls a method the `@dataclass` overrides finds `None` there.
