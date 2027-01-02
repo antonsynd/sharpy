@@ -2475,7 +2475,7 @@ WORK = (
     ("Spec sentences", NOW, "a class-body <code>let</code> is refused, steering to a field or a <code>const</code>: "
      "it is an assign-once instance member (2026-12-12), and <code>@static let</code> a computed class constant "
      "(derived)",
-     "statements.md|Both keywords are refused in a class, struct or interface body"),
+     "statements.md|A `let` is refused there (SPY0340, with the steer"),
     ("Spec sentences", NOW, "\"no such thing as a per-instance constant\": the per-instance assign-once member is "
      "a class-body <code>let</code> (2026-12-12); \"<code>@final</code> field (if added in a future version)\" "
      "is stale, and <code>@final</code> on a field is deprecated",
