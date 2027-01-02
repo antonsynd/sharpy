@@ -154,12 +154,12 @@ internal static class NarrowingConditionInterpreter
 
             // then-branch of `A and B`: both hold, but for what B stores after A was tested.
             case BinaryOp { Operator: BinaryOperator.And } andOp when onTrueBranch:
-                return NarrowingFlowAnalysis.After(andOp.Right, Recognize(andOp.Left, true, denotesBuiltinsModule))
+                return NarrowingFlowAnalysis.After(NarrowingFlowAnalysis.StoresIn(andOp.Right), Recognize(andOp.Left, true, denotesBuiltinsModule))
                     .Concat(Recognize(andOp.Right, true, denotesBuiltinsModule));
 
             // else-branch of `A or B` is the then-branch of `not A and not B` (De Morgan): both hold.
             case BinaryOp { Operator: BinaryOperator.Or } orOp when !onTrueBranch:
-                return NarrowingFlowAnalysis.After(orOp.Right, Recognize(orOp.Left, false, denotesBuiltinsModule))
+                return NarrowingFlowAnalysis.After(NarrowingFlowAnalysis.StoresIn(orOp.Right), Recognize(orOp.Left, false, denotesBuiltinsModule))
                     .Concat(Recognize(orOp.Right, false, denotesBuiltinsModule));
 
             default:
@@ -599,15 +599,16 @@ internal sealed class NarrowingFlowAnalysis
     }
 
     /// <summary>
-    /// What is left of <paramref name="facts"/> once <paramref name="evaluated"/> has run, for the reads that follow it in
-    /// one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By spelling, for a caller that
-    /// has no bindings to compare; <paramref name="isNotNone"/> says which paths a stored value may copy.
+    /// What is left of <paramref name="facts"/> once <paramref name="stores"/> have run (<see cref="StoresIn"/>), for the
+    /// reads that follow them in one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By
+    /// spelling, for a caller that has no bindings to compare; <paramref name="isNotNone"/> says which paths a stored value
+    /// may copy.
     /// </summary>
     internal static IReadOnlyCollection<NarrowingFact> After(
-        Node evaluated, IEnumerable<NarrowingFact> facts, Func<Expression, bool>? isNotNone = null)
+        IEnumerable<(string Key, Expression? Value)> stores, IEnumerable<NarrowingFact> facts, Func<Expression, bool>? isNotNone = null)
     {
         var left = new HashSet<NarrowingFact>(facts);
-        foreach (var (key, value) in StoresIn(evaluated))
+        foreach (var (key, value) in stores)
             left.RemoveWhere(fact => IsEndedBy(fact, key, value != null && ValueIsDefinitelyNotNone(value, isNotNone)));
         return left;
     }
@@ -778,6 +779,15 @@ internal sealed class NarrowingFlowAnalysis
     private void KillStore(
         HashSet<NarrowingFact> facts, Expression target, Expression value, bool augmented)
     {
+        // Every value is there before the first store, so the facts of then answer for each.
+        foreach (var (stored, notNone) in PairStores(target, value, augmented, IsNotNone(facts)).ToList())
+            RunStore(facts, stored, notNone);
+    }
+
+    /// <summary>The single targets of a store in order, each with whether what it is given is not None.</summary>
+    private static IEnumerable<(Expression Target, bool NotNone)> PairStores(
+        Expression target, Expression value, bool augmented, Func<Expression, bool> isNotNone)
+    {
         var unwrappedTarget = AstHelper.UnwrapParenthesized(target);
         var unwrappedValue = AstHelper.UnwrapParenthesized(value);
 
@@ -791,17 +801,13 @@ internal sealed class NarrowingFlowAnalysis
             if (pairable)
             {
                 var valueElements = ((TupleLiteral)unwrappedValue).Elements;
-                for (int i = 0; i < targetTuple.Elements.Length; i++)
-                    KillStore(facts, targetTuple.Elements[i], valueElements[i], augmented);
-                return;
+                return targetTuple.Elements.SelectMany((element, i) => PairStores(element, valueElements[i], augmented, isNotNone));
             }
 
-            foreach (var assigned in CollectAssignedTargets(targetTuple))
-                RunStore(facts, assigned, keepRemoveNone: augmented);
-            return;
+            return CollectAssignedTargets(targetTuple).Select(assigned => (assigned, augmented));
         }
 
-        RunStore(facts, unwrappedTarget, augmented || ValueIsDefinitelyNotNone(unwrappedValue, IsNotNone(facts)));
+        return new[] { (unwrappedTarget, augmented || ValueIsDefinitelyNotNone(unwrappedValue, isNotNone)) };
     }
 
     /// <summary>Evaluates what <paramref name="target"/> holds, then stores to it.</summary>

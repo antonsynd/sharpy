@@ -37,6 +37,33 @@ def targets() -> None:
         print(x, l)
 
 
+def kept() -> None:
+    # A value copied from a path that is not None keeps its target so, whatever the other stores are.
+    l: list[int | None] = [0, 1]
+    row = [0, 0]
+    if l[0] is not None and l[1] is not None:
+        l[1], l[0], row[l[0]] = None, l[1], 9
+        print(row, l)
+    i: int | None = 0
+    j: int | None = 1
+    if i is not None and j is not None:
+        print([(i := j) for row[i] in [7, 8]], row)
+
+
+def membership(x: int?) -> None:
+    # The container runs after the needle and is checked before it: each reads what is stored when it runs.
+    print(x is not None and x + (1 if (x := none()) is None else 2) in [3])
+    x = Some(1)
+    if x is not None:
+        print((x := x) in [x + 1], (x := 2) in [x])
+    x = Some(1)
+    if x is not None:
+        print(str((x := none())) in [str(x)] == ["None"])
+    x = Some(1)
+    if x is not None:
+        print(4 in [len(str((x := none())))] == [4], x)
+
+
 def rest(x: object) -> None:
     if isinstance(x, str):
         a, *x = [1, 2, 3]
@@ -46,4 +73,6 @@ def rest(x: object) -> None:
 def main() -> None:
     copies()
     targets()
+    kept()
+    membership(Some(2))
     rest("old")

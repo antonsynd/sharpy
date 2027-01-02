@@ -148,6 +148,13 @@ public sealed class TypeNarrowingContext
     }
 
     /// <summary>
+    /// Puts every scope's narrowings back as they are now when disposed: for an expression checked ahead of one that runs
+    /// before it, whose stores end narrowings for the first but not for what the second itself reads.
+    /// </summary>
+    internal IDisposable RestoreOnDispose()
+        => new IsolatedScopeDisposer(this, _scopeStack.Select(static scope => new Dictionary<string, NarrowingEntry>(scope)).ToArray());
+
+    /// <summary>
     /// Gets the narrowed type for the given name, searching from the innermost
     /// scope outward. Returns null if no narrowing exists.
     /// </summary>

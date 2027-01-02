@@ -1060,7 +1060,7 @@ internal partial class TypeChecker
         if (walrus.Introducer == Introducer.None)
         {
             // The rest of the expression reads the stored value, whatever a condition said of the one before it.
-            EndNarrowings(walrus, value => ExtractNarrowingKey(value) is { } key && HasRemoveNoneFact(key, value));
+            EndNarrowings(walrus);
         }
 
         return bindingType;
@@ -1084,14 +1084,45 @@ internal partial class TypeChecker
     }
 
     /// <summary>
-    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="evaluated"/> stores;
-    /// <paramref name="isNotNone"/> says which paths a stored value may copy, null for none.
+    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="evaluated"/> stores.
     /// </summary>
-    private void EndNarrowings(Node evaluated, Func<Expression, bool>? isNotNone = null)
+    /// <remarks>
+    /// A path that is not None stays so when each value stored to it is not None: a literal, or a copy of a path that is not
+    /// None itself after everything here has run, in any order and any number of times. Hence the repetition: a fact that
+    /// ends may end the facts of its copies.
+    /// </remarks>
+    private void EndNarrowings(params Node[] evaluated)
     {
-        foreach (var (key, value) in NarrowingFlowAnalysis.StoresIn(evaluated))
-            _narrowingContext.EndAtStore(key, value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, isNotNone));
-        _currentFacts = NarrowingFlowAnalysis.After(evaluated, _currentFacts, isNotNone);
+        var stores = evaluated.SelectMany(NarrowingFlowAnalysis.StoresIn).ToList();
+        if (stores.Count == 0)
+            return;
+
+        var before = _currentFacts;
+        int count;
+        do
+        {
+            count = _currentFacts.Count;
+            _currentFacts = NarrowingFlowAnalysis.After(stores, before, IsNotNone);
+        }
+        while (_currentFacts.Count < count);
+        foreach (var (key, value) in stores)
+            _narrowingContext.EndAtStore(key, value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, IsNotNone));
+
+        bool IsNotNone(Expression value) => ExtractNarrowingKey(value) is { } path && HasRemoveNoneFact(path, value);
+    }
+
+    /// <summary>
+    /// The result of <paramref name="check"/>, of an expression that runs after <paramref name="earlier"/> and is checked
+    /// before it: it reads what <paramref name="earlier"/> stores, which itself reads what was there.
+    /// </summary>
+    private T CheckAfter<T>(Expression earlier, Func<T> check)
+    {
+        var facts = _currentFacts;
+        using var narrowings = _narrowingContext.RestoreOnDispose();
+        EndNarrowings(earlier);
+        var result = check();
+        _currentFacts = facts;
+        return result;
     }
 
     /// <summary>

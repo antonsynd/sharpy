@@ -574,8 +574,7 @@ internal partial class TypeChecker
         {
             _symbolTable.BeginComprehensionBody();
             // The next item reads what the one before it stored.
-            foreach (var repeated in body)
-                EndNarrowings(repeated);
+            EndNarrowings(body.ToArray());
         }
 
         if (forClause.Target is Identifier id)

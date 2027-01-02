@@ -32,11 +32,8 @@ internal partial class TypeChecker
             // #1792: the container goes through the protocol-receiver seam, so a loose `T | None`
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
-            // It is checked first and runs second: it reads what the needle stored.
-            var factsBefore = _currentFacts;
-            EndNarrowings(binOp.Left);
-            var containerType = ProtocolReceiver(binOp.Right, CheckExpression(binOp.Right));
-            _currentFacts = factsBefore;
+            // It is checked first and runs second.
+            var containerType = ProtocolReceiver(binOp.Right, CheckAfter(binOp.Left, () => CheckExpression(binOp.Right)));
             if (containerType is UnknownType)
             {
                 CheckExpression(binOp.Left);
@@ -1220,6 +1217,10 @@ internal partial class TypeChecker
                     (operandTypes[i], operandSlots[i]) = CheckOperatorOperand(
                         linkOperator, previous, chain.Operands[i], chain.Operands[i - 1]);
                 }
+                else if (i == 1 && headIsNeedle)
+                {
+                    operandTypes[1] = CheckAfter(chain.Operands[0], () => CheckExpression(chain.Operands[1]));
+                }
                 else
                 {
                     operandTypes[i] = CheckExpression(chain.Operands[i]);
@@ -1227,7 +1228,10 @@ internal partial class TypeChecker
             }
 
             if (i == 1 && headIsNeedle)
+            {
                 operandTypes[0] = CheckMembershipNeedle(chain.Operands[0], SetUpContainer(0));
+                EndNarrowings(chain.Operands[1]);
+            }
         }
 
         // Pass 2, in source order: every other `in` link's container takes the twin's setup whether or

@@ -1,0 +1,18 @@
+# A copy of a path is not None while the path is not: a store that ends the one ends the other, in any order.
+def none() -> int?:
+    return None()
+
+
+def after_the_store(x: int?, y: int?) -> None:
+    if x is not None and y is not None:
+        print(((y := none()), (x := y)) in [(y, x + 1)])
+
+
+def for_the_next_item(x: int?, y: int?, row: list[int]) -> None:
+    if x is not None and y is not None:
+        print([((x := y), (y := none())) for row[x] in [7, 8]])
+
+
+def main() -> None:
+    after_the_store(Some(1), Some(2))
+    for_the_next_item(Some(1), Some(0), [1, 2])

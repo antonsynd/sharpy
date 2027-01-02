@@ -50,6 +50,7 @@ on:
       - 'src/Sharpy.TestInfrastructure/Sharpy.TestInfrastructure.csproj'
       - 'src/Sharpy.Stdlib.Tests/Spy/generated/approx_helper_tests.cs'
       - 'src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt'
+      - 'src/Sharpy.Compiler.Tests/Integration/KeywordBindingCells.cs'
   # Every PR, whatever its base; see the note on the same trigger in dotnet10.yml. No path filter, so
   # the workflow always starts and `gate` always reports: `changes` makes the path decision.
   pull_request:
@@ -136,6 +137,7 @@ jobs:
         # The model's scans of the fixtures and the stdlib read them from git at a pinned commit
         # (corpus_scan.CORPUS_AT), so no fixture path is listed for them.
         src/Sharpy.Compiler.Tests/Conformance/name-resolution-rules.txt
+        src/Sharpy.Compiler.Tests/Integration/KeywordBindingCells.cs
     outputs:
       relevant: ${{ steps.relevant.outputs.relevant }}
 
