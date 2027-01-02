@@ -1,0 +1,24 @@
+# The needle of an `in` runs before the container: each holds the names there are when it runs.
+def give(q: out int) -> int:
+    q = 4
+    return 4
+
+
+def main() -> None:
+    var n = 1
+    print((let n := 2) in [n])
+    var k = 1
+    print(k in [(let k := 2)], k)
+    print((let m := 2) in [m] == [2])
+    var j = 1
+    print(j in [(let j := 2)] == [2], j)
+    print((let u := 2) in (u, 3) == (2, 3))
+    print(give(out let q) in [q])
+    print((first := "b") in ["a", first], first)
+    print([v for v in [1, 2] if (let w := v * 2) in [v + 1, w]])
+    print((let p := (1, "a")) in [(1, "b"), p])
+    # Without a name that is introduced, the container says what the needle is to be.
+    wide: long = 1
+    print((wide := 2) in [wide, 5])
+    o: object = 1
+    print((o := "a") in [o, 1])

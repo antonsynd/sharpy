@@ -290,6 +290,8 @@ public class DispatchSiteInventoryTests
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.PathNames"] = "refusal-net:FileBasedIntegrationTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.StoresIn"] = "refusal-net:FileBasedIntegrationTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.KillExpressionStores"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.NamesIn"] = "refusal-net:FileBasedIntegrationTests",
+        ["Semantic/TypeChecker.Expressions.cs::TypeChecker.NeedleIsCheckedFirst"] = "refusal-net:FileBasedIntegrationTests",
         // Every use in the keyword-binding matrix and the fixture corpus has the introduction of the binding the checker gave it.
         ["Analysis/ControlFlow/IntroducedNames.cs::IntroducedNames.After"] = "refusal-net:IntroducedNamesAgreementTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",

@@ -1,0 +1,4 @@
+def main() -> None:
+    var n = 1
+    print((let n := 2) in [(n := 3)])
+    print(n)

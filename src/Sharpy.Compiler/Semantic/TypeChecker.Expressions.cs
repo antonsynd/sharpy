@@ -1060,7 +1060,7 @@ internal partial class TypeChecker
         if (walrus.Introducer == Introducer.None)
         {
             // The rest of the expression reads the stored value, whatever a condition said of the one before it.
-            EndNarrowings(walrus);
+            EndNarrowings(new[] { (walrus.Target, (Expression?)walrus.Value) });
         }
 
         return bindingType;
@@ -1079,50 +1079,89 @@ internal partial class TypeChecker
         foreach (var argument in call.Arguments.Concat(call.KeywordArguments.Select(static keyword => keyword.Value)))
         {
             if (argument is ModifiedArgument stored)
-                EndNarrowings(stored);
+                EndNarrowings(NarrowingFlowAnalysis.StoresIn(stored));
         }
     }
 
     /// <summary>
-    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="evaluated"/> stores.
+    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="stores"/> store, in turn.
+    /// A path that is not None stays so when the value stored to it is not.
     /// </summary>
-    /// <remarks>
-    /// A path that is not None stays so when each value stored to it is not None: a literal, or a copy of a path that is not
-    /// None itself after everything here has run, in any order and any number of times. Hence the repetition: a fact that
-    /// ends may end the facts of its copies.
-    /// </remarks>
-    private void EndNarrowings(params Node[] evaluated)
+    /// <returns>Whether a narrowing ended.</returns>
+    private bool EndNarrowings(IEnumerable<(string Key, Expression? Value)> stores)
+    {
+        var ended = false;
+        foreach (var (key, value) in stores)
+        {
+            var isNotNone = value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, IsNotNone);
+            var before = _currentFacts.Count;
+            _currentFacts = NarrowingFlowAnalysis.After(key, isNotNone, _currentFacts);
+            ended |= _narrowingContext.EndAtStore(key, isNotNone) || _currentFacts.Count < before;
+        }
+
+        return ended;
+    }
+
+    /// <summary>
+    /// Whether a condition, of a statement around this expression or of the expression itself, says that the path
+    /// <paramref name="value"/> is not None. None says it of a variable that a function inside stores to.
+    /// </summary>
+    private bool IsNotNone(Expression value)
+        => ExtractNarrowingKey(value) is { } path
+            && NarrowsBinding(_symbolTable.Lookup(NarrowingFlowAnalysis.PathNames(value).First().Name))
+            && (HasRemoveNoneFact(path, value)
+                || (_narrowingContext.TryGetNarrowing(path, source => SharesItsBindings(value, source), out _, out var lowering)
+                    && lowering is { Kind: not NarrowedReadKind.Cast }));
+
+    /// <summary>
+    /// <see cref="EndNarrowings"/> for every store in <paramref name="evaluated"/>. What is <paramref name="repeated"/>, by
+    /// a comprehension around or inside it, copies what the pass before it left, so the stores are gone through until they
+    /// end nothing more.
+    /// </summary>
+    private void EndNarrowingsIn(IEnumerable<Node> evaluated, bool repeated = false)
     {
         var stores = evaluated.SelectMany(NarrowingFlowAnalysis.StoresIn).ToList();
-        if (stores.Count == 0)
-            return;
-
-        var before = _currentFacts;
-        int count;
-        do
+        repeated |= evaluated.SelectMany(NarrowingFlowAnalysis.CollectExpressionStores).Any(static store => store is ForClause);
+        while (EndNarrowings(stores) && repeated)
         {
-            count = _currentFacts.Count;
-            _currentFacts = NarrowingFlowAnalysis.After(stores, before, IsNotNone);
         }
-        while (_currentFacts.Count < count);
-        foreach (var (key, value) in stores)
-            _narrowingContext.EndAtStore(key, value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, IsNotNone));
-
-        bool IsNotNone(Expression value) => ExtractNarrowingKey(value) is { } path && HasRemoveNoneFact(path, value);
     }
 
     /// <summary>
-    /// The result of <paramref name="check"/>, of an expression that runs after <paramref name="earlier"/> and is checked
-    /// before it: it reads what <paramref name="earlier"/> stores, which itself reads what was there.
+    /// The type of <paramref name="expression"/>, which runs after <paramref name="earlier"/> and is checked before it: it
+    /// reads what <paramref name="earlier"/> stores, which itself reads what was there.
     /// </summary>
-    private T CheckAfter<T>(Expression earlier, Func<T> check)
+    private SemanticType CheckAfter(Expression earlier, Expression expression)
     {
         var facts = _currentFacts;
         using var narrowings = _narrowingContext.RestoreOnDispose();
-        EndNarrowings(earlier);
-        var result = check();
+        EndNarrowingsIn(new[] { earlier });
+        var type = CheckExpression(expression);
         _currentFacts = facts;
-        return result;
+        return type;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="needle"/> is checked before its <paramref name="container"/>, without the slot that gives
+    /// it: one introduces a name that the other holds (<c>(let n := 2) in [n]</c>, <c>n in [(let n := 2)]</c>), or both store
+    /// to one name, which keeps the type of the store checked last.
+    /// </summary>
+    private bool NeedleIsCheckedFirst(Expression needle, Expression container)
+    {
+        return Introduced(needle).Intersect(NarrowingFlowAnalysis.NamesIn(container)).Any()
+            || Introduced(container).Intersect(NarrowingFlowAnalysis.NamesIn(needle)).Any()
+            || Stored(needle).Intersect(Stored(container)).Any();
+
+        static IEnumerable<string> Stored(Expression expression)
+            => NarrowingFlowAnalysis.CollectExpressionStores(expression).OfType<WalrusExpression>().Select(walrus => walrus.Target);
+
+        IEnumerable<string> Introduced(Expression expression)
+            => NarrowingFlowAnalysis.CollectExpressionStores(expression).SelectMany(store => store switch
+            {
+                WalrusExpression walrus when walrus.Introducer != Introducer.None || _symbolTable.Lookup(walrus.Target) == null => new[] { walrus.Target },
+                ModifiedArgument { Introducer: not Introducer.None } argument => NarrowingFlowAnalysis.NamesIn(argument),
+                _ => Enumerable.Empty<string>(),
+            });
     }
 
     /// <summary>

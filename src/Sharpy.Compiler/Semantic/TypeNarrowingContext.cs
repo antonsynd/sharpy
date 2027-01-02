@@ -134,17 +134,21 @@ public sealed class TypeNarrowingContext
 
     /// <summary>Ends the narrowings a store to <paramref name="name"/> ends, in every scope: the store runs after their tests.
     /// One that only says the name is not None stays when the stored value is not (<paramref name="keepsNotNone"/>).</summary>
-    internal void EndAtStore(string name, bool keepsNotNone)
+    /// <returns>Whether one ended.</returns>
+    internal bool EndAtStore(string name, bool keepsNotNone)
     {
+        var ended = false;
         foreach (var scope in _scopeStack)
         {
             foreach (var (key, entry) in scope.ToList())
             {
                 var saysNotNone = key == name && entry.Lowering is { Kind: not NarrowedReadKind.Cast };
                 if (NarrowingFlowAnalysis.KeyIsInvalidatedBy(key, name) && !(keepsNotNone && saysNotNone))
-                    scope.Remove(key);
+                    ended |= scope.Remove(key);
             }
         }
+
+        return ended;
     }
 
     /// <summary>

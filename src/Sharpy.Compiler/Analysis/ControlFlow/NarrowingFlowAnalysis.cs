@@ -154,12 +154,12 @@ internal static class NarrowingConditionInterpreter
 
             // then-branch of `A and B`: both hold, but for what B stores after A was tested.
             case BinaryOp { Operator: BinaryOperator.And } andOp when onTrueBranch:
-                return NarrowingFlowAnalysis.After(NarrowingFlowAnalysis.StoresIn(andOp.Right), Recognize(andOp.Left, true, denotesBuiltinsModule))
+                return NarrowingFlowAnalysis.After(andOp.Right, Recognize(andOp.Left, true, denotesBuiltinsModule))
                     .Concat(Recognize(andOp.Right, true, denotesBuiltinsModule));
 
             // else-branch of `A or B` is the then-branch of `not A and not B` (De Morgan): both hold.
             case BinaryOp { Operator: BinaryOperator.Or } orOp when !onTrueBranch:
-                return NarrowingFlowAnalysis.After(NarrowingFlowAnalysis.StoresIn(orOp.Right), Recognize(orOp.Left, false, denotesBuiltinsModule))
+                return NarrowingFlowAnalysis.After(orOp.Right, Recognize(orOp.Left, false, denotesBuiltinsModule))
                     .Concat(Recognize(orOp.Right, false, denotesBuiltinsModule));
 
             default:
@@ -599,19 +599,17 @@ internal sealed class NarrowingFlowAnalysis
     }
 
     /// <summary>
-    /// What is left of <paramref name="facts"/> once <paramref name="stores"/> have run (<see cref="StoresIn"/>), for the
-    /// reads that follow them in one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By
-    /// spelling, for a caller that has no bindings to compare; <paramref name="isNotNone"/> says which paths a stored value
-    /// may copy.
+    /// What is left of <paramref name="facts"/> once <paramref name="evaluated"/> has run, for the reads that follow it in
+    /// one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By spelling, for a caller that
+    /// has no bindings to compare.
     /// </summary>
-    internal static IReadOnlyCollection<NarrowingFact> After(
-        IEnumerable<(string Key, Expression? Value)> stores, IEnumerable<NarrowingFact> facts, Func<Expression, bool>? isNotNone = null)
-    {
-        var left = new HashSet<NarrowingFact>(facts);
-        foreach (var (key, value) in stores)
-            left.RemoveWhere(fact => IsEndedBy(fact, key, value != null && ValueIsDefinitelyNotNone(value, isNotNone)));
-        return left;
-    }
+    internal static IReadOnlyCollection<NarrowingFact> After(Node evaluated, IEnumerable<NarrowingFact> facts)
+        => StoresIn(evaluated).Aggregate(facts.ToHashSet(), static (left, store) =>
+            After(store.Key, store.Value != null && ValueIsDefinitelyNotNone(store.Value, isNotNone: null), left));
+
+    /// <summary>What is left of <paramref name="facts"/> after a store to <paramref name="key"/>.</summary>
+    internal static HashSet<NarrowingFact> After(string key, bool isNotNone, IEnumerable<NarrowingFact> facts)
+        => facts.Where(fact => !IsEndedBy(fact, key, isNotNone)).ToHashSet();
 
     /// <summary>The paths <paramref name="evaluated"/> stores to, of variables there before it, each with the value it stores if that is an expression.</summary>
     internal static IEnumerable<(string Key, Expression? Value)> StoresIn(Node evaluated)
@@ -622,6 +620,18 @@ internal sealed class NarrowingFlowAnalysis
             ForClause clause => InitializerCycleValidator.StoreTargetLeaves(clause.Target).Where(leaf => leaf is not Identifier).SelectMany(Paths),
             _ => Enumerable.Empty<(string Key, Expression? Value)>(),
         });
+
+    /// <summary>Every name that <paramref name="node"/> holds, read or stored to.</summary>
+    internal static IEnumerable<string> NamesIn(Node node)
+    {
+        var inside = node.GetChildNodes().SelectMany(NamesIn);
+        return node switch
+        {
+            Identifier identifier => inside.Append(identifier.Name),
+            WalrusExpression walrus => inside.Append(walrus.Target),
+            _ => inside,
+        };
+    }
 
     private static IEnumerable<(string Key, Expression? Value)> Paths(Expression target)
     {
@@ -881,6 +891,8 @@ internal sealed class NarrowingFlowAnalysis
                         => ValueIsDefinitelyNotNone(binary.Left, isNotNone) && ValueIsDefinitelyNotNone(binary.Right, isNotNone),
                     // `a ?? b` evaluates to b when a is None.
                     BinaryOperator.NullCoalesce => ValueIsDefinitelyNotNone(binary.Right, isNotNone),
+                    // `a |> f` is the call f(a).
+                    BinaryOperator.PipeForward => false,
                     // Arithmetic, comparison, membership, identity and bitwise operators produce a
                     // value; a wrapper operand is refused by the checker (SPY0222).
                     _ => true,

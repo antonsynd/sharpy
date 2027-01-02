@@ -1,3 +1,4 @@
+using Sharpy.Compiler.Analysis.ControlFlow;
 using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
@@ -32,24 +33,32 @@ internal partial class TypeChecker
             // #1792: the container goes through the protocol-receiver seam, so a loose `T | None`
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
-            // It is checked first and runs second.
-            var containerType = ProtocolReceiver(binOp.Right, CheckAfter(binOp.Left, () => CheckExpression(binOp.Right)));
+            // It is checked first and runs second, unless one introduces a name for the other.
+            var typedFirst = NeedleIsCheckedFirst(binOp.Left, binOp.Right)
+                ? CheckMembershipNeedle(binOp.Left, elementType: null)
+                : null;
+            var containerType = ProtocolReceiver(binOp.Right, typedFirst != null
+                ? CheckExpression(binOp.Right)
+                : CheckAfter(binOp.Left, binOp.Right));
             if (containerType is UnknownType)
             {
-                CheckExpression(binOp.Left);
+                if (typedFirst == null)
+                    CheckExpression(binOp.Left);
                 return SemanticType.Unknown;
             }
 
-            var needleType = CheckMembershipNeedle(
-                binOp.Left, MembershipNeedleSlot(binOp.Right, containerType));
-            EndNarrowings(binOp.Right);
+            var slot = MembershipNeedleSlot(binOp.Right, containerType);
+            var needleType = typedFirst ?? CheckMembershipNeedle(binOp.Left, slot);
+            if (typedFirst == null)
+                EndNarrowingsIn(new[] { binOp.Right });
             if (needleType is UnknownType)
                 return SemanticType.Unknown;
 
             // The membership kind is the checker's fact (#2635, Rule 2), decided by the ONE link
             // routine every chain link also takes (P93 D3): the emitter's In/NotIn arm reads it and
             // never tests a type. Nothing below this return writes the node again.
-            var membership = CheckOperatorLink(OperatorSite.Of(binOp), needleType, containerType, operandSlot: null);
+            var membership = CheckOperatorLink(OperatorSite.Of(binOp), needleType, containerType, operandSlot: null,
+                needleByTypeAlone: typedFirst != null);
             RecordOperatorLink(binOp, membership);
             return membership.Type;
         }
@@ -1200,7 +1209,7 @@ internal partial class TypeChecker
             (k == 0 || IsNoneTestLink(k - 1, k - 1))
             && (k == chain.Operators.Length || IsNoneTestLink(k, k + 1));
 
-        var headIsNeedle = needleIndices.Contains(0);
+        var headIsNeedle = needleIndices.Contains(0) && !NeedleIsCheckedFirst(chain.Operands[0], chain.Operands[1]);
         for (int i = 0; i < chain.Operands.Length; i++)
         {
             if (i == 0 && headIsNeedle)
@@ -1219,7 +1228,7 @@ internal partial class TypeChecker
                 }
                 else if (i == 1 && headIsNeedle)
                 {
-                    operandTypes[1] = CheckAfter(chain.Operands[0], () => CheckExpression(chain.Operands[1]));
+                    operandTypes[1] = CheckAfter(chain.Operands[0], chain.Operands[1]);
                 }
                 else
                 {
@@ -1230,7 +1239,7 @@ internal partial class TypeChecker
             if (i == 1 && headIsNeedle)
             {
                 operandTypes[0] = CheckMembershipNeedle(chain.Operands[0], SetUpContainer(0));
-                EndNarrowings(chain.Operands[1]);
+                EndNarrowingsIn(new[] { chain.Operands[1] });
             }
         }
 
@@ -1238,7 +1247,7 @@ internal partial class TypeChecker
         // not it is also a needle (`a in b in c`); the slot it returns is discarded, since a middle
         // needle is typed as its left twin types it (R2) and admitted at the slot by the link routine:
         // by its type, or by its value when it is a constant (R3).
-        for (int ni = 1; ni < chain.Operators.Length; ni++)
+        for (int ni = headIsNeedle ? 1 : 0; ni < chain.Operators.Length; ni++)
         {
             if (needleIndices.Contains(ni))
                 _ = SetUpContainer(ni);
@@ -1255,7 +1264,7 @@ internal partial class TypeChecker
             var link = CheckOperatorLink(
                 OperatorSite.OfLink(chain, i), operandTypes[i]!, operandTypes[i + 1]!, operandSlots[i + 1],
                 headCheckType: i == 0 ? chain.HeadCheckType : null,
-                isChainLink: true, needleByTypeAlone: i > 0 && !IsConstantNeedle(chain.Operands[i]));
+                isChainLink: true, needleByTypeAlone: (i > 0 || !headIsNeedle) && !IsConstantNeedle(chain.Operands[i]));
             links.Add(link.Lowering);
             if (link.NoneSlot is { } slot)
                 noneSlots[i, link.NoneOnLeft ? 0 : 1] = slot;
