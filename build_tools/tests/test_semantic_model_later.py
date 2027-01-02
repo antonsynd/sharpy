@@ -1,0 +1,261 @@
+"""Gates on piece 3 of the semantic model (build_tools/semantic_model/later.py, later_today.py), slice 1: a body that runs
+later, and the variable it reads.
+
+The cache `measured/later.json` holds what sharpyc, CPython and Roslyn did with each program, so these tests need no
+compiler. test_semantic_model_pieces.py holds the gates all pieces share.
+"""
+
+from __future__ import annotations
+
+import functools
+from collections import Counter
+from dataclasses import replace
+
+from build_tools.semantic_model import later, measure_pieces
+from build_tools.semantic_model.later import (
+    BASE,
+    BODIES,
+    CLAIMS,
+    HOMES,
+    QUESTIONS,
+    WAYS,
+    Facts,
+    execute,
+    judge,
+    no_csharp,
+    predict,
+    render,
+    settled,
+    shapes,
+)
+from build_tools.semantic_model.later_today import DEFECTS, today
+from build_tools.semantic_model.measure import load
+from build_tools.semantic_model.pieces import did as recorded
+from build_tools.semantic_model.pieces import with_cell
+
+from .semantic_model_support import LIVE_EVERY, names_of, readers
+
+ALL = list(shapes())
+BY_KEY = {s.key(): s for s in ALL}
+SEEN = load(measure_pieces.cache_path("later"))["observations"]
+DID = {s: recorded(SEEN[s.key()]) for s in ALL}  # by the compiler
+
+
+@functools.cache
+def said(s, stage: str = "today") -> str:
+    return predict(judge(s, stage)).replace("refused:", "")
+
+
+def answer(s, question: str, stage: str = "today") -> str:
+    return settled(judge(s, stage))[question]
+
+
+# ---- the shapes ----------------------------------------------------------------------------------
+def test_the_shapes():
+    assert len(ALL) == len(BY_KEY) == 5076
+    assert {s.body for s in ALL} == set(BODIES) and {s.home for s in ALL} == set(HOMES)
+    assert {e for s in ALL for e in s.events} == {*WAYS, "m", "c", "s", "d", "}"}
+    assert Counter((s.loop, s.falls) for s in ALL) == {
+        (False, False): 2470, (False, True): 1004, (True, False): 1335, (True, True): 267}  # fmt: skip
+
+
+def test_a_program_is_its_shape_written_out():
+    s = BY_KEY["defer bare falls: m ?r s"]
+    head = "def f(k: int) -> None:\n    x: int\n"
+    rest = ("def main() -> None:\n    for k in range(2):\n        try:\n            f(k)\n            print(\"f\")\n"
+            "        except ValueError:\n            print(\"caught\")\n")  # fmt: skip
+    assert render(s) == head + '    defer:\n        print("d", x)\n    if k == 1:\n        return\n    x = 10\n' + rest
+    assert render(s, py=True) == head + (
+        '    try:\n        if k == 1:\n            return\n        x = 10\n    finally:\n        print("d", x)\n'
+    ) + rest + "main()\n"
+
+
+def test_some_answers_by_hand():
+    """What the sentences say of the programs a reader would try first."""
+    assert {k: said(BY_KEY[k]) for k in (
+        "def set: m s c", "def bare: m c s", "gen bare: m s c", "comp bare: m s c", "gen-first set: m s c", "gen set: m c s c",
+        "defer bare falls: m s", "defer bare falls: m ?r s", "defer set falls: m d", "defer set falls: d m",
+        "lambda own-set loop: m", "lambda set loop: m s", "def-set bare: m c", "defer-set set: m s", "defer bare falls: m ?! s",
+    )} == {
+        "def set: m s c": "runs:b 10\nf 0\nb 10\nf 0\n",  # what `x` holds at the call
+        "def bare: m c s": "raises:UnboundLocalError",  # the call stands before the store
+        "gen bare: m s c": "runs:b [10]\nf 0\nb [10]\nf 0\n",
+        "comp bare: m s c": "SPY0600",
+        "gen-first set: m s c": "runs:b [1]\nf 0\nb [1]\nf 0\n",
+        "gen set: m c s c": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",  # the second iteration finds nothing
+        "defer bare falls: m s": "runs:d 10\nf\nd 10\nf\n",
+        "defer bare falls: m ?r s": "SPY0600",  # a `return` stands before the store
+        "defer set falls: m d": "runs:d 90\nf\nd 90\nf\n",  # the second `defer`, a store, runs first
+        "defer set falls: d m": "runs:d 1\nf\nd 1\nf\n",
+        "lambda own-set loop: m": "runs:b 1\nb 1\nf 0\nb 1\nb 1\nf 0\n",
+        "lambda set loop: m s": "runs:b 11\nb 11\nf 0\nb 11\nb 11\nf 0\n",  # one variable, both lambdas
+        "def-set bare: m c": "runs:f 90\nf 90\n",
+        "defer-set set: m s": "runs:f 10\nf 10\n",  # the value of the `return` is taken before
+        "defer bare falls: m ?! s": "raises:UnboundLocalError\nd 10\nf\n",
+    }  # fmt: skip
+
+
+# ---- the model against itself --------------------------------------------------------------------
+def test_every_claim_is_needed():
+    """Without it some shape has a question with no answer. With all of them there is none: test_no_clash_and_no_gap."""
+    for claim in CLAIMS:
+        model = replace(BASE, claims=tuple(c for c in CLAIMS if c is not claim))
+        stage = "ruled" if claim.stage == "pending" else "today"
+        assert {judge(s, stage, model).status for s in ALL} >= {"gap"}, claim.id
+
+
+def test_two_claims_that_disagree_are_a_clash():
+    """The control: a sentence that takes the other answer clashes on each shape where both speak."""
+    others = {"when": "made", "sees": "copy", "pass": "one", "again": "runs", "first": "first", "unset": "default"}
+    for question, other in others.items():
+        use = {"when": "when", "again": "when", "first": "when", "unset": "unset"}.get(question, "value")
+        rival = replace(CLAIMS[0], id="rival", uses=(use,), guard=lambda s, f: True, verdict=later.says(question, other))
+        model = replace(BASE, claims=(*CLAIMS, rival))
+        apart = [s for s in ALL if question in judge(s).asked and answer(s, question) != other]
+        assert apart and {judge(s, model=model).status for s in apart} == {"clash"}, question
+
+
+def test_every_question_has_each_answer():
+    assert {q: {answer(s, q) for s in ALL if q in judge(s).asked} for q in QUESTIONS} == {
+        "when": {"made", "asked", "left"}, "sees": {"variable"}, "pass": {"fresh", "one"},
+        "again": {"runs", "nothing"}, "first": {"last"},
+        "unset": {"never", "refused", "raises"}}  # fmt: skip
+    assert {answer(s, "unset", "ruled") for s in ALL} == {"never", "default"}
+
+
+def test_no_claim_names_a_row():
+    codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)] + readers(Facts, "body", "home")
+    assert {"missed", "misses_by_text", "stored", "body", "home"} <= {n for n, _ in codes}
+    rows = set(BODIES) | set(HOMES)
+    assert [(who, x) for who, fn in codes for x in names_of(fn) if x in rows] == []
+    assert "gen-first" in names_of(lambda s, f: s.body == "gen-first")  # the control
+
+
+def test_every_cell_moves_a_shape():
+    """Each cell of the two tables turned. Four kinds move nothing: only a generator is asked whether it is a function's, and
+    nothing that is called whether it is a generator; a display reads where it stands, as a first iterable does; and where
+    `b()` stands is where the store is, whatever the table calls `b`."""
+    cells = [("bodies", row, prop, not v) for row, props in BODIES.items() for prop, v in props.items()]
+    cells += [("homes", row, prop, not v) for row, props in HOMES.items() for prop, v in props.items()]
+    still = set()
+    for table, row, prop, value in cells:
+        model = with_cell(BASE, table, row, prop, value)
+        about = (s for s in ALL if row == (s.body if table == "bodies" else s.home))
+        if all(judge(s, model=model).status == "derived" and predict(judge(s, model=model)) == predict(judge(s)) for s in about):
+            still.add((row, prop))
+    lazy, called = ({b for b, row in BODIES.items() if row[prop]} for prop in ("lazy", "called"))
+    kinds = [*((b, "yields") for b in set(BODIES) - lazy), *((b, "lazy") for b in called)]
+    assert still == {*kinds, ("comp", "first"), ("def-set", "called")}
+
+
+def test_a_proved_read_finds_a_value():
+    """Where the claims say that every path assigns, no run reads without a value; and what "raises" holds does miss on
+    some path, though these two runs need not take it."""
+    for s in ALL:
+        by = answer(s, "unset")
+        if by == "never":
+            assert execute(s, BASE, {**settled(judge(s)), "unset": "raises"}).startswith("runs:"), s.key()
+    some = Counter(said(s).split(":")[0] for s in ALL if answer(s, "unset") == "raises")
+    assert set(some) == {"raises", "runs"}
+
+
+def test_the_bodies_are_four():
+    """A lambda is a nested function, and the element, the condition and the second iterable of a generator expression are
+    the body of a generator function, until it is iterated again; the first iterable is a display that is read once."""
+    same = {"lambda": "def", "gen": "gen-def", "gen-if": "gen-def", "gen-inner": "gen-def"}
+    asked = [s for s in ALL if s.body in same]
+    once = [s for s in asked if not Facts(s, BASE).iterated_again]
+    for s in once:
+        assert said(s) == said(replace(s, body=same[s.body])), s.key()
+    assert (len(asked), len(once)) == (1324, 853)
+    for s in (s for s in ALL if s.body == "gen-first" and s.events.count("c") + s.loop == 1):
+        assert said(s) == said(replace(s, body="comp")), s.key()
+
+
+# ---- the model against the other languages -------------------------------------------------------
+def pythons(s) -> str:
+    """Python has one variable for the whole loop, a bare `x: int` in it does nothing, and it refuses nothing: a read that
+    finds no value raises, a NameError in a body of its own and an UnboundLocalError in the function."""
+    ran = execute(s, BASE, {**settled(judge(s)), "pass": "one", "again": "nothing", "unset": "raises"})
+    own = answer(s, "when") == "asked" and not BODIES[s.body]["writes"]
+    return ran.replace("UnboundLocalError", "NameError") if own else ran
+
+
+def test_python_has_one_variable_for_the_loop_and_refuses_nothing():
+    assert [s.key() for s in ALL if SEEN[s.key()]["python"] != pythons(s)] == []
+    # where the model lets a program run, they differ only by two deviations: one variable for each pass (R-LG), and a
+    # generator function whose object may be iterated again
+    other = [s for s in ALL if answer(s, "unset") == "never" and pythons(s) != said(s)]
+    assert all(answer(s, "pass") == "fresh" or (BODIES[s.body]["yields"] and answer(s, "again") == "runs") for s in other)
+    assert Counter(s.loop and HOMES[s.home]["inside"] for s in other) == {True: 301, False: 178}
+
+
+def roslyns(s) -> str:
+    """C# prints the same wherever it compiles. It proves less: what a lambda or a `finally` reads has to be assigned where
+    the lambda is made and where the `try` starts; only the call of a local function is asked at the call."""
+    local = s.body in ("def", "def-set") and not s.loop
+    asked = [s] if local or BODIES[s.body]["writes"] else []
+    if not local and s.body != "defer-set" or "d" in s.events:  # a read, as one in a display that stands there
+        reads = "d" if s.body == "defer-set" else "m"
+        there = tuple("m" if e == reads else e for e in s.events if e == reads or e not in "md")
+        asked.append(replace(s, body="comp", events=there))
+    if any(Facts(x, BASE, {**settled(judge(x)), "pass": "fresh"}).misses for x in asked):
+        return "refused:CS0165"
+    return execute(s, BASE, settled(judge(s)))
+
+
+def test_roslyn_prints_the_same_where_it_compiles():
+    twins = [s for s in ALL if no_csharp(s) is None]
+    assert [(s.key(), SEEN[s.key()]["csharp"]) for s in twins if SEEN[s.key()]["csharp"] != roslyns(s)] == []
+    assert Counter((roslyns(s).split(":")[0], answer(s, "unset")) for s in twins) == {
+        ("runs", "never"): 2868, ("refused", "refused"): 723, ("refused", "raises"): 464, ("refused", "never"): 329}  # fmt: skip
+
+
+# ---- the model against the compiler --------------------------------------------------------------
+def test_the_compiler_is_the_model_with_its_defects():
+    """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes, to the last line; with none of them
+    it does what the model says."""
+    assert [(s.key(), today(s)) for s in ALL if today(s) != DID[s]] == []
+    assert [s.key() for s in ALL if today(s, ()) != said(s)] == []
+
+
+def test_each_defect_is_needed():
+    """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
+    measurement, and the row is deleted."""
+    assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != DID[s] for s in ALL) for d in DEFECTS} == {
+        "a-read-too-early-is-the-default": 579,
+        "a-generator-is-asked-where-it-stands": 179,
+        "a-defer-is-asked-at-the-end-of-the-function": 149,
+        "a-clause-is-not-asked": 67,
+        "the-store-of-a-body-is-not-seen": 40,
+    }
+
+
+def outcome(s) -> str:
+    """How what the compiler does differs from what the model says."""
+    seen, right = DID[s], said(s)
+    if seen == right:
+        return "right"
+    if seen == "SPY0600":
+        return "refused"
+    return {"SPY0600": "not refused", "raises": "the default"}[right.split(":")[0]]
+
+
+def test_what_the_defects_do():
+    assert Counter(map(outcome, ALL)) == {"right": 4214, "the default": 427, "refused": 273, "not refused": 162}
+    # each program that goes wrong by running does what the ruling R-RT makes of it, and all but 10 print what no store wrote
+    wrong = [s for s in ALL if outcome(s) in ("not refused", "the default")]
+    assert all(DID[s] == said(s, "ruled") for s in wrong)
+    misses = [s for s in wrong if execute(s, BASE, {**settled(judge(s)), "unset": "raises"}).startswith("raises:")]
+    assert (len(wrong), len(misses)) == (589, 579)
+    # and the programs refused for nothing run under it
+    assert all(said(s, "ruled").startswith("runs:") for s in ALL if outcome(s) == "refused")
+    # and the most usual of them, a nested function or a lambda called before the store
+    assert outcome(BY_KEY["def bare: m c s"]) == outcome(BY_KEY["lambda bare: m c s"]) == "the default"
+
+
+def test_the_live_sample_has_every_row():
+    sample = sorted(ALL, key=lambda s: s.key())[:: LIVE_EVERY["later"]]
+    assert {s.body for s in sample} == set(BODIES) and {s.home for s in sample} == set(HOMES)
+    assert {d.id for d in DEFECTS for s in sample if today(s, [x for x in DEFECTS if x is not d]) != today(s)} == {
+        d.id for d in DEFECTS}  # fmt: skip

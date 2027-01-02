@@ -1,6 +1,6 @@
-"""Measure the shapes of pieces 5 (flow.py), 6 (typemodel.py) and 7 (calls.py, overloads.py, inference.py, order.py) against the built compiler, python and Roslyn.
+"""Measure the shapes of pieces 3 (later.py), 5 (flow.py), 6 (typemodel.py) and 7 (calls.py, overloads.py, inference.py, order.py) against the built compiler, python and Roslyn.
 
-    python3 -m build_tools.semantic_model.measure_pieces flow|types|calls|overloads|inference|order [--jobs N] [--python EXE] [--fresh]
+    python3 -m build_tools.semantic_model.measure_pieces flow|types|calls|overloads|inference|order|later [--jobs N] [--python EXE] [--fresh]
 
 The cache (`measured/<piece>.json`) maps a shape's key to {"sharpy": observation, "codes": every error code
 of a program that does not run, "warnings": the SPY codes a program that compiles warns with, "python":
@@ -35,7 +35,7 @@ from .measure import codes_in, fill, load, opening, run_sharpyc, save
 
 MEASURED = Path(__file__).resolve().parent / "measured"
 PIECES = {"flow": "flow", "types": "typemodel", "calls": "calls", "overloads": "overloads", "inference": "inference",
-          "order": "order"}
+          "order": "order", "later": "later"}
 WARNING_RE = re.compile(r"warning\[(SPY\d{4})\]")
 
 
@@ -43,6 +43,7 @@ class Piece(Protocol):
     """A module that holds a piece's shapes and how each is written."""
 
     PYTHON: bool  # a shape has a python twin, `render(s, py=True)`
+    # and it may have OPTIONS, a tuple: what `sharpyc run` is given for each of its programs
 
     def shapes(self) -> Iterator[Any]: ...
     def render(self, s: Any) -> str: ...
@@ -62,9 +63,9 @@ def cache_path(name: str) -> Path:
     return MEASURED / f"{name}.json"
 
 
-def observe(program: str, pipe: Optional[str] = None) -> Dict[str, str]:
+def observe(program: str, pipe: Optional[str] = None, options: Tuple[str, ...] = ()) -> Dict[str, str]:
     """What one `sharpyc run` of a program did: its observation, its error codes and its warnings."""
-    code, out, err = run_sharpyc(program, pipe)
+    code, out, err = run_sharpyc(program, pipe, options=options)
     seen = {"sharpy": evidence.observe_sharpy(code, out, err)}
     if seen["sharpy"].startswith(("runs:", "raises:")):
         seen["warnings"] = ",".join(sorted(set(WARNING_RE.findall(out + "\n" + err))))
@@ -75,7 +76,7 @@ def observe(program: str, pipe: Optional[str] = None) -> Dict[str, str]:
 
 def observe_shape(module: Piece, shape, pipe: Optional[str] = None) -> Dict[str, str]:
     """What a shape's program did, and where it runs the answer to the shape's further question, if it has one."""
-    seen = observe(module.render(shape), pipe)
+    seen = observe(module.render(shape), pipe, getattr(module, "OPTIONS", ()))
     asked = module.probe(shape) if seen["sharpy"].startswith("runs:") else None
     if asked is not None:
         name, program, answer = asked

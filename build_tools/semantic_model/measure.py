@@ -203,15 +203,17 @@ def codes_in(text: str) -> str:
     return ",".join(sorted({a or b for a, b in CODE_RE.findall(text)}))
 
 
-def run_sharpyc(program: str, pipe: Optional[str] = None, attempts: int = 3) -> Tuple[int, str, str]:
+def run_sharpyc(
+    program: str, pipe: Optional[str] = None, attempts: int = 3, options: Tuple[str, ...] = ()
+) -> Tuple[int, str, str]:
     """(exit code, stdout, stderr) of one `sharpyc run` of a program, through the compile server at `pipe` where
-    one is given. A host failure is no answer: it is tried again, and after `attempts` it raises
+    one is given, with `options` of its own. A host failure is no answer: it is tried again, and after `attempts` it raises
     EvidenceError with the compiler's own line. Once the program prints there is none, whatever it prints."""
     for attempt in range(attempts):
         with tempfile.TemporaryDirectory(prefix="model-") as tmp:
             source = Path(tmp) / "main.spy"
             source.write_text(program, encoding="utf-8")
-            argv = [str(sharpyc_path()), "run", str(source)] + (["--server", pipe] if pipe else [])
+            argv = [str(sharpyc_path()), "run", str(source), *options] + (["--server", pipe] if pipe else [])
             code, out, err = run(argv, Path(tmp))
         text = out + "\n" + err
         _, banner, printed = out.partition(RUN_BANNER)

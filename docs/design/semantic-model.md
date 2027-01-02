@@ -1144,6 +1144,80 @@ checks the frame grammar against the AST's reachability: 13 nestings the syntax 
 modelled, each with its reason (a class in a def is refused; module- and class-level code runs at
 load, piece 3; a lambda or comprehension inside another is left out to bound the shapes).
 
+## Piece 3: a body that runs later
+
+Slice 1 (`later.py`, built 2027-01-02): a nested function, a lambda or a generator is written in one place and runs in another,
+and a `defer` runs where its block is left. Which value of a variable does such a body read, and is there one? Its gate is
+`pytest build_tools/tests/test_semantic_model_later.py build_tools/tests/test_semantic_model_pieces.py`, which read the cache
+`measured/later.json` and, marked `semantic_live`, re-measure 108 shapes. Measured @ a961ee29 with
+`python3 -m build_tools.semantic_model.measure_pieces later`.
+
+(N3 itself, the order in which modules and classes get their values, is not asked again: `InitializerDependencyDifferentialTests`
+holds it. The fields of an object while its `__init__` runs are the next slice.)
+
+- **`BODIES`**, 11 rows, by what makes each run: a call (`def`, lambda), an iteration (a generator function; the element, the
+  condition and the second iterable of a generator expression), the end of its block (`defer`), or nothing, as it runs where it
+  stands (a list comprehension, and the first iterable of a generator expression). Two of them store to the variable.
+- **`HOMES`**, 5 rows: has the variable a value from the start, and is there one for each pass of a loop.
+- **14 claims that hold today**, and one pending (R-RT). Each answers one of six questions: what runs the body, whether it sees the
+  variable or a copy, whether a pass of the loop has a variable of its own, what a second iteration does, which of two `defer`s
+  is first, and what a read does that finds no value.
+
+A shape is a body, a home, and what the function around them does, in order: 5,076 shapes of up to four stores or ways to leave
+(`return`, `raise`, `break`, `continue`, a call that raises), some in an `if`. "On every path" is asked by running every path,
+so the analysis and the run are one piece of code. All 5,076 have one answer at both stages.
+
+| Against | Shapes | Agree |
+|---|---|---|
+| CPython, with its own two rules: one variable for the whole loop, and no refusal | 5,076 | 5,076 |
+| Roslyn, for what has a C# twin | 4,384 | 4,384: 2,868 print the same, and 1,516 are CS0165, by C#'s rule |
+| `sharpyc` | 5,076 | 4,214 |
+
+C#'s rule proves less. It asks a lambda, a generator and a `finally` where they are written, and a local function at each call. So
+it refuses 329 programs that always find a value, as `g = lambda: x` above `x = 10`.
+
+The 862 differences are five defects, in `later_today.py`. **With all five it predicts what `sharpyc` does with each of the 5,076,
+to the last line; with none it does what the model says.** The C# that the compiler writes is right everywhere: a closure is a
+closure, a pass has its own variable, and a `defer` is a `finally` of its own block. What is wrong is the analysis that says
+whether the variable has a value.
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `a-read-too-early-is-the-default` | a read that the analysis lets through and that finds no value gives 0 | 579 | #2788 |
+| `a-generator-is-asked-where-it-stands` | `(x + j for j in xs)` is refused where `x` gets its value before the generator is iterated | 179 | #2144 |
+| `a-defer-is-asked-at-the-end-of-the-function` | each `defer` is asked where the last statement of the function ends, whatever its block and however that is left, and not at all where the function ends in a `return` | 149 | #3059 |
+| `a-clause-is-not-asked` | a read in an iterable or a condition of a comprehension or a generator expression is never refused | 67 | #2144 |
+| `the-store-of-a-body-is-not-seen` | after `b()`, where `b` has `nonlocal x` and stores to it, `x` still has no value | 40 | #2144 |
+
+(The counts are the shapes left unexplained without the defect; many shapes need two.)
+
+What it found:
+
+1. **579 programs print a value that nobody wrote**, and 10 more are accepted that do so on another path. The most usual is a helper that is called above the store:
+
+   ```python
+   def report() -> None:
+       total: int
+       def show() -> None:
+           print(total)
+       show()        # prints 0; Python raises NameError, C# refuses the call
+       total = 10
+   ```
+2. **A `for` or an `if` of a comprehension is not asked at all**: `[j for j in [x]]` prints `[0]` where `x` has no value, and
+   `[x for j in [0]]` is refused. (`CollectReadsFromExpr` in `DefiniteAssignmentAnalysis.cs` follows the children of an expression
+   that are expressions themselves, and a clause is none.)
+3. **273 right programs are refused**, or ones that should raise: a generator expression above the store, a `nonlocal` store in a
+   nested function, and a `defer` in a loop whose variable gets its value in the same pass.
+4. **R-RT answers all of it.** Under that ruling a `var` local reads its type's default and any other local has an initializer, so
+   no local is without a value. Those 589 programs then print what is right, and the 273 run. So the analysis needs no repair
+   that R-RT does not make needless (item 35).
+5. **Two pages say what is not so**: lambdas.md on the variable of a loop (item 36), and variable_declaration.md on `defer`
+   (item 37).
+
+Left out, with reasons, in `later.LEFT_OUT`; among them a narrowing that a later body relies on, for which there is no sentence.
+Outside the listed shapes, 400 random longer programs were measured, and both the compiler and CPython did what was predicted
+for each.
+
 ## Piece 4: a member through a receiver
 
 Slice 1: the class body (`members.py`; R-TO, 2026-12-21: "members, its class-body slice first"). Its
@@ -2851,14 +2925,15 @@ enumeration, a measurement, and a list of findings for the owner.
 |---|---|---|---|
 | 1. Stores (done) | Which binding does a store write, or why is it refused | function, closed, declares | N6, R-QS, R-RK, R-SZ |
 | 2. Reads and visibility (slices 1 to 7 done) | What a bare, qualified or aliased name means at a position | order, ordered, late (slice 1); hides, region (slice 2); spelling | N1, N2, N4, N5, N7; the 134-row table |
-| 3. Readiness | Whether a value is initialized when read, and in what order initializers run | phase of a slot (now, at call, at iteration, at load), host | N3 and its residue |
+| 3. Readiness (slice 1 done: a body that runs later) | Whether a value is initialized when read, and in what order initializers run | body, home, event (slice 1); phase of a slot, host | variable_declaration, generators, lambdas; N3 and its residue |
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
 | 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
 | 7. Calls (done: which argument fills which parameter, which overload, what a type parameter stands for, the order of evaluation) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2); bound, constraint (slice 3); event, before (slice 4) | expressions, function_parameters, flexible_arguments, spread_operator, overload_resolution, generics, type_parameter_defaults |
 
 Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; piece 6's slice 1 and piece 7
-were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 3, which owns the closures and `defer` that piece 5 leaves out.
+were built ahead of piece 3 at the owner's request (2027-01-01). Piece 3's slice 1 has the closures and `defer` that piece 5 leaves
+out. Next: its slice 2, the fields of an object while its `__init__` runs, and a narrowing that a later body relies on.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -3136,3 +3211,14 @@ construct header around it) lives in the enclosing block. Item 22 below.
 34. **Decided 2027-01-02: (a), in `x |> o().m(y)` the piped value runs first** ("x first"). (Piece 7, slice 4; not modelled.)
     The order is `x`, `o()`, `y`: "left to right" holds without an exception. pipe_operator.md has the sentence. The compiler
     writes `o().m(x, y)`, which has `o()` first (#2694). The option not taken: (b) the order of that lowering.
+35. **Open: is the analysis of locals repaired before R-RT?** (Piece 3, finding 4 of slice 1.) Options: (a, recommended) no: the cells
+    go to #2144, #3059 and #2788, and R-RT, which makes each of them right, is built; until then a helper that is called too early
+    prints 0. (b) the clauses of a comprehension and the `defer` are repaired now, as small changes, and the rest waits. (c) all
+    five are repaired, and a read that is too early raises `UnboundLocalError`, as it does below a `with` that swallows an error.
+36. **Open: lambdas.md on the variable of a loop.** (Piece 3, finding 5 of slice 1.) Its section "Closure Semantics" says that the
+    lambdas of a loop print `[2, 2, 2]`. By R-LG, deviations.yaml and the compiler it is `[0, 1, 2]`. The way out that the page gives,
+    `lambda captured=i: captured`, is refused (SPY0220 in the page's own program). Options: (a, recommended) the page is corrected to R-LG. (b) as is.
+37. **Open: variable_declaration.md on `defer`.** (Piece 3, finding 5 of slice 1.) It says that a `defer` body runs "after every
+    statement of the enclosing scope", so that what it reads is assigned. That is not so where a `return` or a `raise` leaves the
+    block before the store. Options: (a, recommended) the sentence says that the body runs however its block is left, so that a read is
+    assigned where every way out has assigned it. (b) the sentence goes with R-RT, as the whole section does.
