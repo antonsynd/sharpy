@@ -441,7 +441,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(283, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(295, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -469,8 +469,9 @@ public partial class NameResolutionDifferentialTests
             + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264; "
             + "D3, D6: 264 - 1 (an inline `out`'s second look at the name) + 1 (a store no function holds, by name) + 1 (the variable a second one repeats) = 265; "
             + "a narrowing is one binding's, and ends at each store of it: 265 - 4 (Kill's, a pattern's two and a store's keys) + 9 (IntroducedNames) "
-            + "+ 13 (the narrowing facts' stores and their checker twins) = 283");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(283);
+            + "+ 13 (the narrowing facts' stores and their checker twins) = 283; "
+            + "the two sides of an `in`: 283 + 7 (NamesIn and StoredIn) + 2 (SymbolTable.AsOf) + 2 (IsNotNone) + 1 (a target's parts, introduced in turn) = 295");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(295);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

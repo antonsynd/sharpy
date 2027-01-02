@@ -30,5 +30,6 @@ def main() -> None:
         for zs[i], i in [(zs[1], 1)]:
             pass
         print(zs[i] ** 2)
-    for i, zs[0] in [(0, zs[1])]:
-        print(zs[i] & 2)
+    if zs[i] is not None:
+        for i, zs[0] in [(0, zs[1])]:
+            print(zs[i] & 2)
