@@ -132,12 +132,6 @@ public sealed class TypeNarrowingContext
         _scopeStack.Peek()[name] = new NarrowingEntry(type, lowering);
     }
 
-    /// <summary>
-    /// Gets the narrowed type for the given name, searching from the innermost
-    /// scope outward. Returns null if no narrowing exists.
-    /// </summary>
-    /// <param name="name">The variable name to look up.</param>
-    /// <returns>The narrowed type, or null if not narrowed.</returns>
     /// <summary>Ends the narrowings a store to <paramref name="name"/> ends, in every scope: the store runs after their tests.
     /// One that only says the name is not None stays when the stored value is not (<paramref name="keepsNotNone"/>).</summary>
     internal void EndAtStore(string name, bool keepsNotNone)
@@ -153,6 +147,12 @@ public sealed class TypeNarrowingContext
         }
     }
 
+    /// <summary>
+    /// Gets the narrowed type for the given name, searching from the innermost
+    /// scope outward. Returns null if no narrowing exists.
+    /// </summary>
+    /// <param name="name">The variable name to look up.</param>
+    /// <returns>The narrowed type, or null if not narrowed.</returns>
     public SemanticType? GetNarrowedType(string name) =>
         TryGetNarrowing(name, out var type, out _) ? type : null;
 

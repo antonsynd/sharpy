@@ -19,6 +19,12 @@ def main() -> None:
 
     show: () -> None = lambda: print((let x := 3) + x)
     show()
+    grouped: () -> None = lambda: (print((let x := 4)))
+    grouped()
+    numbers = [1, 2]
+    popped: () -> None = lambda: numbers.pop((let x := 0) + x)
+    popped()
+    print(numbers)
     twice = lambda n: int = 7: print((let x := n) + x)
     twice()
     items = lambda n: int = 0: [i + n for i in [1, 2]]

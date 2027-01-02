@@ -1,6 +1,13 @@
 # A value a pattern computes runs before the arm's guard and its result.
 
 
+class P:
+    v: int
+
+    def __init__(self, v: int):
+        self.v = v
+
+
 def f(x: int) -> int:
     return x
 
@@ -17,5 +24,10 @@ def main() -> None:
     match f(2):
         case (2 if (w := 4) > 0):
             print(w)
+        case _:
+            print("no")
+    match P(1):
+        case P(v=(1 if f(1) == 1 and (k := 5) > 0)):
+            print(k)
         case _:
             print("no")

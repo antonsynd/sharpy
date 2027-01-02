@@ -150,6 +150,10 @@ internal sealed class IntroducedNames
                     return names;
                 }
 
+            case DeferStatement deferred:
+                Statements(deferred.Body, names);
+                return names;
+
             case WithStatement with:
                 {
                     var header = names;

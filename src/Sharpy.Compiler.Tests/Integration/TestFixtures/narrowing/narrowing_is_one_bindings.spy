@@ -97,6 +97,34 @@ def member(box: Box) -> None:
         print("outer", box.value + 1)
 
 
+def element(xs: list[int?]) -> None:
+    i = 0
+    if xs[i] is not None:
+        if (let i := 1) > 0:
+            print("element", xs[i])
+        print("outer", xs[i] + 1)
+
+
+def copied(x: int?, y: int?) -> None:
+    if x is not None and y is not None:
+        let y = none()
+        x = y
+        print("copied", x)
+
+
+def tested_again(x: int?, c: bool) -> None:
+    if c:
+        if x is not None:
+            if c:
+                let x = none()
+                print("inner", x)
+            if true_of((let x := none())):
+                print("header", x)
+            print("comprehension", [str(x) for x in [none()]])
+    if x is not None:
+        print("outer", x + 1)
+
+
 def main() -> None:
     if_header(Some(3))
     elif_header(Some(3))
@@ -108,3 +136,6 @@ def main() -> None:
     inner_tested(None())
     both_tested(Some(3))
     member(Box(Some(3)))
+    element([Some(3), None()])
+    copied(Some(1), Some(2))
+    tested_again(Some(1), True)

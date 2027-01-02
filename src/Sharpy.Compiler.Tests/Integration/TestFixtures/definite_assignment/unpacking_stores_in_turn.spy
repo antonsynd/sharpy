@@ -1,0 +1,11 @@
+# An unpacking stores its targets from left to right, so a target reads the names the ones before it stored.
+
+
+def main() -> None:
+    i: int
+    xs = [0, 0, 0]
+    i, xs[i] = 1, 7
+    print(i, xs)
+    j: int
+    (j, xs[j]), xs[j + i] = (0, 8), 9
+    print(j, xs)

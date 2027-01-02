@@ -1547,7 +1547,7 @@ internal partial class TypeChecker
                 {
                     // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                     if (RebindingTypeOfStore(StorePosition.TupleElement, valueElemNode, elementType, declaredSlot,
-                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(storePredecessor), targetElem) is not { } versionType)
+                            NarrowsBinding(storePredecessor) && HasRemoveNoneFact(tupleTargetId.Name, tupleTargetId), targetElem) is not { } versionType)
                         continue;
                     elementType = versionType;
                 }

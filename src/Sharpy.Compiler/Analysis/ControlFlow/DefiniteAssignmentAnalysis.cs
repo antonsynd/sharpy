@@ -302,16 +302,20 @@ internal static class DefiniteAssignmentAnalysis
             switch (statement)
             {
                 case Assignment { Operator: AssignmentOperator.Assign } assignment:
-                    // As the emitted C# does: `a[i] = v` and `a.f = v` evaluate `a` and `i`, then `v`; an unpacking
-                    // evaluates its value first.
+                    // An unpacking evaluates its value first, then stores each target in turn: `i, xs[i] = t` stores at the
+                    // new `i`. `a[i] = v` evaluates `i` before or after `v`, as `v` is an expression in C# or statements
+                    // ahead of it, so neither counts on what the other assigns.
+                    var before = state;
+                    state = Value(assignment.Value, state);
                     var unpacks = AstHelper.UnwrapParenthesized(assignment.Target) is TupleLiteral;
-                    if (unpacks)
-                        state = Value(assignment.Value, state);
-                    foreach (var read in ControlFlowGraphBuilder.TargetBaseReads(assignment.Target))
-                        state = Value(read, state);
-                    if (!unpacks)
-                        state = Value(assignment.Value, state);
-                    return state.Union(InitializerCycleValidator.StoreTargetNames(assignment.Target).SelectMany(locals.StoredBy));
+                    foreach (var target in InitializerCycleValidator.StoreTargetLeaves(assignment.Target))
+                    {
+                        var reads = ControlFlowGraphBuilder.TargetBaseReads(target).Aggregate(unpacks ? state : before, (seen, read) => Value(read, seen));
+                        state = state.Union(reads);
+                        if (target is Identifier name)
+                            state = state.Union(locals.StoredBy(name));
+                    }
+                    return state;
 
                 case Assignment { Operator: AssignmentOperator.NullCoalesceAssign } assignment:
                     // The value runs only when the target is absent.
@@ -527,7 +531,7 @@ internal static class DefiniteAssignmentAnalysis
         }
 
         /// <summary>The state when <paramref name="pattern"/> matches; a name it captures is a binding of its own.</summary>
-        private State Matched(Pattern pattern, State state)
+        private State Matched(Node pattern, State state)
         {
             switch (pattern)
             {
@@ -543,10 +547,11 @@ internal static class DefiniteAssignmentAnalysis
                 case OrPattern alternatives:
                     return alternatives.Alternatives.Select(alternative => Matched(alternative, state)).Aggregate(Meet);
 
+                case Expression value:
+                    return Value(value, state);
+
                 default:
-                    foreach (var child in pattern.GetChildNodes())
-                        state = child is Pattern part ? Matched(part, state) : Any(child, state);
-                    return state;
+                    return pattern.GetChildNodes().Aggregate(state, (matched, part) => Matched(part, matched));
             }
         }
 

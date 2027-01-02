@@ -57,7 +57,7 @@ public class DefiniteAssignmentRosterTests
 
     [Theory]
     [InlineData(AnalysisFile, "Statement", nameof(Assignment), nameof(VariableDeclaration), nameof(AssertStatement))]
-    [InlineData(AnalysisFile, "Matched", nameof(BindingPattern), nameof(AsPattern), nameof(GuardPattern), nameof(OrPattern))]
+    [InlineData(AnalysisFile, "Matched", nameof(BindingPattern), nameof(AsPattern), nameof(GuardPattern), nameof(OrPattern), nameof(Expression))]
     [InlineData(AnalysisFile, "StoresIn", nameof(VariableDeclaration), nameof(WalrusExpression), nameof(ModifiedArgument))]
     [InlineData(TargetsFile, "StoreTargetsOf", nameof(Assignment), nameof(ForStatement), nameof(ForClause), nameof(WithStatement),
         nameof(ModifiedArgument))]

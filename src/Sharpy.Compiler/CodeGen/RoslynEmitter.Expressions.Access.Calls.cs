@@ -105,16 +105,19 @@ internal partial class RoslynEmitter
         if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
             return (Block(), null);
 
+        // C# has no statement in parentheses, and a body without a value is one (#1197).
+        var returnsVoid = FunctionTypeOf(lambda) is { } type && IsVoidType(_typeMapper.MapSemanticType(type.ReturnType));
+        var source = returnsVoid ? AstHelper.UnwrapParenthesized(lambda.Body) : lambda.Body;
+
         // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside must not reach into the
         // body (#1500).
         ExpressionSyntax body = null!;
         List<StatementSyntax> hoisted;
         using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
-            hoisted = WithScopeSink(() => body = GenerateExpression(lambda.Body));
+            hoisted = WithScopeSink(() => body = GenerateExpression(source));
         if (hoisted.Count == 0)
             return (null, body);
 
-        var returnsVoid = FunctionTypeOf(lambda) is { } type && IsVoidType(_typeMapper.MapSemanticType(type.ReturnType));
         hoisted.Add(returnsVoid ? ExpressionStatement(body) : ReturnStatement(body));
         return (Block(hoisted), null);
     }

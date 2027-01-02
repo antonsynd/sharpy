@@ -10,3 +10,8 @@ with None
 argument True
 statement None
 assert None
+out 7
+second guard None
+next arm 3
+no arm None
+index None

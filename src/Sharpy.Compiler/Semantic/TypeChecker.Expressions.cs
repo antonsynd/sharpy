@@ -43,7 +43,7 @@ internal partial class TypeChecker
             SuperExpression superExpr => CheckSuperExpression(superExpr),
             MemberAccess memberAccess => CheckMemberAccess(memberAccess),
             IndexAccess indexAccess => CheckIndexAccess(indexAccess),
-            FunctionCall call => CheckFunctionCall(call),
+            FunctionCall call => CheckFunctionCallAndEndItsStores(call),
             ListLiteral or SetLiteral => CheckListOrSetLiteral(expr),
             DictLiteral dict => CheckDictLiteral(dict),
             TupleLiteral tuple => CheckTupleLiteral(tuple),
@@ -752,7 +752,7 @@ internal partial class TypeChecker
         bool narrows = NarrowsRoot(rootBinding);
         if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            if (_narrowingContext.TryGetNarrowing(id.Name, source => SharesItsBinding(id, source), out var contextNarrowed, out var contextLowering))
+            if (_narrowingContext.TryGetNarrowing(id.Name, source => SharesItsBindings(id, source), out var contextNarrowed, out var contextLowering))
             {
                 // Persist the narrowed type for code generation and tooling (ISemanticQuery).
                 _semanticInfo.SetNarrowedType(id, contextNarrowed!);
@@ -1032,7 +1032,7 @@ internal partial class TypeChecker
             {
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (RebindingTypeOfStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
-                        NarrowsBinding(predecessor) && HasRemoveNoneFact(predecessor), walrus) is not { } versionType)
+                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target, walrus), walrus) is not { } versionType)
                     return SemanticType.Unknown;
                 bindingType = versionType;
             }
@@ -1060,11 +1060,33 @@ internal partial class TypeChecker
         if (walrus.Introducer == Introducer.None)
         {
             // The rest of the expression reads the stored value, whatever a condition said of the one before it.
-            _narrowingContext.EndAtStore(walrus.Target, NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(walrus.Value, _currentFacts));
-            _currentFacts = NarrowingFlowAnalysis.After(walrus, _currentFacts);
+            EndNarrowings(walrus, value => ExtractNarrowingKey(value) is { } key && HasRemoveNoneFact(key, value));
         }
 
         return bindingType;
+    }
+
+    /// <summary>A call stores its <c>out</c> and <c>ref</c> arguments when it returns: what follows it reads the new values.</summary>
+    private SemanticType CheckFunctionCallAndEndItsStores(FunctionCall call)
+    {
+        var type = CheckFunctionCall(call);
+        foreach (var argument in call.Arguments.Concat(call.KeywordArguments.Select(static keyword => keyword.Value)))
+        {
+            if (argument is ModifiedArgument stored)
+                EndNarrowings(stored);
+        }
+        return type;
+    }
+
+    /// <summary>
+    /// Ends, for the rest of the expression, what its conditions said of the paths <paramref name="evaluated"/> stores;
+    /// <paramref name="isNotNone"/> says which paths a stored value may copy, null for none.
+    /// </summary>
+    private void EndNarrowings(Node evaluated, Func<Expression, bool>? isNotNone = null)
+    {
+        foreach (var (key, value) in NarrowingFlowAnalysis.StoresIn(evaluated))
+            _narrowingContext.EndAtStore(key, value != null && NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(value, isNotNone));
+        _currentFacts = NarrowingFlowAnalysis.After(evaluated, _currentFacts, isNotNone);
     }
 
     /// <summary>

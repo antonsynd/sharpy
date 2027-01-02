@@ -218,7 +218,7 @@ internal partial class TypeChecker
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed, so its store is judged against the
                 // declared wrapper, as an un-narrowed store is.
                 if (RebindingTypeOfStore(StorePosition.PlainStore, assignment.Value, inferredType, storeTarget,
-                        NarrowsBinding(storePredecessor) && HasRemoveNoneFact(storePredecessor), assignment) is not { } versionType)
+                        NarrowsBinding(storePredecessor) && HasRemoveNoneFact(targetId.Name, targetId), assignment) is not { } versionType)
                     return;
                 inferredType = versionType;
             }

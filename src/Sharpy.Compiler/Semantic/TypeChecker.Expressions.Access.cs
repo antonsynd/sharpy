@@ -75,7 +75,7 @@ internal partial class TypeChecker
         // narrowed type without re-resolving the member. Copy any read lowering the context entry
         // carries so codegen applies the accessor (#1081).
         if (narrowingKey != null
-            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBinding(memberAccess, source), out var contextNarrowed, out var contextLowering))
+            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBindings(memberAccess, source), out var contextNarrowed, out var contextLowering))
         {
             _semanticInfo.SetNarrowedType(memberAccess, contextNarrowed!);
             if (contextLowering != null)
@@ -2615,7 +2615,7 @@ internal partial class TypeChecker
         // must still lower to .Item2, which requires the object's TupleType in SemanticInfo.
         // CheckExpression is cached, so this is cheap and idempotent.
         if (narrowingKey != null
-            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBinding(indexAccess, source), out var contextNarrowed, out var contextLowering))
+            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBindings(indexAccess, source), out var contextNarrowed, out var contextLowering))
         {
             var narrowedObjectType = CheckExpression(indexAccess.Object);
             CheckExpression(indexAccess.Index);

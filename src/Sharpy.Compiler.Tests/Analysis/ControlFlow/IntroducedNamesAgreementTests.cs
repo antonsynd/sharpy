@@ -76,9 +76,9 @@ public class IntroducedNamesAgreementTests
     }
 
     private static IEnumerable<(string Id, string Source)> Programs()
-        => KeywordBindingCells.All().Where(c => c.Files == null && c.Features == null && !c.Warm && c.Refusals.Count == 0).Select(c => (c.Id, c.Source))
+        => KeywordBindingCells.All().Where(c => c.Files == null && !c.Warm && c.Refusals.Count == 0).Select(c => (c.Id, c.Source))
             .Concat(FixtureDiscoveryHelper.DiscoverFixturesFrom(FixtureRoots.CompilerTests)
-                .Where(f => f is { IsMultiFile: false, Features.Count: 0, ExpectedFile: not null })
+                .Where(f => f is { IsMultiFile: false, ExpectedFile: not null })
                 .Select(f => (f.TestName, File.ReadAllText(f.SpyFilePath))));
 
     private sealed record NameUse(Node Node, string Name, bool IsEscaped, Symbol Binding, object? Introduction);

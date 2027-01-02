@@ -315,7 +315,7 @@ internal partial class TypeChecker
         using (ScopedValue.Push(ref _currentFunctionIsAsync, _currentFunctionIsAsync || asyncMarker != null))
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(genExpr.Clauses);
+            CheckComprehensionClauses(genExpr.Clauses, genExpr.Element);
             elementType = CheckExpression(genExpr.Element);
         }
 
@@ -409,7 +409,7 @@ internal partial class TypeChecker
         SemanticType elementType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(clauses);
+            CheckComprehensionClauses(clauses, element);
 
             if (element is SpreadElement spread)
             {
@@ -456,7 +456,7 @@ internal partial class TypeChecker
         SemanticType valueType;
         using (ClearExpectation(null))
         {
-            CheckComprehensionClauses(dictComp.Clauses);
+            CheckComprehensionClauses(dictComp.Clauses, dictComp.Key, dictComp.Value);
 
             using (EnterStore(StorePosition.CollectionElement, expectations?[0] ?? SemanticType.Unknown, dictComp.Key))
                 keyType = CheckExpression(dictComp.Key);
@@ -496,7 +496,7 @@ internal partial class TypeChecker
         _symbolTable.EnterScope("dict-spread-comprehension");
 
         using (ClearExpectation(null))
-            CheckComprehensionClauses(dictSpreadComp.Clauses);
+            CheckComprehensionClauses(dictSpreadComp.Clauses, dictSpreadComp.Spread);
 
         var spreadType = CheckExpression(dictSpreadComp.Spread);
 
@@ -524,7 +524,8 @@ internal partial class TypeChecker
     /// comprehensions.
     /// </summary>
     /// <param name="clauses">The comprehension clauses to process</param>
-    private void CheckComprehensionClauses(IReadOnlyList<ComprehensionClause> clauses)
+    /// <param name="elements">What the comprehension evaluates for each item.</param>
+    private void CheckComprehensionClauses(IReadOnlyList<ComprehensionClause> clauses, params Expression[] elements)
     {
         for (int i = 0; i < clauses.Count; i++)
         {
@@ -532,6 +533,12 @@ internal partial class TypeChecker
             {
                 case ForClause forClause:
                     CheckComprehensionForClause(forClause, beginsBody: i == 0);
+                    if (i == 0)
+                    {
+                        // The next item reads what the one before it stored.
+                        foreach (var repeated in clauses.Concat<Node>(elements))
+                            EndNarrowings(repeated);
+                    }
                     break;
 
                 case IfClause ifClause:

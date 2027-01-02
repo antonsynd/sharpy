@@ -1,4 +1,5 @@
 using Sharpy.Compiler.Parser.Ast;
+using Sharpy.Compiler.Semantic.Validation;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Analysis.ControlFlow;
@@ -64,10 +65,11 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
     public Expression? SourceExpression { get; }
 
     /// <summary>
-    /// The syntax that introduced the name the key starts with (<see cref="IntroducedNames"/>), or null: a
-    /// fact is one binding's, not one spelling's. Part of equality.
+    /// The names of the key's path in order (<c>xs</c> and <c>i</c> of <c>xs[i]</c>), each with the syntax that introduced
+    /// it or null (<see cref="IntroducedNames"/>): a fact is about these bindings, not about their spellings. Part of
+    /// equality. Empty until <see cref="Of"/>.
     /// </summary>
-    public object? Introduction { get; private init; }
+    private (string Name, object? Introduction)[] Names { get; init; } = Array.Empty<(string Name, object? Introduction)>();
 
     private NarrowingFact(string key, NarrowingActionKind kind, string? typeKey, Expression? typeExpression, Expression? sourceExpression)
     {
@@ -86,15 +88,21 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
     public static NarrowingFact IsType(string key, string typeKey, Expression typeExpression, Expression? sourceExpression = null) =>
         new(key, NarrowingActionKind.IsType, typeKey, typeExpression, sourceExpression);
 
-    /// <summary>The same fact about the binding <paramref name="names"/> finds for its operand.</summary>
-    internal NarrowingFact Of(IntroducedNames names) =>
-        SourceExpression is { } source && NarrowingFlowAnalysis.RootName(source) is { } root && names.Of(root) is { } introduction
-            ? new(Key, Kind, TypeKey, TypeExpression, SourceExpression) { Introduction = introduction }
-            : this;
+    /// <summary>The same fact about the bindings <paramref name="names"/> finds for its operand.</summary>
+    internal NarrowingFact Of(IntroducedNames names) => new(Key, Kind, TypeKey, TypeExpression, SourceExpression)
+    {
+        Names = SourceExpression == null
+            ? Array.Empty<(string Name, object? Introduction)>()
+            : NarrowingFlowAnalysis.PathNames(SourceExpression).Select(name => (name.Name, names.Of(name))).ToArray(),
+    };
+
+    /// <summary>Whether <paramref name="name"/> in the fact's path, if it is there, is the binding <paramref name="introduction"/> made.</summary>
+    internal bool Means(string name, object? introduction) =>
+        Names.All(own => own.Name != name || ReferenceEquals(own.Introduction, introduction));
 
     public bool Equals(NarrowingFact? other) =>
         other is not null && Key == other.Key && Kind == other.Kind && TypeKey == other.TypeKey
-        && ReferenceEquals(Introduction, other.Introduction);
+        && Names.Length == other.Names.Length && Names.All(own => other.Means(own.Name, own.Introduction));
 
     public override bool Equals(object? obj) => Equals(obj as NarrowingFact);
 
@@ -315,16 +323,29 @@ internal sealed class NarrowingFlowResult
     private readonly IReadOnlyDictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>> _blockEntryFacts;
     private readonly IReadOnlyDictionary<Statement, IReadOnlyCollection<NarrowingFact>> _statementFacts;
     private readonly IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> _branchConditionFacts;
+    private readonly Lazy<IntroducedNames> _names;
 
     internal NarrowingFlowResult(
         IReadOnlyDictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>> blockEntryFacts,
         IReadOnlyDictionary<Statement, IReadOnlyCollection<NarrowingFact>> statementFacts,
-        IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> branchConditionFacts)
+        IReadOnlyDictionary<Expression, IReadOnlyCollection<NarrowingFact>> branchConditionFacts,
+        Lazy<IntroducedNames> names)
     {
+        _names = names;
         _blockEntryFacts = blockEntryFacts;
         _statementFacts = statementFacts;
         _branchConditionFacts = branchConditionFacts;
     }
+
+    /// <summary>
+    /// Whether <paramref name="fact"/> is about the variables that <paramref name="use"/>, a path of its spelling or a
+    /// walrus that stores one, names. By the syntax that introduced them, as in the analysis: equal facts stand for one
+    /// another, so the test a fact comes from may be one the checker has not reached.
+    /// </summary>
+    internal bool IsAbout(NarrowingFact fact, Expression use)
+        => use is WalrusExpression walrus
+            ? fact.Means(walrus.Target, _names.Value.Of(walrus))
+            : NarrowingFlowAnalysis.PathNames(use).All(name => fact.Means(name.Name, _names.Value.Of(name)));
 
     /// <summary>
     /// The narrowing facts that hold on entry to <paramref name="block"/> (before its first
@@ -415,7 +436,7 @@ internal sealed class NarrowingFlowAnalysis
             var emptyBlocks = new Dictionary<BasicBlock, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
             var emptyStatements = new Dictionary<Statement, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
             var emptyConditions = new Dictionary<Expression, IReadOnlyCollection<NarrowingFact>>(ReferenceEqualityComparer.Instance);
-            return new NarrowingFlowResult(emptyBlocks, emptyStatements, emptyConditions);
+            return new NarrowingFlowResult(emptyBlocks, emptyStatements, emptyConditions, _names);
         }
 
         // out[entry] = empty; out[everything else] = universe (optimistic).
@@ -488,7 +509,7 @@ internal sealed class NarrowingFlowAnalysis
                 branchConditionFacts[exprSubject] = Freeze(outSet);
         }
 
-        return new NarrowingFlowResult(blockEntryFacts, statementFacts, branchConditionFacts);
+        return new NarrowingFlowResult(blockEntryFacts, statementFacts, branchConditionFacts, _names);
     }
 
     /// <summary>
@@ -566,33 +587,48 @@ internal sealed class NarrowingFlowAnalysis
     /// <summary>
     /// What is left of <paramref name="facts"/> once <paramref name="evaluated"/> has run, for the reads that follow it in
     /// one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By spelling, for a caller that
-    /// has no bindings to compare.
+    /// has no bindings to compare; <paramref name="isNotNone"/> says which paths a stored value may copy.
     /// </summary>
-    internal static IReadOnlyCollection<NarrowingFact> After(Expression evaluated, IEnumerable<NarrowingFact> facts)
+    internal static IReadOnlyCollection<NarrowingFact> After(
+        Node evaluated, IEnumerable<NarrowingFact> facts, Func<Expression, bool>? isNotNone = null)
     {
         var left = new HashSet<NarrowingFact>(facts);
-        foreach (var store in CollectExpressionStores(evaluated).OfType<WalrusExpression>())
-        {
-            if (store.Introducer == Introducer.None)
-            {
-                var keepRemoveNone = ValueIsDefinitelyNotNone(store.Value, left);
-                left.RemoveWhere(fact => IsEndedBy(fact, store.Target, keepRemoveNone));
-            }
-        }
+        foreach (var (key, value) in StoresIn(evaluated))
+            left.RemoveWhere(fact => IsEndedBy(fact, key, value != null && ValueIsDefinitelyNotNone(value, isNotNone)));
         return left;
+    }
+
+    /// <summary>The paths <paramref name="evaluated"/> stores to, of variables there before it, each with the value it stores if that is an expression.</summary>
+    internal static IEnumerable<(string Key, Expression? Value)> StoresIn(Node evaluated)
+        => CollectExpressionStores(evaluated).SelectMany(store => store switch
+        {
+            WalrusExpression { Introducer: Introducer.None } walrus => new[] { (walrus.Target, (Expression?)walrus.Value) },
+            ModifiedArgument { Introducer: Introducer.None } argument => Paths(argument.Argument),
+            ForClause clause => InitializerCycleValidator.StoreTargetLeaves(clause.Target).Where(leaf => leaf is not Identifier).SelectMany(Paths),
+            _ => Enumerable.Empty<(string Key, Expression? Value)>(),
+        });
+
+    private static IEnumerable<(string Key, Expression? Value)> Paths(Expression target)
+    {
+        if (AstHelper.ExtractNarrowingKey(AstHelper.UnwrapParenthesized(target)) is { } key)
+            yield return (key, null);
     }
 
     private IEnumerable<NarrowingFact> Recognize(Expression condition, bool outcome) =>
         NarrowingConditionInterpreter.Recognize(condition, outcome, _denotesBuiltinsModule).Select(fact => fact.Of(_names.Value));
 
-    /// <summary>The name an access path starts with: <c>x</c> of <c>x.y[0]</c>.</summary>
-    internal static Identifier? RootName(Expression expression) => AstHelper.UnwrapParenthesized(expression) switch
+    /// <summary>The names of an access path, the one it starts with first: <c>x</c> and <c>i</c> of <c>x.y[i]</c>.</summary>
+    internal static IEnumerable<Identifier> PathNames(Expression expression) => AstHelper.UnwrapParenthesized(expression) switch
     {
-        Identifier identifier => identifier,
-        MemberAccess member => RootName(member.Object),
-        IndexAccess index => RootName(index.Object),
-        _ => null,
+        Identifier identifier => new[] { identifier },
+        MemberAccess member => PathNames(member.Object),
+        IndexAccess index => PathNames(index.Object).Concat(PathNames(index.Index)),
+        _ => Enumerable.Empty<Identifier>(),
     };
+
+    /// <summary>Whether <paramref name="facts"/> say that the path <paramref name="value"/>, of these bindings, is not None.</summary>
+    private Func<Expression, bool> IsNotNone(HashSet<NarrowingFact> facts) => value =>
+        AstHelper.ExtractNarrowingKey(value) is { } key && facts.Contains(NarrowingFact.RemoveNone(key, value).Of(_names.Value));
 
     /// <summary>
     /// Applies a block's statements to <paramref name="inSet"/> in order — killing facts on
@@ -675,15 +711,32 @@ internal sealed class NarrowingFlowAnalysis
         KillExpressionStores(facts, statement);
     }
 
-    /// <summary>Ends the facts of every name an expression inside <paramref name="node"/> stores: a walrus, an <c>out</c> or a <c>ref</c>.</summary>
-    private void KillExpressionStores(HashSet<NarrowingFact> facts, Node node)
+    /// <summary>
+    /// Ends the facts of every path an expression inside <paramref name="node"/> stores: a walrus, an <c>out</c> or a
+    /// <c>ref</c>, a comprehension's target. In what runs again for each item (<paramref name="repeats"/>) a stored name may
+    /// hold what a later store left in it, so no fact about it counts.
+    /// </summary>
+    private void KillExpressionStores(HashSet<NarrowingFact> facts, Node node, bool repeats = false)
     {
-        foreach (var store in CollectExpressionStores(node))
+        if (node is LambdaExpression)
+            return;
+        repeats |= node is ListComprehension or SetComprehension or DictComprehension or DictSpreadComprehension or GeneratorExpression;
+        foreach (var child in node.GetChildNodes())
+            KillExpressionStores(facts, child, repeats);
+
+        switch (node)
         {
-            if (store is WalrusExpression walrus)
-                KillKey(facts, walrus.Target, _names.Value.Of(walrus), keepRemoveNone: ValueIsDefinitelyNotNone(walrus.Value, facts));
-            else if (store is ModifiedArgument argument)
+            case WalrusExpression walrus:
+                KillKey(facts, walrus.Target, walrus.Target, _names.Value.Of(walrus),
+                    ValueIsDefinitelyNotNone(walrus.Value, repeats ? null : IsNotNone(facts)));
+                break;
+            case ModifiedArgument { Modifier: ParameterModifier.Out or ParameterModifier.Ref } argument:
                 KillTarget(facts, AstHelper.UnwrapParenthesized(argument.Argument), keepRemoveNone: false);
+                break;
+            case ForClause clause:
+                foreach (var target in InitializerCycleValidator.StoreTargetLeaves(clause.Target))
+                    KillTarget(facts, target, keepRemoveNone: false);
+                break;
         }
     }
 
@@ -732,15 +785,15 @@ internal sealed class NarrowingFlowAnalysis
             return;
         }
 
-        var keepRemoveNone = augmented || ValueIsDefinitelyNotNone(unwrappedValue, facts);
+        var keepRemoveNone = augmented || ValueIsDefinitelyNotNone(unwrappedValue, IsNotNone(facts));
         foreach (var assigned in CollectAssignedTargets(unwrappedTarget))
             KillTarget(facts, assigned, keepRemoveNone);
     }
 
     private void KillTarget(HashSet<NarrowingFact> facts, Expression target, bool keepRemoveNone)
     {
-        if (AstHelper.ExtractNarrowingKey(target) is { } key)
-            KillKey(facts, key, RootName(target) is { } root ? _names.Value.Of(root) : null, keepRemoveNone);
+        if (AstHelper.ExtractNarrowingKey(target) is { } key && PathNames(target).FirstOrDefault() is { } root)
+            KillKey(facts, key, root.Name, _names.Value.Of(root), keepRemoveNone);
     }
 
     /// <summary>
@@ -751,9 +804,10 @@ internal sealed class NarrowingFlowAnalysis
     /// are unknown whatever the object itself is, so a surviving <c>x.y</c> fact would let the
     /// next read <c>.Value</c> a None.
     /// </summary>
-    private static void KillKey(HashSet<NarrowingFact> facts, string assignedKey, object? introduction, bool keepRemoveNone)
+    private static void KillKey(
+        HashSet<NarrowingFact> facts, string assignedKey, string root, object? introduction, bool keepRemoveNone)
     {
-        facts.RemoveWhere(fact => ReferenceEquals(fact.Introduction, introduction) && IsEndedBy(fact, assignedKey, keepRemoveNone));
+        facts.RemoveWhere(fact => fact.Means(root, introduction) && IsEndedBy(fact, assignedKey, keepRemoveNone));
     }
 
     private static bool IsEndedBy(NarrowingFact fact, string assignedKey, bool keepRemoveNone)
@@ -768,12 +822,14 @@ internal sealed class NarrowingFlowAnalysis
     /// one it should not (documented-by-design; the block-kind and kill-control cells of
     /// StoreTargetMatrixTests and NarrowingFlowAnalysisTests exercise both directions).
     /// </summary>
-    internal static bool ValueIsDefinitelyNotNone(Expression value, IReadOnlyCollection<NarrowingFact> facts)
+    /// <param name="value">The stored value.</param>
+    /// <param name="isNotNone">Whether the facts say that a name, a member or an element is not None; null when none counts.</param>
+    internal static bool ValueIsDefinitelyNotNone(Expression value, Func<Expression, bool>? isNotNone)
     {
         switch (value)
         {
             case Parenthesized paren:
-                return ValueIsDefinitelyNotNone(paren.Expression, facts);
+                return ValueIsDefinitelyNotNone(paren.Expression, isNotNone);
 
             case IntegerLiteral or FloatLiteral or StringLiteral or BytesLiteralExpression
                 or FStringLiteral or TStringLiteral or BooleanLiteral
@@ -786,26 +842,16 @@ internal sealed class NarrowingFlowAnalysis
                 return false;
 
             case Identifier or MemberAccess or IndexAccess:
-                {
-                    var key = AstHelper.ExtractNarrowingKey(value);
-                    if (key == null)
-                        return false;
-                    foreach (var fact in facts)
-                    {
-                        if (fact.Key == key && fact.Kind == NarrowingActionKind.RemoveNone)
-                            return true;
-                    }
-                    return false;
-                }
+                return isNotNone != null && isNotNone(value);
 
             case BinaryOp binary:
                 return binary.Operator switch
                 {
                     // `a and b` / `a or b` evaluate to one of their operands.
                     BinaryOperator.And or BinaryOperator.Or
-                        => ValueIsDefinitelyNotNone(binary.Left, facts) && ValueIsDefinitelyNotNone(binary.Right, facts),
+                        => ValueIsDefinitelyNotNone(binary.Left, isNotNone) && ValueIsDefinitelyNotNone(binary.Right, isNotNone),
                     // `a ?? b` evaluates to b when a is None.
-                    BinaryOperator.NullCoalesce => ValueIsDefinitelyNotNone(binary.Right, facts),
+                    BinaryOperator.NullCoalesce => ValueIsDefinitelyNotNone(binary.Right, isNotNone),
                     // Arithmetic, comparison, membership, identity and bitwise operators produce a
                     // value; a wrapper operand is refused by the checker (SPY0222).
                     _ => true,
@@ -815,14 +861,14 @@ internal sealed class NarrowingFlowAnalysis
                 return true;
 
             case UnaryOp unary:
-                return unary.Operator == UnaryOperator.Not || ValueIsDefinitelyNotNone(unary.Operand, facts);
+                return unary.Operator == UnaryOperator.Not || ValueIsDefinitelyNotNone(unary.Operand, isNotNone);
 
             case ConditionalExpression conditional:
-                return ValueIsDefinitelyNotNone(conditional.ThenValue, facts)
-                    && ValueIsDefinitelyNotNone(conditional.ElseValue, facts);
+                return ValueIsDefinitelyNotNone(conditional.ThenValue, isNotNone)
+                    && ValueIsDefinitelyNotNone(conditional.ElseValue, isNotNone);
 
             case WalrusExpression walrus:
-                return ValueIsDefinitelyNotNone(walrus.Value, facts);
+                return ValueIsDefinitelyNotNone(walrus.Value, isNotNone);
 
             default:
                 // Calls (Some(…), None(), g()), await, casts, slices, maybe/try — possibly None.
@@ -835,19 +881,20 @@ internal sealed class NarrowingFlowAnalysis
     /// a store there happens when the lambda RUNS, not where it is written, which is the same boundary
     /// <see cref="DefiniteAssignmentAnalysis"/> draws.
     /// </summary>
-    private static IEnumerable<Node> CollectExpressionStores(Node node)
+    internal static IEnumerable<Node> CollectExpressionStores(Node node)
     {
         if (node is LambdaExpression)
             yield break;
-
-        if (node is WalrusExpression or ModifiedArgument { Modifier: ParameterModifier.Out or ParameterModifier.Ref })
-            yield return node;
 
         foreach (var child in node.GetChildNodes())
         {
             foreach (var nested in CollectExpressionStores(child))
                 yield return nested;
         }
+
+        // After the operands: they run before the store.
+        if (node is WalrusExpression or ModifiedArgument { Modifier: ParameterModifier.Out or ParameterModifier.Ref } or ForClause)
+            yield return node;
     }
 
     /// <summary>Adds facts implied by an <c>assert</c> statement (its condition must hold afterward).</summary>
@@ -873,18 +920,16 @@ internal sealed class NarrowingFlowAnalysis
     /// <summary>
     /// True if a fact keyed <paramref name="factKey"/> is invalidated by an assignment to
     /// <paramref name="assignedKey"/>: an exact match, or the assigned key is a path prefix of the
-    /// fact key (delimited by <c>.</c> or <c>[</c>, so <c>x</c> invalidates <c>x.y</c> and <c>x[0]</c>
-    /// but not <c>xy</c>).
+    /// fact key or of an index in it (delimited by <c>.</c>, <c>[</c> or <c>]</c>, so <c>x</c> invalidates
+    /// <c>x.y</c>, <c>x[0]</c> and <c>t[x]</c>, which now names another element, but not <c>xy</c>).
     /// </summary>
     internal static bool KeyIsInvalidatedBy(string factKey, string assignedKey)
     {
-        if (factKey == assignedKey)
-            return true;
-
-        if (factKey.Length > assignedKey.Length && factKey.StartsWith(assignedKey, StringComparison.Ordinal))
+        for (var at = 0; (at = factKey.IndexOf(assignedKey, at, StringComparison.Ordinal)) >= 0; at++)
         {
-            char boundary = factKey[assignedKey.Length];
-            return boundary == '.' || boundary == '[';
+            var end = at + assignedKey.Length;
+            if ((at == 0 || factKey[at - 1] == '[') && (end == factKey.Length || factKey[end] is '.' or '[' or ']'))
+                return true;
         }
 
         return false;

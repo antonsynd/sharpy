@@ -698,6 +698,30 @@ internal partial class TypeChecker
         && moduleSymbol.IsNetModule
         && string.Equals(moduleSymbol.CanonicalModuleName, "builtins", StringComparison.Ordinal);
 
+    /// <summary>Whether a fact in effect says that <paramref name="key"/>, as <paramref name="use"/> names it, is not None.</summary>
+    private bool HasRemoveNoneFact(string key, Expression use)
+        => _currentFacts.Any(fact => fact.Key == key && fact.Kind == NarrowingActionKind.RemoveNone && IsAbout(fact, use));
+
+    private bool IsAbout(NarrowingFact fact, Expression use) => _narrowingFlow?.IsAbout(fact, use) ?? false;
+
+    /// <summary>
+    /// Whether each name of the path <paramref name="read"/> is the variable it is in the operand a condition of the same
+    /// expression narrowed, the same path. A narrowing is keyed by spelling, and a <c>let</c> or a walrus can give a
+    /// spelling another binding between the two: the <c>xs</c> and the <c>i</c> of <c>xs[i]</c> alike.
+    /// </summary>
+    private bool SharesItsBindings(Expression read, Expression? source)
+        => source == null
+            || NarrowingFlowAnalysis.PathNames(source).Zip(NarrowingFlowAnalysis.PathNames(read)).All(names =>
+                IsOneBinding(names.First, _semanticInfo.GetIdentifierSymbol(names.Second) ?? _symbolTable.Lookup(names.Second.Name)));
+
+    private bool IsOneBinding(Identifier narrowed, Symbol? variable)
+    {
+        return variable == null || _semanticInfo.GetIdentifierSymbol(narrowed) is not { } narrowedSymbol
+            || ReferenceEquals(Root(variable), Root(narrowedSymbol));
+
+        Symbol? Root(Symbol? symbol) => symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : symbol;
+    }
+
     /// <summary>
     /// Resolves the narrowing facts currently in effect (<see cref="_currentFacts"/>) for a narrowing
     /// key against the value's live type, returning the narrowed type and the accessor codegen must
@@ -709,35 +733,13 @@ internal partial class TypeChecker
     /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>. The
     /// lowering is materialized per read node so codegen never re-derives flow (#1081).
     /// </summary>
-    private bool HasRemoveNoneFact(VariableSymbol stored)
-        => _currentFacts.Any(fact => fact.Key == stored.Name && fact.Kind == NarrowingActionKind.RemoveNone
-            && IsAbout(fact.SourceExpression, stored));
-
-    /// <summary>
-    /// Whether <paramref name="read"/> and the operand a condition narrowed start with the same variable. A narrowing is
-    /// keyed by spelling, and a <c>let</c> or a walrus can give the spelling another binding between the two. An operand
-    /// not checked yet (a loop's later test) has no symbol to compare.
-    /// </summary>
-    private bool SharesItsBinding(Expression read, Expression? source)
-        => NarrowingFlowAnalysis.RootName(read) is not { } name
-            || IsAbout(source, _semanticInfo.GetIdentifierSymbol(name) ?? _symbolTable.Lookup(name.Name));
-
-    private bool IsAbout(Expression? source, Symbol? variable)
-    {
-        return variable == null || source == null || NarrowingFlowAnalysis.RootName(source) is not { } narrowed
-            || _semanticInfo.GetIdentifierSymbol(narrowed) is not { } narrowedSymbol
-            || ReferenceEquals(Root(variable), Root(narrowedSymbol));
-
-        Symbol? Root(Symbol? symbol) => symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : symbol;
-    }
-
     private (SemanticType Type, NarrowedReadLowering Lowering)? ResolveNarrowedTypeFromFacts(string key, Expression read, SemanticType liveType)
     {
         NarrowingFact? isTypeFact = null;
         NarrowingFact? removeNoneFact = null;
         foreach (var fact in _currentFacts)
         {
-            if (fact.Key != key || !SharesItsBinding(read, fact.SourceExpression))
+            if (fact.Key != key || !IsAbout(fact, read))
                 continue;
             if (fact.Kind == NarrowingActionKind.IsType)
                 isTypeFact = fact;

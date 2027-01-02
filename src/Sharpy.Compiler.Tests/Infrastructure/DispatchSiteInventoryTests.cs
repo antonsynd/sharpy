@@ -287,7 +287,9 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Expressions.Comprehensions.cs::RoslynEmitter.TargetBoundNames"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.RuntimeAssignedFlagFor"] = "refusal-net:FileBasedIntegrationTests",
-        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.RootName"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.PathNames"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.StoresIn"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.KillExpressionStores"] = "refusal-net:FileBasedIntegrationTests",
         // Every use in the keyword-binding matrix and the fixture corpus has the introduction of the binding the checker gave it.
         ["Analysis/ControlFlow/IntroducedNames.cs::IntroducedNames.After"] = "refusal-net:IntroducedNamesAgreementTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",

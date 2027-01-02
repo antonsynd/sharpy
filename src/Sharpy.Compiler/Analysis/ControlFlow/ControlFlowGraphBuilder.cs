@@ -845,10 +845,12 @@ internal class ControlFlowGraphBuilder
         condBlock.MatchSubject = stmt.Scrutinee;
         condBlock.Expressions.Add(stmt.Scrutinee);
 
+        // Where the value goes on to the next arm.
+        var untaken = condBlock;
         foreach (var matchCase in stmt.Cases)
         {
             var caseBlock = CreateBlock("match_case");
-            Connect(condBlock, caseBlock);
+            Connect(untaken, caseBlock);
             _currentBlock = caseBlock;
 
             var captures = CapturedNames(matchCase.Pattern);
@@ -860,6 +862,17 @@ internal class ControlFlowGraphBuilder
             caseBlock.EntryExpressions.Add(matchCase.Pattern);
             if (matchCase.Guard != null)
                 caseBlock.EntryExpressions.Add(matchCase.Guard);
+
+            // An arm that is not taken may have stored: the next one is reached without its test and after it.
+            if (caseBlock.EntryExpressions.SelectMany(NarrowingFlowAnalysis.CollectExpressionStores).Any())
+            {
+                var next = CreateBlock("match_next");
+                Connect(untaken, next);
+                Connect(caseBlock, next);
+                untaken = next;
+                _currentBlock = CreateBlock("match_body");
+                Connect(caseBlock, _currentBlock);
+            }
 
             BuildStatements(matchCase.Body);
 
@@ -875,7 +888,7 @@ internal class ControlFlowGraphBuilder
 
         if (!isExhaustive)
         {
-            Connect(condBlock, mergeBlock);
+            Connect(untaken, mergeBlock);
         }
 
         _currentBlock = mergeBlock;

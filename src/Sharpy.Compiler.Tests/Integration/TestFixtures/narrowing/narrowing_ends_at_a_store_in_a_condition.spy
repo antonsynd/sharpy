@@ -83,6 +83,44 @@ def asserted(x: int?) -> None:
     print("assert", x)
 
 
+def replace(x: out object) -> bool:
+    x = 7
+    return True
+
+
+def out_argument(x: object) -> None:
+    if isinstance(x, str) and replace(out x: object):
+        print("out", x)
+
+
+def failed_guard(x: int?, tag: int) -> None:
+    if x is not None:
+        match tag:
+            case 1 if (x := none()) is not None:
+                print("no")
+            case 1 if x is None:
+                print("second guard", x)
+            case _:
+                print("next arm", x)
+
+
+def no_arm(x: int?) -> None:
+    if x is not None:
+        match True:
+            case True if (x := none()) is not None:
+                return
+            case False:
+                return
+        print("no arm", x)
+
+
+def index(xs: list[int?]) -> None:
+    i = 0
+    if xs[i] is not None:
+        i = 1
+        print("index", xs[i])
+
+
 def main() -> None:
     nested(Some(3))
     right_operand(Some(3))
@@ -95,3 +133,8 @@ def main() -> None:
     item(Some(3))
     statement(Some(3))
     asserted(Some(3))
+    out_argument("old")
+    failed_guard(Some(3), 1)
+    failed_guard(Some(3), 2)
+    no_arm(Some(3))
+    index([Some(3), None()])

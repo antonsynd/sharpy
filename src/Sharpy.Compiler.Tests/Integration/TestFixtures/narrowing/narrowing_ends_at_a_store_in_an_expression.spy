@@ -47,6 +47,24 @@ def type_test(x: object) -> None:
         print(x.upper(), (x := 5), kind(x))
 
 
+def replaced(x: out object, old: str) -> str:
+    x = 9
+    return old.upper()
+
+
+def out_argument(x: object) -> None:
+    if isinstance(x, str):
+        print("out", replaced(out x: object, x), x)
+
+
+def failed_guard(x: int?) -> None:
+    if x is not None:
+        r = match 1:
+            case 1 if (x := none()) is not None: 0
+            case _: x ?? -5
+        print("next arm", r)
+
+
 def main() -> None:
     arguments(Some(3))
     third_operand(Some(3))
@@ -56,3 +74,5 @@ def main() -> None:
     one_arm_stores(Some(3), False)
     not_none_stays(Some(3))
     type_test("a")
+    out_argument("old")
+    failed_guard(Some(3))
