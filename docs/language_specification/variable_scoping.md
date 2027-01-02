@@ -1356,7 +1356,8 @@ def main():
 
 `let` and `var` always introduce a new variable, so a name can be redeclared in the same block of a
 function, with the same or a different type; the new variable shadows the old one (a `const` too) for the
-rest of the block. A module has no such shadowing: a second declaration of a name there is SPY0204.
+rest of the block. A module has no such shadowing: a second declaration of a name there is SPY0204
+(SPY0225 after a `const`).
 
 <!-- spec-sweep: output -->
 ```python

@@ -66,10 +66,10 @@ def main() -> None:
 A `let` always takes an initializer. A `let` or a `var` is always a new variable, even when the name
 is already bound — it shadows the existing binding for the rest of its block rather than assigning it
 (see [Variable Shadowing](variable_scoping.md#variable-shadowing)). At module level both need a type
-(see [Module-Level vs Function-Level Variables](#module-level-vs-function-level-variables)). In class,
-struct and interface bodies they are refused (SPY0340): fields are declared `x: T = ...` (**aim,
-#1974 B6:** fields take `let` and `var` too). In a union or enum body they are that body grammar's
-parser error.
+(see [Module-Level vs Function-Level Variables](#module-level-vs-function-level-variables)). In a
+class, struct or interface body `var x: T = ...` declares a field, as `x: T = ...` does, and a `let` is
+refused (SPY0340; **aim, #1974 B6:** a field takes `let` too). In a union or enum body both are that
+body grammar's parser error.
 
 **Stage 1: keywordless declarations (#1974)**
 
@@ -292,7 +292,7 @@ def main() -> None:
 A function-level variable is declared with `let` or `var` (or, in Stage 1, a keywordless declaration)
 and lives until the end of its block. A module-level one takes the same keywords and needs a type
 (`let limit: int = 10`, `var counter: int = 0`; without one it is SPY0340), and its name is declared
-once in the module (a second declaration is SPY0204). A function writes a module `var` only under
+once in the module (a second declaration is SPY0204, or SPY0225 after a `const`). A function writes a module `var` only under
 `global` ([Variable Scoping](variable_scoping.md#global-and-nonlocal-declarations)); nothing in Sharpy
 writes a module `let` (SPY0225), from its own module or an importing one. Its C# field is a plain
 `public static` one, which a C# consumer can write. See

@@ -40,7 +40,7 @@ public static partial class DiagnosticExplanations
             + "A union case claims its name like every member, so a second case of the name, or a case named like one of the union's type parameters, is refused at the case. "
             + "In a module, an import binds a module-level name and collides like every other module binding: two imports that bind different symbols under one name (two from-imports of one module included), "
             + "an import beside a class, def, type alias, const or module property of that name, and a module variable beside a def, a module property or an import are refused. "
-            + "Two module variables or constants of one name are refused at the second one in the text, whichever of 'let', 'var', 'const' and the keywordless form declares each; in a function, a second declaration is a new variable. "
+            + "Two module variables or constants of one name are refused at the second one in the text, whichever of 'let', 'var', 'const' and the keywordless form declares each (SPY0225 where a variable would take the name of a constant above it); in a function, a second declaration is a new variable. "
             + "A star import never displaces a declaration of the importing module, but an explicit import of a different source that spells a star-exported name is refused at the explicit import, in either order.",
             "class Widget:\n    size: int = 0\n\n    def size(self) -> int:  # 'size' is already declared in 'Widget' as a field\n        return 1",
             "Use a different name or remove the duplicate definition. For an import that collides, import the symbol under another name ('from math import e as euler'); beside a star import, write the qualified name ('math.pi') or drop the star import.");
@@ -1016,12 +1016,12 @@ public static partial class DiagnosticExplanations
             "A statement that is not a declaration was found where only declarations are allowed. "
             + "At module level, only declarations (functions, classes, typed variables, constants, imports) "
             + "are allowed; executable code (a function call, an expression, a bare assignment, control flow) "
-            + "must be inside the main() function. A module-level `let` or `var` needs a type. In a class, struct or "
-            + "interface body neither is allowed: members are fields ('x: T = ...') or constants ('const X = ...').",
+            + "must be inside the main() function. A module-level `let` or `var` needs a type, and so does a field declared with "
+            + "`var`. A class, struct or interface body takes no `let`: members are fields ('x: T = ...') or constants ('const X = ...').",
             "let limit = 10  # at module level: a let needs a type\n\ndef main():\n    print(\"hello\")",
             "Give a module-level let or var a type, and move executable code into main():\n"
             + "let limit: int = 10\n\ndef main():\n    print(limit)\n\n"
-            + "In a class body, declare a field or a constant instead of a let or a var:\n"
+            + "In a class body, declare a field or a constant instead of a let:\n"
             + "class Counter:\n    count: int = 0\n    const STEP: int = 1");
 
         Add(dict, DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation, "Module-level variable without type annotation", "Semantic",

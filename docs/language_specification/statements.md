@@ -191,14 +191,16 @@ A store to a module's `let` is refused (SPY0225), in the module and from any mod
 it, whatever spelling reaches it (`from m import x`, `m.x`, an alias of the module). In the emitted C# it
 is a plain `public static` field, so a C# consumer can still write it.
 
-Both keywords are refused in a class, struct or interface body (SPY0340, with the steer "declare a
-field as 'x: T = ...' or a constant as 'const X = ...'"), and in a union or enum body they are the
-body grammar's parser error. **Aim (#1974, B6):** fields are declared with `let` and `var` too.
+In a class, struct or interface body `var x: T = e` declares a field, as the keywordless `x: T = e`
+does, and needs its type (SPY0340 without one). A `let` is refused there (SPY0340, with the steer
+"declare a field as 'x: T = ...' or a constant as 'const X = ...'"), and in a union or enum body both
+are the body grammar's parser error. **Aim (#1974, B6):** a field is declared with `let` too.
 
 ### One Declaration per Name
 
 Two module-level declarations of one variable or constant name are refused at the second one in the
-text, whichever of `let`, `var`, `const` and the keywordless form each uses (SPY0204):
+text, whichever of `let`, `var`, `const` and the keywordless form each uses (SPY0204; SPY0225 where a
+variable would take the name of a `const` above it):
 
 <!-- spec-sweep: error SPY0204 -->
 ```python
