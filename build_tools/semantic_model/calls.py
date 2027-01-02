@@ -21,7 +21,7 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from .binding import Claim, Resolution, Verdict, fire, refuse, run
 from .csharp import _ind
@@ -75,7 +75,7 @@ LEFT_OUT: Dict[str, str] = {
     "a CLR member and a builtin": "the signature is C#'s, and the values it is called with are the library's",
     "the type of an argument": "slice 1 of piece 6, at its position `arg`",
     "a second candidate": "overloads.py; but an `empty` route has one, `()`, and the facts here make an exception for it",
-    "the order the arguments are evaluated in": "a piece of its own",
+    "the order the arguments are evaluated in": "slice 4: order.py",
     "two spreads of a kind, and three fixed parameters beside a `*rest`": "the bound",
     "`**kwargs`": "refused at every call (spread_operator.md)",
     "a positional argument after a keyword one": "the parser refuses it (SPY0109); no shape is written with one",
@@ -210,6 +210,11 @@ def arguments(s: Shape) -> str:
     return ", ".join([str(v[0]) if g == "v" else g for g, v in passed(s)] + [f"{n}={BY_NAME[n]}" for n in s.names])
 
 
+def least(params: Sequence[Param]) -> str:
+    """The arguments a signature requires."""
+    return ", ".join(f"{p.name}=0" if p.kind == "named" else "0" for p in params if not p.optional and p.kind != "rest")
+
+
 def render(s: Shape, py: bool = False) -> str:
     """One program, in both languages: only `@static`, an interface and the spelling of `*rest` differ."""
     sig, args = signature(s.params), arguments(s)
@@ -246,8 +251,7 @@ def render(s: Shape, py: bool = False) -> str:
         # `m`, which `main` calls with what it requires
         over = [define("m")[0], *_ind([*local, f"super().m({args})"])]
         before = ["class B:", *_ind(marked("virtual", define("m"))), "class C(B):", *_ind(marked("override", over))]
-        needs = [p for p in s.params if not p.optional and p.kind != "rest"]
-        main = [f"C().m({', '.join(f'{p.name}=0' if p.kind == 'named' else '0' for p in needs)})"]
+        main = [f"C().m({least(s.params)})"]
     elif r == "static":
         before = ["class C:", "    @staticmethod" if py else "    @static", *_ind(define("m", False))]
         main = [*local, f"C.m({args})"]
@@ -280,12 +284,15 @@ def no_csharp(s: Shape) -> Optional[str]:
     return None
 
 
+def csharp_signature(params: Sequence[Param]) -> str:
+    return ", ".join("params int[] rest" if p.kind == "rest" else f"int {p.name}" + (f" = {DEFAULTS[p.name]}" if p.optional else "")
+                     for p in params)  # fmt: skip
+
+
 def render_cs(s: Shape) -> str:
-    sig = ", ".join("params int[] rest" if p.kind == "rest" else f"int {p.name}" + (f" = {DEFAULTS[p.name]}" if p.optional else "")
-                    for p in s.params)  # fmt: skip
     shown = ' + " " + '.join('"[" + string.Join(", ", rest) + "]"' if p.kind == "rest" else p.name for p in s.params) or '"none"'
     args = ", ".join([str(i + 1) for i in range(len(s.gives))] + [f"{n}: {BY_NAME[n]}" for n in s.names])
-    return f'using System;\nstatic class P {{ static void F({sig}) {{ Console.WriteLine("" + {shown}); }} static void Main() {{ F({args}); }} }}\n'
+    return f'using System;\nstatic class P {{ static void F({csharp_signature(s.params)}) {{ Console.WriteLine("" + {shown}); }} static void Main() {{ F({args}); }} }}\n'
 
 
 # --------------------------------------------------------------------------------------------

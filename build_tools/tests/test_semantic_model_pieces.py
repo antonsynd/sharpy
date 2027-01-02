@@ -1,6 +1,7 @@
 """The gates every piece of measure_pieces.PIECES passes: its cache is of its programs, each shape has one answer,
 and the cache is what the compiler under test does. A piece's own counts and laws are in its own file
-(test_semantic_model_flow.py, _types.py, _calls.py, _overloads.py, _inference.py)."""
+(test_semantic_model_flow.py, _types.py, _calls.py, _overloads.py, _inference.py,
+_order.py)."""
 
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ def test_no_clash_and_no_gap(name, stage):
     assert set(Counter(module.judge(s, stage).status for s in module.shapes())) == {"derived"}
 
 
-@pytest.mark.parametrize("name", ["calls", "overloads", "inference"])
+@pytest.mark.parametrize("name", ["calls", "overloads", "inference", "order"])
 def test_a_defect_has_a_tracker_and_is_a_difference(name):
     """What the compiler does otherwise is cells of the model's tables: each names its open tracker, and no cell restates
     the model's. (That each is needed, a piece's own test shows.)"""

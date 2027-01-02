@@ -158,6 +158,13 @@ result = value |> obj.method(arg)
 var result = obj.method(value, arg);
 ```
 
+The piped value is evaluated first, as it is written first
+([Expression Evaluation Order](expressions.md#expression-evaluation-order)): in `x() |> o().m(y())` the order is `x()`, `o()`,
+`y()`, and then the call.
+
+> **Current implementation status.** The compiler evaluates `o()` before `x()` there
+> ([#2694](https://github.com/antonsynd/sharpy/issues/2694)).
+
 ## Limitations
 
 - Cannot pipe to constructors directly (use factory function instead)
