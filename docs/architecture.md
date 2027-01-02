@@ -105,7 +105,7 @@ SemanticType (abstract)
 Pluggable validators implement `ISemanticValidator` with an `Order` property (lower runs first). **Responsibility split**: the TypeChecker handles type mismatches and in-progress inference; the ValidationPipeline handles self-contained AST analyses that don't need active inference state. Base classes: `ValidatingAstWalker` (visitor-pattern traversal — override `VisitXxx`) or `SemanticValidatorBase` (custom traversal — override `Validate()`).
 
 - **Order 50**: `ModuleLevelValidator` — Entry point validation
-- **Order 51**: `TypeBodyStatementValidator` — Statements in a class/struct/interface/union body (`let` → SPY0340 with the field steer)
+- **Order 51**: `TypeBodyStatementValidator` — Statements in a class/struct/interface/union body (`let` / `var` → SPY0340 with the field steer)
 - **Order 52**: `CircularImportUsageValidator` — Circular import usage detection
 - **Order 53**: `DeclarationPositionValidator` — One verdict per declaration position, three arms: a type definition outside the module body / a type body, or an import outside the module body (function, block, class body), is SPY0708 (#2063, R-CS); a builtin-named `type` alias at a non-declaring position is SPY0212 (#2319; NameResolver owns the declaring positions); a nested `def` re-declaring a name of its block, an enclosing/enclosed block, or another arm of the same `match` in one function is SPY0204 (#2314, R-HJ)
 - **Order 55**: `NamingConventionValidator` — Naming convention checks
@@ -133,6 +133,7 @@ Pluggable validators implement `ISemanticValidator` with an `Order` property (lo
 - **Order 410**: `PropertyValidator` — Property validation
 - **Order 411**: `FinalFieldValidator` — Final field validation
 - **Order 412**: `EventValidator` — Event validation
+- **Order 413**: `ModuleMemberStoreValidator` — a store to another module's `const` or `let` (`m.x = e`, SPY0225)
 - **Order 414**: `FrozenDataclassValidator` — frozen dataclass field reassignment outside `__init__` (SPY0706, #1902)
 - **Order 415**: `VarianceValidator` — Variance validation
 - **Order 420**: `UnusedVariableValidator` — Unused variable warnings

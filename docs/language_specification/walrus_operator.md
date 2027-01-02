@@ -16,6 +16,94 @@ while (line := file.read_line()) is not None:
     process(line)
 ```
 
+## `let` and `var` in a Walrus
+
+A walrus has three forms:
+
+| Form | Meaning |
+|---|---|
+| `x := e` | An assignment, as `x = e` is: it writes the `x` of the same function, and on a new name introduces it in the block of the statement |
+| `(let x := e)` | Always a new variable, assigned once (a later store is SPY0225) |
+| `(var x := e)` | Always a new variable, which later stores may write |
+
+A keyword form needs parentheses of its own (`f(let x := e)` is SPY0100), and shadows any `x` already
+visible, whatever its type. Its name lives in the **construct** whose header it sits in, and a read
+after that construct is refused (SPY0200), or reads the outer `x`:
+
+| Written in | The name lives in |
+|---|---|
+| an `if` or `elif` test | that test, the bodies under it, and every later `elif` and `else` of the chain |
+| a `while` test | the test, the body and the `else`; it is a fresh variable in every pass |
+| a `for` iterable | the whole `for` statement |
+| a `match` scrutinee, in the statement and the expression form | every arm |
+| a `case` or `except ... when` guard | that guard and its body |
+| a `with` item | the later items and the body |
+| a comprehension or generator expression | that comprehension, from the walrus on |
+| a lambda body | that body |
+| any other statement | the block of the statement |
+
+<!-- spec-sweep: output -->
+```python
+def size(xs: list[int]) -> int:
+    return len(xs)
+
+def main() -> None:
+    n = "outer"
+    if (let n := size([])) > 0:
+        print("some", n)
+    elif (var m := size([1, 2]) + n) > 0:
+        m += 1
+        print("none", n, m)
+    print(n)
+```
+
+```output
+none 0 3
+outer
+```
+
+<!-- spec-sweep: error SPY0200 -->
+```python
+def size(xs: list[int]) -> int:
+    return len(xs)
+
+def main() -> None:
+    if (let n := size([1])) > 0:
+        print(n)
+    print(n)          # ERROR: SPY0200, 'n' lives in the 'if' statement
+```
+
+A name a `while` test introduces is new in each pass, so a closure made in one pass keeps that pass's
+value. The test of a bare walrus writes one variable each time:
+
+<!-- spec-sweep: output -->
+```python
+def main() -> None:
+    xs: list[int] = [3, 2, 1, 0]
+    fs: list[() -> int] = []
+    while (let n := xs.pop(0)) > 0:
+        fs.append(lambda: n)
+    print([f() for f in fs])       # [3, 2, 1]
+```
+
+```output
+[3, 2, 1]
+```
+
+A module-level value, a class-body value, and a parameter or property default have no block or construct
+of their own, so a keyword walrus there is refused (SPY0704). Inside a lambda or a comprehension of such
+a value it is accepted, and its name lives there:
+
+<!-- spec-sweep: error SPY0704 -->
+```python
+limit: int = (let n := 3) + 1      # ERROR: SPY0704, 'n' has no block to live in
+
+def main() -> None:
+    print(limit)
+```
+
+## The Bare Walrus
+
 **Re-evaluation in `while` tests.** A walrus anywhere inside a `while` test is re-evaluated on every iteration, whatever expression hosts it — a member call on the bound value, an index, a keyword argument, a container element, a conditional branch, or a nested call all behave the same way:
 
 ```python
@@ -132,7 +220,7 @@ print(x)  # ERROR: 'x' does not exist in this scope
 
 **Departure from Python:** In Python 3.8+, a name a walrus introduces inside a comprehension leaks to the containing scope, and is unbound there when the iterable is empty. In Sharpy a NEW name is usable inside the comprehension and reading it afterwards is an error.
 
-**A name that already exists outside:** the walrus is an assignment, so it follows the rules of `=` (R-QS). Over a `var` local of the same function it writes through, as Python does. Over a module variable or an enclosing function's local it is a store across a function boundary, refused without `global` / `nonlocal` (N6, SPY0621); over a `let` or a parameter it is refused as any write to them is. Two shapes do not hold this yet: a `let` local of the same function, and a parameter, are written by the walrus (#2425):
+**A name that already exists outside:** the bare walrus is an assignment, so it follows the rules of `=` (R-QS). Over a `var` local or a parameter of the same function it writes through, as Python does; over a `let` it is refused (SPY0225). Over a module variable or an enclosing function's local it is a store across a function boundary, refused without `global` / `nonlocal` (N6, SPY0621):
 
 <!-- spec-sweep: error SPY0621 -->
 ```python
@@ -175,7 +263,7 @@ ternary arm, an `elif` test, a `while` test, a comparison-chain operand, a `??` 
 lambda body, or a match guard. The compiler manufactures a sink at each of those constructs so a
 hoisted lowering runs where the construct evaluates it.
 
-The name a walrus binds has the lifetime of the enclosing **scope**, not of the enclosing
+The name a bare walrus introduces has the lifetime of the enclosing **scope**, not of the enclosing
 evaluation, so its declaration is placed at the enclosing scope even when its assignment is placed
 inside a manufactured conditional or loop body. That is why a walrus declared in a `while` test is
 readable in the loop's `else` clause and after the loop:
@@ -296,6 +384,8 @@ f
 one 3
 ```
 
+The same rules judge a name a keyword walrus introduces, within the construct it lives in.
+
 A read on a path where the walrus may not have executed is SPY0600, mirroring Python's
 `NameError`:
 
@@ -415,13 +505,14 @@ def main() -> None:
 [4, 6]
 ```
 
-Rebinding the iteration variable with a walrus in the element or condition is also refused:
+**Departure from Python:** a walrus there may also write the iteration variable, which is a variable like
+any other; Python refuses it as a `SyntaxError`:
 
-<!-- spec-sweep: error SPY0704 -->
+<!-- spec-sweep: output -->
 ```python
 def main() -> None:
     xs: list[int] = [1, 2, 3]
-    r = [i := 0 for i in xs]   # error SPY0704: walrus rebinds iteration variable 'i'
+    print([(i := i * 10) + i for i in xs])   # [20, 40, 60]
 ```
 
 ## Walrus in F-String Holes

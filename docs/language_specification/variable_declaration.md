@@ -1,18 +1,43 @@
 # Variable Declaration and Assignment
 
-A local variable is declared with `let`; module-scope and class-scope values are declared with
-`const` (or, in Stage 1, an annotated declaration). Bare `=` assigns to an existing binding.
+A variable is declared with `let` (assigned once) or `var` (mutable), a constant with `const`; a
+field, and in Stage 1 any variable, is an annotated declaration without a keyword. Bare `=` assigns to
+an existing binding.
 
 | Form | Syntax | Where | Meaning |
 |------|--------|-------|---------|
-| Inferred `let` | `let x = 5` | Function bodies | New local; type inferred from the initializer |
-| Annotated `let` | `let x: int = 5` | Function bodies | New local; type given by the annotation |
+| Inferred | `let x = 5`, `var x = 5` | Function bodies | New local; type inferred from the initializer |
+| Annotated | `let x: int = 5`, `var x: int = 5` | Module, function | New variable; type given by the annotation |
 | Constant | `const NAME[: T] = e` | Module, class, function | Assign-once binding |
 | Assignment | `x = e` | Anywhere a statement is allowed | Writes through to the nearest existing `x` |
 
-**Form 1: `let` with Type Inference**
+**`let` and `var`**
 
-`let` introduces a fresh, mutable, block-scoped local whose type is inferred from the initializer:
+Both introduce a fresh, block-scoped variable. A `let` is assigned by its initializer and never again:
+a later store is refused (SPY0225), as is passing it by `ref` or `out`. A `var` takes stores. Only the
+binding is fixed: the object a `let` names can still change.
+
+<!-- spec-sweep: output -->
+```python
+def main() -> None:
+    let names = ["a"]
+    names.append("b")          # Changes the list, not the binding
+    var count = 0
+    count += len(names)        # A 'var' takes stores
+    print(names, count)        # ['a', 'b'] 2
+```
+
+<!-- spec-sweep: error SPY0225 -->
+```python
+def main() -> None:
+    let count = 0
+    count += 1                 # ERROR: SPY0225, a 'let' binding is assigned once; declare it with 'var'
+    print(count)
+```
+
+**Form 1: with Type Inference**
+
+Without an annotation the type is inferred from the initializer:
 
 <!-- spec-sweep: output -->
 ```python
@@ -24,7 +49,7 @@ def main() -> None:
     print(count, name, items, pi)   # 0 Alice [1, 2, 3] 3.14159
 ```
 
-**Form 2: `let` with a Type Annotation**
+**Form 2: with a Type Annotation**
 
 <!-- spec-sweep: output -->
 ```python
@@ -38,19 +63,21 @@ def main() -> None:
     print(count, items, user is None)   # 0 [1, 2, 3] True
 ```
 
-A `let` always takes an initializer and is always a new variable, even when the name is already
-bound — it shadows the existing binding for the rest of its block rather than assigning it (see
-[Variable Shadowing](variable_scoping.md#variable-shadowing)). `let` is refused at module level and
-in class, struct and interface bodies (SPY0340): module-scope bindings are `const`, and fields are
-declared `x: T = ...`. Module scope allows `let` once #1974 lands (B9; see
-[Module-Level vs Function-Level Variables](#module-level-vs-function-level-variables)). In a union or enum body a `let` is that body grammar's parser error.
+A `let` always takes an initializer. A `let` or a `var` is always a new variable, even when the name
+is already bound — it shadows the existing binding for the rest of its block rather than assigning it
+(see [Variable Shadowing](variable_scoping.md#variable-shadowing)). At module level both need a type
+(see [Module-Level vs Function-Level Variables](#module-level-vs-function-level-variables)). In class,
+struct and interface bodies they are refused (SPY0340): fields are declared `x: T = ...` (**aim,
+#1974 B6:** fields take `let` and `var` too). In a union or enum body they are that body grammar's
+parser error.
 
 **Stage 1: keywordless declarations (#1974)**
 
-In Stage 1 — the current language — the forms that predate `let` still declare. An annotated
-`x: T = e` declares a new variable (inside a function, or at module level as a static field), and
-bare `x = e` on a name that is not yet bound declares it inside a function. Stage 2 (#1974) makes
-`let` required for a new local, bare `=` write-through only, and module scope `const`-only:
+In Stage 1 — the current language — the forms that predate the keywords still declare, and what they
+declare takes stores, as a `var` does. An annotated `x: T = e` declares a new variable (inside a
+function, or at module level as a static field), and bare `x = e` on a name that is not yet bound
+declares it inside a function. Stage 2 (#1974) makes `let` or `var` required for a new variable and
+bare `=` write-through only:
 
 <!-- spec-sweep: output -->
 ```python
@@ -69,13 +96,13 @@ Bare `=` never declares at module level: `count = 0` there is an executable stat
 
 **Deprecated: `auto`**
 
-`x: auto = e` is the Stage 1 spelling of `let x = e`. It is deprecated — write `let` — and is
+`x: auto = e` is the Stage 1 spelling of `var x = e`. It is deprecated — write `let` or `var` — and is
 retired in Stage 2 (#1974):
 
 <!-- spec-sweep: output -->
 ```python
 def main():
-    count: auto = 0          # Deprecated: 'let count = 0'
+    count: auto = 0          # Deprecated: 'var count = 0'
     items: auto = [1, 2, 3]  # Deprecated: 'let items = [1, 2, 3]'
     print(count, items)      # 0 [1, 2, 3]
 ```
@@ -84,8 +111,8 @@ def main():
 
 > **Ruled, not yet implemented (R-RH and R-RT, 2026-11-24 and 2026-11-25).** A local declaration will need an initializer, except a `var` local whose type has a default (a value type, `T | None`, `T?`), which may be declared without one and reads as that default. This section describes what the compiler does today.
 
-Sharpy allows variable declarations without initialization, spelled `x: T` (a `let` always takes
-an initializer — `let x: int` is SPY0104). The variable must be assigned on all control-flow paths
+Sharpy allows variable declarations without initialization, spelled `var x: T` or `x: T` (a `let`
+always takes an initializer — `let x: int` is SPY0104). The variable must be assigned on all control-flow paths
 before it is read — use-before-assign is a compile-time error (SPY0600):
 
 ```spy
@@ -262,11 +289,12 @@ def main() -> None:
 
 ## Module-Level vs Function-Level Variables
 
-A function-level variable is declared with `let` (or, in Stage 1, a keywordless declaration) and
-lives until the end of its block. A module-level `let` is refused today (SPY0340, "module-scope
-bindings are `const`: use 'const NAME[: T] = ...'"); module-scope values are `const` or annotated
-variables (`counter: int = 0`). **Pending #1974 (B9, amended 2026-10-13):** module scope allows
-`let`, `var` and `const`, and the refusal goes away. A function writes a module variable only under
-`global` (pending #2424, [Variable Scoping](variable_scoping.md#governing-principle)). See
+A function-level variable is declared with `let` or `var` (or, in Stage 1, a keywordless declaration)
+and lives until the end of its block. A module-level one takes the same keywords and needs a type
+(`let limit: int = 10`, `var counter: int = 0`; without one it is SPY0340), and its name is declared
+once in the module (a second declaration is SPY0204). A function writes a module `var` only under
+`global` ([Variable Scoping](variable_scoping.md#global-and-nonlocal-declarations)); nothing in Sharpy
+writes a module `let` (SPY0225), from its own module or an importing one. Its C# field is a plain
+`public static` one, which a C# consumer can write. See
 [Program Entry Point](program_entry_point.md) for details on module-level declarations vs executable
 statements inside `main()`.

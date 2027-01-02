@@ -74,26 +74,37 @@ def my_function() -> None:
 
 ## Variable Declaration and Assignment
 
-A local variable is declared with `let`, a constant with `const`, and bare `=` assigns:
+A variable is declared with `let` or `var`, a constant with `const`, and bare `=` assigns:
 
 | Form | Syntax | Meaning |
 |------|--------|---------|
-| Inferred declaration | `let x = 5` | New local; type inferred from the initializer |
-| Annotated declaration | `let x: int = 5` | New local; type given by the annotation |
+| Immutable declaration | `let x = 5`, `let x: int = 5` | New variable, assigned once; type inferred, or given by the annotation |
+| Mutable declaration | `var x = 5`, `var x: int = 5` | New variable that later stores may write |
 | Constant | `const NAME[: T] = e` | Assign-once binding (see [Constants](#constants)) |
 | Assignment | `x = e` | Writes through to the nearest existing binding of `x` |
 
-`let` always introduces a **fresh, mutable, block-scoped** binding. It takes an initializer
-(`let x: int` without one is SPY0104) and a name or a tuple of names as its target
-(`let a, b = 1, 2`, `let first, *rest = items`). A `let` of a name that is already bound — in the
-same block, an enclosing block, the enclosing function, or the module — is a new variable that
-shadows the old one for the rest of its block; it never assigns the old one. `let` is only allowed
-inside a function body (see [Module-Level Declaration Rules](#module-level-declaration-rules)).
+`let` and `var` always introduce a **fresh, block-scoped** binding. Each takes a name or a tuple of
+names as its target (`let a, b = 1, 2`, `var first, *rest = items`). A declaration of a name that is
+already bound — in the same block, an enclosing block, the enclosing function, or the module — is a
+new variable that shadows the old one for the rest of its block; it never assigns the old one. In a
+function that holds for a `const` of the same block too. In expressions the two keywords introduce a
+name as `(let x := e)` and `(var x := e)` (see [Walrus Operator](walrus_operator.md#let-and-var-in-a-walrus)).
+
+The two differ in what may follow:
+
+- A **`let`** binding is assigned once, by its initializer, which it must have (`let x: int` is
+  SPY0104). Every later store to it is refused (SPY0225): `=`, an augmented assignment, a tuple or
+  star target, a walrus, and passing it as a `ref` or `out` argument. Only the binding is fixed: a
+  list bound by `let` can still be appended to.
+- A **`var`** binding takes stores, and may be declared with a type and no initializer (`var x: int`)
+  as long as it is assigned before it is read (see [Bare Declarations](#bare-declarations)).
+
+At module level both need a type (see [Module-Level Declaration Rules](#module-level-declaration-rules)).
 
 <!-- spec-sweep: output -->
 ```python
 def main() -> None:
-    let count = 0                  # Inferred as int
+    var count = 0                  # Inferred as int
     let name: str = "Alice"        # Annotated
     let a, b = 1, 2                # Tuple target
     let first, *rest = [1, 2, 3]   # Starred target
@@ -101,14 +112,22 @@ def main() -> None:
     print(count, name, a, b, first, rest)   # 1 Alice 1 2 1 [2, 3]
 ```
 
-**Shadowing.** Because `let` is always fresh, it is how a block introduces its own variable
+<!-- spec-sweep: error SPY0225 -->
+```python
+def main() -> None:
+    let count = 0
+    count = count + 1       # ERROR: SPY0225, a 'let' binding is assigned once; declare it with 'var'
+    print(count)
+```
+
+**Shadowing.** Because a declaration is always fresh, it is how a block introduces its own variable
 under a name that is already in use; bare `=` of that name inside the block would instead assign
 the outer variable:
 
 <!-- spec-sweep: output -->
 ```python
 def main() -> None:
-    let x = 5
+    var x = 5
     if x > 0:
         let x = 10          # New block-local 'x'; the outer 'x' is untouched
         print(x)            # 10
@@ -117,12 +136,12 @@ def main() -> None:
     print(x)                # 7
 ```
 
-**Stage 1 transition (#1974).** Sharpy is moving to `let`-only declarations in stages. In Stage 1,
+**Stage 1 transition (#1974).** Sharpy is moving to keyword-only declarations in stages. In Stage 1,
 which is the current language, the keywordless forms still declare: bare `x = e` on a name that is
-not yet bound declares it, and annotated `x: T = e` declares a new variable (shadowing any existing
-one), exactly as before `let` existed. Stage 2 (#1974) makes `let` required for a new local and
-makes bare `=` write-through only. The keywordless forms are shown below because Stage 1 code
-still uses them:
+not yet bound declares it, and annotated `x: T = e` declares a new variable, shadowing any existing
+one but a `const` of the same block (SPY0225). A variable declared this way takes stores, as a `var`
+does. Stage 2 (#1974) makes `let` or `var` required for a new variable and makes bare `=`
+write-through only. The keywordless forms are shown below because Stage 1 code still uses them:
 
 <!-- spec-sweep: output -->
 ```python
@@ -134,13 +153,13 @@ def main() -> None:
     print(count, name)     # 3 Alice
 ```
 
-**`auto` (deprecated; use `let`).** `x: auto = e` is the Stage 1 spelling of `let x = e`; `auto`
-is retired in Stage 2 (#1974):
+**`auto` (deprecated; use `let` or `var`).** `x: auto = e` is the Stage 1 spelling of `var x = e`;
+`auto` is retired in Stage 2 (#1974):
 
 <!-- spec-sweep: output -->
 ```python
 def main() -> None:
-    count: auto = 0          # Deprecated: write 'let count = 0'
+    count: auto = 0          # Deprecated: write 'var count = 0'
     items: auto = [1, 2, 3]  # Deprecated: write 'let items = [1, 2, 3]'
     print(count, items)      # 0 [1, 2, 3]
 ```
@@ -149,29 +168,51 @@ def main() -> None:
 
 At module level (outside any function or class), variable declarations have additional constraints.
 
-### `let` Is a Local Declaration
+### `let` and `var` at Module Level
 
-`let` declares a local binding, so it is refused at module level (SPY0340, with the steer "module-scope
-bindings are `const`: use 'const NAME[: T] = ...'"). Today module-scope bindings are `const` or annotated
-variables. **Pending #1974 (B9, amended 2026-10-13):** module scope allows `let` (immutable), `var`
-(mutable) and `const`, and this refusal and its steer go away.
+A module declares a variable with `let x: T = e` (assigned once) or `var x: T = e` (mutable; the
+keywordless `x: T = e` means the same), and a constant with `const`:
 
-<!-- spec-sweep: fragment -->
+<!-- spec-sweep: output -->
 ```python
-let limit = 10          # ERROR (SPY0340): use 'const LIMIT = 10'
-const LIMIT = 10        # ✅ Module-scope binding
+let start: int = compute()
+var hits: int = 0
+
+def record() -> None:
+    global hits
+    hits += 1
+
+def main() -> None:
+    record()
+    print(start, hits)      # 42 1
 ```
 
-`let` is likewise refused in a class, struct or interface body (SPY0340, with the steer "declare a
-field as 'x: T = ...' or a constant as 'const X = ...'"), and in a union or enum body it is the
-body grammar's parser error.
+A store to a module's `let` is refused (SPY0225), in the module and from any module that imports
+it, whatever spelling reaches it (`from m import x`, `m.x`, an alias of the module). In the emitted C# it
+is a plain `public static` field, so a C# consumer can still write it.
+
+Both keywords are refused in a class, struct or interface body (SPY0340, with the steer "declare a
+field as 'x: T = ...' or a constant as 'const X = ...'"), and in a union or enum body they are the
+body grammar's parser error. **Aim (#1974, B6):** fields are declared with `let` and `var` too.
+
+### One Declaration per Name
+
+Two module-level declarations of one variable or constant name are refused at the second one in the
+text, whichever of `let`, `var`, `const` and the keywordless form each uses (SPY0204):
+
+<!-- spec-sweep: error SPY0204 -->
+```python
+x: int = 1
+x: str = "two"          # ERROR: SPY0204, 'x' is already defined
+
+def main() -> None:
+    print(x)
+```
 
 ### Type Annotation Required
 
-Annotated module-level variables are accepted. (An earlier plan to make module scope `const`-only was
-superseded by #1974's B9 amendment: module `var` is kept.) Writing one from a function takes
-`global` (see [Variable Scoping](variable_scoping.md#global-and-nonlocal-declarations)).
-Module-level variables MUST have explicit type annotations:
+Module-level variables MUST have explicit type annotations. Writing one from a function takes
+`global` (see [Variable Scoping](variable_scoping.md#global-and-nonlocal-declarations)):
 
 ```python
 # ✅ Valid module-level declarations
@@ -186,6 +227,7 @@ data: Config | None = None
 # ❌ Invalid - no type annotation at module level
 x = 42                  # ERROR: requires type annotation
 name = "hello"          # ERROR: requires type annotation
+let limit = 10          # ERROR: a 'let' at module level needs a type
 ```
 
 **Rationale:** This rule eliminates ambiguity between static field declarations and executable statements, which would otherwise look identical syntactically.
@@ -221,8 +263,8 @@ timestamp: int = get_current_time()
 
 ### Inside Functions
 
-Inside functions (including `main()`), `let` declares with type inference (and, in Stage 1, so
-does bare `=` on a new name):
+Inside functions (including `main()`), `let` and `var` declare with type inference (and, in Stage 1,
+so does bare `=` on a new name):
 
 <!-- spec-sweep: output -->
 ```python
@@ -277,16 +319,15 @@ class Person:
 
 ## Declaration Keywords
 
-Sharpy has two declaration keywords: `let` for a fresh, mutable, block-scoped local and `const` for
-an assign-once binding. There is no mutability axis — `var`, `val` and `let mut` are not Sharpy
-syntax:
+Sharpy has three declaration keywords: `let` for a fresh binding that is assigned once, `var` for a
+fresh binding that takes stores, and `const` for a constant. `val` and `let mut` are not Sharpy syntax:
 
 <!-- spec-sweep: output -->
 ```python
 def main() -> None:
-    let x = 5              # Fresh binding, type inferred
-    let y: int = 10        # Fresh binding, type explicit
-    const Z = 15           # Assign-once
+    var x = 5              # Mutable, type inferred
+    let y: int = 10        # Assigned once, type explicit
+    const Z = 15           # Constant
     x = x + y + Z          # Bare '=' writes through to 'x'
     print(x)               # 30
 ```
@@ -294,7 +335,6 @@ def main() -> None:
 <!-- spec-sweep: error SPY0103 -->
 ```python
 def main() -> None:
-    var y = 10             # ERROR (SPY0103): 'var' is not a keyword
     val z = 15             # ERROR (SPY0103): 'val' is not a keyword
 ```
 

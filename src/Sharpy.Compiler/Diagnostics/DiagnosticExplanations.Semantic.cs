@@ -40,6 +40,7 @@ public static partial class DiagnosticExplanations
             + "A union case claims its name like every member, so a second case of the name, or a case named like one of the union's type parameters, is refused at the case. "
             + "In a module, an import binds a module-level name and collides like every other module binding: two imports that bind different symbols under one name (two from-imports of one module included), "
             + "an import beside a class, def, type alias, const or module property of that name, and a module variable beside a def, a module property or an import are refused. "
+            + "Two module variables or constants of one name are refused at the second one in the text, whichever of 'let', 'var', 'const' and the keywordless form declares each; in a function, a second declaration is a new variable. "
             + "A star import never displaces a declaration of the importing module, but an explicit import of a different source that spells a star-exported name is refused at the explicit import, in either order.",
             "class Widget:\n    size: int = 0\n\n    def size(self) -> int:  # 'size' is already declared in 'Widget' as a field\n        return 1",
             "Use a different name or remove the duplicate definition. For an import that collides, import the symbol under another name ('from math import e as euler'); beside a star import, write the qualified name ('math.pi') or drop the star import.");
@@ -97,9 +98,12 @@ public static partial class DiagnosticExplanations
             "Provide the correct number of arguments:\ngreet(\"Alice\")");
 
         Add(dict, DiagnosticCodes.Semantic.InvalidAssignmentTarget, "Invalid assignment target", "Semantic",
-            "The left-hand side of an assignment is not a valid target. Assignments can only target variables, fields, and subscript expressions.",
-            "1 + 2 = 3  # cannot assign to expression",
-            "Assign to a variable or field:\n  result: int = 1 + 2");
+            "The left-hand side of an assignment is not a valid target. Assignments can only target variables, fields, and subscript expressions. "
+            + "A 'let' binding and a constant are assigned once, where they are declared: every later store to one (an assignment, an augmented assignment, "
+            + "an unpacking, loop or 'with' target, a walrus, an 'out' or 'ref' argument) is refused, in its own function, in another one, and from a module that imports it.",
+            "let total = 0\ntotal = total + 1  # a 'let' binding is assigned once",
+            "Declare the variable with 'var' if it is assigned again:\nvar total = 0\ntotal = total + 1\n\n"
+            + "Or give the new value a name of its own:\nlet total = 0\nlet next_total = total + 1");
 
         Add(dict, DiagnosticCodes.Semantic.MissingTypeAnnotation, "Missing type annotation", "Semantic",
             "A variable declaration is missing a type annotation. Sharpy requires explicit type annotations for all variable declarations to ensure static type safety.",
@@ -1012,13 +1016,12 @@ public static partial class DiagnosticExplanations
             "A statement that is not a declaration was found where only declarations are allowed. "
             + "At module level, only declarations (functions, classes, typed variables, constants, imports) "
             + "are allowed; executable code (a function call, an expression, a bare assignment, control flow) "
-            + "must be inside the main() function. A `let` binding is local by definition, so it is refused "
-            + "both at module level, where module-scope bindings are `const`, and in a class, struct or "
-            + "interface body, where members are fields ('x: T = ...') or constants ('const X = ...').",
-            "let limit = 10  # at module level: a let binding is local\n\ndef main():\n    print(\"hello\")",
-            "Declare a module-scope binding with const, and move executable code into main():\n"
-            + "const LIMIT: int = 10\n\ndef main():\n    print(LIMIT)\n\n"
-            + "In a class body, declare a field or a constant instead of a let:\n"
+            + "must be inside the main() function. A module-level `let` or `var` needs a type. In a class, struct or "
+            + "interface body neither is allowed: members are fields ('x: T = ...') or constants ('const X = ...').",
+            "let limit = 10  # at module level: a let needs a type\n\ndef main():\n    print(\"hello\")",
+            "Give a module-level let or var a type, and move executable code into main():\n"
+            + "let limit: int = 10\n\ndef main():\n    print(limit)\n\n"
+            + "In a class body, declare a field or a constant instead of a let or a var:\n"
             + "class Counter:\n    count: int = 0\n    const STEP: int = 1");
 
         Add(dict, DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation, "Module-level variable without type annotation", "Semantic",
