@@ -205,28 +205,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// them. Scope-lifetime declarations bypass this sink (see <see cref="HoistSinkKind"/>), so
     /// the caller has nothing to re-hoist.
     /// </summary>
-    private List<StatementSyntax> WithEvaluationSink(System.Action generate)
-    {
-        var sink = new HoistSink(HoistSinkKind.Evaluation);
-        _sinks.Push(sink);
-        try
-        {
-            generate();
-        }
-        finally
-        {
-            _sinks.Pop();
-        }
-
-        if (sink.Declarations.Count != 0)
-        {
-            throw new InvalidOperationException(
-                "An evaluation sink captured a scope-lifetime declaration; HoistDeclaration must "
-                + "route past evaluation sinks.");
-        }
-
-        return sink.Evaluations;
-    }
+    private List<StatementSyntax> WithEvaluationSink(System.Action generate) => RunUnder(HoistSinkKind.Evaluation, generate).Evaluations;
 
     /// <summary>
     /// Runs <paramref name="generate"/>, a <c>while</c> test, under a <see cref="HoistSinkKind.Pass"/> sink, and returns
@@ -234,17 +213,7 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// </summary>
     private (List<StatementSyntax> Fresh, List<StatementSyntax> Evaluations) WithPassSink(System.Action generate)
     {
-        var sink = new HoistSink(HoistSinkKind.Pass);
-        _sinks.Push(sink);
-        try
-        {
-            generate();
-        }
-        finally
-        {
-            _sinks.Pop();
-        }
-
+        var sink = RunUnder(HoistSinkKind.Pass, generate);
         return (sink.Declarations, sink.Evaluations);
     }
 
@@ -260,9 +229,12 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// outer iteration with the loop variable in scope; for an iterator or a condition before its loop
     /// or its <c>if</c>. Otherwise it would land at the statement boundary above the outer loop (#1000).
     /// </remarks>
-    private List<StatementSyntax> WithScopeSink(System.Action generate)
+    private List<StatementSyntax> WithScopeSink(System.Action generate) => RunUnder(HoistSinkKind.Scope, generate).Drain();
+
+    /// <summary>Runs <paramref name="generate"/> under a new sink of <paramref name="kind"/> and returns the sink.</summary>
+    private HoistSink RunUnder(HoistSinkKind kind, System.Action generate)
     {
-        var sink = new HoistSink(HoistSinkKind.Scope);
+        var sink = new HoistSink(kind);
         _sinks.Push(sink);
         try
         {
@@ -273,7 +245,14 @@ internal partial class RoslynEmitter : ICodeEmitter
             _sinks.Pop();
         }
 
-        return sink.Drain();
+        if (kind == HoistSinkKind.Evaluation && sink.Declarations.Count != 0)
+        {
+            throw new InvalidOperationException(
+                "An evaluation sink captured a scope-lifetime declaration; HoistDeclaration must "
+                + "route past evaluation sinks.");
+        }
+
+        return sink;
     }
 
     /// <summary>

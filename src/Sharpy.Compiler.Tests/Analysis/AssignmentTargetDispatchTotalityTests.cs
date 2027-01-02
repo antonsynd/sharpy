@@ -83,7 +83,6 @@ public class AssignmentTargetDispatchTotalityTests
         ("src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs", "FirstInvalidAssignmentTarget"),
         ("src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs", "CollectBindingKeysInto"),
         ("src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs", "TargetBaseReads"),
-        ("src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs", "StoredNames"),
         ("src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs", "TargetBindsName"),
         ("src/Sharpy.Lsp/Refactoring/ScopeAnalyzer.cs", "CollectAssignmentTargets"),
         ("src/Sharpy.Lsp/Handlers/BindingScopeWalker.cs", "MarkTargetBound"),
@@ -148,27 +147,6 @@ public class AssignmentTargetDispatchTotalityTests
             $"Arms differ from the assignment-target universe.\n" +
             $"  Extra: {string.Join(", ", arms.Except(Universe))}\n" +
             $"  Missing: {string.Join(", ", Universe.Except(arms))}");
-    }
-
-    // --- DefiniteAssignmentAnalysis.StoredNames ---
-    // Arms: {Identifier, TupleLiteral, StarExpression}; default gives no name for
-    // MemberAccess/IndexAccess (they mutate a container, not rebind a name).
-    // Targets are canonical: no Parenthesized arm.
-
-    [Fact]
-    public void StoredNames_Arms_AreKnown()
-    {
-        var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs",
-            "StoredNames");
-        Assert.NotEmpty(arms);
-        _output.WriteLine($"StoredNames arms: {string.Join(", ", arms.OrderBy(a => a))}");
-
-        var expected = Expect(new[] { nameof(MemberAccess), nameof(IndexAccess) });
-        Assert.True(arms.SetEquals(expected),
-            $"Arms differ from expected.\n" +
-            $"  Extra: {string.Join(", ", arms.Except(expected))}\n" +
-            $"  Missing: {string.Join(", ", expected.Except(arms))}");
     }
 
     // --- ReassignmentFinder.TargetBindsName ---

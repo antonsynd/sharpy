@@ -238,7 +238,8 @@ public class SymbolTable : IGlobalSymbolTable
     {
         return scopeName switch
         {
-            HeaderScope or "if-then" or "elif" or "if-else" => "if",
+            HeaderScope => HeaderScope,
+            "if-then" or "elif" or "if-else" => "if",
             "while-body" => "while",
             "for-body" => "for",
             "try" or "try-else" or "finally" => "try",

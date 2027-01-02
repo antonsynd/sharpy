@@ -682,6 +682,11 @@ internal partial class TypeChecker
                         + " — in Sharpy, comprehension variables (including walrus assignments)"
                         + " don't leak to outer scope (unlike Python 3.8+)";
                 }
+                else if (blockType == SymbolTable.HeaderScope)
+                {
+                    message += $". Note: '{id.Name}' was declared in a header at line {declLine}"
+                        + " — a name that 'let' or 'var' introduces there lives in that construct only";
+                }
                 else
                 {
                     message += $". Note: '{id.Name}' was declared inside a {blockType} block"
@@ -932,7 +937,7 @@ internal partial class TypeChecker
     /// variable, of a member of a type body and of a default is neither; a lambda or a comprehension in one is.
     /// </summary>
     private bool KeywordWalrusHasAHome
-        => _symbolTable.CurrentScope.Kind is SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.Block
+        => _symbolTable.CurrentScope.ShadowsItsOwnNames
             && !ReferenceEquals(_symbolTable.CurrentScope, _defaultValueScope);
 
     private SemanticType CheckWalrusExpression(WalrusExpression walrus)

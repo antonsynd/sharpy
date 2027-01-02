@@ -1,0 +1,10 @@
+# A name a keyword introduces has to be assigned where the closure is made: a later store is no answer.
+def main() -> None:
+    c = False
+    f: () -> int = lambda: 0
+    if c and (var x := 3) > 0:
+        pass
+    elif True:
+        f = lambda: x
+        x = 5
+    print(f())

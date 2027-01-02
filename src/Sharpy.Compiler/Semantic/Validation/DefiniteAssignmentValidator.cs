@@ -91,6 +91,8 @@ internal class DefiniteAssignmentValidator : ValidatingAstWalker
         var violated = result.Violations.Select(static violation => violation.Local).ToHashSet();
         foreach (var local in locals.All)
         {
+            // BUG(#2144): a name an expression introduced has no assigned-flag, so a read that a suppressing `with` leaves
+            // unassigned gives the CLR default.
             if (local.Declaration is not { } declaration)
                 continue;
 

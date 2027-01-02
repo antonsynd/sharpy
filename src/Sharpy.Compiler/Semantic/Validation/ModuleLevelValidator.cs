@@ -22,7 +22,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
     /// <summary>The SPY0340 text for an unannotated <c>let</c> or <c>var</c> at module level.</summary>
     internal static string ModuleIntroducerMessage(Introducer introducer)
-        => $"A '{introducer.Prefix().TrimEnd()}' at module level needs a type: write '{introducer.Prefix()}x: T = ...'";
+        => $"A '{introducer.Keyword()}' at module level needs a type: write '{introducer.Prefix()}x: T = ...'";
 
     private SemanticContext _context = null!;
 

@@ -210,7 +210,6 @@ public class DispatchSiteInventoryTests
         ["Semantic/Validation/MatchArmOrderValidator.cs::MatchArmOrderValidator.GetPatternRecordedType"] = "walker-default-contract",
         ["Semantic/Validation/ModuleLevelValidator.cs::ModuleLevelValidator.Validate"] = "walker-default-contract",
         // A store's target, taken apart to its leaves; a leaf that is no module member is another validator's.
-        ["Semantic/Validation/ModuleMemberStoreValidator.cs::ModuleMemberStoreValidator.CheckTarget"] = "walker-default-contract",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateInterfaceMemberName"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateTypeDeclaration"] = "walker-default-contract",
@@ -367,13 +366,11 @@ public class DispatchSiteInventoryTests
         // --- New pending-guard rows found by typed census (residue issue) ---
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.BuildTry"] = "documented-by-design:Analysis/ControlFlow/ControlFlowGraphBuilder.cs:BuildTry",
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.CollectBindingKeysInto"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoredNames"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
         // The expression kinds with an order or a condition of their own, and the node kinds that store: the roster test ties each
         // to the AST, so a new kind is classified rather than taking the default arm (every part evaluated, in order).
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Condition"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Statement"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoresIn"] = "guarded-by:DefiniteAssignmentRosterTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoreTargetOf"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/TrackedLocals.cs::TrackedLocals.TrackIn"] = "guarded-by:DefiniteAssignmentRosterTests",
         // TryGetConstantTruth: the constant-operand rule of C# §9.4.4 (?:, and, or) keys on a boolean
         // literal or `not` of one — deliberately NOT a general fold, because this is a reachability

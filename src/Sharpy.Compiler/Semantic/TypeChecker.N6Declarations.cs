@@ -512,7 +512,7 @@ internal partial class TypeChecker
     /// An expression or a pattern is yielded but not entered: neither holds a statement, so neither
     /// holds a declaration.
     /// </summary>
-    private static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
+    internal static IEnumerable<Node> N6OwnNodes(IEnumerable<Node> roots)
     {
         var stack = new Stack<Node>(roots.Reverse());
         while (stack.Count > 0)
@@ -627,19 +627,19 @@ internal partial class TypeChecker
 
                 case VariableDeclaration declaration:
                     Use(declaration.Name, declaration.NameLineStart, declaration.NameColumnStart, declaration.Span,
-                        declaration.IsConst ? "const" : declaration.Introducer switch { Introducer.Let => "let", Introducer.Var => "var", _ => "annotated" }, inComprehension);
+                        declaration.IsConst ? "const" : declaration.Introducer.Keyword() ?? "annotated", inComprehension);
                     if (declaration.InitialValue != null)
                         Visit(declaration.InitialValue, inComprehension);
                     return;
 
                 case Assignment { Introducer: not Introducer.None } introduction:
-                    foreach (var target in TargetIdentifiers(introduction.Target))
-                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, introduction.Introducer == Introducer.Let ? "let" : "var", inComprehension);
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(introduction.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, introduction.Introducer.Keyword(), inComprehension);
                     Visit(introduction.Value, inComprehension);
                     return;
 
                 case ForStatement forStatement:
-                    foreach (var target in TargetIdentifiers(forStatement.Target))
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(forStatement.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a 'for' loop", inComprehension);
                     VisitTargetReceivers(forStatement.Target, inComprehension);
                     Visit(forStatement.Iterator, inComprehension);
@@ -653,7 +653,7 @@ internal partial class TypeChecker
                         Visit(item.ContextExpression, inComprehension);
                         if (item.Target != null)
                         {
-                            foreach (var target in TargetIdentifiers(item.Target))
+                            foreach (var target in InitializerCycleValidator.StoreTargetNames(item.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "'with ... as'", inComprehension);
                             VisitTargetReceivers(item.Target, inComprehension);
                         }
@@ -692,7 +692,7 @@ internal partial class TypeChecker
                     return;
 
                 case ForClause clause:
-                    foreach (var target in TargetIdentifiers(clause.Target))
+                    foreach (var target in InitializerCycleValidator.StoreTargetNames(clause.Target))
                         Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
                     VisitTargetReceivers(clause.Target, true);
                     Visit(clause.Iterator, true);
@@ -706,7 +706,7 @@ internal partial class TypeChecker
                     {
                         if (ReferenceEquals(child, outermost))
                         {
-                            foreach (var target in TargetIdentifiers(outermost.Target))
+                            foreach (var target in InitializerCycleValidator.StoreTargetNames(outermost.Target))
                                 Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "a comprehension's 'for'", true);
                             VisitTargetReceivers(outermost.Target, true);
                             Visit(outermost.Iterator, inComprehension);
@@ -725,7 +725,7 @@ internal partial class TypeChecker
 
                 case WalrusExpression walrus:
                     Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span,
-                        walrus.Introducer switch { Introducer.Let => "let", Introducer.Var => "var", _ => null }, inComprehension: false);
+                        walrus.Introducer.Keyword(), inComprehension: false);
                     Visit(walrus.Value, inComprehension);
                     return;
 
@@ -743,7 +743,7 @@ internal partial class TypeChecker
         // target is the binder above; every other part of the target is walked as the expression it is.
         void VisitTargetReceivers(Expression target, bool inComprehension)
         {
-            foreach (var leaf in TargetLeaves(target))
+            foreach (var leaf in InitializerCycleValidator.StoreTargetLeaves(target))
             {
                 if (leaf is not Identifier)
                     Visit(leaf, inComprehension);
@@ -758,13 +758,6 @@ internal partial class TypeChecker
 
         VisitAll(body, inComprehension: false);
     }
-
-    /// <summary>The identifiers a binder's target names: a name, or each name of a tuple, list, star or parenthesized target.</summary>
-    private static IEnumerable<Identifier> TargetIdentifiers(Expression target) => TargetLeaves(target).OfType<Identifier>();
-
-    /// <summary>The leaves of a binder's target, in source order: each name, and each part that is no name.</summary>
-    private static IEnumerable<Expression> TargetLeaves(Expression target)
-        => InitializerCycleValidator.StoreTargetParts(target) is { } parts ? parts.SelectMany(TargetLeaves) : [target];
 
     /// <summary>A declaration refusal spells the name as written: an escaped one keeps its backticks.</summary>
     private static string Spelled(DeclaredName declared) =>

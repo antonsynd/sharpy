@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
@@ -14,49 +13,17 @@ internal class WalrusPositionValidator : ValidatingAstWalker
     public override string Name => "WalrusPositionValidator";
     public override int Order => 408;
 
-    private void CheckIterables(ImmutableArray<ComprehensionClause> clauses)
+    public override void VisitForClause(ForClause node)
     {
-        foreach (var clause in clauses.OfType<ForClause>())
+        // Only through child expressions: a nested comprehension's clauses are visited as their own.
+        if (AstHelper.ContainsDescendant(node.Iterator, static n => n is WalrusExpression, stopAt: static n => n is not Expression))
         {
-            // Only through child expressions: a nested comprehension's clauses are not entered.
-            if (AstHelper.ContainsDescendant(
-                clause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression))
-            {
-                AddError(
-                    "Assignment expression cannot be used in a comprehension iterable expression",
-                    clause.Iterator.LineStart, clause.Iterator.ColumnStart,
-                    DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
-            }
+            AddError(
+                "Assignment expression cannot be used in a comprehension iterable expression",
+                node.Iterator.LineStart, node.Iterator.ColumnStart,
+                DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
         }
-    }
 
-    public override void VisitListComprehension(ListComprehension node)
-    {
-        CheckIterables(node.Clauses);
-        base.VisitListComprehension(node);
-    }
-
-    public override void VisitSetComprehension(SetComprehension node)
-    {
-        CheckIterables(node.Clauses);
-        base.VisitSetComprehension(node);
-    }
-
-    public override void VisitDictComprehension(DictComprehension node)
-    {
-        CheckIterables(node.Clauses);
-        base.VisitDictComprehension(node);
-    }
-
-    public override void VisitDictSpreadComprehension(DictSpreadComprehension node)
-    {
-        CheckIterables(node.Clauses);
-        base.VisitDictSpreadComprehension(node);
-    }
-
-    public override void VisitGeneratorExpression(GeneratorExpression node)
-    {
-        CheckIterables(node.Clauses);
-        base.VisitGeneratorExpression(node);
+        base.VisitForClause(node);
     }
 }

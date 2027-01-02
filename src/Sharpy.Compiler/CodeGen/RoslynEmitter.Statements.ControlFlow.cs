@@ -437,19 +437,17 @@ internal partial class RoslynEmitter
         // Hoists run on every iteration but only ONCE per iteration, inside the loop. A
         // declaring walrus's pre-declaration is NOT here: it is scope-lifetime and routes to the
         // enclosing scope sink, so a read in the `while … else` still sees it (#1724, g23).
-        var loopBodyStatements = new List<StatementSyntax>();
-        loopBodyStatements.AddRange(testEvals);
-        loopBodyStatements.Add(IfStatement(
-            PrefixUnaryExpression(SyntaxKind.LogicalNotExpression,
-                ParenthesizedExpression(condition!)),
-            BreakStatement()));
-        loopBodyStatements.AddRange(body.Statements);
-
-        return CloseLoopElse(
-            flagName,
-            WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(loopBodyStatements)),
-            whileStmt.ElseBody);
+        return CloseLoopElse(flagName, LoopUntilFalse(testEvals, condition!, BreakStatement(), body), whileStmt.ElseBody);
     }
+
+    /// <summary><c>while (true) { prologue; if (!(condition)) exit; body }</c>.</summary>
+    private static WhileStatementSyntax LoopUntilFalse(
+        IEnumerable<StatementSyntax> prologue, ExpressionSyntax condition, StatementSyntax exit, BlockSyntax body)
+        => WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(
+            prologue
+                .Append(IfStatement(
+                    PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, ParenthesizedExpression(condition)), exit))
+                .Concat(body.Statements)));
 
     /// <summary>
     /// A <c>while</c> whose test holds a keyword walrus. Its name is fresh in every pass and lives in the test, the body
@@ -468,12 +466,7 @@ internal partial class RoslynEmitter
         _freshLoopElses.Pop();
         AddBreakUnlessItJumps(exit);
 
-        var loop = WhileStatement(LiteralExpression(SyntaxKind.TrueLiteralExpression), Block(
-            fresh
-                .Concat(testEvals)
-                .Append(IfStatement(
-                    PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, ParenthesizedExpression(condition)), Block(exit)))
-                .Concat(body.Statements)));
+        var loop = LoopUntilFalse(fresh.Concat(testEvals), condition, Block(exit), body);
         if (leaves.Count == 0)
             return loop;
 
@@ -505,7 +498,7 @@ internal partial class RoslynEmitter
     private StatementSyntax? LeaveFreshLoop(Statement transfer, Statement target)
     {
         if (!_freshLoopElses.TryPeek(out var inside)
-            || AstHelper.ContainsDescendant(inside.Loop, n => ReferenceEquals(n, target)))
+            || inside.Loop.ElseBody.Any(s => AstHelper.ContainsDescendant(s, n => ReferenceEquals(n, target))))
             return null;
 
         if (!inside.Leaves.TryGetValue(transfer, out var label))

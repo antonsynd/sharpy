@@ -15,6 +15,7 @@ public class DefiniteAssignmentRosterTests
 {
     private const string AnalysisFile = "src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs";
     private const string LocalsFile = "src/Sharpy.Compiler/Analysis/ControlFlow/TrackedLocals.cs";
+    private const string TargetsFile = "src/Sharpy.Compiler/Semantic/Validation/InitializerCycleValidator.cs";
 
     /// <summary>The expression kinds with an order or a condition of their own.</summary>
     private static readonly HashSet<string> ExpressionArms = new()
@@ -57,20 +58,22 @@ public class DefiniteAssignmentRosterTests
     [Theory]
     [InlineData(AnalysisFile, "Statement", nameof(Assignment), nameof(VariableDeclaration), nameof(AssertStatement))]
     [InlineData(AnalysisFile, "StoresIn", nameof(VariableDeclaration), nameof(WalrusExpression), nameof(ModifiedArgument))]
-    [InlineData(AnalysisFile, "StoreTargetOf", nameof(Assignment), nameof(ForStatement), nameof(ForClause), nameof(WithStatement))]
+    [InlineData(TargetsFile, "StoreTargetsOf", nameof(Assignment), nameof(ForStatement), nameof(ForClause), nameof(WithStatement),
+        nameof(ModifiedArgument))]
     [InlineData(LocalsFile, "TrackIn", nameof(FunctionDef), nameof(LambdaExpression), nameof(VariableDeclaration),
         nameof(WalrusExpression), nameof(ModifiedArgument))]
     public void StoreSwitches_HaveTheArmsListed(string file, string method, params string[] expected)
         => Same(expected, SwitchArmScan.CaseTypeNames(file, method), $"the arms of {method}");
 
-    /// <summary>The node kinds with a store target are the ones <c>StoreTargetOf</c> names, and a <c>with</c>, whose items hold its targets.</summary>
+    /// <summary>The node kinds with a store target are the ones <c>StoreTargetsOf</c> names, beside a <c>with</c>, whose items
+    /// hold its targets, and an <c>out</c> operand.</summary>
     [Fact]
     public void EveryNodeKindWithATarget_IsAStore()
     {
         var withTarget = typeof(Node).Assembly.GetTypes()
             .Where(t => t.IsSubclassOf(typeof(Node)) && !t.IsAbstract && t.GetProperty("Target")?.PropertyType == typeof(Expression))
             .Select(t => t.Name);
-        Same(withTarget.Append(nameof(WithStatement)), SwitchArmScan.CaseTypeNames(AnalysisFile, "StoreTargetOf"),
+        Same(withTarget.Append(nameof(WithStatement)).Append(nameof(ModifiedArgument)), SwitchArmScan.CaseTypeNames(TargetsFile, "StoreTargetsOf"),
             "the node kinds with a `Target`");
     }
 

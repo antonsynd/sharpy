@@ -1,6 +1,5 @@
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
-using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Semantic.Validation;
 
@@ -15,74 +14,25 @@ internal sealed class ModuleMemberStoreValidator : ValidatingAstWalker
     public override string Name => "ModuleMemberStoreValidator";
     public override int Order => 413;
 
-    public override void VisitAssignment(Assignment node)
+    public override void Visit(Node node)
     {
-        CheckTarget(node.Target);
-        base.VisitAssignment(node);
-    }
-
-    public override void VisitForStatement(ForStatement node)
-    {
-        CheckTarget(node.Target);
-        base.VisitForStatement(node);
-    }
-
-    public override void VisitForClause(ForClause node)
-    {
-        CheckTarget(node.Target);
-        base.VisitForClause(node);
-    }
-
-    public override void VisitWithStatement(WithStatement node)
-    {
-        foreach (var item in node.Items)
+        var isOperand = node is ModifiedArgument;
+        var targets = node is ModifiedArgument { Modifier: ParameterModifier.Ref } reference
+            ? [reference.Argument]
+            : InitializerCycleValidator.StoreTargetsOf(node);
+        foreach (var target in targets.SelectMany(InitializerCycleValidator.StoreTargetLeaves))
         {
-            if (item.Target != null)
-                CheckTarget(item.Target);
+            // A constant passed by `out` or `ref` is the checker's SPY0389.
+            if (target is MemberAccess member
+                && Context.SemanticInfo.GetModuleMemberResolution(member)?.Member is VariableSymbol stored
+                && !(isOperand && stored.IsConstant))
+            {
+                Refuse(target, stored);
+            }
         }
 
-        base.VisitWithStatement(node);
+        base.Visit(node);
     }
-
-    public override void VisitModifiedArgument(ModifiedArgument node)
-    {
-        // A constant passed by `out` or `ref` is the checker's SPY0389.
-        if (node.Modifier is ParameterModifier.Out or ParameterModifier.Ref
-            && StoredModuleVariable(node.Argument) is { IsConstant: false } stored)
-        {
-            Refuse(node.Argument, stored);
-        }
-
-        base.VisitModifiedArgument(node);
-    }
-
-    private void CheckTarget(Expression target)
-    {
-        switch (AstHelper.UnwrapParenthesized(target))
-        {
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    CheckTarget(element);
-                break;
-            case ListLiteral list:
-                foreach (var element in list.Elements)
-                    CheckTarget(element);
-                break;
-            case StarExpression star:
-                CheckTarget(star.Operand);
-                break;
-            case var single when StoredModuleVariable(single) is { } stored:
-                Refuse(single, stored);
-                break;
-            default:
-                break;
-        }
-    }
-
-    private VariableSymbol? StoredModuleVariable(Expression target)
-        => AstHelper.UnwrapParenthesized(target) is MemberAccess member
-            ? Context.SemanticInfo.GetModuleMemberResolution(member)?.Member as VariableSymbol
-            : null;
 
     private void Refuse(Expression target, VariableSymbol stored)
     {

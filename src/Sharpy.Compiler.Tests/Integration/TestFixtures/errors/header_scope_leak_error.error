@@ -1,0 +1,2 @@
+'a' was declared in a header at line 5 — a name that 'let' or 'var' introduces there lives in that construct only
+'b' was declared in a header at line 8 — a name that 'let' or 'var' introduces there lives in that construct only

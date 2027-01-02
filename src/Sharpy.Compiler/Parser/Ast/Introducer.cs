@@ -19,12 +19,15 @@ public enum Introducer
 /// <summary>The source spelling of an <see cref="Introducer"/>.</summary>
 internal static class IntroducerExtensions
 {
-    /// <summary>The keyword and the blank after it, or nothing.</summary>
-    internal static string Prefix(this Introducer introducer) => introducer switch
+    /// <summary>The keyword, or null for none.</summary>
+    internal static string? Keyword(this Introducer introducer) => introducer switch
     {
-        Introducer.None => "",
-        Introducer.Let => "let ",
-        Introducer.Var => "var ",
+        Introducer.None => null,
+        Introducer.Let => "let",
+        Introducer.Var => "var",
         _ => throw new System.ArgumentOutOfRangeException(nameof(introducer), introducer, "an introducer has a keyword"),
     };
+
+    /// <summary>The keyword and the blank after it, or nothing.</summary>
+    internal static string Prefix(this Introducer introducer) => introducer.Keyword() is { } keyword ? keyword + " " : "";
 }

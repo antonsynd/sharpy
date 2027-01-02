@@ -1,0 +1,10 @@
+def f(n: int) -> int:
+    return n + 1
+
+def main():
+    while (let a := f(1)) < 0:
+        print(a)
+    print(a)
+    for i in [(var b := f(2))]:
+        print(i + b)
+    print(b)

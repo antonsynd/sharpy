@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
+using Sharpy.Compiler.Semantic.Validation;
 using Sharpy.Compiler.Shared;
 using State = System.Collections.Immutable.ImmutableHashSet<Sharpy.Compiler.Analysis.ControlFlow.TrackedLocal>;
 
@@ -52,7 +53,7 @@ internal static class DefiniteAssignmentAnalysis
     public static Result Analyze(
         ControlFlowGraph cfg, IReadOnlyList<Statement> body, TrackedLocals locals, SemanticInfo semanticInfo)
     {
-        if (locals.All.Count == 0 && !body.Any(IntroducesInExpression))
+        if (locals.All.Count == 0 && !locals.Lambdas.Any(IntroducesInExpression))
             return Result.Empty;
 
         // What each block assigns whatever it starts with, and what its condition adds to each of its two branches.
@@ -67,14 +68,11 @@ internal static class DefiniteAssignmentAnalysis
             if (!after.WhenTrue.SetEquals(after.WhenFalse))
                 edgeAssigned[block] = (new HashSet<TrackedLocal>(after.WhenTrue), new HashSet<TrackedLocal>(after.WhenFalse));
         }
-        foreach (var statement in body)
-            CollectNestedDefs(statement, closures);
+        closures.UnionWith(TypeChecker.N6OwnNodes(body).OfType<FunctionDef>());
 
-        // The strict pass ignores suppression edges (the `with` completes normally); the lenient one honours them (an
-        // exception in the body can be swallowed before the body's assignment ran).
+        // The strict pass ignores suppression edges: the `with` completes normally.
         var universe = new HashSet<TrackedLocal>(locals.All);
         var (strictIn, strictOut) = MustAssignDataflow.RunFixpoint(cfg, universe, assignedInBlock, edgeAssigned, honourSuppression: false);
-        var (lenientIn, lenientOut) = MustAssignDataflow.RunFixpoint(cfg, universe, assignedInBlock, edgeAssigned, honourSuppression: true);
 
         // Keyed by the read: a block's nodes can be walked more than once (a deferred body is built at each exit).
         var violations = new Dictionary<Identifier, TrackedLocal>(ReferenceEqualityComparer.Instance);
@@ -82,16 +80,26 @@ internal static class DefiniteAssignmentAnalysis
         var assignedWhereMade = new HashSet<Identifier>(ReferenceEqualityComparer.Instance);
         Judge(strictIn, strictOut, honourSuppression: false, (read, local, _) => violations.TryAdd(read, local));
 
-        // The call that assigns an `out` argument sets no assigned-flag, so the flag is no answer where such a call may have
-        // run: the read is refused. A closure's call may have run anywhere.
-        var callsBefore = OutStoresBefore(cfg, locals);
-        var callsInClosures = closures.SelectMany(OutArgumentsIn).SelectMany(locals.StoredBy).ToHashSet();
-        Judge(lenientIn, lenientOut, honourSuppression: true, (read, local, block) =>
-            (callsInClosures.Contains(local) || callsBefore[block].Contains(local) ? violations : runtimeChecked).TryAdd(read, local));
+        // The lenient pass honours them: an exception in the body can be swallowed before the body's assignment ran. Without
+        // one it is the strict pass again.
+        var flagged = State.Empty;
+        var storedByCall = State.Empty;
+        if (cfg.Blocks.Any(static block => block.SuppressionPredecessors.Count > 0))
+        {
+            var (lenientIn, lenientOut) = MustAssignDataflow.RunFixpoint(cfg, universe, assignedInBlock, edgeAssigned, honourSuppression: true);
 
-        var flagged = cfg.Blocks.Where(block => block != cfg.Entry)
-            .SelectMany(block => strictIn[block].Except(lenientIn[block]))
-            .ToImmutableHashSet();
+            // The call that assigns an `out` argument sets no assigned-flag, so the flag is no answer where such a call may
+            // have run: the read is refused. A closure's call may have run anywhere.
+            var callsBefore = OutStoresBefore(cfg, locals);
+            var callsInClosures = closures.SelectMany(OutArgumentsIn).SelectMany(locals.StoredBy).ToHashSet();
+            Judge(lenientIn, lenientOut, honourSuppression: true, (read, local, block) =>
+                (callsInClosures.Contains(local) || callsBefore[block].Contains(local) ? violations : runtimeChecked).TryAdd(read, local));
+
+            flagged = cfg.Blocks.Where(block => block != cfg.Entry)
+                .SelectMany(block => strictIn[block].Except(lenientIn[block]))
+                .ToImmutableHashSet();
+            storedByCall = callsInClosures.Concat(callsBefore.Values.SelectMany(static calls => calls)).ToImmutableHashSet();
+        }
 
         var assignedSomewhere = new HashSet<TrackedLocal>(assignedInBlock.Values.SelectMany(static assigned => assigned));
         assignedSomewhere.UnionWith(closures.SelectMany(closure => StoresIn(closure, locals)));
@@ -102,8 +110,7 @@ internal static class DefiniteAssignmentAnalysis
             if (!assignedWhereMade.Contains(read) && (local.IntroducedByKeyword || !assignedSomewhere.Contains(local)))
                 violations.TryAdd(read, local);
             else if (flagged.Contains(local))
-                (callsInClosures.Contains(local) || callsBefore.Values.Any(calls => calls.Contains(local)) ? violations : runtimeChecked)
-                    .TryAdd(read, local);
+                (storedByCall.Contains(local) ? violations : runtimeChecked).TryAdd(read, local);
         }
 
         foreach (var lambda in closures.OfType<LambdaExpression>())
@@ -171,28 +178,13 @@ internal static class DefiniteAssignmentAnalysis
     private static bool IntroducesInExpression(Node node)
         => AstHelper.ContainsDescendant(node, static n => n is WalrusExpression or ModifiedArgument { InlineName: not null });
 
-    private static void CollectNestedDefs(Node node, HashSet<Node> closures)
-    {
-        if (node is LambdaExpression)
-            return;
-        if (node is FunctionDef)
-        {
-            closures.Add(node);
-            return;
-        }
-        foreach (var child in node.GetChildNodes())
-            CollectNestedDefs(child, closures);
-    }
-
     /// <summary>Every identifier read inside <paramref name="node"/>, at any depth, a further closure included.</summary>
     private static IEnumerable<Identifier> ReadsIn(Node node)
     {
         if (node is Identifier identifier)
             return new[] { identifier };
-        if (node is ModifiedArgument { Modifier: ParameterModifier.Out, Argument: Identifier })
-            return Array.Empty<Identifier>();
 
-        var target = StoreTargetOf(node);
+        var target = StoreTargetOf(node).ToList();
         var children = node.GetChildNodes().Where(child => !target.Contains(child, ReferenceEqualityComparer.Instance));
         return target.SelectMany(ControlFlowGraphBuilder.TargetBaseReads).Concat(children).SelectMany(ReadsIn);
     }
@@ -205,7 +197,7 @@ internal static class DefiniteAssignmentAnalysis
             VariableDeclaration { InitialValue: not null } declaration => locals.StoredBy(declaration),
             WalrusExpression walrus => locals.StoredBy(walrus),
             ModifiedArgument { Modifier: ParameterModifier.Out } argument => locals.StoredBy(argument),
-            _ => StoreTargetOf(node).SelectMany(StoredNames).SelectMany(locals.StoredBy),
+            _ => StoreTargetOf(node).SelectMany(InitializerCycleValidator.StoreTargetNames).SelectMany(locals.StoredBy),
         };
         return stored.Concat(node.GetChildNodes().SelectMany(child => StoresIn(child, locals)));
     }
@@ -234,29 +226,11 @@ internal static class DefiniteAssignmentAnalysis
     }
 
     private static IEnumerable<ModifiedArgument> OutArgumentsIn(Node node)
-    {
-        var inside = node.GetChildNodes().SelectMany(OutArgumentsIn);
-        return node is ModifiedArgument { Modifier: ParameterModifier.Out } argument ? inside.Append(argument) : inside;
-    }
+        => node.FindDescendants(static n => n is ModifiedArgument { Modifier: ParameterModifier.Out }).Cast<ModifiedArgument>();
 
     /// <summary>The expressions <paramref name="node"/> stores to and does not read; an augmented assignment reads its own.</summary>
-    private static IReadOnlyList<Expression> StoreTargetOf(Node node) => node switch
-    {
-        Assignment { Operator: AssignmentOperator.Assign } assignment => new[] { assignment.Target },
-        ForStatement loop => new[] { loop.Target },
-        ForClause clause => new[] { clause.Target },
-        WithStatement with => with.Items.Select(static item => item.Target).OfType<Expression>().ToArray(),
-        _ => Array.Empty<Expression>(),
-    };
-
-    /// <summary>The names an assignment to <paramref name="target"/> binds, at every depth of its unpacking.</summary>
-    private static IEnumerable<Identifier> StoredNames(Expression target) => target switch
-    {
-        Identifier identifier => new[] { identifier },
-        TupleLiteral tuple => tuple.Elements.SelectMany(StoredNames),
-        StarExpression star => StoredNames(star.Operand),
-        _ => Array.Empty<Identifier>(),
-    };
+    private static IEnumerable<Expression> StoreTargetOf(Node node)
+        => node is Assignment { Operator: not AssignmentOperator.Assign } ? [] : InitializerCycleValidator.StoreTargetsOf(node);
 
     /// <summary>
     /// The compile-time truth value of <paramref name="expr"/>, or null when it does not have one.
@@ -281,11 +255,14 @@ internal static class DefiniteAssignmentAnalysis
         };
     }
 
+    /// <summary>What holds after either of two states; most expressions store nothing, and the two are one.</summary>
+    private static State Meet(State left, State right) => ReferenceEquals(left, right) ? left : left.Intersect(right);
+
     /// <summary>The state after an expression, for each of its truth values.</summary>
     private readonly record struct Outcome(State WhenTrue, State WhenFalse)
     {
         /// <summary>The state after the expression whatever its value is.</summary>
-        internal State Either => ReferenceEquals(WhenTrue, WhenFalse) ? WhenTrue : WhenTrue.Intersect(WhenFalse);
+        internal State Either => ReferenceEquals(WhenTrue, WhenFalse) ? WhenTrue : Meet(WhenTrue, WhenFalse);
 
         public static implicit operator Outcome(State state) => new(state, state);
     }
@@ -324,7 +301,7 @@ internal static class DefiniteAssignmentAnalysis
                     state = Value(assignment.Value, state);
                     foreach (var read in ControlFlowGraphBuilder.TargetBaseReads(assignment.Target))
                         state = Value(read, state);
-                    return state.Union(StoredNames(assignment.Target).SelectMany(locals.StoredBy));
+                    return state.Union(InitializerCycleValidator.StoreTargetNames(assignment.Target).SelectMany(locals.StoredBy));
 
                 case Assignment { Operator: AssignmentOperator.NullCoalesceAssign } assignment:
                     // The value runs only when the target is absent.
@@ -394,7 +371,7 @@ internal static class DefiniteAssignmentAnalysis
                         {
                             true => right,
                             false => left.WhenFalse,
-                            null => new Outcome(right.WhenTrue, left.WhenFalse.Intersect(right.WhenFalse)),
+                            null => new Outcome(right.WhenTrue, Meet(left.WhenFalse, right.WhenFalse)),
                         };
                     }
 
@@ -406,7 +383,7 @@ internal static class DefiniteAssignmentAnalysis
                         {
                             true => left.WhenTrue,
                             false => right,
-                            null => new Outcome(left.WhenTrue.Intersect(right.WhenTrue), right.WhenFalse),
+                            null => new Outcome(Meet(left.WhenTrue, right.WhenTrue), right.WhenFalse),
                         };
                     }
 
@@ -431,7 +408,7 @@ internal static class DefiniteAssignmentAnalysis
                             true => then,
                             false => otherwise,
                             null => new Outcome(
-                                then.WhenTrue.Intersect(otherwise.WhenTrue), then.WhenFalse.Intersect(otherwise.WhenFalse)),
+                                Meet(then.WhenTrue, otherwise.WhenTrue), Meet(then.WhenFalse, otherwise.WhenFalse)),
                         };
                     }
 
@@ -467,7 +444,7 @@ internal static class DefiniteAssignmentAnalysis
                         {
                             var entered = arm.Guard == null ? state : Condition(arm.Guard, state).WhenTrue;
                             var left = Value(arm.Result, entered);
-                            after = after?.Intersect(left) ?? left;
+                            after = after == null ? left : Meet(after, left);
                         }
                         return after ?? state;
                     }

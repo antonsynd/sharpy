@@ -31,7 +31,9 @@ internal sealed class TrackedLocals
     private readonly SemanticInfo _semanticInfo;
     private readonly Dictionary<VariableSymbol, TrackedLocal> _byBinding = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(string Name, bool IsEscaped), List<TrackedLocal>> _bySpelling = new();
+    private readonly HashSet<string> _names = new();
     private readonly List<TrackedLocal> _all = new();
+    private readonly List<LambdaExpression> _lambdas = new();
 
     public TrackedLocals(ControlFlowGraph cfg, SemanticInfo semanticInfo)
     {
@@ -44,6 +46,9 @@ internal sealed class TrackedLocals
     }
 
     public IReadOnlyList<TrackedLocal> All => _all;
+
+    /// <summary>The lambdas of the body: a name one introduces is not among <see cref="All"/>.</summary>
+    public IReadOnlyList<LambdaExpression> Lambdas => _lambdas;
 
     /// <summary>The tracked locals a store to <paramref name="target"/> assigns: one, none, or for a refused store every one of its spelling.</summary>
     public IReadOnlyList<TrackedLocal> StoredBy(Identifier target)
@@ -76,6 +81,8 @@ internal sealed class TrackedLocals
 
     private IReadOnlyList<TrackedLocal> Of(Symbol? symbol, string name, bool isEscaped)
     {
+        if (!_names.Contains(name))
+            return System.Array.Empty<TrackedLocal>();
         if (symbol == null)
             return _bySpelling.TryGetValue((name, isEscaped), out var spelled) ? spelled : System.Array.Empty<TrackedLocal>();
         return symbol is VariableSymbol variable && _byBinding.TryGetValue(_semanticInfo.GetRootBinding(variable), out var local)
@@ -88,7 +95,10 @@ internal sealed class TrackedLocals
     {
         switch (node)
         {
-            case FunctionDef or LambdaExpression:
+            case FunctionDef:
+                return;
+            case LambdaExpression lambda:
+                _lambdas.Add(lambda);
                 return;
             case VariableDeclaration { InitialValue: null, Type: not null } declaration:
                 Track(_semanticInfo.GetDeclarationSymbol(declaration), declaration.Name, declaration.IsNameBacktickEscaped,
@@ -115,6 +125,7 @@ internal sealed class TrackedLocals
         if (symbol is VariableSymbol variable && !_byBinding.TryAdd(_semanticInfo.GetRootBinding(variable), local))
             return;
 
+        _names.Add(name);
         _all.Add(local);
         if (!_bySpelling.TryGetValue((name, isEscaped), out var spelled))
             _bySpelling[(name, isEscaped)] = spelled = new List<TrackedLocal>();

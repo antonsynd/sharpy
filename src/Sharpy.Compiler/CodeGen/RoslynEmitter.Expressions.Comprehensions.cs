@@ -97,29 +97,32 @@ internal partial class RoslynEmitter
                 loopParam, GenerateGeneratorItemBody(forClauses, element, depth, targetBinding)));
         }
 
-        foreach (var ifClause in ifClauses)
-        {
-            ExpressionSyntax condExpr = null!;
-            var condHoisted = WithScopeSink(() => condExpr = GenerateComprehensionFilter(ifClause));
-            var condLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, condHoisted, condExpr));
-            chain = LinqCall(chain, "Where", condLambda);
-        }
+        return AppendGeneratorClauses(chain, loopParam, targetBinding, HoistSinkKind.Scope, forClauses, element, depth);
+    }
 
-        ExpressionSyntax body = null!;
+    /// <summary>
+    /// A clause's filters, then its inner clauses or the element, each a lambda over <paramref name="item"/> appended to
+    /// <paramref name="chain"/>. Generating a lambda's body runs under a <paramref name="sink"/> sink, whose statements the lambda begins with.
+    /// </summary>
+    private ExpressionSyntax AppendGeneratorClauses(
+        ExpressionSyntax chain, ParameterSyntax item, List<StatementSyntax> targetBinding, HoistSinkKind sink,
+        List<(ForClause For, List<IfClause> Ifs)> forClauses, Expression element, int depth)
+    {
+        foreach (var ifClause in forClauses[depth].Ifs)
+            Append("Where", () => GenerateComprehensionFilter(ifClause));
+
         if (depth + 1 < forClauses.Count)
-        {
-            var innerHoisted = WithScopeSink(() => body = GenerateNestedLinqChain(forClauses, element, depth + 1));
-            var innerLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, innerHoisted, body));
-            chain = LinqCall(chain, "SelectMany", innerLambda);
-        }
+            Append("SelectMany", () => GenerateNestedLinqChain(forClauses, element, depth + 1));
         else
-        {
-            var elementHoisted = WithScopeSink(() => body = GenerateExpression(element));
-            var selectLambda = SimpleLambdaExpression(loopParam, GeneratorClauseBody(targetBinding, elementHoisted, body));
-            chain = LinqCall(chain, "Select", selectLambda);
-        }
-
+            Append("Select", () => GenerateExpression(element));
         return chain;
+
+        void Append(string method, Func<ExpressionSyntax> generate)
+        {
+            ExpressionSyntax body = null!;
+            var hoisted = RunUnder(sink, () => body = generate()).Drain();
+            chain = LinqCall(chain, method, SimpleLambdaExpression(item, GeneratorClauseBody(targetBinding, hoisted, body)));
+        }
     }
 
     /// <summary>
@@ -135,24 +138,9 @@ internal partial class RoslynEmitter
         ExpressionSyntax chain = ImplicitArrayCreationExpression(InitializerExpression(
             SyntaxKind.ArrayInitializerExpression,
             SingletonSeparatedList<ExpressionSyntax>(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(0)))));
-        var declarations = WithScopeSink(() =>
-        {
-            foreach (var ifClause in forClauses[depth].Ifs)
-                Append("Where", () => GenerateComprehensionFilter(ifClause));
-
-            if (depth + 1 < forClauses.Count)
-                Append("SelectMany", () => GenerateNestedLinqChain(forClauses, element, depth + 1));
-            else
-                Append("Select", () => GenerateExpression(element));
-        });
+        var declarations = WithScopeSink(
+            () => chain = AppendGeneratorClauses(chain, item, new(), HoistSinkKind.Evaluation, forClauses, element, depth));
         return GeneratorClauseBody(targetBinding, declarations, chain);
-
-        void Append(string method, Func<ExpressionSyntax> generate)
-        {
-            ExpressionSyntax body = null!;
-            var hoisted = WithEvaluationSink(() => body = generate());
-            chain = LinqCall(chain, method, SimpleLambdaExpression(item, GeneratorClauseBody(new(), hoisted, body)));
-        }
     }
 
     /// <summary>
