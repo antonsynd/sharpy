@@ -92,6 +92,7 @@ LEFT_OUT: Dict[str, str] = {
     "`T !E` and `tuple`": "typemodel.LEFT_OUT; a tuple's elements say what a list's do, but C# reads a tuple literal by element",
     "a spread argument": "slice 1 gives what it fills; its items have one type",
     "a default that breaks its constraint": "refused at the declaration (SPY0396)",
+    "a call that neither of two overloads takes": "overloads.CLAIMS says what it is refused with",
     "two overloads that are both generic": "overloads.CRITERIA ranks them once each is closed",
 }
 
@@ -456,12 +457,16 @@ class Facts:
         return [b for source, declared in self.fills for b in said(source, declared)]
 
     def settle(self, variable: str, bounds: Sequence[Bound]) -> Optional[Ty]:
-        """The one type the bounds allow: the exact one, or the lower bound every other converts to."""
+        """The one type the bounds allow: the exact one, or the lower bound every other converts to. C# has no implicit
+        conversion of an `int | None` to an `int64`, so it says nothing of `T`; at a slot that is closed it is made, with a check."""
         bounds = [b for b in bounds if b.variable == variable]
         exact = {b.type for b in bounds if b.exact}
         if exact:
             return exact.pop() if len(exact) == 1 else None
-        return typemodel.common([Source(t) for t in dict.fromkeys(b.type for b in bounds)], self.stage, typemodel.BASE)
+        types = dict.fromkeys(b.type for b in bounds)
+        one = typemodel.common(list(map(Source, types)), self.stage, typemodel.BASE)
+        plain = one is not None and is_value(one) and one.head != "loose"
+        return None if plain and any(t.head == "loose" and is_value(t) for t in types) else one
 
     @cached_property
     def given(self) -> bool:
@@ -548,7 +553,8 @@ class Facts:
     @property
     def other(self) -> bool:
         """The overload for `object`s is called: the generic one does not apply, or has the same types and is generic."""
-        return self.shape.beside and not (self.applies and any(t != TOP for _, t in self.slots))
+        takes = all(x is not None and self.how(x, TOP) for x in self.sources)
+        return self.shape.beside and takes and not (self.applies and any(t != TOP for _, t in self.slots))
 
     @property
     def unsaid_codes(self) -> Tuple[str, ...]:

@@ -1793,8 +1793,8 @@ whether it converts to the closed type is piece 6 ("every argument is checked ag
 non-generic callee"). Python infers nothing at run time, and the page cites C# §12.6.3, so Roslyn is the oracle.
 
 - **What one argument says.** In an invariant place it is the type itself: a `list[int64]` for a `list[T]` says `T` is
-  `int64`. As a whole value, or in a place that varies (`IEnumerable[T]`), it is a type that has to convert to `T`. `None`,
-  `None()` and `[]` say nothing.
+  `int64`, and so does a `list[int64]` for an `IEnumerable[T]`, since only reference types vary. As a whole value, or as a
+  reference type in a place that varies, it is a type that has to convert to `T`. `None`, `None()` and `[]` say nothing.
 - **What they say together.** An exact type decides. Otherwise `T` is the one type among them that each of the others
   converts to. There is no first argument in this, so the order changes nothing.
 - **`ROUTES`**, 9 callees, and the claim is that they change nothing. **`CONSTRAINTS`**, 5 rows.
@@ -1866,9 +1866,9 @@ What it found:
 5. **Right calls that crash: 29 shapes.** A method's default is not used, `o.m(a_list_of_uint8, 7)` is written without the type
    arguments generics.md says are written out, and `f([], an_object)` names a `T` that C# does not know. Ten stand beside an `object` overload, eight of them CS0121 for a bare
    value at a `T?`.
-6. **Wrong calls that run: 27 shapes**, for a `None` in an `object`, a `list[Base]` for a `list[Base | None]`, and a `T?` beside an
-   `object`: with `f[T](a: T, b: T?)`, `f(an_object, an_optional_int)` takes `T` for `object`, and `b` holds the
-   optional itself as its value.
+6. **Wrong calls that run: 27 shapes**: 16 for a `None` in an `object`, 3 for a `list[Base]` at a `list[Base | None]`, 2 at a
+   `__call__`, where C# takes what the checker should refuse, and 6 for a `T?` beside an `object`: with `f[T](a: T, b: T?)`,
+   `f(an_object, an_optional_int)` takes `T` for `object`, and `b` holds the optional itself as its value.
 
 Left out, with reasons, in `inference.LEFT_OUT`: a lambda or a function value, a display with items, a type parameter of an
 enclosing scope, CLR members and builtins, a spread, two generic overloads. Outside the listed shapes, about 5,900 random ones with a C#

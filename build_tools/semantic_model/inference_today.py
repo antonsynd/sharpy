@@ -13,7 +13,7 @@ from functools import cached_property, lru_cache, partial
 from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
 
 from . import typemodel
-from .inference import ARITY, BASE, BLANK, CONSTRAINTS, ROUTES, VARIABLES, Bound, Facts, Model, Shape, facts, printed, said
+from .inference import ARITY, BASE, BLANK, CONSTRAINTS, ROUTES, TOP, VARIABLES, Bound, Facts, Model, Shape, facts, printed, said
 from .pieces import Divergence, cells, compiler
 from .typemodel import HEADS, Source, Ty, filled, holds, is_value, ty
 
@@ -155,7 +155,7 @@ def _odd(t: Ty) -> bool:
 def related(a: Ty, b: Ty) -> bool:
     """The compiler's `IsAssignableTo`, which is not the relation of a store: it knows no `int` for an `int | None`, and no
     `list` for an `IEnumerable`."""
-    if a == b or b == ty("object") or UNKNOWN in (a, b):
+    if a == b or b == TOP or UNKNOWN in (a, b):
         return True
     if a.head == "loose":
         (inner,), both = a.args, b.head == "loose"
@@ -323,10 +323,12 @@ def inferred(s: Shape, held: bool = True) -> Tuple[Optional[Dict[str, Ty]], str]
                          variables=tuple(replace(v, default="", constraint="") for v in s.variables)))  # fmt: skip
     if not bare.known:
         return None, "CS0411"
-    left = [(x, t) for x, t in bare.slots if held or not wraps(x, t)]
-    if any(x is not None and x.type is not None and typemodel.refusal(Source(x.type), t) for x, t in left):
-        return None, "CS0411"
-    return bare.closed, "CS1503" if any(bare.misfit(*x) for x in left) else ""
+    left = [(x, declared, t) for (x, declared), (_, t) in zip(bare.fills, bare.slots)
+            if t != TOP and (held or not wraps(x, t))]  # fmt: skip  # an `object` takes any value, a null too
+    if any(x is not None and x.type is not None and any(said(x, declared)) and typemodel.refusal(Source(x.type), t)
+           for x, declared, t in left):  # fmt: skip
+        return None, "CS0411"  # what one argument says of the type parameter, another does not convert to
+    return bare.closed, "CS1503" if any(bare.misfit(x, t) for x, _, t in left) else ""
 
 
 def ran(s: Shape, by: Mapping[str, Ty]) -> str:
@@ -413,20 +415,20 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """What the compiler with these defects does: what runs, or every error code it reports."""
     codes, c = _called(s, tuple(defects))
     if s.beside:
-        slots_ = [filled(declared, c.closed) for _, declared in c.right.fills]
-        others = [t != ty("object") for t in slots_]
-        if codes or not any(others):  # and C# picks again
+        closed = [(declared, filled(declared, c.closed)) for _, declared in c.right.fills]
+        if codes or all(t == TOP for _, t in closed):  # and C# picks again
             found, code = inferred(s, bool(c.does["held"]))
             again = [] if code else [filled(t, found) for _, t in c.right.fills]
-            if all(t == ty("object") for t in again) or any(
+            if all(t == TOP for t in again) or any(
                     v.constraint and broken(c.right, found[v.name], v.constraint) for v in s.variables):  # fmt: skip
                 return "runs:objects\n"
             # an `object` and an `Optional<object>` are each converted to the other, and an `object` is one of the two
             tied = [x for x, t in zip(c.right.sources, again) if t == ty("strict(object)")]
             if tied:
-                return "runs:objects\n" if tied[0].type == ty("object") else "CS0121,SPY0908"
+                return "runs:objects\n" if tied[0].type == TOP else "CS0121,SPY0908"
             return ran(s, found)
-        if not all(others) and not c.does["ranked"]:
+        # the generic one is better where its slot is not an `object`, and the other where a bare `T` is closed at one
+        if not c.does["ranked"] and any(declared.head in VARIABLES and t == TOP for declared, t in closed):
             return "SPY0353"
     return _codes(codes) if codes else lowered(s, c)
 
@@ -434,7 +436,7 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
 def typed(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """The type the checker gives the call, as the cache has it."""
     codes, c = _called(s, tuple(defects))
-    if s.beside and (codes or all(filled(t, c.closed) == ty("object") for _, t in c.right.fills)):
+    if s.beside and (codes or all(filled(t, c.closed) == TOP for _, t in c.right.fills)):
         return "None"
     if c.does["kept"] == "never":
         return ", ".join(v.name for v in s.variables)

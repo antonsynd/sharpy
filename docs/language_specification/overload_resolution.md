@@ -146,9 +146,13 @@ overload purposes, is:
 This is C#'s rule (§12.6.3), for a callee with one candidate too:
 
 - A type given inside an invariant type argument is exact: a `list[int64]` for a `list[T]` says that `T` is
-  `int64`. It decides, and two different exact types are a conflict.
+  `int64`. So is a value type inside one that may vary, since only reference types vary: a `list[uint8]` for an
+  `IEnumerable[T]` says that `T` is `uint8`. An exact type decides, and two different ones are a conflict.
+  The other arguments are then checked against the closed parameter, so `f(xs, 7)` with a `list[uint8]` for `(list[T], T)` is
+  accepted, where C# gives the `7` the type `int` and refuses the call.
 - Any other argument gives a type that must convert to `T`. Without an exact type, `T` is the one of these
-  types that each of the others converts to implicitly. If there is none, inference fails.
+  types that each of the others converts to implicitly. If there is none, inference fails. An `int | None`
+  does not convert to an `int64` here: C# has no such conversion, and a slot that takes one checks it at run time.
 - `None`, `None()` and `[]` give no type. They are checked against the closed parameter.
 
 ```python
