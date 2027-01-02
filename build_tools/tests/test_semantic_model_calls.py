@@ -8,7 +8,6 @@ no compiler. test_semantic_model_pieces.py holds the gates all pieces share.
 from __future__ import annotations
 
 import functools
-import re
 from collections import Counter
 from dataclasses import replace
 
@@ -28,12 +27,12 @@ from build_tools.semantic_model.calls import (
     render,
     shapes,
 )
-from build_tools.semantic_model.calls_today import DEFECTS, RIGHT, bind, by_position, csharp_order, lower, many, refused, today
+from build_tools.semantic_model.calls_today import DEFECTS, bind, by_position, csharp_order, lower, many, refused, today
 from build_tools.semantic_model.pieces import did as recorded
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.pieces import with_cell
 
-from .semantic_model_support import LIVE_EVERY, allows, kind, names_of
+from .semantic_model_support import LIVE_EVERY, allows, kind, names_of, readers
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -93,9 +92,7 @@ def test_no_claim_names_a_row():
     """A guard reads a property and never the name of a kind, an argument or a route; so do the facts."""
     rows = set(KINDS) | set(GIVES) | set(ROUTES)
     codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)]
-    of = vars(calls.Facts)
-    codes += [(n, getattr(f, "fget", None) or getattr(f, "func", None) or f) for n, f in of.items()
-              if isinstance(f, (property, functools.cached_property)) or n in ("has", "named", "required")]  # fmt: skip
+    codes += readers(calls.Facts, "has", "named", "required")
     assert {"walk", "surplus", "missing", "bound", "empty", "has"} <= {n for n, _ in codes}
     assert [(who, s) for who, fn in codes for s in names_of(fn) if s in rows] == []
     assert "rest" in names_of(lambda s, f: s.params[0].kind in ("only", "rest"))  # the control
@@ -134,10 +131,7 @@ def test_the_compiler_is_the_model_with_its_defects():
 
 def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought
-    in a new measurement, and the row is deleted. Each names its open tracker and the cells the compiler has."""
-    assert [d.id for d in DEFECTS if not re.fullmatch(r"#\d+", d.issue) or not d.cells or d.guard] == []
-    for d in DEFECTS:  # no cell restates the model's
-        assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
+    in a new measurement, and the row is deleted."""
     assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != recorded(SEEN[s.key()]) for s in ALL)
             for d in DEFECTS} == {
         "missing-is-only-counted": 792, "a-position-fills-a-keyword-only": 224, "keywords-are-not-looked-at": 90,

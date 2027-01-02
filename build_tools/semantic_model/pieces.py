@@ -49,5 +49,6 @@ def cells(step: str, routes: Iterable[str], value: object = False) -> Tuple[Tupl
 
 
 def did(seen: Mapping[str, str]) -> str:
-    """What an entry of a cache says `sharpyc` did, as a piece's `today` writes it: what ran, or every error code."""
-    return seen["sharpy"] if seen["sharpy"].startswith("runs:") else seen["codes"]
+    """What an entry of a cache says `sharpyc` did, as a piece's `today` writes it: what ran or was raised, or
+    every error code."""
+    return seen["codes"] if "codes" in seen else seen["sharpy"]
