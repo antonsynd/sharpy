@@ -11,6 +11,13 @@ def main() -> None:
     built(2)
     introduced: () -> None = lambda: (let x := 3) + x
     introduced()
+    # A function's value: C# has no type for it unless it is given one.
+    curried: (int) -> None = lambda a: int = 7: lambda: a
+    curried(2)
+    chosen: () -> None = lambda: print if n > 3 else print
+    chosen()
+    named: () -> None = lambda: main
+    named()
     called: () -> None = lambda: n.to_string()
     called()
     # The inner lambda has a result: `Task.run` says what it may be, not the target of the outer one.

@@ -411,6 +411,7 @@ internal partial class NameResolver
             Name = varDecl.Name,
             Kind = SymbolKind.Variable,
             IsLet = varDecl.Introducer == Introducer.Let,
+            HasDefaultValue = varDecl.InitialValue != null,
             IsNameBacktickEscaped = varDecl.IsNameBacktickEscaped,
             DeclaringFilePath = _currentFilePath,
             DeclarationSpan = varDecl.Span,

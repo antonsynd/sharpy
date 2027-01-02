@@ -331,8 +331,9 @@ public partial class NameResolutionDifferentialTests
         // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (1, LookupOut.InlineOut),
-        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (2, N6Consumer.Walrus),
+        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:EndNarrowings"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Expressions.cs:IsNotNone"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),

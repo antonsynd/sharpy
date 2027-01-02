@@ -116,7 +116,12 @@ internal partial class RoslynEmitter
         using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
             hoisted = WithScopeSink(() => body = GenerateExpression(source));
         if (returnsVoid && !IsStatementOrThrow(body))
+        {
+            // A function's value has no C# type of its own for the discard to take.
+            if (GetExpressionSemanticType(source) is Semantic.FunctionType function)
+                body = CastExpression(_typeMapper.MapSemanticType(function), ParenthesizedExpression(body));
             body = AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, DiscardIdentifierName(), body);
+        }
         if (hoisted.Count == 0)
             return (null, body);
 

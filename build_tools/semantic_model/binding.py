@@ -1135,7 +1135,7 @@ READ = ("read",)
 DECLARATIONS = ("global", "nonlocal")
 STAGES = {"today": ("always", "now"), "ruled": ("always", "pending")}
 # The spelling of the mutable declaration each stage's verdicts are about (owner, 2026-12-12). Today it is
-# the keywordless `x: int = 1`, the one form the compiler parses (`var` is SPY0103). As ruled it is
+# the keywordless `x: int = 1`, the one form that parsed before plan-892fe0. As ruled it is
 # `var x: int = 1` (#1974 B1; `var` a hard keyword, B11, "yes"), and the keywordless form does not survive
 # Stage 2 ("no"): a compile error with a fix-it to `let` or `var`, in a function, a block and at module
 # level (in a class body already by B6), never a typed store. The model has one `var` row, so the spelling

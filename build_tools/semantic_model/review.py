@@ -2853,7 +2853,7 @@ AUDIT_1974 = (  # row, source, what #1974 says, what came later (when), the mode
      "R-QS (2026-11-24: \"the let binding is immutable\"). Refined 2026-12-11 (\"give const its usual meaning\"): "
      "`const` a compile-time constant, `let` assign-once at every level.",
      "`let` is not rebindable (`let.rebindable`). The mutable declaration is the `var` row; its ruled verdicts "
-     "are about `var x: int = 1` (`binding.SPELLING`), which does not parse today (SPY0103, measured).",
+     "are about `var x: int = 1` (`binding.SPELLING`), which is the same program as `x: int = 1` today (measured).",
      ("agrees",)),
     ("B2", "B",
      "Shadowing is unrestricted: `let` or `var` may shadow any binding, in the same block or an enclosing one, "
@@ -3006,17 +3006,17 @@ AUDIT_OPEN = (  # the audit's questions, as the owner answered them on 2026-12-1
     "module) does not survive Stage 2. It is a compile error with a fix-it to `let` or `var`, not a typed store; "
     "class bodies already by B6.",
     "Meanwhile, in Stage 1 (the language today), it declares a new variable, shadowing any existing one "
-    "(statements.md:121-123; measured below), and it is the only mutable declaration that parses, so the shapes "
-    "spell the `var` row with it and today's verdicts are measured on it.",
+    "(statements.md:121-123; measured below), and `var x: int = 1` is the same declaration since plan-892fe0 "
+    "(2027-01-02). The shapes still spell the `var` row without the keyword, and today's verdicts are measured on that.",
     "Decided (\"yes\"): `var` is B11's hard keyword; backticks escape it.",
     "Decided 2026-12-13 (design B; \"var x := e yes\"): a bare walrus makes no name; `(let x := e)` makes a "
     "`let` and `(var x := e)` a `var`. Exercised since open item 21 (2026-12-13): a later store to a walrus "
     "header's name is refused as ruled for `(let x := e)` (SPY0225) and writes `(var x := e)`'s.",
 )
 VAR_PROBES = (  # measured today (sharpyc @ the cache's sha); re-measured by test_the_glossary_examples_are_measured
-    ("a local <code>var</code>", "def main() -> None:\n    var x: int = 1\n    x = 2\n    print(x)\n", "refused:SPY0103"),
-    ("a module <code>var</code>", "var x: int = 1\ndef main() -> None:\n    print(x)\n", "refused:SPY0103"),
-    ("<code>var</code> as a name", "def main() -> None:\n    var = 3\n    print(var)\n", "runs:3\n"),
+    ("a local <code>var</code>", "def main() -> None:\n    var x: int = 1\n    x = 2\n    print(x)\n", "runs:2\n"),
+    ("a module <code>var</code>", "var x: int = 1\ndef main() -> None:\n    print(x)\n", "runs:1\n"),
+    ("<code>var</code> as a name", "def main() -> None:\n    var = 3\n    print(var)\n", "refused:SPY0101"),
     ("a keywordless re-declaration in one block", "def main() -> None:\n    x: int = 1\n    x: int = 2\n    print(x)\n", "runs:2\n"),
 )  # fmt: skip
 
@@ -3093,8 +3093,9 @@ what the model does as ruled:</p>
 <div class="tablewrap"><table><thead><tr><th>Measured today</th><th>Program</th><th>sharpyc</th></tr></thead>
 <tbody>{probes}</tbody></table></div>
 <p><b><code>var</code> and the keywordless form in the model (decided 2026-12-12).</b> The model has
-one mutable declaration, the <code>var</code> row. Today its shapes spell it <code>x: int = 1</code>, the
-one form that parses (<code>var</code> is SPY0103), and today's verdicts are measured on that spelling.
+one mutable declaration, the <code>var</code> row. Its shapes spell it <code>x: int = 1</code>, the one
+form that parsed before plan-892fe0 (<code>var x: int = 1</code> is the same declaration since), and today's verdicts
+are measured on that spelling.
 As ruled the keywordless program is refused (<q>{esc(binding.KEYWORDLESS_AS_RULED)}</q>), and every ruled
 verdict is about the <code>var</code> spelling, the program #1974's codemod writes
 (<code>binding.SPELLING</code>; <code>render(c, spelling="var")</code>). That respells

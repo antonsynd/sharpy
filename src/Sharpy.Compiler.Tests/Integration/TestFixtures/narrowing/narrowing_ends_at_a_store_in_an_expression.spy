@@ -85,6 +85,19 @@ def container(x: int?) -> None:
         print("container", x + 1 in [4, len(str((x := none())))], x)
 
 
+def under_a_condition(a: object, b: object, c: object) -> None:
+    # The needle reads what the condition says of the value before its own store, and before the container's.
+    print("and", isinstance(a, str) and (a := a.upper()) in ["AB"], a)
+    print("or", not isinstance(b, str) or (b := b.upper()) not in ["AB"], b)
+    print("arm", (c := c.upper()) in ["AB"] if isinstance(c, str) else False, c)
+
+
+def before_the_container(a: object, b: object, c: object) -> None:
+    print("and", isinstance(a, str) and a.upper() in ["AB", (a := "q")], a)
+    print("arm", b.upper() in ["AB", (b := "q")] if isinstance(b, str) else False, b)
+    print("chain", isinstance(c, str) and c.upper() in [(c := "AB")] == ["AB"], c)
+
+
 def main() -> None:
     arguments(Some(3))
     third_operand(Some(3))
@@ -99,3 +112,5 @@ def main() -> None:
     piped("old")
     needle(Some(3))
     container(Some(3))
+    under_a_condition("ab", "ab", "ab")
+    before_the_container("ab", "ab", "ab")

@@ -12,3 +12,9 @@ next arm -5
 piped 7 7
 needle True
 container True None
+and True AB
+or False AB
+arm True AB
+and True q
+arm True q
+chain True AB
