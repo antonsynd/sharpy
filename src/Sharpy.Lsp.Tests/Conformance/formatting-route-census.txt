@@ -18,10 +18,10 @@
 # total known-limit-S6ok identity ontype rows=13 n=45
 # total known-limit-S6ok identity range-line rows=13 n=45
 # total known-limit-S6ok identity range-whole rows=13 n=39
-# total refused-work identity range-block rows=7 n=9 withwork=2542
-# total refused-work identity range-line rows=4 n=10 withwork=139
-# total refused-work identity range-statement rows=1 n=1 withwork=1119
-# total refused-work identity range-whole rows=0 n=0 withwork=2388
+# total refused-work identity range-block rows=7 n=9 withwork=2547
+# total refused-work identity range-line rows=4 n=10 withwork=141
+# total refused-work identity range-statement rows=1 n=1 withwork=1122
+# total refused-work identity range-whole rows=0 n=0 withwork=2392
 # total s7-parity-exempt identity full rows=512 n=512
 # total s7-parity-exempt identity ontype rows=506 n=506
 # total s7-parity-exempt identity range-line rows=506 n=506
@@ -32,10 +32,10 @@
 # total known-limit-S6ok comment ontype rows=2 n=18
 # total known-limit-S6ok comment range-line rows=2 n=18
 # total known-limit-S6ok comment range-whole rows=2 n=6
-# total refused-work comment range-block rows=1 n=4 withwork=2603
-# total refused-work comment range-line rows=0 n=0 withwork=33
-# total refused-work comment range-statement rows=0 n=0 withwork=782
-# total refused-work comment range-whole rows=0 n=0 withwork=3562
+# total refused-work comment range-block rows=1 n=4 withwork=2607
+# total refused-work comment range-line rows=0 n=0 withwork=34
+# total refused-work comment range-statement rows=0 n=0 withwork=784
+# total refused-work comment range-whole rows=0 n=0 withwork=3566
 # total s7-parity-exempt comment full rows=1706 n=1706
 # total s7-parity-exempt comment ontype rows=1700 n=1700
 # total s7-parity-exempt comment range-line rows=1700 n=1700
@@ -46,10 +46,10 @@
 # total known-limit-S6ok wide ontype rows=13 n=45
 # total known-limit-S6ok wide range-line rows=13 n=45
 # total known-limit-S6ok wide range-whole rows=13 n=39
-# total refused-work wide range-block rows=1250 n=4699 withwork=14810
-# total refused-work wide range-line rows=209 n=3051 withwork=5506
-# total refused-work wide range-statement rows=274 n=402 withwork=7713
-# total refused-work wide range-whole rows=0 n=0 withwork=3556
+# total refused-work wide range-block rows=1251 n=4701 withwork=14821
+# total refused-work wide range-line rows=209 n=3051 withwork=5511
+# total refused-work wide range-statement rows=274 n=402 withwork=7718
+# total refused-work wide range-whole rows=0 n=0 withwork=3560
 # total s7-parity-exempt wide full rows=512 n=512
 # total s7-parity-exempt wide range-whole rows=512 n=512
 # total known-limit-S6k crlf ontype rows=2 n=2
@@ -2275,6 +2275,7 @@ s7-parity-exempt comment full basics/fresh_walrus_under_slot_1812 1 # #2279
 s7-parity-exempt comment full basics/hello_world 1 # #2279
 s7-parity-exempt comment full basics/lambda_none_optional_return_control 1 # #2279
 s7-parity-exempt comment full basics/lambda_variable_invocation 1 # #2279
+s7-parity-exempt comment full basics/let_module_annotated 1 # #2279
 s7-parity-exempt comment full basics/let_suppress_unused 1 # #2279
 s7-parity-exempt comment full basics/list_constructor 1 # #2279
 s7-parity-exempt comment full basics/modulo_float_negatives 1 # #2279
@@ -2801,7 +2802,6 @@ s7-parity-exempt comment full errors/lambda_binding_uninferable_param 1 # #2279
 s7-parity-exempt comment full errors/lambda_binding_uninferable_param_parenthesized 1 # #2279
 s7-parity-exempt comment full errors/lambda_narrowing_isolation 1 # #2279
 s7-parity-exempt comment full errors/len_unsized_enumerable_negative_1497 1 # #2279
-s7-parity-exempt comment full errors/let_module_annotated 1 # #2279
 s7-parity-exempt comment full errors/let_module_bare 1 # #2279
 s7-parity-exempt comment full errors/let_module_tuple 1 # #2279
 s7-parity-exempt comment full errors/list_operator_element_mismatch_1311 1 # #2279
@@ -3980,6 +3980,7 @@ s7-parity-exempt comment ontype basics/fresh_walrus_under_slot_1812 1 # #2279
 s7-parity-exempt comment ontype basics/hello_world 1 # #2279
 s7-parity-exempt comment ontype basics/lambda_none_optional_return_control 1 # #2279
 s7-parity-exempt comment ontype basics/lambda_variable_invocation 1 # #2279
+s7-parity-exempt comment ontype basics/let_module_annotated 1 # #2279
 s7-parity-exempt comment ontype basics/let_suppress_unused 1 # #2279
 s7-parity-exempt comment ontype basics/list_constructor 1 # #2279
 s7-parity-exempt comment ontype basics/modulo_float_negatives 1 # #2279
@@ -4506,7 +4507,6 @@ s7-parity-exempt comment ontype errors/lambda_binding_uninferable_param 1 # #227
 s7-parity-exempt comment ontype errors/lambda_binding_uninferable_param_parenthesized 1 # #2279
 s7-parity-exempt comment ontype errors/lambda_narrowing_isolation 1 # #2279
 s7-parity-exempt comment ontype errors/len_unsized_enumerable_negative_1497 1 # #2279
-s7-parity-exempt comment ontype errors/let_module_annotated 1 # #2279
 s7-parity-exempt comment ontype errors/let_module_bare 1 # #2279
 s7-parity-exempt comment ontype errors/let_module_tuple 1 # #2279
 s7-parity-exempt comment ontype errors/list_operator_element_mismatch_1311 1 # #2279
@@ -5680,6 +5680,7 @@ s7-parity-exempt comment range-line basics/fresh_walrus_under_slot_1812 1 # #227
 s7-parity-exempt comment range-line basics/hello_world 1 # #2279
 s7-parity-exempt comment range-line basics/lambda_none_optional_return_control 1 # #2279
 s7-parity-exempt comment range-line basics/lambda_variable_invocation 1 # #2279
+s7-parity-exempt comment range-line basics/let_module_annotated 1 # #2279
 s7-parity-exempt comment range-line basics/let_suppress_unused 1 # #2279
 s7-parity-exempt comment range-line basics/list_constructor 1 # #2279
 s7-parity-exempt comment range-line basics/modulo_float_negatives 1 # #2279
@@ -6206,7 +6207,6 @@ s7-parity-exempt comment range-line errors/lambda_binding_uninferable_param 1 # 
 s7-parity-exempt comment range-line errors/lambda_binding_uninferable_param_parenthesized 1 # #2279
 s7-parity-exempt comment range-line errors/lambda_narrowing_isolation 1 # #2279
 s7-parity-exempt comment range-line errors/len_unsized_enumerable_negative_1497 1 # #2279
-s7-parity-exempt comment range-line errors/let_module_annotated 1 # #2279
 s7-parity-exempt comment range-line errors/let_module_bare 1 # #2279
 s7-parity-exempt comment range-line errors/let_module_tuple 1 # #2279
 s7-parity-exempt comment range-line errors/list_operator_element_mismatch_1311 1 # #2279
@@ -7381,6 +7381,7 @@ s7-parity-exempt comment range-whole basics/fresh_walrus_under_slot_1812 1 # #22
 s7-parity-exempt comment range-whole basics/hello_world 1 # #2279
 s7-parity-exempt comment range-whole basics/lambda_none_optional_return_control 1 # #2279
 s7-parity-exempt comment range-whole basics/lambda_variable_invocation 1 # #2279
+s7-parity-exempt comment range-whole basics/let_module_annotated 1 # #2279
 s7-parity-exempt comment range-whole basics/let_suppress_unused 1 # #2279
 s7-parity-exempt comment range-whole basics/list_constructor 1 # #2279
 s7-parity-exempt comment range-whole basics/modulo_float_negatives 1 # #2279
@@ -7907,7 +7908,6 @@ s7-parity-exempt comment range-whole errors/lambda_binding_uninferable_param 1 #
 s7-parity-exempt comment range-whole errors/lambda_binding_uninferable_param_parenthesized 1 # #2279
 s7-parity-exempt comment range-whole errors/lambda_narrowing_isolation 1 # #2279
 s7-parity-exempt comment range-whole errors/len_unsized_enumerable_negative_1497 1 # #2279
-s7-parity-exempt comment range-whole errors/let_module_annotated 1 # #2279
 s7-parity-exempt comment range-whole errors/let_module_bare 1 # #2279
 s7-parity-exempt comment range-whole errors/let_module_tuple 1 # #2279
 s7-parity-exempt comment range-whole errors/list_operator_element_mismatch_1311 1 # #2279
@@ -9565,6 +9565,7 @@ refused-work wide range-block errors/except_open_generic_undetermined 1 # #2538
 refused-work wide range-block errors/exception_fstring_is_the_message_1480 4 # #2538
 refused-work wide range-block errors/function_boundary_narrowing_isolation 1 # #2538
 refused-work wide range-block errors/getter_extra_parameter 1 # #2538
+refused-work wide range-block errors/header_scope_leak_error 2 # #2538
 refused-work wide range-block errors/interface_conflict_iequatable 4 # #2538
 refused-work wide range-block errors/interface_conflict_iterable 7 # #2538
 refused-work wide range-block errors/interface_explicit_iequatable_vs_eq_distinct_1717 5 # #2538

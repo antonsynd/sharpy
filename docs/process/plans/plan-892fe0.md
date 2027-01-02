@@ -175,6 +175,6 @@ Base `2d1cd93fe`. Branch `claude/p21b`. Owner's go-ahead for the DRAFT stamp: in
 - [x] T12 walrus readers, unparser — lead — blocked by T10
 - [x] T13 name-resolution axes — lead — blocked by T12
 - [x] T14 spec, explanations, deviations, fixtures — lead — blocked by T12
-- [ ] T15 semantic model — lead — blocked by T12
+- [x] T15 semantic model — lead — blocked by T12
 - [ ] Format, `/simplify`, gate, sweeps, staleness, spec examples — lead and `verification-expert` — blocked by all
 - [ ] Pull request, reviews — lead
