@@ -40,7 +40,7 @@ DEFECTS: Tuple[Divergence, ...] = (
     Divergence("a-defer-is-asked-at-the-end-of-the-function", "#3059",
                "every `defer` of a function is asked where the last statement of the function ends, whatever block it stands "
                "in and however that is left, and not at all in a function that ends in a `return`",
-               cells("left", ("defer",))),
+               cells("left", ("defer", "defer-set"))),
     Divergence("the-store-of-a-body-is-not-seen", "#2144",
                "a variable that gets its value in a call of a nested function has none after the call",
                cells("seen", ("def-set",))),
@@ -67,7 +67,8 @@ def refused(s: Shape, does: Mapping[str, object]) -> bool:
     if not does["clauses"]:
         return False
     if not does["left"]:
-        return s.falls and judge(at_the_end(s)).facts.misses
+        returned = any(how == "made" for how, _ in judge(s).facts.missed)  # the value of the `return` is asked as it stands
+        return returned or (s.falls and judge(at_the_end(s)).facts.misses)
     if not does["iterated"]:
         return Facts(s, BASE, {**settled(judge(s)), "when": "made"}).misses
     if not does["seen"]:

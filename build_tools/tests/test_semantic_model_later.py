@@ -60,11 +60,11 @@ def read(s, stage: str = "today") -> str:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 5076
+    assert len(ALL) == len(BY_KEY) == 5572
     assert {s.body for s in ALL} == set(BODIES) and {s.home for s in ALL} == set(HOMES)
     assert {e for s in ALL for e in s.events} == {*WAYS, "m", "c", "s", "d", "}"}
     assert Counter((s.loop, s.falls) for s in ALL) == {
-        (False, False): 2470, (False, True): 1004, (True, False): 1335, (True, True): 267}  # fmt: skip
+        (False, False): 2934, (False, True): 1036, (True, False): 1335, (True, True): 267}  # fmt: skip
 
 
 def test_a_program_is_its_shape_written_out():
@@ -83,10 +83,12 @@ def test_some_answers_by_hand():
     assert {k: said(BY_KEY[k]) for k in (
         "def set: m s c", "def bare: m c s", "gen bare: m s c", "comp bare: m s c", "gen-first set: m s c", "gen set: m c s c",
         "defer bare falls: m s", "defer bare falls: m ?r s", "defer set falls: m d", "defer set falls: d m",
-        "lambda own-set loop: m", "lambda set loop: m s", "def-set bare: m c", "defer-set set: m s", "defer bare falls: m ?! s",
+        "lambda own-set loop: m", "lambda set loop: m s", "lambda bare: m", "def-set bare: m c", "defer-set set: m s",
+        "defer bare falls: m ?! s",
     )} == {
         "def set: m s c": "runs:b 10\nf 0\nb 10\nf 0\n",  # what `x` holds at the call
         "def bare: m c s": "raises:UnboundLocalError",  # the call stands before the store
+        "lambda bare: m": "SPY0600",  # nothing calls it here, but it could be called after the function has returned
         "gen bare: m s c": "runs:b [10]\nf 0\nb [10]\nf 0\n",
         "comp bare: m s c": "SPY0600",
         "gen-first set: m s c": "runs:b [1]\nf 0\nb [1]\nf 0\n",
@@ -173,7 +175,7 @@ def test_the_bodies_are_four():
     once = [s for s in asked if not Facts(s, BASE).iterated_again]
     for s in once:
         assert said(s) == said(replace(s, body=same[s.body])), s.key()
-    assert (len(asked), len(once)) == (1324, 853)
+    assert (len(asked), len(once)) == (1488, 1017)
     for s in (s for s in ALL if s.body == "gen-first" and not Facts(s, BASE).iterated_again):
         assert said(s) == said(replace(s, body="comp")), s.key()
 
@@ -193,7 +195,7 @@ def test_python_has_one_variable_for_the_loop_and_refuses_nothing():
     # generator function whose object may be iterated again
     other = [s for s in ALL if read(s) == "proved" and pythons(s) != said(s)]
     assert all(answer(s, "pass") == "fresh" or answer(s, "again") == "runs" for s in other)
-    assert Counter(s.loop and HOMES[s.home]["inside"] for s in other) == {True: 301, False: 178}
+    assert Counter(s.loop and HOMES[s.home]["inside"] for s in other) == {True: 301, False: 208}
 
 
 def roslyns(s) -> str:
@@ -214,8 +216,8 @@ def test_roslyn_prints_the_same_where_it_compiles():
     twins = [s for s in ALL if no_csharp(s) is None]
     assert [(s.key(), SEEN[s.key()]["csharp"]) for s in twins if SEEN[s.key()]["csharp"] != roslyns(s)] == []
     assert Counter((kind_of(roslyns(s)), read(s)) for s in twins) == {
-        ("runs", "proved"): 2868, ("refused", "refused"): 723, ("refused", "raises"): 464,
-        ("refused", "proved"): 329}  # fmt: skip
+        ("runs", "proved"): 3226, ("refused", "refused"): 769, ("refused", "raises"): 464,
+        ("refused", "proved"): 421}  # fmt: skip
 
 
 # ---- the model against the compiler --------------------------------------------------------------
@@ -230,10 +232,10 @@ def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
     measurement, and the row is deleted."""
     assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != DID[s] for s in ALL) for d in DEFECTS} == {
-        "a-read-too-early-is-the-default": 579,
-        "a-generator-is-asked-where-it-stands": 179,
-        "a-defer-is-asked-at-the-end-of-the-function": 149,
-        "a-clause-is-not-asked": 67,
+        "a-read-too-early-is-the-default": 589,
+        "a-generator-is-asked-where-it-stands": 198,
+        "a-defer-is-asked-at-the-end-of-the-function": 154,
+        "a-clause-is-not-asked": 79,
         "the-store-of-a-body-is-not-seen": 40,
     }
 
@@ -249,12 +251,12 @@ def outcome(s) -> str:
 
 
 def test_what_the_defects_do():
-    assert Counter(map(outcome, ALL)) == {"right": 4214, "the default": 427, "refused": 273, "not refused": 162}
-    # each program that goes wrong by running does what the ruling R-RT makes of it, and all but 10 print what no store wrote
+    assert Counter(map(outcome, ALL)) == {"right": 4674, "the default": 427, "refused": 293, "not refused": 178}
+    # each program that goes wrong by running does what the ruling R-RT makes of it, and all but 16 print what no store wrote
     wrong = [s for s in ALL if outcome(s) in ("not refused", "the default")]
     assert all(DID[s] == said(s, "ruled") for s in wrong)
     misses = [s for s in wrong if execute(s, BASE, {**settled(judge(s)), "unset": "raises"}).startswith("raises:")]
-    assert (len(wrong), len(misses)) == (589, 579)
+    assert (len(wrong), len(misses)) == (605, 589)
     # and the programs refused for nothing run under it
     assert all(said(s, "ruled").startswith("runs:") for s in ALL if outcome(s) == "refused")
     # and the most usual of them, a nested function or a lambda called before the store

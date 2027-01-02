@@ -136,7 +136,7 @@ def _shapes() -> Iterator[Shape]:
         if row["runs"] == "block":
             yield from _deferred(body)
             continue
-        calls = [("m", "c"), ("m", "c", "c"), *([("m", "?c"), ("m", "?c", "c")] if row["writes"] else [])]
+        calls = [("m",), ("m", "c"), ("m", "c", "c"), *([("m", "?c"), ("m", "?c", "c")] if row["writes"] else [])]
         for fixed in calls:
             for events in _mixed(fixed, ("s", "?s", *(() if row["writes"] else ("?r",))), longest):
                 yield from (Shape(body, home, events) for home in ("bare", "set"))
@@ -163,7 +163,7 @@ def _deferred_in(body: str) -> Iterator[Shape]:
             for events in _mixed(fixed, ("s", "?s", *leave), 2):
                 yield Shape(body, home, events)
         for before, first, after in itertools.product((False, True), repeat=3):
-            for inside in _mixed(("m",), ("s", "?s", *leave), 1):
+            for inside in (*_mixed(("m",), ("s", "?s", *leave), 1), ("m", "d"), ("d", "m")):
                 yield Shape(body, home, (*["s"] * before, "{", *["s"] * first, *inside, "}", *["s"] * after))
     if not writes:
         for home in HOMES:
@@ -384,7 +384,8 @@ class _Run:
     model: "Model"
     out: List[str] = field(default_factory=list)
     missed: Set[Tuple[str, str]] = field(default_factory=set)  # (what ran the read, how its block was left)
-    made: List[Callable[[], object]] = field(default_factory=list)  # in a loop, what is run after it
+    made: List[Callable[[], object]] = field(default_factory=list)  # the bodies, which a loop has run after it
+    over: bool = False  # the function has ended
     left: str = ""
     result: str = ""
 
@@ -394,7 +395,7 @@ class _Run:
     def read(self, x: _Var, how: str) -> int:
         if x.v is not None:
             return x.v
-        self.missed.add((how, self.left if how == "left" else ""))
+        self.missed.add(("later" if self.over else how, self.left if how == "left" else ""))
         if self.answers["unset"] == "default":
             return DEFAULT
         raise _Leave("unset")
@@ -459,7 +460,7 @@ class _Run:
                         cleanups.append(token)
                 elif token == "m":
                     b = self.make(x)
-                    self.made += [b] * self.shape.loop
+                    self.made.append(b)
                 elif token in ("c", "?c"):
                     self.ask(b)
                 elif token in ("s", "?s"):
@@ -508,9 +509,9 @@ class _Run:
                         break
                     if how.how != "continue":
                         raise
-            for b in self.made:
-                self.ask(b)
             if s.loop:
+                for b in self.made:
+                    self.ask(b)
                 self.last(x)
             self.out.append(self.result)
         except _Leave as how:
@@ -525,7 +526,8 @@ Row = Tuple[Tuple[str, object], ...]
 @lru_cache(maxsize=None)
 def paths(s: Shape, body: Row, home: Row, answers: Row) -> FrozenSet[Tuple[str, str]]:
     """The reads that find no value on some path: what ran the read, and how its block was left. A path does each thing
-    that stands under an `if` or does not, whatever it did before; it ends at such a read, as a run does."""
+    that stands under an `if` or does not, whatever it did before; it ends at such a read, as a run does. The bodies it made
+    may be run after it has ended ("later"), by whom they were given to."""
     missed: Set[Tuple[str, str]] = set()
     model, given = Model({s.body: dict(body)}, {s.home: dict(home)}, ()), {**dict(answers), "unset": "default"}
     for left_out in itertools.product((True, False), repeat=sum(e in WAYS for e in s.events) * (PASSES if s.loop else 1)):
@@ -535,6 +537,9 @@ def paths(s: Shape, body: Row, home: Row, answers: Row) -> FrozenSet[Tuple[str, 
             r.function()
         except _Leave:
             pass
+        r.over = True
+        for b in r.made:
+            b()
         missed |= r.missed
     return frozenset(missed)
 
@@ -602,21 +607,23 @@ class Facts:
 
     @property
     def misses(self) -> bool:
-        return bool(self.missed)
+        """A read that the program runs finds no value on some path."""
+        return any(how != "later" for how, _ in self.missed)
 
     @property
     def misses_by_text(self) -> bool:
         """A read where the text stands, or at the end of a block, finds no value on a path that the text shows."""
-        return any(how != "asked" and left != "call" for how, left in self.missed)
+        return any(how in ("made", "left") and left != "call" for how, left in self.missed)
 
     @property
     def misses_by_a_call(self) -> bool:
         """It finds none only where a call has raised, which the text does not show."""
-        return self.misses and all(left == "call" for _, left in self.missed)
+        return bool(self.missed) and all(left == "call" for _, left in self.missed)
 
     @property
     def misses_asked(self) -> bool:
-        return any(how == "asked" for how, _ in self.missed)
+        """The body finds none when it is called or iterated, or if that is done after the function has ended."""
+        return any(how in ("asked", "later") for how, _ in self.missed)
 
 
 def says(question: str, answer: str) -> Callable[[Shape, Facts], Verdict]:
@@ -659,12 +666,14 @@ CLAIMS: List[Claim] = [
           "declared before the loop is one variable",
           WHEN, lambda s, f: s.loop and not f.home("inside"), says("pass", "one")),
     Claim("assigned-on-every-path", "B7", f"{VD}: the variable must be assigned on all control-flow paths before it is read",
-          READ, lambda s, f: not f.misses, says("allowed", "yes")),
+          READ, lambda s, f: not f.missed, says("allowed", "yes")),
     Claim("unassigned-where-it-is-read", "B7",
           f"{VD}: use-before-assign is a compile-time error (SPY0600), and follows the emitted control flow: a `defer` is a "
           "`finally`, which every way out of its block runs",
           READ, lambda s, f: f.misses_by_text, says("allowed", "no"), stage="now", issue="#2788"),
-    Claim("assigned-nowhere", "B7", f"{VD}: a local assigned nowhere in the enclosing function is refused (SPY0600)",
+    Claim("assigned-nowhere", "B7",
+          f"{VD}: a local assigned nowhere in the enclosing function is refused (SPY0600), since the closure could be "
+          "called after the enclosing function returns",
           READ, lambda s, f: f.misses_asked and not f.stored, says("allowed", "no"), stage="now", issue="#2788"),
     Claim("assigned-later", "B7",
           f"{VD}: a read, in a lambda or a nested `def`, of a local assigned later in the enclosing scope is definitely assigned",
@@ -679,7 +688,7 @@ CLAIMS: List[Claim] = [
           READ, lambda s, f: f.misses, says("unset", "raises"), stage="now", issue="#2788"),
     Claim("needs-no-store", "R-RT",
           f"{RY} R-RT: a `var` local whose type has a default may be declared without an initializer",
-          READ, lambda s, f: f.misses, says("allowed", "yes"), stage="pending", issue="#2788"),
+          READ, lambda s, f: bool(f.missed), says("allowed", "yes"), stage="pending", issue="#2788"),
     Claim("reads-the-default", "R-RT",
           f"{RY} R-RT: such a local reads as that default",
           READ, lambda s, f: f.misses, says("unset", "default"), stage="pending", issue="#2788"),

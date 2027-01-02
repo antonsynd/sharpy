@@ -337,6 +337,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb [20]\nb [21]\nf 0\nb [20]\nb [21]\nb [20]\nb [21]\nf 0\n",
 "warnings": ""
 },
+"comp bare: ?r ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0be5cc4deff9",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?r ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -348,6 +355,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "1eb01e8ec5cb",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?r ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "04ff4bb09660",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -365,6 +379,20 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "19bcf2c78617",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?r m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "3d328ec755fc",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?r m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -376,6 +404,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "99cf3038e137",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?r m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "91af99f1d715",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -470,6 +505,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: ?r m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0c6dc356ca0f",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?r m s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -483,6 +525,13 @@
 "of": "60f0efd48810",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
+},
+"comp bare: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "8b9021e96649",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp bare: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -498,6 +547,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp bare: ?s ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "d7fcde3f7551",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?s ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -509,6 +565,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "b6d025431508",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?s ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "16d3a7dfcf25",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -526,6 +589,20 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "91c9fb5e2287",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?s m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0f5106d107b2",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?s m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -537,6 +614,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "1c024b1701b8",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: ?s m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "8d9f3fe4d757",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -631,6 +715,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: ?s m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "2e4ffa986984",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: ?s m s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -644,6 +735,13 @@
 "of": "82b6e3847342",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
+},
+"comp bare: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c49bd7e80599",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp bare: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -659,6 +757,27 @@
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"comp bare: m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "4f3f0a111c60",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "5c82a492fac9",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?r ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "f00284a7c87e",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: m ?r ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -670,6 +789,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "5bc4675240fd",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?r ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "4a703dd704d2",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -764,6 +890,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: m ?r s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "5b617f4a74a4",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: m ?r s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -778,6 +911,20 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "2406dc326d23",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?s ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "63c3d3eac035",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: m ?s ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -789,6 +936,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "dfd45e327673",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "f510a5c4f6a1",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -880,6 +1034,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "7bb463630b8c",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m ?s s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "061424121d66",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -1226,6 +1387,20 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "82003c8ee75d",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m s ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0d959596256f",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: m s ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -1237,6 +1412,13 @@
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
 "of": "4b2707ebf23e",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"comp bare: m s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "38e91c1d49f2",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
@@ -1331,6 +1513,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
+"comp bare: m s s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "eeb1d4f74560",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "comp bare: m s s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -1344,6 +1533,13 @@
 "of": "994bac220f89",
 "python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
+},
+"comp bare: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "ca497e48ce63",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp bare: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -1359,6 +1555,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp bare: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f2dc4c826fba",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp bare: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "edac67edde79",
@@ -1373,6 +1576,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"comp bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "7747640fb127",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp bare: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "9f32e5b1ad84",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp bare: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "d3fc7ee476ca",
@@ -1386,6 +1603,13 @@
 "python": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp bare: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "cc00eae7c7b8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp bare: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -1478,6 +1702,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
 },
+"comp bare: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "1b09ff9522dc",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp bare: s m s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
 "of": "530f0872c919",
@@ -1491,6 +1722,13 @@
 "python": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
+},
+"comp bare: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "aac79ea3d44a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp bare: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -2514,6 +2752,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb [20]\nb [21]\nf 0\nb [20]\nb [21]\nb [20]\nb [21]\nf 0\n",
 "warnings": ""
 },
+"comp set: ?r ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "eb5006ec5a38",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: ?r ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "92567719431d",
@@ -2527,6 +2772,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b7bb83110337",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp set: ?r ?s m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -2542,6 +2794,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "8d76241ec830",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"comp set: ?r m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "6b63cf86cbe4",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: ?r m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "68dde444fe0e",
@@ -2555,6 +2821,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "73268f9f54f2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp set: ?r m ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -2647,6 +2920,13 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1c18d31a670e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: ?r m s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "7193e7d4ead7",
@@ -2660,6 +2940,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "2af82915fcc7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp set: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -2675,6 +2962,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "25fe498ea436",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: ?s ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "cf79339cdaf6",
@@ -2688,6 +2982,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "98ae4768533a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: ?s ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -2703,6 +3004,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"comp set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ab4875ca7f15",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp set: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a21037e583e6",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: ?s m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "aac4ba679a46",
@@ -2716,6 +3031,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "44f4c803133b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: ?s m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -2808,6 +3130,13 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
 },
+"comp set: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ba77debd5f8d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp set: ?s m s c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
 "of": "248395d9e936",
@@ -2821,6 +3150,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nb [10]\nb [10]\nf 0\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
+},
+"comp set: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c4d4826b30e1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -2836,6 +3172,27 @@
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"comp set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "97b46d9cdb52",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b0c56576f996",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"comp set: m ?r ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "03a912d135f5",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: m ?r ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "0a7ccc435dbc",
@@ -2849,6 +3206,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "6150ae5b0377",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp set: m ?r ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -2941,6 +3305,13 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7f1365ff9301",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: m ?r s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "6bac52adf743",
@@ -2955,6 +3326,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0bc7a66177d3",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp set: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c04e1cea8d11",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: m ?s ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "62366f060922",
@@ -2968,6 +3353,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "93ed4c9d7699",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: m ?s ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
@@ -3059,6 +3451,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "warnings": ""
+},
+"comp set: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "1f4135869240",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: m ?s s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
@@ -3403,6 +3802,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "warnings": ""
 },
+"comp set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a5cd09a4c517",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp set: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "608a3716d590",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: m s ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "406fd121caa7",
@@ -3416,6 +3829,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "39212f9324d3",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: m s ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
@@ -3508,6 +3928,13 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "warnings": ""
 },
+"comp set: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "96e6c91efd14",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp set: m s s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
 "of": "b6159807aeae",
@@ -3521,6 +3948,13 @@
 "python": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [1]\nb [1]\nf 0\n",
 "warnings": ""
+},
+"comp set: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "07fe10937d9e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "comp set: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -3536,6 +3970,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"comp set: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f9f8212367d0",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp set: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "438256fe124b",
@@ -3550,6 +3991,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"comp set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ddb9f0c9f35d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"comp set: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b8124245fccd",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "comp set: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "3c54bc620282",
@@ -3563,6 +4018,13 @@
 "python": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"comp set: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "e950daa1e9ac",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -3655,6 +4117,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
 },
+"comp set: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "1ac53b0d508c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "comp set: s m s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
 "of": "28ad01e5edeb",
@@ -3668,6 +4137,13 @@
 "python": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [10]\nb [10]\nf 0\n",
 "warnings": ""
+},
+"comp set: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "41e9009abee1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "comp set: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -4201,6 +4677,13 @@
 "sharpy": "runs:b 20\nb 21\nb 21\nb 21\nf 0\nb 20\nb 21\nb 21\nb 21\nf 0\n",
 "warnings": ""
 },
+"def bare: ?r ?r m": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf -1\n",
+"of": "f2f914f56124",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "def bare: ?r ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -4214,6 +4697,13 @@
 "of": "a802ee620b46",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"def bare: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "24fda533cb90",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
 },
 "def bare: ?r ?s m c": {
 "csharp": "refused:CS0165",
@@ -4229,6 +4719,20 @@
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: ?r m": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf -1\n",
+"of": "580a9c0922d9",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"def bare: ?r m ?r": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf -1\n",
+"of": "84bcce89101e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "def bare: ?r m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -4242,6 +4746,13 @@
 "of": "9a17650975f0",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"def bare: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "41a05f8db1cb",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
 },
 "def bare: ?r m ?s c": {
 "csharp": "refused:CS0165",
@@ -4334,6 +4845,13 @@
 "sharpy": "runs:b 0\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "2e1c8b9cd745",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: ?r m s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "7a6cd84cf37b",
@@ -4346,6 +4864,13 @@
 "of": "f1808d1be0a2",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e72e37963eeb",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def bare: ?r s m c": {
@@ -4362,6 +4887,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1f817905d756",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: ?s ?r m c": {
 "csharp": "refused:CS0165",
 "of": "8a792099b0c3",
@@ -4374,6 +4906,13 @@
 "of": "8e51ad765d92",
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2ca4b78f88c5",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: ?s ?s m c": {
@@ -4390,6 +4929,20 @@
 "sharpy": "runs:b 0\nb 0\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "64a54a38d229",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def bare: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "674ad2af0076",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: ?s m ?r c": {
 "csharp": "refused:CS0165",
 "of": "71c8d8a5991a",
@@ -4402,6 +4955,13 @@
 "of": "6b698e75595c",
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ecc19c9d16e9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: ?s m ?s c": {
@@ -4495,6 +5055,13 @@
 "sharpy": "runs:b 0\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "61cc92af314b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def bare: ?s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "da5695ba9a24",
@@ -4507,6 +5074,13 @@
 "of": "521dbbe7e726",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def bare: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "89e391cda505",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: ?s s m c": {
@@ -4523,6 +5097,27 @@
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: m": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf 0\n",
+"of": "21305f3025ed",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"def bare: m ?r": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf -1\n",
+"of": "5affffbd0b37",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"def bare: m ?r ?r": {
+"codes": "SPY0600",
+"csharp": "runs:f 0\nf -1\n",
+"of": "051fa77361c5",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "def bare: m ?r ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -4536,6 +5131,13 @@
 "of": "da907d56298a",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"def bare: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "0411edc6e9b2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
 },
 "def bare: m ?r ?s c": {
 "csharp": "refused:CS0165",
@@ -4628,6 +5230,13 @@
 "sharpy": "runs:b 0\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "f9c330fd3478",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: m ?r s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "5fef6826fd3e",
@@ -4642,6 +5251,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b81f38ad91bb",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def bare: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b3398ad92644",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: m ?s ?r c": {
 "csharp": "refused:CS0165",
 "of": "a9866c847376",
@@ -4654,6 +5277,13 @@
 "of": "c94dfa704706",
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a186fb311602",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: m ?s ?s c": {
@@ -4745,6 +5375,13 @@
 "of": "6cf54d121e45",
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 20\nf 0\nb 10\nb 20\nf 0\n",
+"warnings": ""
+},
+"def bare: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a25a862ad33c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: m ?s s c": {
@@ -5090,6 +5727,20 @@
 "sharpy": "runs:b 0\nb 20\nf 0\nb 0\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f274007b9736",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def bare: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "f2692574fb77",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: m s ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "30dbc831c446",
@@ -5102,6 +5753,13 @@
 "of": "db26c6ed1f9e",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b57c649995aa",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: m s ?s c": {
@@ -5195,6 +5853,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "70a3be3e1d45",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def bare: m s s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "3583e58f47d9",
@@ -5207,6 +5872,13 @@
 "of": "17bc67888a85",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def bare: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "20392834710e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def bare: s ?r m c": {
@@ -5223,6 +5895,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def bare: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "7f78aed30e3a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def bare: s ?s m c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
 "of": "629ad3de0f1f",
@@ -5237,6 +5916,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "22750a76ab55",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def bare: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "281d84578f8a",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def bare: s m ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "fac8eb4b0a4f",
@@ -5249,6 +5942,13 @@
 "of": "6fb0c48330bd",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def bare: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "487823af013b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: s m ?s c": {
@@ -5342,6 +6042,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def bare: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8d24f98745a3",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def bare: s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "ffd11d450a67",
@@ -5354,6 +6061,13 @@
 "of": "4f11f75c54e2",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def bare: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c6ffcafd4c81",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def bare: s s m c": {
@@ -6378,6 +7092,13 @@
 "sharpy": "runs:b 20\nb 21\nb 21\nb 21\nf 0\nb 20\nb 21\nb 21\nb 21\nf 0\n",
 "warnings": ""
 },
+"def set: ?r ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "42511dd2f85f",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: ?r ?r m c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "ecbb6be339e6",
@@ -6390,6 +7111,13 @@
 "of": "c500cd984ba5",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "2922ffbeb334",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def set: ?r ?s m c": {
@@ -6406,6 +7134,20 @@
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c285e5e310df",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?r m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "ed467e9ba34b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: ?r m ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "a5d982c8083f",
@@ -6418,6 +7160,13 @@
 "of": "1f526f2c3b6a",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "33851d653ef7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def set: ?r m ?s c": {
@@ -6511,6 +7260,13 @@
 "sharpy": "runs:b 1\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "50c12c25e92d",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: ?r m s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "332429e0e9bc",
@@ -6523,6 +7279,13 @@
 "of": "4b9c315a7a44",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c2204f34bd75",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def set: ?r s m c": {
@@ -6539,6 +7302,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "9fd5a44b623b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: ?s ?r m c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "7f214fe9378f",
@@ -6551,6 +7321,13 @@
 "of": "bd9ad1e1b1d8",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "daf18dfdc618",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: ?s ?s m c": {
@@ -6567,6 +7344,20 @@
 "sharpy": "runs:b 1\nb 1\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8682fdbfaae9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def set: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "dce5d877c7ae",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: ?s m ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "6ad7c5d5a8d7",
@@ -6579,6 +7370,13 @@
 "of": "700826548e4e",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ec01c6c8b14f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: ?s m ?s c": {
@@ -6672,6 +7470,13 @@
 "sharpy": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ce51331d9087",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def set: ?s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "0a34878dd2ca",
@@ -6684,6 +7489,13 @@
 "of": "fe5699a8a1d8",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def set: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "36c9e121eee9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: ?s s m c": {
@@ -6700,6 +7512,27 @@
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a985a571efe3",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "9757221aa068",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
+"def set: m ?r ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "07acd540ed1d",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: m ?r ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "6685f851b41f",
@@ -6712,6 +7545,13 @@
 "of": "6e3935489246",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "9a57a7b813f4",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def set: m ?r ?s c": {
@@ -6805,6 +7645,13 @@
 "sharpy": "runs:b 1\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "482eb6e8e472",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: m ?r s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "a5c20d179a17",
@@ -6819,6 +7666,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c53c8ca1571b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def set: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a095a0ecb56d",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: m ?s ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "db423f9c7f51",
@@ -6831,6 +7692,13 @@
 "of": "57c90d645ee1",
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "493414385ba1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: m ?s ?s c": {
@@ -6922,6 +7790,13 @@
 "of": "2937f3e51d59",
 "python": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "sharpy": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
+"warnings": ""
+},
+"def set: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0ceb09da8652",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: m ?s s c": {
@@ -7267,6 +8142,20 @@
 "sharpy": "runs:b 1\nb 20\nf 0\nb 1\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "87d159ff65a6",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def set: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b836714d61b4",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: m s ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "eff405694e78",
@@ -7279,6 +8168,13 @@
 "of": "c126b4a38163",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f4c232793369",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: m s ?s c": {
@@ -7372,6 +8268,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "6848e2641b6d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def set: m s s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "651cbdf7cb2e",
@@ -7384,6 +8287,13 @@
 "of": "226039683358",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def set: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b3bc7b383adf",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
 "warnings": ""
 },
 "def set: s ?r m c": {
@@ -7400,6 +8310,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"def set: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0bfa7e7498ce",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def set: s ?s m c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
 "of": "40c67aa0259f",
@@ -7414,6 +8331,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "bbb9b6317e9f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
+"def set: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "54e113a51a20",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": ""
+},
 "def set: s m ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "03312c1eb721",
@@ -7426,6 +8357,13 @@
 "of": "8ad66913ee82",
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
+"warnings": ""
+},
+"def set: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2365cb0c5e6c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: s m ?s c": {
@@ -7519,6 +8457,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"def set: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "5bdf4c4992a6",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": ""
+},
 "def set: s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "60427e5acd80",
@@ -7531,6 +8476,13 @@
 "of": "7b7c5196ae5f",
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
+"warnings": ""
+},
+"def set: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "05f7efcebdaf",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
 "warnings": ""
 },
 "def set: s s m c": {
@@ -7729,6 +8681,13 @@
 "sharpy": "runs:b 20\nb 20\nb 20\nb 20\nf 0\nb 20\nb 20\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"def-set bare: ?s ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "e0c1b3f9d48f",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "def-set bare: ?s ?s m ?c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -7755,6 +8714,13 @@
 "csharp": "runs:f 90\nf 90\n",
 "of": "d15c4e1b2e89",
 "python": "runs:f 90\nf 90\n",
+"sharpy": "refused:SPY0600"
+},
+"def-set bare: ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "ce7087b499a3",
+"python": "raises:UnboundLocalError",
 "sharpy": "refused:SPY0600"
 },
 "def-set bare: ?s m ?c": {
@@ -7812,6 +8778,13 @@
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
+},
+"def-set bare: ?s m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "1963601b131c",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
 },
 "def-set bare: ?s m ?s ?c": {
 "codes": "SPY0600",
@@ -7897,6 +8870,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: ?s m s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "505b1413685c",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set bare: ?s m s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "1446988c414b",
@@ -7923,6 +8903,13 @@
 "of": "80997951271e",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: ?s s m": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "d8894ce1477e",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
 "def-set bare: ?s s m ?c": {
@@ -7952,6 +8939,13 @@
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
+},
+"def-set bare: m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "d9acad9d159d",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
 },
 "def-set bare: m ?c": {
 "codes": "SPY0600",
@@ -8121,6 +9115,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a29a34932e26",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
 "def-set bare: m ?s ?c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -8176,6 +9177,13 @@
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
+},
+"def-set bare: m ?s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "bfb1e4032182",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
 },
 "def-set bare: m ?s ?s ?c": {
 "codes": "SPY0600",
@@ -8259,6 +9267,13 @@
 "of": "82dcde3a186a",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: m ?s s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "cd7b428b07b0",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
 "def-set bare: m ?s s ?c": {
@@ -8457,6 +9472,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: m s": {
+"csharp": "runs:f 10\nf 10\n",
+"of": "344215c1d106",
+"python": "runs:f 10\nf 10\n",
+"sharpy": "runs:f 10\nf 10\n",
+"warnings": ""
+},
 "def-set bare: m s ?c": {
 "csharp": "runs:f 10\nf 90\n",
 "of": "0c66a55cd72b",
@@ -8511,6 +9533,13 @@
 "of": "105e2597b532",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: m s ?s": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "43292688eecd",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
 "warnings": ""
 },
 "def-set bare: m s ?s ?c": {
@@ -8597,6 +9626,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: m s s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "12223aa3b9df",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set bare: m s s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "eaf1f062a6e0",
@@ -8625,6 +9661,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: s ?s m": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "f08929307089",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
+"warnings": ""
+},
 "def-set bare: s ?s m ?c": {
 "csharp": "runs:f 10\nf 90\n",
 "of": "2d0a8a4f6f3c",
@@ -8651,6 +9694,13 @@
 "of": "aac25b9ec162",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: s m": {
+"csharp": "runs:f 10\nf 10\n",
+"of": "cb3fed592ca7",
+"python": "runs:f 10\nf 10\n",
+"sharpy": "runs:f 10\nf 10\n",
 "warnings": ""
 },
 "def-set bare: s m ?c": {
@@ -8707,6 +9757,13 @@
 "of": "05b9cc150233",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: s m ?s": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "3bacbb345072",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
 "warnings": ""
 },
 "def-set bare: s m ?s ?c": {
@@ -8793,6 +9850,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set bare: s m s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "aec232c4889e",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set bare: s m s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "b41d9d261124",
@@ -8819,6 +9883,13 @@
 "of": "1c45d1ca9645",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set bare: s s m": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "8b4516ba5fb6",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
 "def-set bare: s s m ?c": {
@@ -8849,6 +9920,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: ?s ?s m": {
+"csharp": "runs:f 1\nf 20\n",
+"of": "1ab617e04419",
+"python": "runs:f 1\nf 20\n",
+"sharpy": "runs:f 1\nf 20\n",
+"warnings": ""
+},
 "def-set set: ?s ?s m ?c": {
 "csharp": "runs:f 1\nf 90\n",
 "of": "fcc4144fb1d7",
@@ -8875,6 +9953,13 @@
 "of": "daf727050222",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: ?s m": {
+"csharp": "runs:f 1\nf 10\n",
+"of": "fcbbb0607ffc",
+"python": "runs:f 1\nf 10\n",
+"sharpy": "runs:f 1\nf 10\n",
 "warnings": ""
 },
 "def-set set: ?s m ?c": {
@@ -8931,6 +10016,13 @@
 "of": "faad1e333db4",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: ?s m ?s": {
+"csharp": "runs:f 1\nf 20\n",
+"of": "21677a2138ad",
+"python": "runs:f 1\nf 20\n",
+"sharpy": "runs:f 1\nf 20\n",
 "warnings": ""
 },
 "def-set set: ?s m ?s ?c": {
@@ -9017,6 +10109,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: ?s m s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "ba7649d7bba3",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set set: ?s m s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "fa1a098800dd",
@@ -9045,6 +10144,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: ?s s m": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "d23500081234",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set set: ?s s m ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "61560a1befd7",
@@ -9071,6 +10177,13 @@
 "of": "3fc35ad199d7",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: m": {
+"csharp": "runs:f 1\nf 1\n",
+"of": "43d5a725200d",
+"python": "runs:f 1\nf 1\n",
+"sharpy": "runs:f 1\nf 1\n",
 "warnings": ""
 },
 "def-set set: m ?c": {
@@ -9241,6 +10354,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: m ?s": {
+"csharp": "runs:f 1\nf 10\n",
+"of": "283bbd030a78",
+"python": "runs:f 1\nf 10\n",
+"sharpy": "runs:f 1\nf 10\n",
+"warnings": ""
+},
 "def-set set: m ?s ?c": {
 "csharp": "runs:f 1\nf 90\n",
 "of": "b82cfbfe60b2",
@@ -9295,6 +10415,13 @@
 "of": "934e55ccb618",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: m ?s ?s": {
+"csharp": "runs:f 1\nf 20\n",
+"of": "ac91037da239",
+"python": "runs:f 1\nf 20\n",
+"sharpy": "runs:f 1\nf 20\n",
 "warnings": ""
 },
 "def-set set: m ?s ?s ?c": {
@@ -9379,6 +10506,13 @@
 "of": "f7bcae403efe",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: m ?s s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "b2122f5c98a0",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
 "def-set set: m ?s s ?c": {
@@ -9577,6 +10711,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: m s": {
+"csharp": "runs:f 10\nf 10\n",
+"of": "be32d25aa591",
+"python": "runs:f 10\nf 10\n",
+"sharpy": "runs:f 10\nf 10\n",
+"warnings": ""
+},
 "def-set set: m s ?c": {
 "csharp": "runs:f 10\nf 90\n",
 "of": "d07ef19c6b8e",
@@ -9631,6 +10772,13 @@
 "of": "3a56c48d0fb0",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: m s ?s": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "b1b51b2236a7",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
 "warnings": ""
 },
 "def-set set: m s ?s ?c": {
@@ -9717,6 +10865,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: m s s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "f6165c86e5d7",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set set: m s s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "2a7acb6585a7",
@@ -9745,6 +10900,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: s ?s m": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "861e695a7417",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
+"warnings": ""
+},
 "def-set set: s ?s m ?c": {
 "csharp": "runs:f 10\nf 90\n",
 "of": "ee2759b55d76",
@@ -9771,6 +10933,13 @@
 "of": "ef508252ce0f",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: s m": {
+"csharp": "runs:f 10\nf 10\n",
+"of": "826c3b4043f4",
+"python": "runs:f 10\nf 10\n",
+"sharpy": "runs:f 10\nf 10\n",
 "warnings": ""
 },
 "def-set set: s m ?c": {
@@ -9827,6 +10996,13 @@
 "of": "b8899e6072be",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: s m ?s": {
+"csharp": "runs:f 10\nf 20\n",
+"of": "d7310950753d",
+"python": "runs:f 10\nf 20\n",
+"sharpy": "runs:f 10\nf 20\n",
 "warnings": ""
 },
 "def-set set: s m ?s ?c": {
@@ -9913,6 +11089,13 @@
 "sharpy": "runs:f 90\nf 90\n",
 "warnings": ""
 },
+"def-set set: s m s": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "feff697ade09",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
 "def-set set: s m s ?c": {
 "csharp": "runs:f 20\nf 90\n",
 "of": "8eca8d1dea34",
@@ -9939,6 +11122,13 @@
 "of": "d595f3120983",
 "python": "runs:f 90\nf 90\n",
 "sharpy": "runs:f 90\nf 90\n",
+"warnings": ""
+},
+"def-set set: s s m": {
+"csharp": "runs:f 20\nf 20\n",
+"of": "18d69c5fe1b5",
+"python": "runs:f 20\nf 20\n",
+"sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
 "def-set set: s s m ?c": {
@@ -12951,6 +14141,20 @@
 "sharpy": "runs:d 10\nf\ncaught\n",
 "warnings": ""
 },
+"defer bare falls: s { d m }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "fb56c8707dc9",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer bare falls: s { d m } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "9539c8f9b008",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
 "defer bare falls: s { m ?! }": {
 "csharp": "runs:d 10\nf\nd 10\ncaught\n",
 "of": "558a9d1a1b73",
@@ -13005,6 +14209,20 @@
 "of": "be31aa2aa298",
 "python": "runs:d 10\nf\nd 10\ncaught\n",
 "sharpy": "runs:d 10\nf\nd 10\ncaught\n",
+"warnings": ""
+},
+"defer bare falls: s { m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "443c67b42b37",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer bare falls: s { m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "58dda03f56d8",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer bare falls: s { m s }": {
@@ -13091,6 +14309,20 @@
 "sharpy": "runs:d 20\nf\ncaught\n",
 "warnings": ""
 },
+"defer bare falls: s { s d m }": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "447a1e6a6ead",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer bare falls: s { s d m } s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "a9576f542a3f",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
 "defer bare falls: s { s m ?! }": {
 "csharp": "runs:d 20\nf\nd 20\ncaught\n",
 "of": "90a7f5aa67f4",
@@ -13145,6 +14377,20 @@
 "of": "9d6285a5f82d",
 "python": "runs:d 20\nf\nd 20\ncaught\n",
 "sharpy": "runs:d 20\nf\nd 20\ncaught\n",
+"warnings": ""
+},
+"defer bare falls: s { s m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c23f9540775f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer bare falls: s { s m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "3b9628144605",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer bare falls: s { s m s }": {
@@ -13245,6 +14491,20 @@
 "sharpy": "runs:d 0\nf\ncaught\n",
 "warnings": ""
 },
+"defer bare falls: { d m }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "323f0364f012",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer bare falls: { d m } s": {
+"csharp": "refused:CS0165",
+"of": "fcbb3d7a2d60",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:d 0\nf\nd 0\nf\n",
+"warnings": ""
+},
 "defer bare falls: { m ?! }": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -13299,6 +14559,20 @@
 "of": "5273b11efcce",
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:d 0\nf\nd 0\ncaught\n",
+"warnings": ""
+},
+"defer bare falls: { m d }": {
+"csharp": "refused:CS0165",
+"of": "fdde8e8dc996",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer bare falls: { m d } s": {
+"csharp": "refused:CS0165",
+"of": "1c49e9c42bb8",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer bare falls: { m s }": {
@@ -13385,6 +14659,20 @@
 "sharpy": "runs:d 10\nf\ncaught\n",
 "warnings": ""
 },
+"defer bare falls: { s d m }": {
+"codes": "SPY0600",
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "cd5a86c97d07",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "refused:SPY0600"
+},
+"defer bare falls: { s d m } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "f15d7d0dd62f",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
 "defer bare falls: { s m ?! }": {
 "codes": "SPY0600",
 "csharp": "runs:d 10\nf\nd 10\ncaught\n",
@@ -13439,6 +14727,20 @@
 "of": "8667170f261f",
 "python": "runs:d 10\nf\nd 10\ncaught\n",
 "sharpy": "runs:d 10\nf\nd 10\ncaught\n",
+"warnings": ""
+},
+"defer bare falls: { s m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "6184a4207f39",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer bare falls: { s m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "1c8f20bcd05b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer bare falls: { s m s }": {
@@ -14246,6 +15548,20 @@
 "sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
 "warnings": ""
 },
+"defer bare: s { d m }": {
+"csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
+"of": "ce13aa9523b2",
+"python": "runs:d 10\nf 0\nd 10\nf 0\n",
+"sharpy": "runs:d 10\nf 0\nd 10\nf 0\n",
+"warnings": ""
+},
+"defer bare: s { m d }": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "2eea85c0a10e",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
 "defer bare: s { m }": {
 "csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
 "of": "e8ac5939dca4",
@@ -14281,6 +15597,20 @@
 "sharpy": "runs:d 0\nf 0\ncaught\n",
 "warnings": ""
 },
+"defer bare: { d m }": {
+"csharp": "refused:CS0165",
+"of": "d6b2eeae0e19",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:d 0\nf 0\nd 0\nf 0\n",
+"warnings": ""
+},
+"defer bare: { d m } s": {
+"csharp": "refused:CS0165",
+"of": "611d2a5a50c7",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:d 0\nf 0\nd 0\nf 0\n",
+"warnings": ""
+},
 "defer bare: { m ?! }": {
 "csharp": "refused:CS0165",
 "of": "026070dbd4fd",
@@ -14309,6 +15639,20 @@
 "sharpy": "runs:d 0\nf 0\nd 0\ncaught\n",
 "warnings": ""
 },
+"defer bare: { m d }": {
+"csharp": "refused:CS0165",
+"of": "93dbb1ee1b8c",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
+"defer bare: { m d } s": {
+"csharp": "refused:CS0165",
+"of": "ec72ed853b46",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
 "defer bare: { m s }": {
 "csharp": "refused:CS0165",
 "of": "edcf1fb20cba",
@@ -14328,6 +15672,20 @@
 "of": "fb666d2fe6dc",
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:d 0\nf 0\nd 0\nf 0\n",
+"warnings": ""
+},
+"defer bare: { s d m }": {
+"csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
+"of": "07ec9286b7c7",
+"python": "runs:d 10\nf 0\nd 10\nf 0\n",
+"sharpy": "runs:d 10\nf 0\nd 10\nf 0\n",
+"warnings": ""
+},
+"defer bare: { s m d }": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "295b1f709222",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
 "warnings": ""
 },
 "defer bare: { s m }": {
@@ -18243,6 +19601,20 @@
 "sharpy": "runs:d 10\nf\ncaught\n",
 "warnings": ""
 },
+"defer set falls: s { d m }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "9026aabbb742",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer set falls: s { d m } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "97b32a59f7ca",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
 "defer set falls: s { m ?! }": {
 "csharp": "runs:d 10\nf\nd 10\ncaught\n",
 "of": "eb78a11399e3",
@@ -18297,6 +19669,20 @@
 "of": "38eefbbbb183",
 "python": "runs:d 10\nf\nd 10\ncaught\n",
 "sharpy": "runs:d 10\nf\nd 10\ncaught\n",
+"warnings": ""
+},
+"defer set falls: s { m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "36740d35d558",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer set falls: s { m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "348c70ef02bf",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer set falls: s { m s }": {
@@ -18383,6 +19769,20 @@
 "sharpy": "runs:d 20\nf\ncaught\n",
 "warnings": ""
 },
+"defer set falls: s { s d m }": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "51f9f2afc667",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer set falls: s { s d m } s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "5572b67cf73c",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
 "defer set falls: s { s m ?! }": {
 "csharp": "runs:d 20\nf\nd 20\ncaught\n",
 "of": "23c598c72620",
@@ -18437,6 +19837,20 @@
 "of": "77bf329aec0b",
 "python": "runs:d 20\nf\nd 20\ncaught\n",
 "sharpy": "runs:d 20\nf\nd 20\ncaught\n",
+"warnings": ""
+},
+"defer set falls: s { s m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "3fdcf65fa2fb",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer set falls: s { s m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c4a8624f5c88",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer set falls: s { s m s }": {
@@ -18537,6 +19951,20 @@
 "sharpy": "runs:d 1\nf\ncaught\n",
 "warnings": ""
 },
+"defer set falls: { d m }": {
+"csharp": "runs:d 1\nf\nd 1\nf\n",
+"of": "748879397810",
+"python": "runs:d 1\nf\nd 1\nf\n",
+"sharpy": "runs:d 1\nf\nd 1\nf\n",
+"warnings": ""
+},
+"defer set falls: { d m } s": {
+"csharp": "runs:d 1\nf\nd 1\nf\n",
+"of": "443020cbc3ef",
+"python": "runs:d 1\nf\nd 1\nf\n",
+"sharpy": "runs:d 1\nf\nd 1\nf\n",
+"warnings": ""
+},
 "defer set falls: { m ?! }": {
 "csharp": "runs:d 1\nf\nd 1\ncaught\n",
 "of": "b8e8599a90e2",
@@ -18591,6 +20019,20 @@
 "of": "3a044d76e2c9",
 "python": "runs:d 1\nf\nd 1\ncaught\n",
 "sharpy": "runs:d 1\nf\nd 1\ncaught\n",
+"warnings": ""
+},
+"defer set falls: { m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "0a84bc8c615e",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer set falls: { m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "13b781f6b53c",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer set falls: { m s }": {
@@ -18677,6 +20119,20 @@
 "sharpy": "runs:d 10\nf\ncaught\n",
 "warnings": ""
 },
+"defer set falls: { s d m }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "adaaa2891b29",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer set falls: { s d m } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "eb53d5873edf",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
 "defer set falls: { s m ?! }": {
 "csharp": "runs:d 10\nf\nd 10\ncaught\n",
 "of": "ffaf5d5e8ed9",
@@ -18731,6 +20187,20 @@
 "of": "e686e97e9455",
 "python": "runs:d 10\nf\nd 10\ncaught\n",
 "sharpy": "runs:d 10\nf\nd 10\ncaught\n",
+"warnings": ""
+},
+"defer set falls: { s m d }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "460dbfc2c4e5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer set falls: { s m d } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "8245edc15fe9",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
 "warnings": ""
 },
 "defer set falls: { s m s }": {
@@ -19538,6 +21008,20 @@
 "sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
 "warnings": ""
 },
+"defer set: s { d m }": {
+"csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
+"of": "79a74a3c6c72",
+"python": "runs:d 10\nf 0\nd 10\nf 0\n",
+"sharpy": "runs:d 10\nf 0\nd 10\nf 0\n",
+"warnings": ""
+},
+"defer set: s { m d }": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "e511d5732f05",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
 "defer set: s { m }": {
 "csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
 "of": "0fb5e94fb01f",
@@ -19573,6 +21057,20 @@
 "sharpy": "runs:d 1\nf 0\ncaught\n",
 "warnings": ""
 },
+"defer set: { d m }": {
+"csharp": "runs:d 1\nf 0\nd 1\nf 0\n",
+"of": "e96cfba29760",
+"python": "runs:d 1\nf 0\nd 1\nf 0\n",
+"sharpy": "runs:d 1\nf 0\nd 1\nf 0\n",
+"warnings": ""
+},
+"defer set: { d m } s": {
+"csharp": "runs:d 1\nf 0\nd 1\nf 0\n",
+"of": "c0fcf93e73ed",
+"python": "runs:d 1\nf 0\nd 1\nf 0\n",
+"sharpy": "runs:d 1\nf 0\nd 1\nf 0\n",
+"warnings": ""
+},
 "defer set: { m ?! }": {
 "csharp": "runs:d 1\nf 0\nd 1\ncaught\n",
 "of": "aafbe926603a",
@@ -19601,6 +21099,20 @@
 "sharpy": "runs:d 1\nf 0\nd 1\ncaught\n",
 "warnings": ""
 },
+"defer set: { m d }": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "89d741e53004",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
+"defer set: { m d } s": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "8449743845d6",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
+"warnings": ""
+},
 "defer set: { m s }": {
 "csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
 "of": "b983c03953d4",
@@ -19620,6 +21132,20 @@
 "of": "223619859dbd",
 "python": "runs:d 1\nf 0\nd 1\nf 0\n",
 "sharpy": "runs:d 1\nf 0\nd 1\nf 0\n",
+"warnings": ""
+},
+"defer set: { s d m }": {
+"csharp": "runs:d 10\nf 0\nd 10\nf 0\n",
+"of": "b96bcaee2714",
+"python": "runs:d 10\nf 0\nd 10\nf 0\n",
+"sharpy": "runs:d 10\nf 0\nd 10\nf 0\n",
+"warnings": ""
+},
+"defer set: { s m d }": {
+"csharp": "runs:d 90\nf 0\nd 90\nf 0\n",
+"of": "e6062a982966",
+"python": "runs:d 90\nf 0\nd 90\nf 0\n",
+"sharpy": "runs:d 90\nf 0\nd 90\nf 0\n",
 "warnings": ""
 },
 "defer set: { s m }": {
@@ -20506,6 +22032,20 @@
 "sharpy": "runs:f 30\nf 30\n",
 "warnings": ""
 },
+"defer-set bare: s { d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "cc4f5f349b9c",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set bare: s { d m } s": {
+"csharp": "runs:d 90\nf 20\nd 90\nf 20\n",
+"of": "9b694e429331",
+"python": "runs:d 90\nf 20\nd 90\nf 20\n",
+"sharpy": "runs:d 90\nf 20\nd 90\nf 20\n",
+"warnings": ""
+},
 "defer-set bare: s { m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "b35b8579ce27",
@@ -20518,6 +22058,20 @@
 "of": "85ebd0a8146b",
 "python": "runs:f 30\nf 30\n",
 "sharpy": "runs:f 30\nf 30\n",
+"warnings": ""
+},
+"defer-set bare: s { m d }": {
+"csharp": "runs:d 10\nf 90\nd 10\nf 90\n",
+"of": "fff3430a8def",
+"python": "runs:d 10\nf 90\nd 10\nf 90\n",
+"sharpy": "runs:d 10\nf 90\nd 10\nf 90\n",
+"warnings": ""
+},
+"defer-set bare: s { m d } s": {
+"csharp": "runs:d 10\nf 20\nd 10\nf 20\n",
+"of": "ef23fc37dc9d",
+"python": "runs:d 10\nf 20\nd 10\nf 20\n",
+"sharpy": "runs:d 10\nf 20\nd 10\nf 20\n",
 "warnings": ""
 },
 "defer-set bare: s { m s }": {
@@ -20562,6 +22116,20 @@
 "sharpy": "runs:f 40\nf 40\n",
 "warnings": ""
 },
+"defer-set bare: s { s d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "453d6d773bb0",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set bare: s { s d m } s": {
+"csharp": "runs:d 90\nf 30\nd 90\nf 30\n",
+"of": "38deb7b3721b",
+"python": "runs:d 90\nf 30\nd 90\nf 30\n",
+"sharpy": "runs:d 90\nf 30\nd 90\nf 30\n",
+"warnings": ""
+},
 "defer-set bare: s { s m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "7b77249522c6",
@@ -20574,6 +22142,20 @@
 "of": "01d10e92efff",
 "python": "runs:f 40\nf 40\n",
 "sharpy": "runs:f 40\nf 40\n",
+"warnings": ""
+},
+"defer-set bare: s { s m d }": {
+"csharp": "runs:d 20\nf 90\nd 20\nf 90\n",
+"of": "2be7eb2412ba",
+"python": "runs:d 20\nf 90\nd 20\nf 90\n",
+"sharpy": "runs:d 20\nf 90\nd 20\nf 90\n",
+"warnings": ""
+},
+"defer-set bare: s { s m d } s": {
+"csharp": "runs:d 20\nf 30\nd 20\nf 30\n",
+"of": "cb5050c7de46",
+"python": "runs:d 20\nf 30\nd 20\nf 30\n",
+"sharpy": "runs:d 20\nf 30\nd 20\nf 30\n",
 "warnings": ""
 },
 "defer-set bare: s { s m s }": {
@@ -20632,6 +22214,20 @@
 "sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
+"defer-set bare: { d m }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "47c65a203124",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare: { d m } s": {
+"csharp": "refused:CS0165",
+"of": "24271aa30e61",
+"python": "runs:d 90\nf 10\nd 90\nf 10\n",
+"sharpy": "runs:d 90\nf 10\nd 90\nf 10\n",
+"warnings": ""
+},
 "defer-set bare: { m ?s }": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -20644,6 +22240,20 @@
 "of": "890b01b41673",
 "python": "runs:f 20\nf 20\n",
 "sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
+"defer-set bare: { m d }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0dc2c9bd67a3",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare: { m d } s": {
+"csharp": "refused:CS0165",
+"of": "a86bdfb8fd8a",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:d 0\nf 10\nd 0\nf 10\n",
 "warnings": ""
 },
 "defer-set bare: { m s }": {
@@ -20688,6 +22298,20 @@
 "sharpy": "runs:f 30\nf 30\n",
 "warnings": ""
 },
+"defer-set bare: { s d m }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "6bc3f6e534fe",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare: { s d m } s": {
+"csharp": "runs:d 90\nf 20\nd 90\nf 20\n",
+"of": "466b16e6369e",
+"python": "runs:d 90\nf 20\nd 90\nf 20\n",
+"sharpy": "runs:d 90\nf 20\nd 90\nf 20\n",
+"warnings": ""
+},
 "defer-set bare: { s m ?s }": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -20700,6 +22324,20 @@
 "of": "3190a481c47f",
 "python": "runs:f 30\nf 30\n",
 "sharpy": "runs:f 30\nf 30\n",
+"warnings": ""
+},
+"defer-set bare: { s m d }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "c1a2a5f2a2bb",
+"python": "runs:d 10\nf 90\nd 10\nf 90\n",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare: { s m d } s": {
+"csharp": "runs:d 10\nf 20\nd 10\nf 20\n",
+"of": "339da4b45271",
+"python": "runs:d 10\nf 20\nd 10\nf 20\n",
+"sharpy": "runs:d 10\nf 20\nd 10\nf 20\n",
 "warnings": ""
 },
 "defer-set bare: { s m s }": {
@@ -21311,6 +22949,20 @@
 "sharpy": "runs:f 30\nf 30\n",
 "warnings": ""
 },
+"defer-set set: s { d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "a353a24c77e9",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set set: s { d m } s": {
+"csharp": "runs:d 90\nf 20\nd 90\nf 20\n",
+"of": "47c7bc990100",
+"python": "runs:d 90\nf 20\nd 90\nf 20\n",
+"sharpy": "runs:d 90\nf 20\nd 90\nf 20\n",
+"warnings": ""
+},
 "defer-set set: s { m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "0743e3f70a77",
@@ -21323,6 +22975,20 @@
 "of": "7ff3fc6e5fa2",
 "python": "runs:f 30\nf 30\n",
 "sharpy": "runs:f 30\nf 30\n",
+"warnings": ""
+},
+"defer-set set: s { m d }": {
+"csharp": "runs:d 10\nf 90\nd 10\nf 90\n",
+"of": "2c84d68c526d",
+"python": "runs:d 10\nf 90\nd 10\nf 90\n",
+"sharpy": "runs:d 10\nf 90\nd 10\nf 90\n",
+"warnings": ""
+},
+"defer-set set: s { m d } s": {
+"csharp": "runs:d 10\nf 20\nd 10\nf 20\n",
+"of": "5e2783043fc6",
+"python": "runs:d 10\nf 20\nd 10\nf 20\n",
+"sharpy": "runs:d 10\nf 20\nd 10\nf 20\n",
 "warnings": ""
 },
 "defer-set set: s { m s }": {
@@ -21367,6 +23033,20 @@
 "sharpy": "runs:f 40\nf 40\n",
 "warnings": ""
 },
+"defer-set set: s { s d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "49d22db0dcb7",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set set: s { s d m } s": {
+"csharp": "runs:d 90\nf 30\nd 90\nf 30\n",
+"of": "4fd4fcb35883",
+"python": "runs:d 90\nf 30\nd 90\nf 30\n",
+"sharpy": "runs:d 90\nf 30\nd 90\nf 30\n",
+"warnings": ""
+},
 "defer-set set: s { s m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "ed0b7efa3f37",
@@ -21379,6 +23059,20 @@
 "of": "cfd35a0ff1cd",
 "python": "runs:f 40\nf 40\n",
 "sharpy": "runs:f 40\nf 40\n",
+"warnings": ""
+},
+"defer-set set: s { s m d }": {
+"csharp": "runs:d 20\nf 90\nd 20\nf 90\n",
+"of": "19a48b4c7802",
+"python": "runs:d 20\nf 90\nd 20\nf 90\n",
+"sharpy": "runs:d 20\nf 90\nd 20\nf 90\n",
+"warnings": ""
+},
+"defer-set set: s { s m d } s": {
+"csharp": "runs:d 20\nf 30\nd 20\nf 30\n",
+"of": "f9671e091137",
+"python": "runs:d 20\nf 30\nd 20\nf 30\n",
+"sharpy": "runs:d 20\nf 30\nd 20\nf 30\n",
 "warnings": ""
 },
 "defer-set set: s { s m s }": {
@@ -21437,6 +23131,20 @@
 "sharpy": "runs:f 20\nf 20\n",
 "warnings": ""
 },
+"defer-set set: { d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "d900e1df50df",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set set: { d m } s": {
+"csharp": "runs:d 90\nf 10\nd 90\nf 10\n",
+"of": "80263d25ec1d",
+"python": "runs:d 90\nf 10\nd 90\nf 10\n",
+"sharpy": "runs:d 90\nf 10\nd 90\nf 10\n",
+"warnings": ""
+},
 "defer-set set: { m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "3b39a91619b9",
@@ -21449,6 +23157,20 @@
 "of": "25cd74f2299a",
 "python": "runs:f 20\nf 20\n",
 "sharpy": "runs:f 20\nf 20\n",
+"warnings": ""
+},
+"defer-set set: { m d }": {
+"csharp": "runs:d 1\nf 90\nd 1\nf 90\n",
+"of": "673f1aa03957",
+"python": "runs:d 1\nf 90\nd 1\nf 90\n",
+"sharpy": "runs:d 1\nf 90\nd 1\nf 90\n",
+"warnings": ""
+},
+"defer-set set: { m d } s": {
+"csharp": "runs:d 1\nf 10\nd 1\nf 10\n",
+"of": "7e5e5d167918",
+"python": "runs:d 1\nf 10\nd 1\nf 10\n",
+"sharpy": "runs:d 1\nf 10\nd 1\nf 10\n",
 "warnings": ""
 },
 "defer-set set: { m s }": {
@@ -21493,6 +23215,20 @@
 "sharpy": "runs:f 30\nf 30\n",
 "warnings": ""
 },
+"defer-set set: { s d m }": {
+"csharp": "runs:d 90\nf 90\nd 90\nf 90\n",
+"of": "748ba80c6a9f",
+"python": "runs:d 90\nf 90\nd 90\nf 90\n",
+"sharpy": "runs:d 90\nf 90\nd 90\nf 90\n",
+"warnings": ""
+},
+"defer-set set: { s d m } s": {
+"csharp": "runs:d 90\nf 20\nd 90\nf 20\n",
+"of": "fc093f47b935",
+"python": "runs:d 90\nf 20\nd 90\nf 20\n",
+"sharpy": "runs:d 90\nf 20\nd 90\nf 20\n",
+"warnings": ""
+},
 "defer-set set: { s m ?s }": {
 "csharp": "runs:f 90\nf 90\n",
 "of": "0eb25052b8b1",
@@ -21505,6 +23241,20 @@
 "of": "3ced72607fc7",
 "python": "runs:f 30\nf 30\n",
 "sharpy": "runs:f 30\nf 30\n",
+"warnings": ""
+},
+"defer-set set: { s m d }": {
+"csharp": "runs:d 10\nf 90\nd 10\nf 90\n",
+"of": "e3fdd1e2f1dc",
+"python": "runs:d 10\nf 90\nd 10\nf 90\n",
+"sharpy": "runs:d 10\nf 90\nd 10\nf 90\n",
+"warnings": ""
+},
+"defer-set set: { s m d } s": {
+"csharp": "runs:d 10\nf 20\nd 10\nf 20\n",
+"of": "5fb7267a5065",
+"python": "runs:d 10\nf 20\nd 10\nf 20\n",
+"sharpy": "runs:d 10\nf 20\nd 10\nf 20\n",
 "warnings": ""
 },
 "defer-set set: { s m s }": {
@@ -21854,6 +23604,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb []\nb []\nf 0\nb [20]\nb [21]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen bare: ?r ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "e7ce0ccf4f94",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?r ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -21865,6 +23622,13 @@
 "codes": "SPY0600",
 "of": "51bbf5083c86",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?r ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "1bcf822193d3",
+"python": "runs:f 0\nf -1\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: ?r ?s m c": {
@@ -21880,6 +23644,20 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a4e632de3a19",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?r m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "156adca42349",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?r m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -21891,6 +23669,13 @@
 "codes": "SPY0600",
 "of": "ad493b61033e",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?r m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "763f31ef792a",
+"python": "runs:f 0\nf -1\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: ?r m ?s c": {
@@ -21976,6 +23761,13 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: ?r m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "d53401694102",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?r m s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -21988,6 +23780,13 @@
 "of": "855d13b55136",
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "refused:SPY0600"
+},
+"gen bare: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "4fb7b9d01b28",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen bare: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -22002,6 +23801,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen bare: ?s ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "98ce8089f697",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?s ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22013,6 +23819,13 @@
 "codes": "SPY0600",
 "of": "3834c35f4630",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?s ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "645e5bf31e9c",
+"python": "runs:f 0\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: ?s ?s m c": {
@@ -22028,6 +23841,20 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: ?s m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "20fdc749e4f4",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?s m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "b7fca9f8480b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?s m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22039,6 +23866,13 @@
 "codes": "SPY0600",
 "of": "9f49cab5ba5f",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: ?s m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "bd290526de8d",
+"python": "runs:f 0\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: ?s m ?s c": {
@@ -22124,6 +23958,13 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: ?s m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "2b39a83120d2",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: ?s m s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22136,6 +23977,13 @@
 "of": "b95f226074b0",
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "refused:SPY0600"
+},
+"gen bare: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "63deb587f98b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen bare: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -22150,6 +23998,27 @@
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen bare: m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a76556c01ba8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "f9f9443ec3bc",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?r ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "74266d87da22",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: m ?r ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22161,6 +24030,13 @@
 "codes": "SPY0600",
 "of": "253ecfa978a8",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?r ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "2ddd973e79fb",
+"python": "runs:f 0\nf -1\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: m ?r ?s c": {
@@ -22246,6 +24122,13 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: m ?r s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "42130f48eef0",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: m ?r s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22259,6 +24142,20 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: m ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "eca3435a8d22",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?s ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "417fe92be504",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: m ?s ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22270,6 +24167,13 @@
 "codes": "SPY0600",
 "of": "0c37d78f2929",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0666d46050c9",
+"python": "runs:f 0\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: m ?s ?s c": {
@@ -22353,6 +24257,13 @@
 "codes": "SPY0600",
 "of": "8eb167ce1d55",
 "python": "raises:NameError",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m ?s s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a8ba860c6319",
+"python": "runs:f 0\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: m ?s s c": {
@@ -22663,6 +24574,20 @@
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: m s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "53a958d00bfb",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m s ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "b6f67121575b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: m s ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22674,6 +24599,13 @@
 "codes": "SPY0600",
 "of": "f150e762d532",
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"gen bare: m s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a6dcc60d1032",
+"python": "runs:f 0\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
 "gen bare: m s ?s c": {
@@ -22759,6 +24691,13 @@
 "python": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "refused:SPY0600"
 },
+"gen bare: m s s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "e1c938097bad",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
 "gen bare: m s s c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22771,6 +24710,13 @@
 "of": "e91897dbba43",
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "refused:SPY0600"
+},
+"gen bare: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "d76d8ca64957",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen bare: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -22785,6 +24731,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen bare: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "80c0a6dd48d2",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen bare: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "3efcdc04b803",
@@ -22798,6 +24751,20 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "cd8b33371eab",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen bare: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "711e03059712",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen bare: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "8f6f77b2287d",
@@ -22810,6 +24777,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen bare: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "096f54eb32dc",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen bare: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -22894,6 +24868,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen bare: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "4ea929b7a782",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen bare: s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "08ad8940c508",
@@ -22906,6 +24887,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen bare: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "e54dcd819712",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen bare: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -23835,6 +25823,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb []\nb []\nf 0\nb [20]\nb [21]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: ?r ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "91cd1e022421",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: ?r ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "0a42db9cb298",
@@ -23847,6 +25842,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c6e255dd399b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen set: ?r ?s m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -23861,6 +25863,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "f173aed4cdc1",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"gen set: ?r m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "6d80f98389ee",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: ?r m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "9f3794d0556c",
@@ -23873,6 +25889,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "054da5dc1d3f",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen set: ?r m ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -23957,6 +25980,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "3214996e751f",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: ?r m s c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "216c9b728834",
@@ -23969,6 +25999,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7613b87d7d2c",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen set: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -23983,6 +26020,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "25e9dd962fbe",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: ?s ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "17889c2293ea",
@@ -23995,6 +26039,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2b581fcea5d1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: ?s ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -24009,6 +26060,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "3da060c56911",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen set: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "5dcdc7d56a82",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: ?s m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "503e56179b30",
@@ -24021,6 +26086,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "905421db26b5",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: ?s m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -24105,6 +26177,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "fb593f011f35",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen set: ?s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "d1ee1537a720",
@@ -24117,6 +26196,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen set: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ac7572e171d3",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -24131,6 +26217,27 @@
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "ba1db82a4073",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "bda0ebbb6b25",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"gen set: m ?r ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "566dca9bf620",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: m ?r ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "a2c35e9d7c84",
@@ -24143,6 +26250,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a9d891fb1e76",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen set: m ?r ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -24227,6 +26341,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "851702d0cc3e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: m ?r s c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "70b4f6484ccc",
@@ -24240,6 +26361,20 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "83c3ea9b028a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen set: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "65d2491be3ec",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: m ?s ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "f71a34aec27d",
@@ -24252,6 +26387,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "73e20db6bf97",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: m ?s ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -24335,6 +26477,13 @@
 "python": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen set: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "90f8d9cf5b98",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: m ?s s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -24644,6 +26793,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c38405c5169a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen set: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e656a95d2c85",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: m s ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "f9612ad8588a",
@@ -24656,6 +26819,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c5176cbc7f80",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: m s ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -24740,6 +26910,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8b0f5dd2186f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen set: m s s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "a90709127f6b",
@@ -24752,6 +26929,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen set: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "024e3cf852c9",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen set: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -24766,6 +26950,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen set: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "acdc902c4406",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen set: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "1b185af20497",
@@ -24779,6 +26970,20 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "fed52d5d8129",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen set: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "907e936e6773",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen set: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "4a5cb67c2197",
@@ -24791,6 +26996,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen set: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "9c38a187106a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -24875,6 +27087,13 @@
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen set: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "76ca82c6b2a4",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen set: s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "11d839aaa799",
@@ -24887,6 +27106,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen set: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "670298f54a04",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen set: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -25418,6 +27644,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb [21]\nb [21]\nf 0\nb [20]\nb [21]\nb [21]\nb [21]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: ?r ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a50af9c06617",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen-def bare: ?r ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -25431,6 +27664,13 @@
 "of": "8ec678693083",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"gen-def bare: ?r ?s m": {
+"csharp": "refused:CS0165",
+"of": "995aa93bce1d",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?r ?s m c": {
 "csharp": "refused:CS0165",
@@ -25446,6 +27686,20 @@
 "sharpy": "runs:b [0]\nb [0]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "4761231cf18b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"gen-def bare: ?r m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a4a0e4ddbfb0",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen-def bare: ?r m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -25459,6 +27713,13 @@
 "of": "d56a9e0a79c7",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"gen-def bare: ?r m ?s": {
+"csharp": "refused:CS0165",
+"of": "56ec55359ba7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?r m ?s c": {
 "csharp": "refused:CS0165",
@@ -25551,6 +27812,13 @@
 "sharpy": "runs:b [0]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: ?r m s": {
+"csharp": "refused:CS0165",
+"of": "3cc719caad53",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: ?r m s c": {
 "csharp": "refused:CS0165",
 "of": "025c1f2c15fb",
@@ -25564,6 +27832,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c0897645f706",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -25579,6 +27854,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: ?s ?r m": {
+"csharp": "refused:CS0165",
+"of": "617009ec1e87",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: ?s ?r m c": {
 "csharp": "refused:CS0165",
 "of": "f73d3654512c",
@@ -25592,6 +27874,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb [0]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: ?s ?s m": {
+"csharp": "refused:CS0165",
+"of": "4446a913f6c4",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?s ?s m c": {
 "csharp": "refused:CS0165",
@@ -25607,6 +27896,20 @@
 "sharpy": "runs:b [0]\nb [0]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: ?s m": {
+"csharp": "refused:CS0165",
+"of": "4f11c122d68c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def bare: ?s m ?r": {
+"csharp": "refused:CS0165",
+"of": "f016cec4f4af",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: ?s m ?r c": {
 "csharp": "refused:CS0165",
 "of": "17cf7c1409e7",
@@ -25620,6 +27923,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb [0]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: ?s m ?s": {
+"csharp": "refused:CS0165",
+"of": "02844678cbe5",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?s m ?s c": {
 "csharp": "refused:CS0165",
@@ -25712,6 +28022,13 @@
 "sharpy": "runs:b [0]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: ?s m s": {
+"csharp": "refused:CS0165",
+"of": "fd79b54f0064",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: ?s m s c": {
 "csharp": "refused:CS0165",
 "of": "a216270403a8",
@@ -25725,6 +28042,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def bare: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "01f6763f9563",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -25740,6 +28064,27 @@
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "39b87296e48f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"gen-def bare: m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "4b1ef0b50995",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"gen-def bare: m ?r ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "bb39f8cff1a8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "gen-def bare: m ?r ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -25753,6 +28098,13 @@
 "of": "9b9ee37469a5",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"gen-def bare: m ?r ?s": {
+"csharp": "refused:CS0165",
+"of": "43c6687026c8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: m ?r ?s c": {
 "csharp": "refused:CS0165",
@@ -25845,6 +28197,13 @@
 "sharpy": "runs:b [0]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: m ?r s": {
+"csharp": "refused:CS0165",
+"of": "550fe96582ac",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: m ?r s c": {
 "csharp": "refused:CS0165",
 "of": "1d61699d8522",
@@ -25859,6 +28218,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: m ?s": {
+"csharp": "refused:CS0165",
+"of": "324c1381d69e",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def bare: m ?s ?r": {
+"csharp": "refused:CS0165",
+"of": "a6bf9423c59e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: m ?s ?r c": {
 "csharp": "refused:CS0165",
 "of": "d2aa34405962",
@@ -25872,6 +28245,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb [0]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: m ?s ?s": {
+"csharp": "refused:CS0165",
+"of": "df64d3a9e4fc",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: m ?s ?s c": {
 "csharp": "refused:CS0165",
@@ -25963,6 +28343,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def bare: m ?s s": {
+"csharp": "refused:CS0165",
+"of": "3d13e13f233f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: m ?s s c": {
 "csharp": "refused:CS0165",
@@ -26307,6 +28694,20 @@
 "sharpy": "runs:b [0]\nb [20]\nf 0\nb [0]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: m s": {
+"csharp": "refused:CS0165",
+"of": "ad8bbb7607b1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def bare: m s ?r": {
+"csharp": "refused:CS0165",
+"of": "c37ba726adb5",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: m s ?r c": {
 "csharp": "refused:CS0165",
 "of": "e716350cf030",
@@ -26320,6 +28721,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: m s ?s": {
+"csharp": "refused:CS0165",
+"of": "07cef90fbf23",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: m s ?s c": {
 "csharp": "refused:CS0165",
@@ -26412,6 +28820,13 @@
 "sharpy": "runs:b [10]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: m s s": {
+"csharp": "refused:CS0165",
+"of": "0cf7c0a8adff",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: m s s c": {
 "csharp": "refused:CS0165",
 "of": "2b99358b31ce",
@@ -26425,6 +28840,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def bare: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "85fa4db1a5a7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -26440,6 +28862,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def bare: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "cb41f1dd3424",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "fbc053325b15",
@@ -26454,6 +28883,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "cee5d3607ffa",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def bare: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "d0e3f3540bb1",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "baa75e8e8706",
@@ -26467,6 +28910,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def bare: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "44a87048b09c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -26559,6 +29009,13 @@
 "sharpy": "runs:b [10]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def bare: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a95f44ed4aa0",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def bare: s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "6c3231f436c3",
@@ -26572,6 +29029,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def bare: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "5f5df2630384",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def bare: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -27595,6 +30059,13 @@
 "sharpy": "runs:b [20]\nb [21]\nb [21]\nb [21]\nf 0\nb [20]\nb [21]\nb [21]\nb [21]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: ?r ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e5c0b1f5674a",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?r ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "f96d7e0b2fb3",
@@ -27608,6 +30079,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7c505d8e7be9",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?r ?s m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -27623,6 +30101,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "d5280c173cfc",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"gen-def set: ?r m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "0f6feeb6f281",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?r m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "3e571ca1fc52",
@@ -27636,6 +30128,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1d9fd40cd97f",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?r m ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -27728,6 +30227,13 @@
 "sharpy": "runs:b [1]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "cbcd61110e0b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?r m s c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "053732cf9522",
@@ -27741,6 +30247,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a4f9fb144adc",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?r s m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -27756,6 +30269,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1dff5fd09c5c",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?s ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "8fea0593e76e",
@@ -27769,6 +30289,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "000f38937e5a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?s ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -27784,6 +30311,20 @@
 "sharpy": "runs:b [1]\nb [1]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "5fa395b42858",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def set: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e05e114449f3",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?s m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "ad6bba6befe1",
@@ -27797,6 +30338,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "937ac73685f7",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?s m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -27889,6 +30437,13 @@
 "sharpy": "runs:b [1]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "3d1eeeb0bf38",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def set: ?s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "1c1336e0ad92",
@@ -27902,6 +30457,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def set: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8fb7769859a1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: ?s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -27917,6 +30479,27 @@
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "6068c249c883",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "12b15a946ff8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"gen-def set: m ?r ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e4cbfbd73e45",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: m ?r ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "3c696328dbf0",
@@ -27930,6 +30513,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "2d18726b89ed",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def set: m ?r ?s c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
@@ -28022,6 +30612,13 @@
 "sharpy": "runs:b [1]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "3013eff9821b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: m ?r s c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "4037d3f403ad",
@@ -28036,6 +30633,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b14e0d55580e",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def set: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7ecce496602a",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: m ?s ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "0afd1d33c9ab",
@@ -28049,6 +30660,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb [1]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2a853bec7a11",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: m ?s ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [20]\nf 0\n",
@@ -28140,6 +30758,13 @@
 "python": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [1]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def set: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "7ea9812fd6fd",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: m ?s s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -28484,6 +31109,20 @@
 "sharpy": "runs:b [1]\nb [20]\nf 0\nb [1]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f4282bbc06a9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def set: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "da03e84f021f",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: m s ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "e9c3987ceb57",
@@ -28497,6 +31136,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f78b1ce1d4f8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: m s ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -28589,6 +31235,13 @@
 "sharpy": "runs:b [10]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "fe8784e4b836",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def set: m s s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "0c33a73da9f7",
@@ -28602,6 +31255,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def set: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "93c5026b0a66",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "gen-def set: s ?r m c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
@@ -28617,6 +31277,13 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
 },
+"gen-def set: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "74179ad5004e",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def set: s ?s m c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
 "of": "caedded184a7",
@@ -28631,6 +31298,20 @@
 "sharpy": "runs:b [10]\nb [10]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "da1298c03e66",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-def set: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c203acf84a0c",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-def set: s m ?r c": {
 "csharp": "runs:b [10]\nf 0\nf -1\n",
 "of": "fcfbd0c8f13d",
@@ -28644,6 +31325,13 @@
 "python": "runs:b [10]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [10]\nb [10]\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-def set: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2afcc89cf578",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: s m ?s c": {
 "csharp": "runs:b [10]\nf 0\nb [20]\nf 0\n",
@@ -28736,6 +31424,13 @@
 "sharpy": "runs:b [10]\nb [20]\nf 0\nb [10]\nb [20]\nf 0\n",
 "warnings": ""
 },
+"gen-def set: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a9b77e2b9cb0",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-def set: s m s c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
 "of": "fbd66d688ff3",
@@ -28749,6 +31444,13 @@
 "python": "runs:b [20]\nb []\nf 0\nb [20]\nb []\nf 0\n",
 "sharpy": "runs:b [20]\nb [20]\nf 0\nb [20]\nb [20]\nf 0\n",
 "warnings": ""
+},
+"gen-def set: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "74d521593c6d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-def set: s s m c": {
 "csharp": "runs:b [20]\nf 0\nb [20]\nf 0\n",
@@ -29023,6 +31725,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first bare: ?r m": {
+"csharp": "refused:CS0165",
+"of": "5dca313b885d",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-first bare: ?r m c": {
 "csharp": "refused:CS0165",
 "of": "6db7b4f48bb8",
@@ -29035,6 +31744,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-first bare: ?s m": {
+"csharp": "refused:CS0165",
+"of": "742573ff4071",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first bare: ?s m c": {
 "csharp": "refused:CS0165",
@@ -29049,6 +31765,20 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first bare: m": {
+"csharp": "refused:CS0165",
+"of": "b9d71531da3e",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-first bare: m ?r": {
+"csharp": "refused:CS0165",
+"of": "272a8d896e22",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-first bare: m ?r c": {
 "csharp": "refused:CS0165",
 "of": "ae32d10faadb",
@@ -29061,6 +31791,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-first bare: m ?s": {
+"csharp": "refused:CS0165",
+"of": "1c9bac96e12f",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first bare: m ?s c": {
 "csharp": "refused:CS0165",
@@ -29145,6 +31882,13 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [0]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first bare: m s": {
+"csharp": "refused:CS0165",
+"of": "673db06db10a",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-first bare: m s c": {
 "csharp": "refused:CS0165",
 "of": "8ad0d07e5528",
@@ -29157,6 +31901,13 @@
 "python": "raises:UnboundLocalError",
 "sharpy": "runs:b [0]\nb []\nf 0\nb [0]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-first bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "542693b40a44",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first bare: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -29402,6 +32153,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "4e924cbbf1bb",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-first set: ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "5a77b76373e8",
@@ -29414,6 +32172,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-first set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "75dfd8dd19a8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first set: ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -29428,6 +32193,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "30fe907d7df5",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-first set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7626cadd9a65",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-first set: m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "a39ca891c8e8",
@@ -29440,6 +32219,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-first set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "d094ee63c838",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first set: m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
@@ -29524,6 +32310,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-first set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0f1b4e05ee93",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-first set: m s c": {
 "csharp": "runs:b [1]\nf 0\nb [1]\nf 0\n",
 "of": "eead40d5929f",
@@ -29536,6 +32329,13 @@
 "python": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-first set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "01c5c853aff8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-first set: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -29700,6 +32500,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if bare: ?r m": {
+"csharp": "refused:CS0165",
+"of": "720918d4770d",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-if bare: ?r m c": {
 "csharp": "refused:CS0165",
 "of": "f0572774e279",
@@ -29712,6 +32519,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-if bare: ?s m": {
+"csharp": "refused:CS0165",
+"of": "e82b780b51dd",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if bare: ?s m c": {
 "csharp": "refused:CS0165",
@@ -29726,6 +32540,20 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if bare: m": {
+"csharp": "refused:CS0165",
+"of": "5fbc990d3d9f",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-if bare: m ?r": {
+"csharp": "refused:CS0165",
+"of": "d89b49b362e2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-if bare: m ?r c": {
 "csharp": "refused:CS0165",
 "of": "3c657afd6528",
@@ -29738,6 +32566,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-if bare: m ?s": {
+"csharp": "refused:CS0165",
+"of": "3f954e54f8ff",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if bare: m ?s c": {
 "csharp": "refused:CS0165",
@@ -29822,6 +32657,13 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [0]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if bare: m s": {
+"csharp": "refused:CS0165",
+"of": "cad43e9e0c86",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-if bare: m s c": {
 "csharp": "refused:CS0165",
 "of": "67e9a209ca89",
@@ -29834,6 +32676,13 @@
 "python": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-if bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "099c3826ef0e",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if bare: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -30079,6 +32928,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a12323cd8e86",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-if set: ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "722b67911d41",
@@ -30091,6 +32947,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-if set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "e0f6875e427c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if set: ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -30105,6 +32968,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8a900b48a79d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-if set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "c815d3c94e2e",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-if set: m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "4eb4234c900a",
@@ -30117,6 +32994,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-if set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2b9da2bad3bd",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if set: m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -30201,6 +33085,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-if set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "913f5ff0b8d9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-if set: m s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
 "of": "32cf6c1b0484",
@@ -30213,6 +33104,13 @@
 "python": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-if set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "9bea00b371ba",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-if set: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -30377,6 +33275,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner bare: ?r m": {
+"csharp": "refused:CS0165",
+"of": "d618152713ab",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-inner bare: ?r m c": {
 "csharp": "refused:CS0165",
 "of": "42fd3271a6e8",
@@ -30389,6 +33294,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-inner bare: ?s m": {
+"csharp": "refused:CS0165",
+"of": "2c3195a747e7",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner bare: ?s m c": {
 "csharp": "refused:CS0165",
@@ -30403,6 +33315,20 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner bare: m": {
+"csharp": "refused:CS0165",
+"of": "647570edb919",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-inner bare: m ?r": {
+"csharp": "refused:CS0165",
+"of": "4caefd8705e8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-inner bare: m ?r c": {
 "csharp": "refused:CS0165",
 "of": "1eb54ee32327",
@@ -30415,6 +33341,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b [0]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-inner bare: m ?s": {
+"csharp": "refused:CS0165",
+"of": "81c760618165",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner bare: m ?s c": {
 "csharp": "refused:CS0165",
@@ -30499,6 +33432,13 @@
 "sharpy": "runs:b [0]\nb []\nf 0\nb [0]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner bare: m s": {
+"csharp": "refused:CS0165",
+"of": "82a8a001e800",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-inner bare: m s c": {
 "csharp": "refused:CS0165",
 "of": "de99fd0a95d8",
@@ -30511,6 +33451,13 @@
 "python": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-inner bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "9791f15cae07",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner bare: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -30756,6 +33703,13 @@
 "sharpy": "runs:b [10]\nb [11]\nb []\nb []\nf 0\nb [10]\nb [11]\nb []\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "548d8e83e63b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-inner set: ?r m c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "d568ed685b0c",
@@ -30768,6 +33722,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-inner set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0c748fdbeb35",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner set: ?s m c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -30782,6 +33743,20 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "f33e75e32e66",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"gen-inner set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a050565245ee",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "gen-inner set: m ?r c": {
 "csharp": "runs:b [1]\nf 0\nf -1\n",
 "of": "a696a836423f",
@@ -30794,6 +33769,13 @@
 "python": "runs:b [1]\nb []\nf 0\nf -1\n",
 "sharpy": "runs:b [1]\nb []\nf 0\nf -1\n",
 "warnings": ""
+},
+"gen-inner set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "61d5abb345ee",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner set: m ?s c": {
 "csharp": "runs:b [1]\nf 0\nb [10]\nf 0\n",
@@ -30878,6 +33860,13 @@
 "sharpy": "runs:b [1]\nb []\nf 0\nb [1]\nb []\nf 0\n",
 "warnings": ""
 },
+"gen-inner set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "18fbf9bb8c06",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "gen-inner set: m s c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
 "of": "bd41869bd225",
@@ -30890,6 +33879,13 @@
 "python": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "sharpy": "runs:b [10]\nb []\nf 0\nb [10]\nb []\nf 0\n",
 "warnings": ""
+},
+"gen-inner set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2994e2dffe83",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "gen-inner set: s m c": {
 "csharp": "runs:b [10]\nf 0\nb [10]\nf 0\n",
@@ -31313,6 +34309,13 @@
 "sharpy": "runs:b 20\nb 21\nb 21\nb 21\nf 0\nb 20\nb 21\nb 21\nb 21\nf 0\n",
 "warnings": ""
 },
+"lambda bare: ?r ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0253b70d176b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "lambda bare: ?r ?r m c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -31326,6 +34329,13 @@
 "of": "8eb99628ba6c",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"lambda bare: ?r ?s m": {
+"csharp": "refused:CS0165",
+"of": "72348a1a2ec9",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?r ?s m c": {
 "csharp": "refused:CS0165",
@@ -31341,6 +34351,20 @@
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: ?r m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "0efca0959010",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"lambda bare: ?r m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "ba2778095bac",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "lambda bare: ?r m ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -31354,6 +34378,13 @@
 "of": "e07c25de6e7e",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"lambda bare: ?r m ?s": {
+"csharp": "refused:CS0165",
+"of": "163e881005c8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?r m ?s c": {
 "csharp": "refused:CS0165",
@@ -31446,6 +34477,13 @@
 "sharpy": "runs:b 0\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: ?r m s": {
+"csharp": "refused:CS0165",
+"of": "cdfcf0832136",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: ?r m s c": {
 "csharp": "refused:CS0165",
 "of": "bdc7940ffd5b",
@@ -31459,6 +34497,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1540aa08ace3",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?r s m c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
@@ -31474,6 +34519,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: ?s ?r m": {
+"csharp": "refused:CS0165",
+"of": "7a08c5a3b5af",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: ?s ?r m c": {
 "csharp": "refused:CS0165",
 "of": "f92b571cbec5",
@@ -31487,6 +34539,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: ?s ?s m": {
+"csharp": "refused:CS0165",
+"of": "06bc08f8d323",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?s ?s m c": {
 "csharp": "refused:CS0165",
@@ -31502,6 +34561,20 @@
 "sharpy": "runs:b 0\nb 0\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: ?s m": {
+"csharp": "refused:CS0165",
+"of": "655d6f70fe67",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda bare: ?s m ?r": {
+"csharp": "refused:CS0165",
+"of": "a2ad82f65820",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: ?s m ?r c": {
 "csharp": "refused:CS0165",
 "of": "2703cfbd1a35",
@@ -31515,6 +34588,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: ?s m ?s": {
+"csharp": "refused:CS0165",
+"of": "15691e384911",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?s m ?s c": {
 "csharp": "refused:CS0165",
@@ -31607,6 +34687,13 @@
 "sharpy": "runs:b 0\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: ?s m s": {
+"csharp": "refused:CS0165",
+"of": "48ba3b631c92",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda bare: ?s m s c": {
 "csharp": "refused:CS0165",
 "of": "c1feeb895894",
@@ -31620,6 +34707,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda bare: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2cac2095829b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: ?s s m c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
@@ -31635,6 +34729,27 @@
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: m": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "22c60d1a0cbe",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "refused:SPY0600"
+},
+"lambda bare: m ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "1d1f36baf1f2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
+"lambda bare: m ?r ?r": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "842c3800b4d8",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "refused:SPY0600"
+},
 "lambda bare: m ?r ?r c": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -31648,6 +34763,13 @@
 "of": "34d1d87644ef",
 "python": "raises:NameError",
 "sharpy": "refused:SPY0600"
+},
+"lambda bare: m ?r ?s": {
+"csharp": "refused:CS0165",
+"of": "17e84894e7e7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda bare: m ?r ?s c": {
 "csharp": "refused:CS0165",
@@ -31740,6 +34862,13 @@
 "sharpy": "runs:b 0\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: m ?r s": {
+"csharp": "refused:CS0165",
+"of": "e2e07a38ccec",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: m ?r s c": {
 "csharp": "refused:CS0165",
 "of": "9c5ff5af15c7",
@@ -31754,6 +34883,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: m ?s": {
+"csharp": "refused:CS0165",
+"of": "5bfd7fc1bc9d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda bare: m ?s ?r": {
+"csharp": "refused:CS0165",
+"of": "93238044d0ea",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: m ?s ?r c": {
 "csharp": "refused:CS0165",
 "of": "84347cd3d561",
@@ -31767,6 +34910,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 0\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: m ?s ?s": {
+"csharp": "refused:CS0165",
+"of": "3c33e04a9262",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: m ?s ?s c": {
 "csharp": "refused:CS0165",
@@ -31858,6 +35008,13 @@
 "python": "raises:NameError",
 "sharpy": "runs:b 0\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda bare: m ?s s": {
+"csharp": "refused:CS0165",
+"of": "1b292a01ec01",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: m ?s s c": {
 "csharp": "refused:CS0165",
@@ -32202,6 +35359,20 @@
 "sharpy": "runs:b 0\nb 20\nf 0\nb 0\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: m s": {
+"csharp": "refused:CS0165",
+"of": "642453ebde22",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda bare: m s ?r": {
+"csharp": "refused:CS0165",
+"of": "4ac5eb67f8c2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: m s ?r c": {
 "csharp": "refused:CS0165",
 "of": "16282149403d",
@@ -32215,6 +35386,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: m s ?s": {
+"csharp": "refused:CS0165",
+"of": "a3c983437c2b",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: m s ?s c": {
 "csharp": "refused:CS0165",
@@ -32307,6 +35485,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: m s s": {
+"csharp": "refused:CS0165",
+"of": "e391b5b003c4",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda bare: m s s c": {
 "csharp": "refused:CS0165",
 "of": "3319cf9cef7f",
@@ -32320,6 +35505,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda bare: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "320aef33d65b",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda bare: s ?r m c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
@@ -32335,6 +35527,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda bare: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "294b5c84b509",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda bare: s ?s m c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
 "of": "0e32090b4406",
@@ -32349,6 +35548,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b8aef17f91c8",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda bare: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "afb7accc2ef3",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda bare: s m ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "68a62320cc2e",
@@ -32362,6 +35575,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda bare: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "47e6f54f4d6a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: s m ?s c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
@@ -32454,6 +35674,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda bare: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "7496d07328e1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda bare: s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "e99950e97d61",
@@ -32467,6 +35694,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda bare: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "8c06c782c901",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda bare: s s m c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
@@ -33490,6 +36724,13 @@
 "sharpy": "runs:b 20\nb 21\nb 21\nb 21\nf 0\nb 20\nb 21\nb 21\nb 21\nf 0\n",
 "warnings": ""
 },
+"lambda set: ?r ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "1e87a2f31677",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?r ?r m c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "b050525aca10",
@@ -33503,6 +36744,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: ?r ?s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "ef4ab63ab5e0",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?r ?s m c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
@@ -33518,6 +36766,20 @@
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "28252c4d4123",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"lambda set: ?r m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "512dbf036030",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?r m ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "a59d02263489",
@@ -33531,6 +36793,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: ?r m ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "553c3798facd",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?r m ?s c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
@@ -33623,6 +36892,13 @@
 "sharpy": "runs:b 1\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: ?r m s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "d398892fa6f2",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?r m s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "2ba373ae15dc",
@@ -33636,6 +36912,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: ?r s m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "97fe106fa053",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?r s m c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
@@ -33651,6 +36934,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: ?s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "30a5eab01f6c",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?s ?r m c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "4b9d951d3c95",
@@ -33664,6 +36954,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: ?s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2063d7362a1d",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?s ?s m c": {
 "csharp": "runs:b 1\nf 0\nb 20\nf 0\n",
@@ -33679,6 +36976,20 @@
 "sharpy": "runs:b 1\nb 1\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b782a8b294c0",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda set: ?s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e1070a8b1a24",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?s m ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "64d0186c4cf3",
@@ -33692,6 +37003,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: ?s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a2baecf746c9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?s m ?s c": {
 "csharp": "runs:b 1\nf 0\nb 20\nf 0\n",
@@ -33784,6 +37102,13 @@
 "sharpy": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: ?s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "3826b07cda67",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda set: ?s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "5673c32240f8",
@@ -33797,6 +37122,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda set: ?s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "df54733e8e17",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: ?s s m c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
@@ -33812,6 +37144,27 @@
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "a4372c0369f9",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda set: m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "7faa59f296a5",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
+"lambda set: m ?r ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "df856bcbd576",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: m ?r ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "341a3ceda77e",
@@ -33825,6 +37178,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: m ?r ?s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "f63721748a92",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda set: m ?r ?s c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
@@ -33917,6 +37277,13 @@
 "sharpy": "runs:b 1\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: m ?r s": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "b04bccc3f1e7",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: m ?r s c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "70349d34683a",
@@ -33931,6 +37298,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "0cf685f63077",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda set: m ?s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "cbab6e7270a4",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: m ?s ?r c": {
 "csharp": "runs:b 1\nf 0\nf -1\n",
 "of": "86fb6c3bfbdb",
@@ -33944,6 +37325,13 @@
 "python": "runs:b 1\nb 1\nf 0\nf -1\n",
 "sharpy": "runs:b 1\nb 1\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: m ?s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "38d80a3087ca",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: m ?s ?s c": {
 "csharp": "runs:b 1\nf 0\nb 20\nf 0\n",
@@ -34035,6 +37423,13 @@
 "python": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "sharpy": "runs:b 1\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda set: m ?s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "395b68a73cc5",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: m ?s s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
@@ -34379,6 +37774,20 @@
 "sharpy": "runs:b 1\nb 20\nf 0\nb 1\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "46eaa5adb91c",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda set: m s ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "a31b259e4aed",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: m s ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "8854acb968cd",
@@ -34392,6 +37801,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: m s ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2a275ec3cef1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: m s ?s c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
@@ -34484,6 +37900,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: m s s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "c98a8df9cf5e",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda set: m s s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "ebe91b400646",
@@ -34497,6 +37920,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda set: s ?r m": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "e3916ae9d933",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
 },
 "lambda set: s ?r m c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
@@ -34512,6 +37942,13 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
 },
+"lambda set: s ?s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "67a3bd8e81f1",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda set: s ?s m c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
 "of": "127fb7ed75e3",
@@ -34526,6 +37963,20 @@
 "sharpy": "runs:b 10\nb 10\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "2eba2e2113dc",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
+"lambda set: s m ?r": {
+"csharp": "runs:f 0\nf -1\n",
+"of": "8e5b75ca9d94",
+"python": "runs:f 0\nf -1\n",
+"sharpy": "runs:f 0\nf -1\n",
+"warnings": "SPY0451"
+},
 "lambda set: s m ?r c": {
 "csharp": "runs:b 10\nf 0\nf -1\n",
 "of": "4414da25bb9a",
@@ -34539,6 +37990,13 @@
 "python": "runs:b 10\nb 10\nf 0\nf -1\n",
 "sharpy": "runs:b 10\nb 10\nf 0\nf -1\n",
 "warnings": ""
+},
+"lambda set: s m ?s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "70bb6c7a29ca",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: s m ?s c": {
 "csharp": "runs:b 10\nf 0\nb 20\nf 0\n",
@@ -34631,6 +38089,13 @@
 "sharpy": "runs:b 10\nb 20\nf 0\nb 10\nb 20\nf 0\n",
 "warnings": ""
 },
+"lambda set: s m s": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "96a9f9bbc10a",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
+},
 "lambda set: s m s c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
 "of": "6c54668c15ba",
@@ -34644,6 +38109,13 @@
 "python": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "sharpy": "runs:b 20\nb 20\nf 0\nb 20\nb 20\nf 0\n",
 "warnings": ""
+},
+"lambda set: s s m": {
+"csharp": "runs:f 0\nf 0\n",
+"of": "b3a1a96ac767",
+"python": "runs:f 0\nf 0\n",
+"sharpy": "runs:f 0\nf 0\n",
+"warnings": "SPY0451"
 },
 "lambda set: s s m c": {
 "csharp": "runs:b 20\nf 0\nb 20\nf 0\n",
