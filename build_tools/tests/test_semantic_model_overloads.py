@@ -16,10 +16,10 @@ from build_tools.semantic_model import measure_pieces, overloads
 from build_tools.semantic_model.binding import STAGES
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.overloads import BASE, CLAIMS, CRITERIA, ROUTES, judge, no_csharp, predict, render, shapes
-from build_tools.semantic_model.overloads_today import DEFECTS, RIGHT, picks, today
+from build_tools.semantic_model.overloads_today import DEFECTS, picks, today
 from build_tools.semantic_model.pieces import did as recorded
 
-from .semantic_model_support import LIVE_EVERY, allows, names_of
+from .semantic_model_support import LIVE_EVERY, allows, names_of, readers
 
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
@@ -100,8 +100,7 @@ def test_every_claim_decides_a_shape():
 def test_no_claim_and_no_criterion_names_a_row():
     """A guard reads a property and never the name of a route, a type or a criterion; so do the facts."""
     codes = [(c.id, fn) for c in CLAIMS for fn in (c.guard, c.verdict)] + [(k, v["better"]) for k, v in CRITERIA.items()]
-    codes += [(n, getattr(f, "fget", None) or getattr(f, "func", None) or f) for n, f in vars(overloads.Facts).items()
-              if isinstance(f, (property, functools.cached_property)) or n in ("used", "variadic", "better", "better_at")]  # fmt: skip
+    codes += readers(overloads.Facts, "used", "variadic", "better", "better_at")
     assert {"fills", "applicable", "best", "twins", "misnamed", "blamed", "better"} <= {n for n, _ in codes}
     rows = set(ROUTES) | set(CRITERIA) | {p.type for s in ALL for c in s.candidates for p in c}
     named = [(who, x) for who, fn in codes for x in names_of(fn) if x in rows]
@@ -189,11 +188,7 @@ def test_the_checker_picks_what_it_is_said_to():
 
 def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
-    measurement, and the row is deleted. Each names its open tracker and the cells the compiler has."""
-    assert [d.id for d in DEFECTS if not re.fullmatch(r"#\d+", d.issue) or not d.cells or d.guard] == []
-    for d in DEFECTS:  # no cell restates the model's
-        assert [c for c in d.cells if getattr(RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
-
+    measurement, and the row is deleted."""
     def of(cells):
         """The shapes the cells can move: those of their routes."""
         routes = {row for table, row, _, _ in cells if table == "steps"}

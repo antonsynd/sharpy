@@ -1,9 +1,11 @@
 """The gates every piece of measure_pieces.PIECES passes: its cache is of its programs, each shape has one answer,
 and the cache is what the compiler under test does. A piece's own counts and laws are in its own file
-(test_semantic_model_flow.py, _types.py, _calls.py, _overloads.py)."""
+(test_semantic_model_flow.py, _types.py, _calls.py, _overloads.py, _inference.py)."""
 
 from __future__ import annotations
 
+import importlib
+import re
 from collections import Counter
 
 import pytest
@@ -38,6 +40,16 @@ def test_the_cache_is_of_these_programs(name):
 def test_no_clash_and_no_gap(name, stage):
     module = measure_pieces.piece(name)
     assert set(Counter(module.judge(s, stage).status for s in module.shapes())) == {"derived"}
+
+
+@pytest.mark.parametrize("name", ["calls", "overloads", "inference"])
+def test_a_defect_has_a_tracker_and_is_a_difference(name):
+    """What the compiler does otherwise is cells of the model's tables: each names its open tracker, and no cell restates
+    the model's. (That each is needed, a piece's own test shows.)"""
+    there = importlib.import_module(f"build_tools.semantic_model.{name}_today")
+    assert [d.id for d in there.DEFECTS if not re.fullmatch(r"#\d+", d.issue) or not d.cells or d.guard] == []
+    for d in there.DEFECTS:
+        assert [c for c in d.cells if getattr(there.RIGHT, c[0])[c[1]][c[2]] == c[3]] == [], d.id
 
 
 @pytest.mark.semantic_live
