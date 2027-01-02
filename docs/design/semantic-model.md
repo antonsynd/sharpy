@@ -1875,6 +1875,83 @@ enclosing scope, CLR members and builtins, a spread, two generic overloads. Outs
 twin, of up to four parameters, were compared with Roslyn, and one differed, as the nine do. Of 400 random ones `today` was wrong
 for 4, each a call with several errors at once.
 
+### Slice 4: the order a call evaluates its arguments in
+
+`order.py`, built 2027-01-02. Its gate is `pytest build_tools/tests/test_semantic_model_order.py
+build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/order.json` and, marked `semantic_live`,
+re-measure 152 shapes. Measured @ 1e2ec710 with `python3 -m build_tools.semantic_model.measure_pieces order`.
+
+expressions.md has the rules: left to right, the arguments before the call, a default after the arguments. So a claim
+here is no answer but an order of two things: a sentence says that one is **before** the other. A call has one answer where the
+sentences leave one order. Where they leave two it is a gap, and where they leave none a clash.
+
+- **`ARGS`**, 11 rows: what an argument does when it is evaluated (print its label, read `x`, give `x` a value, raise, append
+  to a list) and what taking the items of a spread does. `step` is `say` written as a comprehension, which C# needs statements
+  for; the claim is that this changes nothing.
+- **`ROUTES`**, 14 callees. Three properties: the callee is an expression with an effect (`o().m(...)`), it is there
+  (`o()?.m(...)` where `o()` is None), and the program defines it (`print` is not its own).
+- **6 claims**, each with a sentence. Two of the sentences were missing, and the owner decided them: when the items of a
+  spread are taken (item 32), and when a default runs that is evaluated at each call (item 33).
+
+A shape is a route, a parameter list and the arguments as written: 8,307 shapes, each a right call of slice 1, with up to three
+arguments. Pairs of arguments that cannot show each other's order are not asked.
+
+| Against | Shapes | Agree |
+|---|---|---|
+| CPython, constant defaults | 7,151 | 7,121. The 30 others are one rule of CPython's (item 32) |
+| CPython, a default evaluated at each call, which its twin does by hand in the body | 1,156 | 1,138; the 18 others the same |
+| Roslyn, for what has a C# twin | 1,111 | 1,111 |
+| `sharpyc` | 8,307 | 3,759 |
+
+The 4,548 differences are thirteen defects, in `order_today.py`. The emitter writes one C# expression, which C# evaluates from left
+to right, so there are two ways to go wrong: an argument that needs statements runs them ahead of the whole expression, and a
+signature with a `*rest` or a keyword-only parameter has its arguments written in the order of the parameters. **With all thirteen
+it predicts what `sharpyc` does with each of the 8,307, to the last line and error code; with none it does what the model says.**
+
+| Defect | What the compiler does | Shapes | Tracker |
+|---|---|---|---|
+| `nothing-is-kept-by-name` | with a `*rest` or a keyword-only parameter, the statements of an argument run before the arguments left of it | 1,761 | #2694 |
+| `the-order-of-the-parameters` | there, the arguments are evaluated in the order of the parameters, the required ones first | 1,280 | #2694 |
+| `the-callee-is-not-kept` | `o().m(a, [... for ...])` evaluates `o()` after the arguments | 719 | #2694 |
+| `an-argument-fills-another-parameter` | slice 1's defects | 718 | #2944, #2969 |
+| `a-keyword-is-generated-apart` | with any other signature, the statements of a keyword argument run before every argument left of it | 376 | #2694 |
+| `the-statements-before-the-test` | `o()?.m(...)` runs the statements of an argument where `o()` is None | 178 | #2939 |
+| `a-base-call-has-no-place` | `super().__init__([... for ...])` crashes: CS0103 | 116 | #2939 |
+| `a-default-at-the-call-is-not-declared` | `=>` at a parameter of an `__init__` or a nested function crashes: CS0103 | 85 | #2793 |
+| `a-pipe-loses-its-value` | `x \|> f()` drops `x` where the first parameter is a `*rest` | 42 | #2944 |
+| `a-keyword-finds-no-such-default` | a keyword for such a parameter of a nested function or a base `__init__` crashes: CS1739 | 30 | #2793 |
+| `print-takes-a-list-whole` | `print(*xs)` prints `[1, 2]`, and beside another argument crashes | 21 | #2944 |
+| `items-are-taken-late` | the items of a spread list or generator are taken after all the arguments | 4 | #2694 |
+| `an-argument-runs-twice` | `f([... for ...], *pair)`, where a fixed parameter takes from the spread, runs the first argument twice | 7 | #2694 |
+
+(The counts are the shapes left unexplained without the defect; many shapes need two.)
+
+What it found:
+
+1. **More than half of the calls go wrong, most of them without a word.** 1,990 print the same lines in another order, 1,274
+   pass another value (236 of them by slice 1's defects), 618 run something that should not run, or miss something; 659 crash
+   (111 of them where a default is evaluated at each call), and 7 are refused.
+2. **A keyword argument is enough**, with nothing that needs statements, where the signature has a `*rest` or a keyword-only
+   parameter. 268 calls of plain values run in another order so, 23 of them with one keyword:
+
+   ```python
+   def save(name: str, retries: int = 3, *, path: str) -> None: ...
+
+   save(ask_name(), ask_retries(), path=ask_path())   # asks the name, the path, the retries
+   ```
+3. **A comprehension in an argument moves the callee**: `connect().send(1, [x for x in xs][0])` runs the comprehension and then
+   `connect()`. And `o()?.m([x for x in next_batch()][0])` takes the batch though `o()` is None.
+4. **A value read before it is changed is read after**: with `x = 50`, `f(x, b=keep((x := 12), [*[1]]))` passes 12 twice.
+5. **A spread list is read after the arguments behind it**: `f(*xs, grow(xs))` passes the item that `grow` appends.
+6. **CPython has two rules for the items of a spread**, by whether another value stands beside it: `f(*gen(), a=x())` runs `x()`
+   and then the generator, `f(*gen(), x())` the generator first. The specification had no sentence; it has one rule now (item 32).
+
+Left out, with reasons, in `order.LEFT_OUT`: operators and displays, an argument that may not be evaluated at all, `out` and `ref`,
+a spread in a piped call, a pipe into a method of an expression with an effect (item 34), a default evaluated at each call in
+`super().m(...)`. Outside the listed shapes, random calls with up to seven arguments were measured three times. `today` was
+wrong for 8 of 420, all pipes, and the pipes into a `*rest` are among the shapes since; then for none of 500, and for 1 of 500,
+a call with two crashes at once. The model differed from CPython for 9 of those 1,000, each item 32's.
+
 ## Where the rulings leave the language
 
 Every ruling to 2026-12-13 landed together (`ruled`): R-KX with its nested half; the parameters
@@ -2778,11 +2855,10 @@ enumeration, a measurement, and a list of findings for the owner.
 | 4. Members (slice 1 done: the class body) | Static, instance and `const` members; inheritance; nested types; generic statics | member kind, receiver, site, path, host (slice 1); host identity | classes, inheritance, static_methods, R-KG, R-KU; the class-body rulings of 2026-12-12 |
 | 5. Control flow (slice 1 done: statements) | Reachability, definite assignment, narrowing | construct, fact (slice 1); expression edges | walrus, type_narrowing, match |
 | 6. Types (slice 1 done: conversion, common type) | Assignability, nullability, common type | number, head, slot, join (slice 1) | nullable_types, generics, overload_resolution |
-| 7. Calls (slices 1 to 3 done: which argument fills which parameter, which overload, what a type parameter stands for) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2); bound, constraint (slice 3) | function_parameters, flexible_arguments, spread_operator, overload_resolution, generics, type_parameter_defaults |
+| 7. Calls (done: which argument fills which parameter, which overload, what a type parameter stands for, the order of evaluation) | What a call binds, which overload it calls, what a type parameter stands for | parameter kind, argument, route (slice 1); criterion (slice 2); bound, constraint (slice 3); event, before (slice 4) | expressions, function_parameters, flexible_arguments, spread_operator, overload_resolution, generics, type_parameter_defaults |
 
 Pieces 2 and 3 reuse piece 1's frames and add facts. R-TO's order is 4, 5, 3, 6; piece 6's slice 1 and piece 7
-were built ahead of piece 3 at the owner's request (2027-01-01). Next: the order a call
-evaluates its arguments in, then piece 3, which owns the closures and `defer` that piece 5 leaves out.
+were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 3, which owns the closures and `defer` that piece 5 leaves out.
 
 **Built: C# as a third oracle** (deliverable D): see "The C# third oracle" above.
 
@@ -3047,3 +3123,16 @@ construct header around it) lives in the enclosing block. Item 22 below.
     of slice 3's table that C# refuses stay accepted. The options not taken: (b) two different
     types are refused, and the call writes `both[Shape](...)`, which would stop 348 modelled calls that run today; (c) as
     today.
+
+32. **Decided 2027-01-02: (a), the items of a spread are taken where the spread stands** ("agree"). (Piece 7, finding 6 of
+    slice 4.) In `f(*gen(), a=x())` the generator runs before `x()`, as in `f(*gen(), x())`: "left to right" holds without an
+    exception. expressions.md has the sentence. The compiler takes the items after all the other arguments (#2694),
+    in the first call as CPython does, so the row in deviations.yaml comes with the fix. The option not taken: (b) CPython's,
+    after the keyword arguments where the spread is all there is by position, and where it stands otherwise.
+33. **Decided 2027-01-02: a default that is evaluated at each call runs after all the arguments, several in the order of the
+    parameters** ("agree"). (Piece 7, slice 4; R-RG.) So a default may read the parameters before it. The compiler does that
+    for `=>` at a function or a method (at an `__init__` or a nested function `=>` crashes, #2793), and R-RG gives the rule to `=`, which takes its place. Python has no twin, as it evaluates a default once.
+    expressions.md has the sentence, as no page of the specification has such a default yet (#2793).
+34. **Decided 2027-01-02: (a), in `x |> o().m(y)` the piped value runs first** ("x first"). (Piece 7, slice 4; not modelled.)
+    The order is `x`, `o()`, `y`: "left to right" holds without an exception. pipe_operator.md has the sentence. The compiler
+    writes `o().m(x, y)`, which has `o()` first (#2694). The option not taken: (b) the order of that lowering.

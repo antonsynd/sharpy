@@ -136,6 +136,11 @@ def csharp_order(s: Shape) -> List[Param]:
     return sorted(s.params, key=lambda p: (many(p), p.optional))
 
 
+def reorders(params: Sequence[Param]) -> bool:
+    """Whether the C# signature can have another order than this one, or a parameter no position fills."""
+    return any(many(p) or not by_position(p) for p in params)
+
+
 def lower(s: Shape, m: Compiler, f: Facts) -> Union[List[Arg], str]:
     """The arguments of the C# call, or the codes of the crash."""
     does = m.steps[s.route]
@@ -149,7 +154,7 @@ def lower(s: Shape, m: Compiler, f: Facts) -> Union[List[Arg], str]:
         return [("", x) for g, v in some for x in ((v,) if g == "*l" else v)]
 
     mixed = len(values) > 1 and any(g != "v" for g, _ in values)
-    plain = all(by_position(p) and not many(p) for p in s.params)  # nothing to put into another order
+    plain = not reorders(s.params)
     if mixed and (plain or not does["ordered"]):
         return "SPY0518"
     if not does["held"] and any(g == "*t" for g, _ in values):
@@ -212,6 +217,12 @@ def bind(signature: Sequence[Param], args: Sequence[Arg]) -> Union[Dict[str, obj
     return {**DEFAULTS, **got} if fits else "CS1503"
 
 
+def filled(s: Shape, m: Compiler) -> Union[Dict[str, object], str]:
+    """What each parameter gets in the C# call, or the codes of the crash."""
+    args = lower(s, m, facts(s))
+    return args if isinstance(args, str) else bind(csharp_order(s), args)
+
+
 def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """What the compiler with these defects does: `runs:` and what is printed, or every error code it reports."""
     m = made(tuple(defects))
@@ -223,8 +234,7 @@ def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
         return ran(f)
     if not m.steps[s.route]["called"] and s.params and not s.gives and not s.names:
         return "runs:"  # `new C()`
-    args = lower(s, m, facts(s))
-    got = args if isinstance(args, str) else bind(csharp_order(s), args)
+    got = filled(s, m)
     if isinstance(got, str):
         return got if "SPY" in got else got + ",SPY0908"
     return "runs:" + shown(tuple(got[p.name] for p in s.params)) + "\n"
