@@ -90,9 +90,13 @@ internal sealed partial class UnparseVisitor
 
     public override void VisitGuardPattern(GuardPattern node)
     {
+        // Only parentheses make one (RFC 3637), so it leaves with them: `case ((1 if c), y)`. The guard of a whole
+        // case is WriteMatchCase's.
+        _w.Write("(");
         Visit(node.Inner);
         _w.Write(" if ");
         Visit(node.Guard);
+        _w.Write(")");
     }
 
     public override void VisitMemberAccessPattern(MemberAccessPattern node)

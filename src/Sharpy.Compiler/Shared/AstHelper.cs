@@ -42,11 +42,11 @@ internal static class AstHelper
     /// <para><b>Canonical-input contract:</b> callers pass unwrapped expressions — parenthesized
     /// wrappers are stripped by upstream unwrap points before the expression reaches this method:
     /// <c>NarrowingConditionInterpreter.Recognize</c> (NarrowingFlowAnalysis.cs) and
-    /// <c>CollectAssignedKeys</c> (NarrowingFlowAnalysis.cs). This method does not handle
+    /// <c>CollectAssignedTargets</c> (NarrowingFlowAnalysis.cs). This method does not handle
     /// <see cref="Parenthesized"/> — adding such an arm would mask a missing upstream unwrap.</para>
     ///
     /// <para><b>Consumers:</b> <c>ControlFlowGraphBuilder</c>, <c>NarrowingFlowAnalysis</c>
-    /// (Recognize path, two call sites; CollectAssignedKeys default arm), <c>TypeChecker</c>
+    /// (Recognize path, two call sites; CollectAssignedTargets default arm), <c>TypeChecker</c>
     /// (via private wrapper), <c>RoslynEmitter</c> (delegate).</para>
     /// </summary>
     public static string? ExtractNarrowingKey(Expression expr)

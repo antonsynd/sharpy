@@ -1,0 +1,6 @@
+# A parenthesized literal is the same constant: the other operand surely runs.
+def main() -> None:
+    if (False) or (let x := 5) > 0:
+        print(x)
+    if (not (False)) and (let y := 6) > 0:
+        print(y)

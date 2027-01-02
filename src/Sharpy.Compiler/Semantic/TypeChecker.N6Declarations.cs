@@ -724,8 +724,9 @@ internal partial class TypeChecker
                     return;
 
                 case WalrusExpression walrus:
-                    Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span,
-                        walrus.Introducer.Keyword(), inComprehension: false);
+                    // A name `let` or `var` introduces in a comprehension or a lambda is that scope's, not the function's.
+                    if (!inComprehension || walrus.Introducer == Introducer.None)
+                        Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span, walrus.Introducer.Keyword(), inComprehension: false);
                     Visit(walrus.Value, inComprehension);
                     return;
 

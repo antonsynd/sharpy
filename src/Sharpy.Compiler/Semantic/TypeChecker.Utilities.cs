@@ -343,13 +343,14 @@ internal partial class TypeChecker
             {
                 var resolvedType = ResolveNarrowedOperandType(fact.SourceExpression!);
                 if (LoweringForRemoveNone(resolvedType) is { } removeNone)
-                    entries[fact.Key] = new NarrowingEntry(removeNone.Type, removeNone.Lowering);
+                    entries[fact.Key] = new NarrowingEntry(removeNone.Type, removeNone.Lowering, fact.SourceExpression);
             }
             else // IsType (isinstance)
             {
                 var narrowedType = ResolveIsTypeFactType(fact.TypeExpression!);
                 if (narrowedType != null)
-                    entries[fact.Key] = new NarrowingEntry(narrowedType, new NarrowedReadLowering(NarrowedReadKind.Cast, narrowedType));
+                    entries[fact.Key] = new NarrowingEntry(
+                        narrowedType, new NarrowedReadLowering(NarrowedReadKind.Cast, narrowedType), fact.SourceExpression);
             }
         }
 
@@ -708,23 +709,35 @@ internal partial class TypeChecker
     /// wins — matching the dict-overwrite precedence in <see cref="ExtractNarrowedTypes"/>. The
     /// lowering is materialized per read node so codegen never re-derives flow (#1081).
     /// </summary>
-    private bool HasRemoveNoneFact(string key)
+    private bool HasRemoveNoneFact(VariableSymbol stored)
+        => _currentFacts.Any(fact => fact.Key == stored.Name && fact.Kind == NarrowingActionKind.RemoveNone
+            && IsAbout(fact.SourceExpression, stored));
+
+    /// <summary>
+    /// Whether <paramref name="read"/> and the operand a condition narrowed start with the same variable. A narrowing is
+    /// keyed by spelling, and a <c>let</c> or a walrus can give the spelling another binding between the two. An operand
+    /// not checked yet (a loop's later test) has no symbol to compare.
+    /// </summary>
+    private bool SharesItsBinding(Expression read, Expression? source)
+        => NarrowingFlowAnalysis.RootName(read) is not { } name
+            || IsAbout(source, _semanticInfo.GetIdentifierSymbol(name) ?? _symbolTable.Lookup(name.Name));
+
+    private bool IsAbout(Expression? source, Symbol? variable)
     {
-        foreach (var fact in _currentFacts)
-        {
-            if (fact.Key == key && fact.Kind == NarrowingActionKind.RemoveNone)
-                return true;
-        }
-        return false;
+        return variable == null || source == null || NarrowingFlowAnalysis.RootName(source) is not { } narrowed
+            || _semanticInfo.GetIdentifierSymbol(narrowed) is not { } narrowedSymbol
+            || ReferenceEquals(Root(variable), Root(narrowedSymbol));
+
+        Symbol? Root(Symbol? symbol) => symbol is VariableSymbol variable ? _semanticInfo.GetRootBinding(variable) : symbol;
     }
 
-    private (SemanticType Type, NarrowedReadLowering Lowering)? ResolveNarrowedTypeFromFacts(string key, SemanticType liveType)
+    private (SemanticType Type, NarrowedReadLowering Lowering)? ResolveNarrowedTypeFromFacts(string key, Expression read, SemanticType liveType)
     {
         NarrowingFact? isTypeFact = null;
         NarrowingFact? removeNoneFact = null;
         foreach (var fact in _currentFacts)
         {
-            if (fact.Key != key)
+            if (fact.Key != key || !SharesItsBinding(read, fact.SourceExpression))
                 continue;
             if (fact.Kind == NarrowingActionKind.IsType)
                 isTypeFact = fact;

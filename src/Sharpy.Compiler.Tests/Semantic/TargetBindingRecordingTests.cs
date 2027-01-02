@@ -127,14 +127,14 @@ public class TargetBindingRecordingTests
         var nodes = AstDescendants.SelfAndDescendants(a.Module).ToList();
         switch (spelling.Id)
         {
-            case "annotated" or "let-annotated":
+            case "annotated" or "let-annotated" or "var-annotated":
                 {
                     var decl = nodes.OfType<VariableDeclaration>().Last(d => d.Name == "x");
                     decl.Introducer.Should().Be(spelling.Introducer, spelling.Id);
                     result.Add(("x", decl, a.Info.GetDeclarationSymbol(decl) as VariableSymbol));
                     break;
                 }
-            case "bare" or "let":
+            case "bare" or "let" or "var":
                 {
                     var store = nodes.OfType<Assignment>().Last(s => s.Target is Identifier { Name: "x" });
                     store.Introducer.Should().Be(spelling.Introducer, spelling.Id);

@@ -866,7 +866,7 @@ def main():
     [InlineData("    KW x = 5", 4)]
     [InlineData("    KW x: int = 5", 4)]
     [InlineData("    print((KW   x := 5))", 11)]
-    [InlineData("    if (KW x := 5) > 1: pass", 8)]
+    [InlineData("    if (KW x := 5) > 1:\n        pass", 8)]
     public void Introducer_IsAKeywordToken(string line, int column)
     {
         foreach (var keyword in new[] { "let", "var" })

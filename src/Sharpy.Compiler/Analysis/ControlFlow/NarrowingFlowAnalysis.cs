@@ -63,6 +63,12 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
     /// </summary>
     public Expression? SourceExpression { get; }
 
+    /// <summary>
+    /// The syntax that introduced the name the key starts with (<see cref="IntroducedNames"/>), or null: a
+    /// fact is one binding's, not one spelling's. Part of equality.
+    /// </summary>
+    public object? Introduction { get; private init; }
+
     private NarrowingFact(string key, NarrowingActionKind kind, string? typeKey, Expression? typeExpression, Expression? sourceExpression)
     {
         Key = key;
@@ -80,8 +86,15 @@ internal sealed class NarrowingFact : IEquatable<NarrowingFact>
     public static NarrowingFact IsType(string key, string typeKey, Expression typeExpression, Expression? sourceExpression = null) =>
         new(key, NarrowingActionKind.IsType, typeKey, typeExpression, sourceExpression);
 
+    /// <summary>The same fact about the binding <paramref name="names"/> finds for its operand.</summary>
+    internal NarrowingFact Of(IntroducedNames names) =>
+        SourceExpression is { } source && NarrowingFlowAnalysis.RootName(source) is { } root && names.Of(root) is { } introduction
+            ? new(Key, Kind, TypeKey, TypeExpression, SourceExpression) { Introduction = introduction }
+            : this;
+
     public bool Equals(NarrowingFact? other) =>
-        other is not null && Key == other.Key && Kind == other.Kind && TypeKey == other.TypeKey;
+        other is not null && Key == other.Key && Kind == other.Kind && TypeKey == other.TypeKey
+        && ReferenceEquals(Introduction, other.Introduction);
 
     public override bool Equals(object? obj) => Equals(obj as NarrowingFact);
 
@@ -131,14 +144,14 @@ internal static class NarrowingConditionInterpreter
             case UnaryOp { Operator: UnaryOperator.Not } notOp:
                 return Recognize(notOp.Operand, !onTrueBranch, denotesBuiltinsModule);
 
-            // then-branch of `A and B`: both hold.
+            // then-branch of `A and B`: both hold, but for what B stores after A was tested.
             case BinaryOp { Operator: BinaryOperator.And } andOp when onTrueBranch:
-                return Recognize(andOp.Left, true, denotesBuiltinsModule)
+                return NarrowingFlowAnalysis.After(andOp.Right, Recognize(andOp.Left, true, denotesBuiltinsModule))
                     .Concat(Recognize(andOp.Right, true, denotesBuiltinsModule));
 
             // else-branch of `A or B` is the then-branch of `not A and not B` (De Morgan): both hold.
             case BinaryOp { Operator: BinaryOperator.Or } orOp when !onTrueBranch:
-                return Recognize(orOp.Left, false, denotesBuiltinsModule)
+                return NarrowingFlowAnalysis.After(orOp.Right, Recognize(orOp.Left, false, denotesBuiltinsModule))
                     .Concat(Recognize(orOp.Right, false, denotesBuiltinsModule));
 
             default:
@@ -369,17 +382,32 @@ internal sealed class NarrowingFlowResult
 /// enclosing scope's facts — narrowing is naturally per-function.
 /// </para>
 /// </remarks>
-internal static class NarrowingFlowAnalysis
+internal sealed class NarrowingFlowAnalysis
 {
     /// <summary>
     /// Runs the analysis over <paramref name="cfg"/> and returns the narrowing facts in effect at each
     /// block entry and before each statement.
     /// </summary>
     public static NarrowingFlowResult Analyze(ControlFlowGraph cfg, Func<Expression, bool> denotesBuiltinsModule)
+        => new NarrowingFlowAnalysis(cfg, denotesBuiltinsModule).Analyze();
+
+    private readonly ControlFlowGraph _cfg;
+    private readonly Func<Expression, bool> _denotesBuiltinsModule;
+    private readonly Lazy<IntroducedNames> _names;
+
+    private NarrowingFlowAnalysis(ControlFlowGraph cfg, Func<Expression, bool> denotesBuiltinsModule)
     {
+        _cfg = cfg;
+        _denotesBuiltinsModule = denotesBuiltinsModule;
+        _names = new(() => new IntroducedNames(cfg.Body));
+    }
+
+    private NarrowingFlowResult Analyze()
+    {
+        var cfg = _cfg;
         // Universe of all facts that could ever be generated anywhere in the graph. Needed for the
         // optimistic (full-set) initialisation of the intersection fixed point.
-        var universe = CollectUniverse(cfg, denotesBuiltinsModule);
+        var universe = CollectUniverse();
 
         if (universe.Count == 0)
         {
@@ -411,10 +439,10 @@ internal static class NarrowingFlowAnalysis
                 if (block == cfg.Entry)
                     continue;
 
-                if (!TryComputeInSet(block, outSets, denotesBuiltinsModule, out var inSet))
+                if (!TryComputeInSet(block, outSets, out var inSet))
                     continue; // unreachable block — leave its optimistic out-set untouched
 
-                var newOut = Transfer(block, inSet, recordStatementFacts: null, denotesBuiltinsModule);
+                var newOut = Transfer(block, inSet, recordStatementFacts: null);
 
                 if (!newOut.SetEquals(outSets[block]))
                 {
@@ -436,11 +464,11 @@ internal static class NarrowingFlowAnalysis
             if (block == cfg.Entry)
                 continue;
 
-            if (!TryComputeInSet(block, outSets, denotesBuiltinsModule, out var inSet))
+            if (!TryComputeInSet(block, outSets, out var inSet))
                 continue;
 
             blockEntryFacts[block] = Freeze(inSet);
-            var outSet = Transfer(block, inSet, recordStatementFacts: statementFacts, denotesBuiltinsModule);
+            var outSet = Transfer(block, inSet, recordStatementFacts: statementFacts);
 
             // A conditional branch's condition is evaluated after the block's statements, before the
             // branch facts apply — that is exactly the block out-set.
@@ -468,10 +496,9 @@ internal static class NarrowingFlowAnalysis
     /// the empty set if any exception predecessor exists. Returns false when the block has no
     /// predecessors at all (unreachable).
     /// </summary>
-    private static bool TryComputeInSet(
+    private bool TryComputeInSet(
         BasicBlock block,
         IReadOnlyDictionary<BasicBlock, HashSet<NarrowingFact>> outSets,
-        Func<Expression, bool> denotesBuiltinsModule,
         out HashSet<NarrowingFact> inSet)
     {
         if (block.ExceptionPredecessors.Count > 0)
@@ -490,7 +517,7 @@ internal static class NarrowingFlowAnalysis
         HashSet<NarrowingFact>? accumulated = null;
         foreach (var pred in block.Predecessors)
         {
-            var edgeFacts = EdgeFacts(pred, block, outSets[pred], denotesBuiltinsModule);
+            var edgeFacts = EdgeFacts(pred, block, outSets[pred]);
             if (accumulated == null)
             {
                 accumulated = edgeFacts;
@@ -507,32 +534,29 @@ internal static class NarrowingFlowAnalysis
 
     /// <summary>
     /// The facts flowing along the edge <paramref name="pred"/> → <paramref name="successor"/>: the
-    /// predecessor's out-set, plus the branch facts generated by a conditional terminator for the
-    /// polarity that reaches this successor.
+    /// predecessor's out-set, less what its last expressions store, plus the branch facts generated by a
+    /// conditional terminator for the polarity that reaches this successor.
     /// </summary>
-    private static HashSet<NarrowingFact> EdgeFacts(BasicBlock pred, BasicBlock successor, HashSet<NarrowingFact> predOut, Func<Expression, bool> denotesBuiltinsModule)
+    private HashSet<NarrowingFact> EdgeFacts(BasicBlock pred, BasicBlock successor, HashSet<NarrowingFact> predOut)
     {
         var facts = new HashSet<NarrowingFact>(predOut);
+        foreach (var expression in pred.Expressions)
+            KillExpressionStores(facts, expression);
 
         if (pred.Terminator is ConditionalBranchTerminator branch)
         {
+            KillExpressionStores(facts, branch.Condition);
             bool toTrue = ReferenceEquals(successor, branch.TrueTarget);
             bool toFalse = ReferenceEquals(successor, branch.FalseTarget);
 
             if (toTrue && toFalse)
             {
                 // Both polarities reach the same block: only facts common to both edges are known.
-                var trueFacts = new HashSet<NarrowingFact>(NarrowingConditionInterpreter.Recognize(branch.Condition, true, denotesBuiltinsModule));
-                trueFacts.IntersectWith(NarrowingConditionInterpreter.Recognize(branch.Condition, false, denotesBuiltinsModule));
-                facts.UnionWith(trueFacts);
+                facts.UnionWith(Recognize(branch.Condition, true).Intersect(Recognize(branch.Condition, false)));
             }
-            else if (toTrue)
+            else if (toTrue || toFalse)
             {
-                facts.UnionWith(NarrowingConditionInterpreter.Recognize(branch.Condition, true, denotesBuiltinsModule));
-            }
-            else if (toFalse)
-            {
-                facts.UnionWith(NarrowingConditionInterpreter.Recognize(branch.Condition, false, denotesBuiltinsModule));
+                facts.UnionWith(Recognize(branch.Condition, toTrue));
             }
         }
 
@@ -540,16 +564,46 @@ internal static class NarrowingFlowAnalysis
     }
 
     /// <summary>
+    /// What is left of <paramref name="facts"/> once <paramref name="evaluated"/> has run, for the reads that follow it in
+    /// one expression: <c>x is not None and ok((x := f()))</c> says nothing about <c>x</c>. By spelling, for a caller that
+    /// has no bindings to compare.
+    /// </summary>
+    internal static IReadOnlyCollection<NarrowingFact> After(Expression evaluated, IEnumerable<NarrowingFact> facts)
+    {
+        var left = new HashSet<NarrowingFact>(facts);
+        foreach (var store in CollectExpressionStores(evaluated).OfType<WalrusExpression>())
+        {
+            if (store.Introducer == Introducer.None)
+            {
+                var keepRemoveNone = ValueIsDefinitelyNotNone(store.Value, left);
+                left.RemoveWhere(fact => IsEndedBy(fact, store.Target, keepRemoveNone));
+            }
+        }
+        return left;
+    }
+
+    private IEnumerable<NarrowingFact> Recognize(Expression condition, bool outcome) =>
+        NarrowingConditionInterpreter.Recognize(condition, outcome, _denotesBuiltinsModule).Select(fact => fact.Of(_names.Value));
+
+    /// <summary>The name an access path starts with: <c>x</c> of <c>x.y[0]</c>.</summary>
+    internal static Identifier? RootName(Expression expression) => AstHelper.UnwrapParenthesized(expression) switch
+    {
+        Identifier identifier => identifier,
+        MemberAccess member => RootName(member.Object),
+        IndexAccess index => RootName(index.Object),
+        _ => null,
+    };
+
+    /// <summary>
     /// Applies a block's statements to <paramref name="inSet"/> in order — killing facts on
     /// assignment and generating facts on <c>assert</c> — and returns the resulting out-set. When
     /// <paramref name="recordStatementFacts"/> is non-null, snapshots the facts in effect just before
     /// each statement into it.
     /// </summary>
-    private static HashSet<NarrowingFact> Transfer(
+    private HashSet<NarrowingFact> Transfer(
         BasicBlock block,
         HashSet<NarrowingFact> inSet,
-        Dictionary<Statement, IReadOnlyCollection<NarrowingFact>>? recordStatementFacts,
-        Func<Expression, bool> denotesBuiltinsModule)
+        Dictionary<Statement, IReadOnlyCollection<NarrowingFact>>? recordStatementFacts)
     {
         var facts = new HashSet<NarrowingFact>(inSet);
 
@@ -557,6 +611,8 @@ internal static class NarrowingFlowAnalysis
         // before the body runs — the name now holds a fresh value (#1042).
         foreach (var rebindKey in block.EntryRebinds)
             facts.RemoveWhere(fact => KeyIsInvalidatedBy(fact.Key, rebindKey));
+        foreach (var entry in block.EntryExpressions)
+            KillExpressionStores(facts, entry);
 
         foreach (var statement in block.Statements)
         {
@@ -564,7 +620,7 @@ internal static class NarrowingFlowAnalysis
                 recordStatementFacts[statement] = Freeze(facts);
 
             Kill(facts, statement);
-            Gen(facts, statement, denotesBuiltinsModule);
+            Gen(facts, statement);
         }
 
         return facts;
@@ -608,7 +664,7 @@ internal static class NarrowingFlowAnalysis
     /// next read would <c>.Unwrap()</c> a None at runtime. <c>IsType</c> facts keep today's kill:
     /// the stored value's type may differ from the tested one.</para>
     /// </summary>
-    private static void Kill(HashSet<NarrowingFact> facts, Statement statement)
+    private void Kill(HashSet<NarrowingFact> facts, Statement statement)
     {
         if (statement is Assignment assignment)
         {
@@ -616,9 +672,18 @@ internal static class NarrowingFlowAnalysis
                 augmented: assignment.Operator != AssignmentOperator.Assign);
         }
 
-        foreach (var walrus in CollectWalrusExpressions(statement))
+        KillExpressionStores(facts, statement);
+    }
+
+    /// <summary>Ends the facts of every name an expression inside <paramref name="node"/> stores: a walrus, an <c>out</c> or a <c>ref</c>.</summary>
+    private void KillExpressionStores(HashSet<NarrowingFact> facts, Node node)
+    {
+        foreach (var store in CollectExpressionStores(node))
         {
-            KillKey(facts, walrus.Target, keepRemoveNone: ValueIsDefinitelyNotNone(walrus.Value, facts));
+            if (store is WalrusExpression walrus)
+                KillKey(facts, walrus.Target, _names.Value.Of(walrus), keepRemoveNone: ValueIsDefinitelyNotNone(walrus.Value, facts));
+            else if (store is ModifiedArgument argument)
+                KillTarget(facts, AstHelper.UnwrapParenthesized(argument.Argument), keepRemoveNone: false);
         }
     }
 
@@ -641,7 +706,7 @@ internal static class NarrowingFlowAnalysis
     /// wrongly kept crashes at runtime; a fact wrongly killed only refuses a store the reader can
     /// spell differently).</para>
     /// </remarks>
-    private static void KillStore(
+    private void KillStore(
         HashSet<NarrowingFact> facts, Expression target, Expression value, bool augmented)
     {
         var unwrappedTarget = AstHelper.UnwrapParenthesized(target);
@@ -662,14 +727,20 @@ internal static class NarrowingFlowAnalysis
                 return;
             }
 
-            foreach (var assignedKey in CollectAssignedKeys(targetTuple))
-                KillKey(facts, assignedKey, keepRemoveNone: augmented);
+            foreach (var assigned in CollectAssignedTargets(targetTuple))
+                KillTarget(facts, assigned, keepRemoveNone: augmented);
             return;
         }
 
         var keepRemoveNone = augmented || ValueIsDefinitelyNotNone(unwrappedValue, facts);
-        foreach (var assignedKey in CollectAssignedKeys(unwrappedTarget))
-            KillKey(facts, assignedKey, keepRemoveNone: keepRemoveNone);
+        foreach (var assigned in CollectAssignedTargets(unwrappedTarget))
+            KillTarget(facts, assigned, keepRemoveNone);
+    }
+
+    private void KillTarget(HashSet<NarrowingFact> facts, Expression target, bool keepRemoveNone)
+    {
+        if (AstHelper.ExtractNarrowingKey(target) is { } key)
+            KillKey(facts, key, RootName(target) is { } root ? _names.Value.Of(root) : null, keepRemoveNone);
     }
 
     /// <summary>
@@ -680,11 +751,14 @@ internal static class NarrowingFlowAnalysis
     /// are unknown whatever the object itself is, so a surviving <c>x.y</c> fact would let the
     /// next read <c>.Value</c> a None.
     /// </summary>
-    private static void KillKey(HashSet<NarrowingFact> facts, string assignedKey, bool keepRemoveNone)
+    private static void KillKey(HashSet<NarrowingFact> facts, string assignedKey, object? introduction, bool keepRemoveNone)
     {
-        facts.RemoveWhere(fact => KeyIsInvalidatedBy(fact.Key, assignedKey)
-            && !(keepRemoveNone && fact.Kind == NarrowingActionKind.RemoveNone && fact.Key == assignedKey));
+        facts.RemoveWhere(fact => ReferenceEquals(fact.Introduction, introduction) && IsEndedBy(fact, assignedKey, keepRemoveNone));
     }
+
+    private static bool IsEndedBy(NarrowingFact fact, string assignedKey, bool keepRemoveNone)
+        => KeyIsInvalidatedBy(fact.Key, assignedKey)
+            && !(keepRemoveNone && fact.Kind == NarrowingActionKind.RemoveNone && fact.Key == assignedKey);
 
     /// <summary>
     /// Whether a stored value cannot be None, decided from its syntactic shape and the facts in
@@ -694,7 +768,7 @@ internal static class NarrowingFlowAnalysis
     /// one it should not (documented-by-design; the block-kind and kill-control cells of
     /// StoreTargetMatrixTests and NarrowingFlowAnalysisTests exercise both directions).
     /// </summary>
-    private static bool ValueIsDefinitelyNotNone(Expression value, HashSet<NarrowingFact> facts)
+    internal static bool ValueIsDefinitelyNotNone(Expression value, IReadOnlyCollection<NarrowingFact> facts)
     {
         switch (value)
         {
@@ -757,61 +831,44 @@ internal static class NarrowingFlowAnalysis
     }
 
     /// <summary>
-    /// Every walrus in <paramref name="node"/>. Does not descend into a lambda body — a walrus
-    /// there binds when the lambda RUNS, not where it is written, which is the same boundary
+    /// Every walrus, <c>out</c> and <c>ref</c> argument in <paramref name="node"/>. Does not descend into a lambda body —
+    /// a store there happens when the lambda RUNS, not where it is written, which is the same boundary
     /// <see cref="DefiniteAssignmentAnalysis"/> draws.
     /// </summary>
-    private static IEnumerable<WalrusExpression> CollectWalrusExpressions(Node node)
+    private static IEnumerable<Node> CollectExpressionStores(Node node)
     {
         if (node is LambdaExpression)
             yield break;
 
-        if (node is WalrusExpression walrus)
-            yield return walrus;
+        if (node is WalrusExpression or ModifiedArgument { Modifier: ParameterModifier.Out or ParameterModifier.Ref })
+            yield return node;
 
         foreach (var child in node.GetChildNodes())
         {
-            foreach (var nested in CollectWalrusExpressions(child))
+            foreach (var nested in CollectExpressionStores(child))
                 yield return nested;
         }
     }
 
     /// <summary>Adds facts implied by an <c>assert</c> statement (its condition must hold afterward).</summary>
-    private static void Gen(HashSet<NarrowingFact> facts, Statement statement, Func<Expression, bool> denotesBuiltinsModule)
+    private void Gen(HashSet<NarrowingFact> facts, Statement statement)
     {
         if (statement is AssertStatement assert)
         {
-            facts.UnionWith(NarrowingConditionInterpreter.Recognize(assert.Test, true, denotesBuiltinsModule));
+            facts.UnionWith(Recognize(assert.Test, true));
         }
     }
 
     /// <summary>
-    /// Collects the narrowing keys written by an assignment target, recursing through tuple targets
-    /// (unpacking) and unwrapping parentheses. Targets that cannot be keyed contribute nothing —
-    /// consistent with the key system, which also cannot narrow such expressions.
+    /// The single targets an assignment target writes, recursing through tuple targets
+    /// (unpacking) and unwrapping parentheses.
     /// </summary>
-    private static IEnumerable<string> CollectAssignedKeys(Expression target)
+    private static IEnumerable<Expression> CollectAssignedTargets(Expression target) => target switch
     {
-        switch (target)
-        {
-            case Parenthesized paren:
-                foreach (var key in CollectAssignedKeys(paren.Expression))
-                    yield return key;
-                break;
-
-            case TupleLiteral tuple:
-                foreach (var element in tuple.Elements)
-                    foreach (var key in CollectAssignedKeys(element))
-                        yield return key;
-                break;
-
-            default:
-                var targetKey = AstHelper.ExtractNarrowingKey(target);
-                if (targetKey != null)
-                    yield return targetKey;
-                break;
-        }
-    }
+        Parenthesized parenthesized => CollectAssignedTargets(parenthesized.Expression),
+        TupleLiteral tuple => tuple.Elements.SelectMany(CollectAssignedTargets),
+        _ => new[] { target },
+    };
 
     /// <summary>
     /// True if a fact keyed <paramref name="factKey"/> is invalidated by an assignment to
@@ -819,7 +876,7 @@ internal static class NarrowingFlowAnalysis
     /// fact key (delimited by <c>.</c> or <c>[</c>, so <c>x</c> invalidates <c>x.y</c> and <c>x[0]</c>
     /// but not <c>xy</c>).
     /// </summary>
-    private static bool KeyIsInvalidatedBy(string factKey, string assignedKey)
+    internal static bool KeyIsInvalidatedBy(string factKey, string assignedKey)
     {
         if (factKey == assignedKey)
             return true;
@@ -837,22 +894,22 @@ internal static class NarrowingFlowAnalysis
     /// Gathers every fact that any conditional branch edge or assert statement in the graph could
     /// generate. Used to seed the optimistic initialisation of the intersection fixed point.
     /// </summary>
-    private static HashSet<NarrowingFact> CollectUniverse(ControlFlowGraph cfg, Func<Expression, bool> denotesBuiltinsModule)
+    private HashSet<NarrowingFact> CollectUniverse()
     {
         var universe = new HashSet<NarrowingFact>();
 
-        foreach (var block in cfg.Blocks)
+        foreach (var block in _cfg.Blocks)
         {
             if (block.Terminator is ConditionalBranchTerminator branch)
             {
-                universe.UnionWith(NarrowingConditionInterpreter.Recognize(branch.Condition, true, denotesBuiltinsModule));
-                universe.UnionWith(NarrowingConditionInterpreter.Recognize(branch.Condition, false, denotesBuiltinsModule));
+                universe.UnionWith(Recognize(branch.Condition, true));
+                universe.UnionWith(Recognize(branch.Condition, false));
             }
 
             foreach (var statement in block.Statements)
             {
                 if (statement is AssertStatement assert)
-                    universe.UnionWith(NarrowingConditionInterpreter.Recognize(assert.Test, true, denotesBuiltinsModule));
+                    universe.UnionWith(Recognize(assert.Test, true));
             }
         }
 

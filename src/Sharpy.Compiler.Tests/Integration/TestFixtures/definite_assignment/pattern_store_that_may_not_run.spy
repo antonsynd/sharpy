@@ -1,0 +1,10 @@
+def f(x: int) -> int:
+    return x
+
+
+def main() -> None:
+    match f(3):
+        case (2 if f(1) == 1 or (w := 4) > 0):
+            print(w)
+        case _:
+            print("no")

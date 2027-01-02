@@ -75,7 +75,7 @@ internal partial class TypeChecker
         // narrowed type without re-resolving the member. Copy any read lowering the context entry
         // carries so codegen applies the accessor (#1081).
         if (narrowingKey != null
-            && _narrowingContext.TryGetNarrowing(narrowingKey, out var contextNarrowed, out var contextLowering))
+            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBinding(memberAccess, source), out var contextNarrowed, out var contextLowering))
         {
             _semanticInfo.SetNarrowedType(memberAccess, contextNarrowed!);
             if (contextLowering != null)
@@ -89,7 +89,7 @@ internal partial class TypeChecker
         // computed (non-narrowed) type — e.g. isinstance(self.animal, Dog) narrows "self.animal" to
         // Dog, `if self.value is not None:` strips the Optional from "self.value". The lowering tells
         // codegen which accessor to emit (#1081).
-        if (narrowingKey != null && ResolveNarrowedTypeFromFacts(narrowingKey, memberType) is { } factRead)
+        if (narrowingKey != null && ResolveNarrowedTypeFromFacts(narrowingKey, memberAccess, memberType) is { } factRead)
         {
             _semanticInfo.SetNarrowedType(memberAccess, factRead.Type);
             RecordNarrowedReadLowering(memberAccess, factRead.Lowering);
@@ -2615,7 +2615,7 @@ internal partial class TypeChecker
         // must still lower to .Item2, which requires the object's TupleType in SemanticInfo.
         // CheckExpression is cached, so this is cheap and idempotent.
         if (narrowingKey != null
-            && _narrowingContext.TryGetNarrowing(narrowingKey, out var contextNarrowed, out var contextLowering))
+            && _narrowingContext.TryGetNarrowing(narrowingKey, source => SharesItsBinding(indexAccess, source), out var contextNarrowed, out var contextLowering))
         {
             var narrowedObjectType = CheckExpression(indexAccess.Object);
             CheckExpression(indexAccess.Index);
@@ -2634,7 +2634,7 @@ internal partial class TypeChecker
         // The narrowed element read still needs an accessor (#1081) — the read lowering is recorded per
         // index node here; it composes with the container lowering already on the node. Matches the
         // prior index-access narrowing path, which did not record a narrowed *type* in SemanticInfo.
-        if (narrowingKey != null && ResolveNarrowedTypeFromFacts(narrowingKey, elementType) is { } factRead)
+        if (narrowingKey != null && ResolveNarrowedTypeFromFacts(narrowingKey, indexAccess, elementType) is { } factRead)
         {
             RecordNarrowedReadLowering(indexAccess, factRead.Lowering);
             return factRead.Type;

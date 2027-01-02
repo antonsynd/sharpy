@@ -279,8 +279,7 @@ internal static class SelectionAnalyzer
     private static bool IsModuleDeclaration(Statement statement) =>
         statement is DecoratedStatement
         || statement is FunctionDef or ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef
-            or PropertyDef or TypeAlias or ImportStatement or FromImportStatement
-        || statement is VariableDeclaration { Introducer: not Introducer.Let };
+            or PropertyDef or TypeAlias or ImportStatement or FromImportStatement or VariableDeclaration;
 
     /// <summary>
     /// Finds the FunctionDef that contains the given position.

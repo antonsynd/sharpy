@@ -1,0 +1,21 @@
+# A value a pattern computes runs before the arm's guard and its result.
+
+
+def f(x: int) -> int:
+    return x
+
+
+def main() -> None:
+    a: int = match f(2):
+        case (2 if (x := 3) > 0): x
+        case _: 0
+    print(a)
+    b: int = match (1, 2):
+        case ((1 if (y := f(3)) > 0), z) if y == 3: y + z
+        case _: 0
+    print(b)
+    match f(2):
+        case (2 if (w := 4) > 0):
+            print(w)
+        case _:
+            print("no")

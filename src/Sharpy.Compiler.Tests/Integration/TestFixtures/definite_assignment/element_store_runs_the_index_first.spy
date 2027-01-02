@@ -1,0 +1,11 @@
+# `a[i] = v` evaluates the index before the value, so a name the index stores is there for the value.
+
+
+def main() -> None:
+    l = [10, 20, 30]
+    l[(k := 1)] = 5 + k
+    print(l)
+    d: dict[str, int] = {}
+    for w in ["a", "bb"]:
+        d[(key := w.upper())] = len(key)
+    print(d)

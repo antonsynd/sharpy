@@ -1,0 +1,10 @@
+def set_to(r: out int) -> int:
+    r = 2
+    return 9
+
+
+def main() -> None:
+    l = [10, 20, 30]
+    z: int
+    l[z] = set_to(out z)
+    print(l, z)

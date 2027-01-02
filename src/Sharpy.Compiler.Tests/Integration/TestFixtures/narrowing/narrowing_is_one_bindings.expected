@@ -1,0 +1,21 @@
+if None
+outer 4
+elif None
+outer 4
+while None
+outer 4
+for None 1
+outer 4
+match None
+outer 4
+block None
+outer 4
+comprehension [None()] 4
+ternary None
+the rest of the block None
+inner 8
+outer None
+both 8
+outer 4
+member None
+outer 4

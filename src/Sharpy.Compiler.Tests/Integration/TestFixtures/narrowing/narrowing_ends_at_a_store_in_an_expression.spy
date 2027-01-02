@@ -1,0 +1,58 @@
+# After `(x := …)` the rest of the expression reads the stored value, whatever a condition said of the one before it.
+
+
+def none() -> int?:
+    return None()
+
+
+def true_of(x: int?) -> bool:
+    return True
+
+
+def kind(x: object) -> str:
+    return "str" if isinstance(x, str) else "other"
+
+
+def arguments(x: int?) -> None:
+    if x is not None:
+        print("arguments", (x := none()), x)
+
+
+def third_operand(x: int?) -> None:
+    if x is not None and true_of((x := none())) and x is None:
+        print("and", x)
+    print("or", x is None or not true_of((x := none())) or str(x) == "None")
+
+
+def nested_operand(x: int?) -> None:
+    print("nested", x is not None and (true_of((x := none())) and str(x) == "None"))
+
+
+def arm(x: int?) -> None:
+    print("arm", str(x) if x is not None and true_of((x := none())) else "no")
+
+
+def one_arm_stores(x: int?, first: bool) -> None:
+    if x is not None:
+        print("arms", str((x := none())) if first else str(x + 1), x)
+
+
+def not_none_stays(x: int?) -> None:
+    if x is not None:
+        print("stays", (x := 5), x + 1)
+
+
+def type_test(x: object) -> None:
+    if isinstance(x, str):
+        print(x.upper(), (x := 5), kind(x))
+
+
+def main() -> None:
+    arguments(Some(3))
+    third_operand(Some(3))
+    nested_operand(Some(3))
+    arm(Some(3))
+    one_arm_stores(Some(3), True)
+    one_arm_stores(Some(3), False)
+    not_none_stays(Some(3))
+    type_test("a")

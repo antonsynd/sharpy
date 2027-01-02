@@ -2085,6 +2085,7 @@ internal partial class TypeChecker
                         slotStore.CalleeDisplay, slotStore.ArgumentOrdinal, slotStore.KeywordName)
                     : null;
 
+        var factsAfterTest = _currentFacts;
         SemanticType thenType;
         using (_narrowingContext.EnterScope())
         {
@@ -2093,6 +2094,9 @@ internal partial class TypeChecker
                 thenType = CheckExpression(cond.ThenValue);
         }
 
+        // One arm runs: a store in the first is none of the second's, and the facts after both are those neither ended.
+        var factsAfterThen = _currentFacts;
+        _currentFacts = factsAfterTest;
         SemanticType elseType;
         using (_narrowingContext.EnterScope())
         {
@@ -2100,6 +2104,7 @@ internal partial class TypeChecker
             using (BranchStore(cond.ElseValue))
                 elseType = CheckExpression(cond.ElseValue);
         }
+        _currentFacts = factsAfterThen.Intersect(_currentFacts).ToList();
 
         // R-K: distribute truthiness per branch. Each branch gets its own TruthinessLowering
         // fact; the conditional itself records Distributed so the emitter wraps each branch.

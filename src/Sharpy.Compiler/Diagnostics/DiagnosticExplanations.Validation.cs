@@ -1095,7 +1095,7 @@ public static partial class DiagnosticExplanations
             "A walrus (`:=`) is refused in a comprehension's iterable, as in Python (PEP 572). A " +
             "`(let x := e)` or `(var x := e)` is refused where its name has no block or construct to " +
             "live in: a module-level value, a class-body value, and a parameter or property default. " +
-            "Inside a lambda or a comprehension of such a value it is accepted.",
+            "Inside a lambda, a comprehension or a `match` of such a value it is accepted.",
             "def main():\n    print([x for x in (y := range(5))])  # SPY0704: walrus in an iterable\n\n" +
             "limit: int = (let n := 3) + n  # SPY0704: 'n' has no block to live in",
             "Assign before the comprehension, or compute the value in a function:\n" +

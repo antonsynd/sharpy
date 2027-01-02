@@ -846,7 +846,7 @@ internal partial class RoslynEmitter
         _outCommitCall = call;
         var perArm = IsEmittedPerArm(call);
         if (perArm)
-            _callsEmittedPerArm++;
+            _declaresInlineOutsAhead++;
         ExpressionSyntax result;
         List<OutCommit>? commits;
         try
@@ -859,7 +859,7 @@ internal partial class RoslynEmitter
             _outCommits = saved;
             _outCommitCall = savedCall;
             if (perArm)
-                _callsEmittedPerArm--;
+                _declaresInlineOutsAhead--;
         }
         // The arms the operands took are the ones IsEmittedPerArm read before the call was generated.
         if ((commits?.Any(c => c.IsAsync) ?? false) != perArm)
@@ -907,9 +907,10 @@ internal partial class RoslynEmitter
             argument is ModifiedArgument { Modifier: ParameterModifier.Out, InlineName: null } own
             && ReferenceEquals(own.Argument, operand));
 
-    /// <summary>The depth of calls being generated that are emitted once per arm (D6): an inline
-    /// <c>out</c> declaration under one is declared before the statement, so no copy redeclares it.</summary>
-    private int _callsEmittedPerArm;
+    /// <summary>The depth of the calls being generated that are emitted once per arm (D6), and of the generator items
+    /// whose filter stores: an inline <c>out</c> declaration under one is declared ahead of it, so that no copy
+    /// redeclares it and every lambda of the item sees it.</summary>
+    private int _declaresInlineOutsAhead;
 
     /// <summary>
     /// Whether <paramref name="call"/> is emitted once per arm (D6): an <c>out</c> operand of it names

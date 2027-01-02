@@ -160,7 +160,7 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>D3's budget: the pool's size, with the wall as its other half: 1000 s uncached on a dev machine (the owner's answer of 2026-12-04,
     /// #2424 comment 7422935752: "Raise to 1000 s (Recommended)"; it was 840 s), measured by hand and enforced by no test.</summary>
-    private const int CellBudget = 16224;
+    private const int CellBudget = 16422;
 
     /// <summary>Edit-loop only: a JSON file of Sharpy arm results keyed by source hash. A run that reads it prints the
     /// CACHED banner and is never a gate: a cached verdict cannot see a compiler change.</summary>
@@ -346,7 +346,7 @@ public partial class NameResolutionDifferentialTests
         // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
         // constant position and every read the outer binding would have typed.
         ["N2"] = new[] { "SPY0619" },
-        ["N3-cycle"] = new[] { "SPY0200", "SPY0278" },
+        ["N3-cycle"] = new[] { "SPY0278" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
         // N2 at module level admits its own code, SPY0619 (a load-time read of a builtin its module declares at or after the
         // reader), and SPY0204: an import its module redeclares is refused at the declaration (R-LJ; plan-777361 D6, D9).

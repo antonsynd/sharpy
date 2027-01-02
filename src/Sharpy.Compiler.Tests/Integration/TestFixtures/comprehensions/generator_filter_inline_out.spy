@@ -1,0 +1,12 @@
+# An inline `out` in a generator's filter is read by the later filters and the element, once per item.
+def half(n: int, result: out int) -> bool:
+    result = n // 2
+    return n % 2 == 0
+
+def call(f: () -> int) -> int:
+    return f()
+
+def main() -> None:
+    print(list(h for n in [4, 5, 6] if half(n, out var h)))
+    print(sum(h * 10 for n in [4, 5, 6] if half(n, out let h) if h > 2))
+    print(list(call(lambda: h) for n in [4, 8] if half(n, out let h)))

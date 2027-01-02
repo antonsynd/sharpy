@@ -91,8 +91,8 @@ def main() -> None:
 ```
 
 A module-level value, a class-body value, and a parameter or property default have no block or construct
-of their own, so a keyword walrus there is refused (SPY0704). Inside a lambda or a comprehension of such
-a value it is accepted, and its name lives there:
+of their own, so a keyword walrus there is refused (SPY0704). Inside a lambda, a comprehension or a `match`
+of such a value it is accepted, and its name lives there, as in the table above:
 
 <!-- spec-sweep: error SPY0704 -->
 ```python

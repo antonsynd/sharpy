@@ -112,7 +112,7 @@ public class DispatchSiteInventoryTests
         // NarrowingFlowAnalysis — narrowing recognizers
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.Recognize"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.RecognizeLeaf"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
-        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.CollectAssignedKeys"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.CollectAssignedTargets"] = "guarded-by:NarrowingFlowAnalysisTotalityTests",
 
         // ══════════════════════════════════════════════════════════════════════
         // documented-by-design: deliberately partial dispatch, contract at cited location
@@ -286,6 +286,10 @@ public class DispatchSiteInventoryTests
         ["CodeGen/RoslynEmitter.Expressions.Comprehensions.cs::RoslynEmitter.BindComprehensionLoopTarget"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Expressions.Comprehensions.cs::RoslynEmitter.TargetBoundNames"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.GenerateStore"] = "refusal-net:FileBasedIntegrationTests",
+        ["CodeGen/RoslynEmitter.Statements.Assignments.cs::RoslynEmitter.RuntimeAssignedFlagFor"] = "refusal-net:FileBasedIntegrationTests",
+        ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingFlowAnalysis.RootName"] = "refusal-net:FileBasedIntegrationTests",
+        // Every use in the keyword-binding matrix and the fixture corpus has the introduction of the binding the checker gave it.
+        ["Analysis/ControlFlow/IntroducedNames.cs::IntroducedNames.After"] = "refusal-net:IntroducedNamesAgreementTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateAssertThrowsStatements"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.ControlFlow.cs::RoslynEmitter.GenerateTestAssert"] = "refusal-net:FileBasedIntegrationTests",
         ["CodeGen/RoslynEmitter.Statements.cs::RoslynEmitter.UnittestCalleeName"] = "refusal-net:FileBasedIntegrationTests",
@@ -370,6 +374,7 @@ public class DispatchSiteInventoryTests
         // to the AST, so a new kind is classified rather than taking the default arm (every part evaluated, in order).
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Condition"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Statement"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Matched"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoresIn"] = "guarded-by:DefiniteAssignmentRosterTests",
         ["Analysis/ControlFlow/TrackedLocals.cs::TrackedLocals.TrackIn"] = "guarded-by:DefiniteAssignmentRosterTests",
         // TryGetConstantTruth: the constant-operand rule of C# §9.4.4 (?:, and, or) keys on a boolean

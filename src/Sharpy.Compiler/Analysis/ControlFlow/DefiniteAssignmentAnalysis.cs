@@ -78,6 +78,7 @@ internal static class DefiniteAssignmentAnalysis
         var violations = new Dictionary<Identifier, TrackedLocal>(ReferenceEqualityComparer.Instance);
         var runtimeChecked = new Dictionary<Identifier, TrackedLocal>(ReferenceEqualityComparer.Instance);
         var assignedWhereMade = new HashSet<Identifier>(ReferenceEqualityComparer.Instance);
+        var reachedStrictly = new HashSet<BasicBlock>();
         Judge(strictIn, strictOut, honourSuppression: false, (read, local, _) => violations.TryAdd(read, local));
 
         // The lenient pass honours them: an exception in the body can be swallowed before the body's assignment ran. Without
@@ -142,7 +143,8 @@ internal static class DefiniteAssignmentAnalysis
                 },
                 (closure, state) =>
                 {
-                    if (!honourSuppression)
+                    // Only the pass that judges the block's own reads says what is assigned there.
+                    if (!honourSuppression || !reachedStrictly.Contains(current))
                         assignedWhereMade.UnionWith(ReadsIn(closure).Where(read => locals.ReadBy(read).Any(state.Contains)));
                 });
             foreach (var block in cfg.Blocks)
@@ -153,6 +155,8 @@ internal static class DefiniteAssignmentAnalysis
                         block, universe, inSets, outSets, edgeAssigned, honourSuppression) is not { } assigned)
                     continue;
                 current = block;
+                if (!honourSuppression)
+                    reachedStrictly.Add(block);
                 walker.Block(block, assigned.ToImmutableHashSet());
             }
         }
@@ -246,7 +250,7 @@ internal static class DefiniteAssignmentAnalysis
     /// </summary>
     private static bool? TryGetConstantTruth(Expression expr)
     {
-        return expr switch
+        return AstHelper.UnwrapParenthesized(expr) switch
         {
             BooleanLiteral literal => literal.Value,
             UnaryOp { Operator: UnaryOperator.Not } negation
@@ -276,7 +280,7 @@ internal static class DefiniteAssignmentAnalysis
         internal Outcome Block(BasicBlock block, State state)
         {
             foreach (var entry in block.EntryExpressions)
-                state = Condition(entry, state).WhenTrue;
+                state = entry is Pattern pattern ? Matched(pattern, state) : Condition((Expression)entry, state).WhenTrue;
 
             var definitions = block.Definitions.GetEnumerator();
             var pending = definitions.MoveNext();
@@ -298,9 +302,15 @@ internal static class DefiniteAssignmentAnalysis
             switch (statement)
             {
                 case Assignment { Operator: AssignmentOperator.Assign } assignment:
-                    state = Value(assignment.Value, state);
+                    // As the emitted C# does: `a[i] = v` and `a.f = v` evaluate `a` and `i`, then `v`; an unpacking
+                    // evaluates its value first.
+                    var unpacks = AstHelper.UnwrapParenthesized(assignment.Target) is TupleLiteral;
+                    if (unpacks)
+                        state = Value(assignment.Value, state);
                     foreach (var read in ControlFlowGraphBuilder.TargetBaseReads(assignment.Target))
                         state = Value(read, state);
+                    if (!unpacks)
+                        state = Value(assignment.Value, state);
                     return state.Union(InitializerCycleValidator.StoreTargetNames(assignment.Target).SelectMany(locals.StoredBy));
 
                 case Assignment { Operator: AssignmentOperator.NullCoalesceAssign } assignment:
@@ -442,7 +452,9 @@ internal static class DefiniteAssignmentAnalysis
                         State? after = null;
                         foreach (var arm in match.Arms)
                         {
-                            var entered = arm.Guard == null ? state : Condition(arm.Guard, state).WhenTrue;
+                            var entered = Matched(arm.Pattern, state);
+                            if (arm.Guard != null)
+                                entered = Condition(arm.Guard, entered).WhenTrue;
                             var left = Value(arm.Result, entered);
                             after = after == null ? left : Meet(after, left);
                         }
@@ -512,6 +524,30 @@ internal static class DefiniteAssignmentAnalysis
             foreach (var element in elements)
                 state = Value(element, state);
             return after ?? state;
+        }
+
+        /// <summary>The state when <paramref name="pattern"/> matches; a name it captures is a binding of its own.</summary>
+        private State Matched(Pattern pattern, State state)
+        {
+            switch (pattern)
+            {
+                case BindingPattern:
+                    return state;
+
+                case AsPattern named:
+                    return Matched(named.Inner, state);
+
+                case GuardPattern guarded:
+                    return Condition(guarded.Guard, Matched(guarded.Inner, state)).WhenTrue;
+
+                case OrPattern alternatives:
+                    return alternatives.Alternatives.Select(alternative => Matched(alternative, state)).Aggregate(Meet);
+
+                default:
+                    foreach (var child in pattern.GetChildNodes())
+                        state = child is Pattern part ? Matched(part, state) : Any(child, state);
+                    return state;
+            }
         }
 
         private State Children(Node node, State state)

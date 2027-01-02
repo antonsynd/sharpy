@@ -138,8 +138,18 @@ internal partial class RoslynEmitter
         ExpressionSyntax chain = ImplicitArrayCreationExpression(InitializerExpression(
             SyntaxKind.ArrayInitializerExpression,
             SingletonSeparatedList<ExpressionSyntax>(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(0)))));
-        var declarations = WithScopeSink(
-            () => chain = AppendGeneratorClauses(chain, item, new(), HoistSinkKind.Evaluation, forClauses, element, depth));
+        List<StatementSyntax> declarations;
+        _declaresInlineOutsAhead++;
+        try
+        {
+            declarations = WithScopeSink(
+                () => chain = AppendGeneratorClauses(chain, item, new(), HoistSinkKind.Evaluation, forClauses, element, depth));
+        }
+        finally
+        {
+            _declaresInlineOutsAhead--;
+        }
+
         return GeneratorClauseBody(targetBinding, declarations, chain);
     }
 

@@ -114,6 +114,8 @@ public class SinkPushingTotalityTests
         ["LoopUntilFalse/IfStatement"] = "the loop's exit, on the test GenerateWhile sank",
         ["GenerateWhileWithFreshNames/LoopUntilFalse"] = "builds the loop over the sink GenerateWhile pushed for the test",
         ["GenerateNestedLinqChain/SimpleLambdaExpression"] = "the `SelectMany` over the block GenerateGeneratorItemBody sank",
+        ["GenerateUserLambda/SimpleLambdaExpression"] = "the lambda over the block or expression GenerateLambdaBody sank",
+        ["GenerateUserLambda/ParenthesizedLambdaExpression"] = "the lambda over the block or expression GenerateLambdaBody sank",
         ["GenerateMatchAsSwitch/SwitchStatement"] = "reached only when no guard hoists; C#'s `when` already evaluates per arm",
         ["GenerateMatchAsSwitch/WhenClause"] = "reached only when no guard hoists; see GenerateMatch",
         ["BuildCoalesceValue/ConditionalExpression"] = "reached only when the rhs hoists nothing; see GenerateNullCoalesceOp",

@@ -1,3 +1,4 @@
+using Sharpy.Compiler.Analysis.ControlFlow;
 using Sharpy.Compiler.Diagnostics;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic.Registry;
@@ -751,7 +752,7 @@ internal partial class TypeChecker
         bool narrows = NarrowsRoot(rootBinding);
         if (!ReferenceEquals(id, _typeTestOperand) && narrows)
         {
-            if (_narrowingContext.TryGetNarrowing(id.Name, out var contextNarrowed, out var contextLowering))
+            if (_narrowingContext.TryGetNarrowing(id.Name, source => SharesItsBinding(id, source), out var contextNarrowed, out var contextLowering))
             {
                 // Persist the narrowed type for code generation and tooling (ISemanticQuery).
                 _semanticInfo.SetNarrowedType(id, contextNarrowed!);
@@ -761,7 +762,7 @@ internal partial class TypeChecker
             }
 
             if (symbol is VariableSymbol narrowableVar
-                && ResolveNarrowedTypeFromFacts(id.Name, GetVariableType(narrowableVar)) is { } factRead)
+                && ResolveNarrowedTypeFromFacts(id.Name, id, GetVariableType(narrowableVar)) is { } factRead)
             {
                 _semanticInfo.SetNarrowedType(id, factRead.Type);
                 RecordNarrowedReadLowering(id, factRead.Lowering);
@@ -934,7 +935,8 @@ internal partial class TypeChecker
 
     /// <summary>
     /// Whether a keyword walrus here has a construct or a block its name can live in (R-UC). The value of a module
-    /// variable, of a member of a type body and of a default is neither; a lambda or a comprehension in one is.
+    /// variable, of a member of a type body and of a default is neither; a lambda, a comprehension or a <c>match</c> in
+    /// one is.
     /// </summary>
     private bool KeywordWalrusHasAHome
         => _symbolTable.CurrentScope.ShadowsItsOwnNames
@@ -1030,7 +1032,7 @@ internal partial class TypeChecker
             {
                 // R-TA (plan-4f7aad D3): a declared binding is never narrowed (NarrowsBinding).
                 if (RebindingTypeOfStore(StorePosition.Walrus, walrus.Value, valueType, boundExisting,
-                        NarrowsBinding(predecessor) && HasRemoveNoneFact(walrus.Target), walrus) is not { } versionType)
+                        NarrowsBinding(predecessor) && HasRemoveNoneFact(predecessor), walrus) is not { } versionType)
                     return SemanticType.Unknown;
                 bindingType = versionType;
             }
@@ -1047,13 +1049,19 @@ internal partial class TypeChecker
         RecordExpressionBinding(walrus, newSymbol, predecessor, bindingType);
         _semanticInfo.SetWalrusSymbol(walrus, newSymbol);
 
-        if (predecessor != null && !ReferenceEquals(bindingType, DeclaredBindingType(predecessor)))
+        if (predecessor != null && DeclaredBindingType(predecessor) is var declaredType && !bindingType.Equals(declaredType))
         {
-            var declaredType = DeclaredBindingType(predecessor);
             if (LoweringForRemoveNone(declaredType) is { } lowering)
                 RecordNarrowedReadLowering(walrus, lowering.Lowering);
             else if (bindingType is not UnknownType)
                 RecordNarrowedReadLowering(walrus, new NarrowedReadLowering(NarrowedReadKind.Cast, bindingType));
+        }
+
+        if (walrus.Introducer == Introducer.None)
+        {
+            // The rest of the expression reads the stored value, whatever a condition said of the one before it.
+            _narrowingContext.EndAtStore(walrus.Target, NarrowingFlowAnalysis.ValueIsDefinitelyNotNone(walrus.Value, _currentFacts));
+            _currentFacts = NarrowingFlowAnalysis.After(walrus, _currentFacts);
         }
 
         return bindingType;

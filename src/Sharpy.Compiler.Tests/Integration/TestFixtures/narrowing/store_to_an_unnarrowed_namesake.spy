@@ -1,0 +1,13 @@
+# The tested `x` is not None; the `x` the body stores to is another variable, and it may be.
+
+
+def none() -> int?:
+    return None()
+
+
+def main() -> None:
+    x: int? = Some(3)
+    if x is not None:
+        if (var x := none()) is None:
+            x = 5
+            print(x)

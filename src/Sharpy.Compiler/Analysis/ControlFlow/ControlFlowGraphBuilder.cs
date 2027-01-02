@@ -76,7 +76,7 @@ internal class ControlFlowGraphBuilder
         // If we didn't explicitly return, connect to exit
         BranchIfOpen(_currentBlock, _exit);
 
-        return new ControlFlowGraph(_entry, _exit, _blocks, function);
+        return new ControlFlowGraph(_entry, _exit, _blocks, function) { Body = statements };
     }
 
     private void Reset()
@@ -700,14 +700,7 @@ internal class ControlFlowGraphBuilder
 
         var withBindings = CollectWithBindingKeys(stmt);
 
-        // A suppression-capable with always needs a body block and exit block so
-        // reachability and DA model the exception-suppression edge correctly.
-        if (!hasSuppressionCapableItem && withBindings.Count == 0)
-        {
-            BuildStatements(stmt.Body);
-            return;
-        }
-
+        // The body has a block of its own: this block runs its expressions, the items, after its statements.
         var withBodyBlock = CreateBlock("with_body");
         if (withBindings.Count > 0)
             withBodyBlock.EntryRebinds = withBindings;
@@ -758,11 +751,12 @@ internal class ControlFlowGraphBuilder
         }
     }
 
-    private static IReadOnlyList<string> CollectPatternBindingKeys(Pattern pattern)
+    /// <summary>The names <paramref name="pattern"/> captures, where they stand in it.</summary>
+    internal static IReadOnlyList<Identifier> CapturedNames(Pattern pattern)
     {
-        var keys = new List<string>();
-        CollectPatternBindingKeysInto(pattern, keys);
-        return keys;
+        var names = new List<Identifier>();
+        CollectPatternBindingKeysInto(pattern, names);
+        return names;
     }
 
     /// <summary>
@@ -771,15 +765,15 @@ internal class ControlFlowGraphBuilder
     /// <c>CfgPatternBindingTotalityTests</c> against the concrete <see cref="Pattern"/> subtype
     /// census, so a new pattern kind cannot silently stop contributing captures.
     /// </summary>
-    private static void CollectPatternBindingKeysInto(Pattern pattern, List<string> keys)
+    private static void CollectPatternBindingKeysInto(Pattern pattern, List<Identifier> keys)
     {
         switch (pattern)
         {
             case BindingPattern bp:
-                keys.Add(bp.Name.Name);
+                keys.Add(bp.Name);
                 break;
             case AsPattern ap:
-                keys.Add(ap.Name.Name);
+                keys.Add(ap.Name);
                 CollectPatternBindingKeysInto(ap.Inner, keys);
                 break;
             case OrPattern or:
@@ -857,12 +851,13 @@ internal class ControlFlowGraphBuilder
             Connect(condBlock, caseBlock);
             _currentBlock = caseBlock;
 
-            var captureNames = CollectPatternBindingKeys(matchCase.Pattern);
-            if (captureNames.Count > 0)
-                caseBlock.EntryRebinds = captureNames;
+            var captures = CapturedNames(matchCase.Pattern);
+            if (captures.Count > 0)
+                caseBlock.EntryRebinds = captures.Select(static name => name.Name).ToList();
 
-            // The guard runs on ENTRY to the arm, before the arm's body — not after the block's
-            // statements the way an `if` condition does. See BasicBlock.EntryExpressions.
+            // The pattern and the guard run on ENTRY to the arm, before the arm's body — not after the
+            // block's statements the way an `if` condition does. See BasicBlock.EntryExpressions.
+            caseBlock.EntryExpressions.Add(matchCase.Pattern);
             if (matchCase.Guard != null)
                 caseBlock.EntryExpressions.Add(matchCase.Guard);
 

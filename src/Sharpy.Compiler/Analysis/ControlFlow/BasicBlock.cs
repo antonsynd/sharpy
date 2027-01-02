@@ -103,15 +103,15 @@ internal sealed class BasicBlock
     public List<Parser.Ast.Expression> Expressions { get; } = new();
 
     /// <summary>
-    /// Expressions evaluated on ENTRY to this block, before its statements — a match case's guard, a handler's
-    /// <c>when</c> filter, the reads a <c>for</c> target performs.
+    /// What is evaluated on ENTRY to this block, before its statements — a match case's pattern (its values and the
+    /// guards inside it) and guard, a handler's <c>when</c> filter, the reads a <c>for</c> target performs.
     /// <see cref="Expressions"/> is the other position: evaluated after the statements, as an
     /// <c>if</c>/<c>while</c> condition or a match subject is. Keeping them apart is what lets
     /// definite assignment credit a guard's walrus to the arm body that reads it (#1739 a07); when
     /// the guard sat in <see cref="Expressions"/> it was credited only after the body's reads had
     /// already been judged, so `case 1 if (w2 := f()) > 0: print(w2)` reported SPY0600.
     /// </summary>
-    public List<Parser.Ast.Expression> EntryExpressions { get; } = new();
+    public List<Node> EntryExpressions { get; } = new();
 
     /// <summary>
     /// The nested <c>def</c>s this block makes, in order, each with the index of the statement it comes before. A
@@ -125,7 +125,7 @@ internal sealed class BasicBlock
     {
         get
         {
-            var nodes = EntryExpressions.Concat<Node>(Statements).Concat(Expressions);
+            var nodes = EntryExpressions.Concat(Statements).Concat(Expressions);
             return Terminator is ConditionalBranchTerminator branch ? nodes.Append(branch.Condition) : nodes;
         }
     }

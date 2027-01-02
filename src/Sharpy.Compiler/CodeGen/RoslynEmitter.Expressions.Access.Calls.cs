@@ -58,7 +58,7 @@ internal partial class RoslynEmitter
 
     private ExpressionSyntax GenerateTypedLambdaExpression(LambdaExpression lambda)
     {
-        var lambdaType = GetExpressionSemanticType(lambda) as Semantic.FunctionType;
+        var lambdaType = FunctionTypeOf(lambda);
 
         var parameters = new List<ParameterSyntax>();
         for (int i = 0; i < lambda.Parameters.Length; i++)
@@ -83,29 +83,7 @@ internal partial class RoslynEmitter
     private ExpressionSyntax GenerateUserLambda(
         LambdaExpression lambda, IReadOnlyList<ParameterSyntax> parameters, bool simpleWhenSingle)
     {
-        BlockSyntax? block = null;
-        ExpressionSyntax? body = null;
-        if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
-        {
-            block = Block();
-        }
-        else
-        {
-            // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside
-            // must not reach into the body (#1500).
-            List<StatementSyntax> capturedHoists;
-            using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
-            {
-                capturedHoists = WithScopeSink(() => { body = GenerateExpression(lambda.Body); });
-            }
-
-            if (capturedHoists.Count > 0)
-            {
-                capturedHoists.Add(ReturnStatement(body));
-                block = Block(capturedHoists);
-            }
-        }
-
+        var (block, body) = GenerateLambdaBody(lambda);
         if (simpleWhenSingle && parameters.Count == 1)
         {
             var simple = SimpleLambdaExpression(parameters[0]);
@@ -116,6 +94,33 @@ internal partial class RoslynEmitter
             .WithParameterList(ParameterList(SeparatedList(parameters)));
         return block != null ? parenthesized.WithBlock(block) : parenthesized.WithExpressionBody(body);
     }
+
+    /// <summary>
+    /// The body of <paramref name="lambda"/>: a block, empty for an elided <c>None</c> body, or when generating the
+    /// expression hoisted statements (a name it introduces, a comprehension's loop), which run in every call; else the
+    /// bare expression.
+    /// </summary>
+    private (BlockSyntax? Block, ExpressionSyntax? Expression) GenerateLambdaBody(LambdaExpression lambda)
+    {
+        if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
+            return (Block(), null);
+
+        // A lambda parameter re-binds its name: an accessor-parameter rewrite in force outside must not reach into the
+        // body (#1500).
+        ExpressionSyntax body = null!;
+        List<StatementSyntax> hoisted;
+        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
+            hoisted = WithScopeSink(() => body = GenerateExpression(lambda.Body));
+        if (hoisted.Count == 0)
+            return (null, body);
+
+        var returnsVoid = FunctionTypeOf(lambda) is { } type && IsVoidType(_typeMapper.MapSemanticType(type.ReturnType));
+        hoisted.Add(returnsVoid ? ExpressionStatement(body) : ReturnStatement(body));
+        return (Block(hoisted), null);
+    }
+
+    private Semantic.FunctionType? FunctionTypeOf(LambdaExpression lambda)
+        => GetExpressionSemanticType(lambda) as Semantic.FunctionType;
 
     /// <summary>
     /// Resolves the C# type syntax for a lambda parameter using a three-way fallback:
@@ -150,7 +155,7 @@ internal partial class RoslynEmitter
         LambdaExpression lambda, string functionName)
     {
         // Get the semantic type of the lambda (FunctionType) for parameter and return types
-        var lambdaType = GetExpressionSemanticType(lambda) as Semantic.FunctionType;
+        var lambdaType = FunctionTypeOf(lambda);
 
         // Generate parameters with types and defaults
         var parameters = new List<ParameterSyntax>();
@@ -184,28 +189,14 @@ internal partial class RoslynEmitter
             returnType = PredefinedType(Token(SyntaxKind.ObjectKeyword));
         }
 
-        if (IrNodeFor<IrElidedNoneBody>(lambda.Body) != null)
-        {
-            return LocalFunctionStatement(returnType, Identifier(functionName))
-                .WithParameterList(ParameterList(SeparatedList(parameters)))
-                .WithBody(Block());
-        }
-
-        // Generate body expression. The parameter list re-binds these names, so an accessor
-        // rewrite in force outside stops at the boundary (#1500). Default-value expressions above
-        // are deliberately outside the scope: they are evaluated against the ENCLOSING binding.
-        ExpressionSyntax body;
-        using (SuspendAccessorParamRewriteIfShadowed(lambda.Parameters.Select(p => p.Name)))
-        {
-            body = GenerateExpression(lambda.Body);
-        }
-
+        // The default-value expressions above are deliberately outside the body: they are evaluated against the
+        // ENCLOSING binding of a name.
         var localFunc = LocalFunctionStatement(returnType, Identifier(functionName))
-            .WithParameterList(ParameterList(SeparatedList(parameters)))
-            .WithExpressionBody(ArrowExpressionClause(body))
-            .WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
-
-        return localFunc;
+            .WithParameterList(ParameterList(SeparatedList(parameters)));
+        var (block, body) = GenerateLambdaBody(lambda);
+        return block != null
+            ? localFunc.WithBody(block)
+            : localFunc.WithExpressionBody(ArrowExpressionClause(body!)).WithSemicolonToken(Token(SyntaxKind.SemicolonToken));
     }
 
     /// <summary>
@@ -1172,13 +1163,14 @@ internal partial class RoslynEmitter
                         yield return Argument(EscapedIdentifierName(mangledName))
                             .WithRefKindKeyword(Token(SyntaxKind.OutKeyword));
                     }
-                    else if (_callsEmittedPerArm > 0)
+                    else if (_declaresInlineOutsAhead > 0)
                     {
                         // A call emitted once per arm (plan-775c50 D6) would declare the name in each
                         // copy: it is declared before the statement, typed as annotated or (`auto`,
                         // `let`) as the checker typed the binding from the callee's resolved,
                         // substituted parameter, and each copy assigns it. No type, no declaration:
-                        // `out var` in one arm only would leave the name unassigned in the other.
+                        // `out var` in one arm only would leave the name unassigned in the other. A
+                        // generator item's later lambdas read the name too, so it is declared ahead of them.
                         var declaredType = typeSyntax is not IdentifierNameSyntax { Identifier.ValueText: "var" }
                             ? typeSyntax
                             : outSymbol != null && outInfo!.HasResolvedInlineOutType(modArg)
@@ -1186,8 +1178,11 @@ internal partial class RoslynEmitter
                                 : throw new InternalCompilerErrorException("RoslynEmitter",
                                     $"no resolved type for the inline `out` binding '{modArg.InlineName}' of a call "
                                     + "emitted once per arm (plan-775c50 D6)", modArg);
-                        HoistDeclaration(LocalDeclarationStatement(VariableDeclaration(declaredType)
-                            .WithVariables(SingletonSeparatedList(VariableDeclarator(EscapedIdentifier(mangledName))))));
+                        // C# wants a local assigned before a lambda captures it, hence the initializer.
+                        HoistDeclaration(DeclareLocal(declaredType, EscapedIdentifier(mangledName),
+                            PostfixUnaryExpression(
+                                SyntaxKind.SuppressNullableWarningExpression,
+                                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
                         yield return Argument(EscapedIdentifierName(mangledName))
                             .WithRefKindKeyword(Token(SyntaxKind.OutKeyword));
                     }

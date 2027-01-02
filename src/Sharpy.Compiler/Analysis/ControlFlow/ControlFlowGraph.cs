@@ -35,6 +35,9 @@ internal sealed class ControlFlowGraph
     /// </summary>
     public FunctionDef? SourceFunction { get; }
 
+    /// <summary>The statements the graph was built from.</summary>
+    internal IReadOnlyList<Statement> Body { get; init; } = Array.Empty<Statement>();
+
     internal ControlFlowGraph(BasicBlock entry, BasicBlock exit, List<BasicBlock> blocks, FunctionDef? sourceFunction = null)
     {
         Entry = entry;

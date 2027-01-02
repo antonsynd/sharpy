@@ -1,0 +1,25 @@
+# A name a lambda's body introduces is the call's own, with or without a default, and for a body with no value.
+def main() -> None:
+    fs: list[() -> int] = []
+
+    def save(n: int, f: () -> int) -> int:
+        fs.append(f)
+        return n
+
+    plain = lambda n: int: save((let x := n), lambda: x)
+    make = lambda n: int = 0: save((let x := n), lambda: x)
+    bare = lambda n: int = 0: save((y := n), lambda: y)
+    plain(1)
+    plain(2)
+    make(3)
+    make()
+    bare(4)
+    bare(5)
+    print([f() for f in fs])
+
+    show: () -> None = lambda: print((let x := 3) + x)
+    show()
+    twice = lambda n: int = 7: print((let x := n) + x)
+    twice()
+    items = lambda n: int = 0: [i + n for i in [1, 2]]
+    print(items(5))
