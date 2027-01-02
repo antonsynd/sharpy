@@ -137,13 +137,14 @@ def a_slot_and_a_comprehension() -> None:
     print((typed := 1) in [(lambda typed: typed)(wide), wide], (typed := wide))
     value = 2
     print((`value` := 1) in [value], `value`)
-    print(((`value` := 1) + keep(readers, lambda: `value`)) in [(`value` := 2)], readers.pop()())
+    other = 0
+    print(other, ((`other` := 1) + keep(readers, lambda: `other`)) in [(`other` := 2)], readers.pop()())
     print([(min := q) + keep(readers, lambda: min) for q in [1]] in [[(min := 2)]], min, readers.pop()())
     low = 0
     readers.append(lambda: low)
     print((low := 1) in [(`low` := 2)], readers.pop()())
     kind: object = 1
-    print((str(kind), (kind := 3)) in [((kind := "q"), 1)], kind)
+    print((len([kind]), (kind := 3)) in [(len((kind := "q")), 1)], kind)
     found = (mid := 1) in match (mid := wide):
         case _: [mid]
     print(found)
