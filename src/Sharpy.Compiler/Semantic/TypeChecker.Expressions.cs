@@ -269,8 +269,7 @@ internal partial class TypeChecker
             // fresh local, reaching no const, type or N6 check of the outer name.
             var candidate = modArg.Introducer != Introducer.None
                 ? null
-                : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
-                    ?? InlineOutSameFunctionBinding(modArg.InlineName);
+                : InlineOutPredecessor(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
                 AddError($"Cannot reassign constant variable '{modArg.InlineName}'",
@@ -1121,7 +1120,7 @@ internal partial class TypeChecker
     private void EndNarrowingsIn(IEnumerable<Node> evaluated, bool repeated = false)
     {
         var stores = evaluated.SelectMany(NarrowingFlowAnalysis.StoresIn).ToList();
-        repeated |= evaluated.SelectMany(NarrowingFlowAnalysis.CollectExpressionStores).Any(static store => store is ForClause);
+        repeated |= evaluated.SelectMany(static node => NarrowingFlowAnalysis.CollectExpressionStores(node)).Any(static store => store is ForClause);
         while (EndNarrowings(stores) && repeated)
         {
         }
@@ -1147,49 +1146,34 @@ internal partial class TypeChecker
     /// </summary>
     private bool NeedleIsCheckedFirst(Expression needle, Expression container)
     {
-        return NarrowingFlowAnalysis.CollectExpressionStores(needle).Any(store => store switch
+        return NarrowingFlowAnalysis.CollectExpressionStores(needle, comprehensions: false).Any(store => store switch
         {
-            // Two bare stores make one variable; a keyword hides the name from the container's stores too.
-            WalrusExpression walrus => Holds(walrus.Target, walrus.Introducer),
-            ModifiedArgument { InlineName: { } name } argument => Holds(name, argument.Introducer),
+            WalrusExpression walrus => Holds(walrus.Target, walrus.Introducer, walrus.IsNameBacktickEscaped, StoreValidationBinding(walrus.Target)),
+            ModifiedArgument { InlineName: { } name } argument => Holds(name, argument.Introducer, argument.IsNameBacktickEscaped, InlineOutPredecessor(name)),
             _ => false,
         });
 
-        bool Holds(string name, Introducer introducer)
-            => (introducer != Introducer.None || _symbolTable.Lookup(name) == null)
-                && NarrowingFlowAnalysis.NamesIn(container, stored: introducer != Introducer.None).Contains(name);
+        // A keyword hides the name from the container's stores too; two bare ones make one variable whichever is checked first.
+        bool Holds(string name, Introducer introducer, bool isNameBacktickEscaped, Symbol? predecessor)
+            => introducer != Introducer.None
+                ? NarrowingFlowAnalysis.NamesIn(container, stored: true).Any(held => held.Name == name)
+                : ExpressionRebindingPredecessor(predecessor, isNameBacktickEscaped) == null
+                    && NarrowingFlowAnalysis.NamesIn(container, stored: false).Contains((name, isNameBacktickEscaped));
     }
 
     /// <summary>
     /// The type of <paramref name="needle"/>, which runs before its <paramref name="container"/> and is checked after it,
-    /// for the <paramref name="slot"/>. It reads what was there <paramref name="before"/> the container was checked
-    /// (<see cref="NamesStoredIn"/>); what follows both reads what the container left.
+    /// for the <paramref name="slot"/>. It reads what the names meant <paramref name="before"/> the container was checked;
+    /// what follows both reads what the container left.
     /// </summary>
-    private SemanticType CheckNeedleBefore(Expression container, Expression needle, SemanticType? slot, IReadOnlyList<Symbol> before)
+    private SemanticType CheckNeedleBefore(Expression container, Expression needle, SemanticType? slot,
+        IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before)
     {
-        var after = NamesStoredIn(container);
-        BringIntoView(before);
-        var type = CheckMembershipNeedle(needle, slot);
-        BringIntoView(after);
+        var type = _symbolTable.AsOf(before, NarrowingFlowAnalysis.StoredIn(container, introduced: true),
+            NarrowingFlowAnalysis.StoresIn(needle).Select(static store => store.Key), () => CheckMembershipNeedle(needle, slot));
         EndNarrowingsIn(new[] { container });
         return type;
-
-        void BringIntoView(IReadOnlyList<Symbol> symbols)
-        {
-            foreach (var symbol in symbols)
-            {
-                if (!ReferenceEquals(_symbolTable.Lookup(symbol.Name), symbol))
-                    _symbolTable.BringIntoBlock(symbol);
-            }
-        }
     }
-
-    /// <summary>What the names mean, here, that a walrus or an inline <c>out</c> in <paramref name="expression"/> stores to: a variable, or a builtin.</summary>
-    private IReadOnlyList<Symbol> NamesStoredIn(Expression expression)
-        => NarrowingFlowAnalysis.CollectExpressionStores(expression)
-            .Select(static store => store is WalrusExpression walrus ? walrus.Target : (store as ModifiedArgument)?.InlineName)
-            .Intersect(NarrowingFlowAnalysis.NamesIn(expression, stored: true))
-            .Select(name => name == null ? null : _symbolTable.Lookup(name)).OfType<Symbol>().Distinct().ToList();
 
     /// <summary>
     /// The variable an expression-position binding (walrus, inline <c>out</c>) chains to: the

@@ -282,7 +282,7 @@ public partial class NameResolutionDifferentialTests
         ["Scope.cs"] = (3, LookupOut.Impl),
         ["SemanticContext.cs"] = (1, LookupOut.Type),
         ["SymbolLookupAdapter.cs"] = (5, LookupOut.Impl),
-        ["SymbolTable.cs"] = (11, LookupOut.Impl),
+        ["SymbolTable.cs"] = (13, LookupOut.Impl),
         // plan-892fe0 D5: definite assignment resolves through the recorded binding; the spelling answers only for a store or a read the checker refused.
         ["TrackedLocals.cs:StoredBy"] = (4, N6Consumer.SiblingRead),
         ["TrackedLocals.cs:TrackIn"] = (2, LookupOut.Decl),
@@ -330,7 +330,6 @@ public partial class NameResolutionDifferentialTests
         // binding the read or the store resolved (NarrowsBinding: D1's record for `global`, the declaration's own target for `nonlocal`), which reads no
         // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (1, LookupOut.InlineOut),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:EndNarrowings"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:IsNotNone"] = (1, N6Consumer.Narrowing),
@@ -340,7 +339,7 @@ public partial class NameResolutionDifferentialTests
         // T9: + 1, the import-binding check that keeps 7430743614's refusal to the module's own def, class or struct (IsModulesOwnDefOrType).
         ["TypeChecker.N6Declarations.cs"] = (7, LookupOut.Declaration),
         ["TypeChecker.N6Stores.cs:ClassifyStoreReach"] = (2, N6Consumer.Store),
-        ["TypeChecker.N6Stores.cs:InlineOutSameFunctionBinding"] = (1, LookupOut.InlineOut),
+        ["TypeChecker.N6Stores.cs:InlineOutPredecessor"] = (2, LookupOut.InlineOut),
         // P79b's simplify pass: IsModuleBinding's module lookup is GlobalModuleBinding's (the N6Declarations.cs row), and the function's own
         // declaration, read by ClassifyStoreReach, is read by the store-validation and store-target readers through OwnN6Declaration.
         ["TypeChecker.N6Stores.cs:OwnN6Declaration"] = (1, N6Consumer.Store),

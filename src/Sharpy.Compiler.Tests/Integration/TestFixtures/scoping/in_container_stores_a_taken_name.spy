@@ -1,6 +1,6 @@
-# A name that the container of an `in` stores, and that means something else before it: a builtin, a module, a class or a
-# function. The needle reads what was there, and what follows reads the container's variable.
-import math
+# A name that the container of an `in` stores, and that means something else before it: a builtin, a class or a function.
+# The needle reads what was there, and what follows reads the container's variable. What a comprehension on either
+# side stores stays in it.
 
 
 class Taken:
@@ -12,6 +12,18 @@ def made() -> int:
 
 
 const LIMIT: int = 4
+
+
+level: int = 1
+
+
+def fill(value: out int) -> int:
+    value = 2
+    return 2
+
+
+def pair(n: int) -> tuple[int?, int]:
+    return (None(), n)
 
 
 def main() -> None:
@@ -27,8 +39,113 @@ def main() -> None:
     if 3 in [(let sum := 3)]:
         print(sum)
     print(sum([1, 2]))
-    print(3 in [(let math := 3)], math)
     print(3 in [(let Taken := 3)] == [3], Taken)
     print(made() in [(let made := 3)], made)
     if LIMIT in [(let LIMIT := 4)]:
         print("limit", LIMIT)
+    what_a_comprehension_keeps()
+    reads_the_module()
+    in_a_header()
+    one_variable_or_two()
+    a_slot_and_a_comprehension()
+    in_an_inner_block()
+
+
+def reads_the_module() -> None:
+    print(level in [fill(out level: int), 1], level)
+
+
+def in_an_inner_block() -> None:
+    n = 1
+    if True:
+        print((n := 2) in [(n := 3)], n)
+        print(n in [(n := 4), 3], n)
+    print(n)
+    if (let k := 1) in [(n := 1), (let j := 1)]:
+        print(k, j, n)
+    print(n)
+
+
+def what_a_comprehension_keeps() -> None:
+    print((iter := 1) in [iter], iter)
+    print(fill(out level: int) in [level], level)
+    print((next := 1) in [(`next` := 1) for i in [0]], next + 1)
+    x = 1
+    print((None(), len([(let x := 2) for j in [0]])) in [pair(x) for i in [0] for x in [x + i]])
+    int: (int32) -> int32 = lambda n: 7
+    print(7 in [(int32 := 7)], int32, int(1))
+
+
+def keep(readers: list[() -> int], read: () -> int) -> int:
+    readers.append(read)
+    return 0
+
+
+def empty(n: int) -> int?:
+    return None()
+
+
+def one_variable_or_two() -> None:
+    n = 1
+    print(fill(out `n`: int) in [`n`])
+    c = 1
+    readers: list[() -> int] = []
+    print((sum := 2) + keep(readers, lambda: sum) in [(sum := 3), 2], sum, readers.pop()())
+    print((min := 2) in [2 if c == 1 else (min := 3)], min)
+    print(fill(out max: int) in [2 if c == 1 else (max := 3)], max)
+    print((id := 2) in [(let id := 3), 2], id)
+    print(((k := 1), keep(readers, lambda: k)) in [((var k := 2), 0)], k)
+    read = readers[0]
+    print(read())
+    print(len([((q := 1), keep(readers, lambda: q)) for i in [0]]) in [((var q := 2), 0)[1], q], readers.pop()())
+    print((let j := None()) in [empty(j) for i in [0] if (let j := 1) > 0 for j in [j]])
+
+
+def true_of(value: out int) -> bool:
+    value = 1
+    return True
+
+
+def some(n: int) -> int?:
+    return Some(n)
+
+
+def two(n: int) -> list[int]:
+    return [n, n]
+
+
+def a_slot_and_a_comprehension() -> None:
+    print((x := []) in [(x := [1]) for i in [0]])
+    print((y := []) in [[1] for i in [0] if true_of(out let y)], len(y))
+    readers: list[() -> int] = []
+    print((`len` := []) in [[len([0])]])
+    found = (v := []) in match 1:
+        case v: [[v]]
+    print(found)
+    present = (w := Some(1)) in match 1:
+        case w: [empty(w)]
+    print(present)
+    print((Some((abs := 1)), 1) in [(some((abs := 1)), 1)], abs)
+    print({(`ord` := 1): []} in [{ord("a"): [1]}])
+    print(([] if (sum := 1) > 0 else [1]) in [two((sum := 2))], sum)
+    print((`max` := 1) in [(max := 2)], `max`)
+    print(((all := 2) + keep(readers, lambda: all), []) in [((all := 3), [1])], readers[0]())
+    print((any := 2) in [(any := q) for q in [2, 1]], any)
+    print((own := 1) in [i for i in [1] if true_of(out own: int) if own > 0 for own in [0]], own)
+    wide: long = 2
+    print((late := 1) in [(late := wide), late], late)
+    print((typed := 1) in [(lambda typed: typed)(wide), wide], (typed := wide))
+    value = 2
+    print((`value` := 1) in [value], `value`)
+    print((bound := 1) in [bound for bound in [wide]], (bound := wide))
+    print((held := 1) in [wide for i in [0] if true_of(out let held)], (held := wide))
+    print(keep(readers, lambda: later) in [(later := 3)], readers.pop()())
+    i = 0
+    xs = [0, 0]
+    print((let i := 1) in [i for xs[i], i in [(9, 1)]])
+    print(xs)
+
+
+def in_a_header() -> None:
+    if len([1]) in [(len := 1), (let j := 1)]:
+        print("header", len, j)

@@ -627,46 +627,75 @@ internal sealed class NarrowingFlowAnalysis
         });
 
     /// <summary>
-    /// Every name that <paramref name="node"/> reads, or that a walrus in it stores to (<paramref name="stored"/>), but for
-    /// those that a lambda or a comprehension in it binds.
+    /// Every name of something around <paramref name="node"/> that it reads, or that a walrus or an inline <c>out</c> in it
+    /// introduces with a keyword (<paramref name="introduced"/>) or stores to without one (<paramref name="stored"/>). A
+    /// lambda, a comprehension or a match arm in it binds its own, and without <paramref name="stored"/> a store in it, for
+    /// what follows. An escaped name is another one than the bare one.
     /// </summary>
-    internal static IEnumerable<string> NamesIn(Node node, bool stored)
+    internal static IEnumerable<(string Name, bool IsEscaped)> NamesIn(Node node, bool stored, bool introduced = true)
     {
-        var inside = node.GetChildNodes().SelectMany(child => NamesIn(child, stored));
-        return node switch
+        if (node is MatchExpression match)
         {
-            Identifier identifier => inside.Append(identifier.Name),
-            WalrusExpression walrus when stored => inside.Append(walrus.Target),
-            LambdaExpression lambda => inside.Except(lambda.Parameters.Select(static parameter => parameter.Name))
-                .Concat(lambda.Parameters.Where(static parameter => parameter.DefaultValue != null).SelectMany(parameter => NamesIn(parameter.DefaultValue!, stored))),
-            _ when node.GetChildNodes().Any(static child => child is ComprehensionClause) => InComprehension(node),
-            _ => inside,
-        };
-
-        // Each clause names what the clauses before it bind, and the element what all of them do.
-        List<string> InComprehension(Node comprehension)
-        {
-            var names = new List<string>();
-            var bound = new HashSet<string>();
-            foreach (var part in comprehension.GetChildNodes().OrderBy(static child => child is not ComprehensionClause))
+            return NamesIn(match.Scrutinee, stored, introduced).Concat(match.Arms.SelectMany(arm =>
             {
-                if (part is ForClause loop)
-                {
-                    AddUnbound(loop.Iterator);
-                    bound.UnionWith(CollectAssignedTargets(loop.Target).OfType<Identifier>().Select(static target => target.Name));
-                    AddUnbound(loop.Target);
-                }
-                else
-                {
-                    AddUnbound(part);
-                }
+                var captured = ControlFlowGraphBuilder.CapturedNames(arm.Pattern).Select(static name => name.Name).ToHashSet();
+                return new Node?[] { arm.Pattern, arm.Guard, arm.Result }.OfType<Node>()
+                    .SelectMany(part => NamesIn(part, stored, introduced)).Where(name => !captured.Contains(name.Name));
+            }));
+        }
+
+        var comprehension = IsComprehension(node);
+        var names = new List<(string Name, bool IsEscaped)>();
+        var bound = new HashSet<string>();
+        foreach (var part in node.GetChildNodes().OrderBy(child => comprehension && child is not ComprehensionClause))
+        {
+            if (part is not ForClause loop)
+            {
+                AddUnbound(part);
+                continue;
             }
 
-            return names;
+            AddUnbound(loop.Iterator);
+            foreach (var target in CollectAssignedTargets(loop.Target))
+            {
+                if (target is Identifier variable)
+                    bound.Add(variable.Name);
+                else
+                    AddUnbound(target);
+            }
+        }
 
-            void AddUnbound(Node part) => names.AddRange(NamesIn(part, stored).Where(name => !bound.Contains(name)));
+        return node switch
+        {
+            Identifier identifier => names.Append((identifier.Name, identifier.IsNameBacktickEscaped)),
+            WalrusExpression walrus when (walrus.Introducer == Introducer.None ? stored : introduced) => names.Append((walrus.Target, walrus.IsNameBacktickEscaped)),
+            ModifiedArgument { InlineName: { } name } argument => (argument.Introducer == Introducer.None ? stored : introduced) ? new[] { (name, argument.IsNameBacktickEscaped) } : Enumerable.Empty<(string, bool)>(),
+            LambdaExpression lambda => names.Where(name => !lambda.Parameters.Any(parameter => parameter.Name == name.Name))
+                .Concat(lambda.Parameters.Where(static parameter => parameter.DefaultValue != null).SelectMany(parameter => NamesIn(parameter.DefaultValue!, stored, introduced))),
+            _ => names,
+        };
+
+        void AddUnbound(Node part)
+        {
+            names.AddRange(NamesIn(part, stored, introduced && !comprehension).Where(name => !bound.Contains(name.Name)));
+            if (comprehension)
+                bound.UnionWith(StoredIn(part, introduced: true));
+            if (!stored)
+                bound.UnionWith(StoredIn(part, introduced: false));
         }
     }
+
+    /// <summary>
+    /// The names that a walrus or an inline <c>out</c> in <paramref name="node"/> stores to, for what is around it: with a
+    /// keyword (<paramref name="introduced"/>) or without one.
+    /// </summary>
+    internal static IEnumerable<string> StoredIn(Node node, bool introduced)
+        => CollectExpressionStores(node, comprehensions: false).SelectMany(store => store switch
+        {
+            WalrusExpression walrus when walrus.Introducer != Introducer.None == introduced => new[] { walrus.Target },
+            ModifiedArgument { InlineName: { } name } argument when argument.Introducer != Introducer.None == introduced => new[] { name },
+            _ => Enumerable.Empty<string>(),
+        });
 
     private static IEnumerable<(string Key, Expression? Value)> Paths(Expression target)
     {
@@ -952,19 +981,22 @@ internal sealed class NarrowingFlowAnalysis
         }
     }
 
+    private static bool IsComprehension(Node node) => node.GetChildNodes().Any(static child => child is ComprehensionClause);
+
     /// <summary>
     /// Every walrus, <c>out</c> and <c>ref</c> argument in <paramref name="node"/>. Does not descend into a lambda body —
     /// a store there happens when the lambda RUNS, not where it is written, which is the same boundary
-    /// <see cref="DefiniteAssignmentAnalysis"/> draws.
+    /// <see cref="DefiniteAssignmentAnalysis"/> draws. Without <paramref name="comprehensions"/>, nor into one of those,
+    /// which keeps the names that it introduces.
     /// </summary>
-    internal static IEnumerable<Node> CollectExpressionStores(Node node)
+    internal static IEnumerable<Node> CollectExpressionStores(Node node, bool comprehensions = true)
     {
-        if (node is LambdaExpression)
+        if (node is LambdaExpression || (!comprehensions && IsComprehension(node)))
             yield break;
 
         foreach (var child in node.GetChildNodes())
         {
-            foreach (var nested in CollectExpressionStores(child))
+            foreach (var nested in CollectExpressionStores(child, comprehensions))
                 yield return nested;
         }
 

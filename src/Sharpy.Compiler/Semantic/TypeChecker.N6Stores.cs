@@ -305,8 +305,11 @@ internal partial class TypeChecker
     /// function's own binding of the name, never one outside it. Outside a function (a call in a
     /// module-level initializer, #1974's) the lookup is today's.
     /// </summary>
-    private Symbol? InlineOutSameFunctionBinding(string name)
+    private Symbol? InlineOutPredecessor(string name)
     {
+        if (_symbolTable.Lookup(name, searchParents: false) is { } here)
+            return here;
+
         var (reach, bound, _) = ClassifyStoreReach(name);
         return reach switch
         {

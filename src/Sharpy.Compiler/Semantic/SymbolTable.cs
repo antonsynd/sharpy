@@ -471,20 +471,66 @@ public class SymbolTable : IGlobalSymbolTable
     /// Defines a name that a bare walrus or an inline <c>out</c> binds: in the enclosing block, past every open
     /// <see cref="HeaderScope"/>, except one that holds the name already, where this is its next version.
     /// </summary>
-    internal void DefineInBlock(Symbol symbol) => Define(symbol, BlockFor(symbol.Name));
-
-    /// <summary>
-    /// Makes <paramref name="symbol"/>, which is defined already, what its name means in the block that
-    /// <see cref="DefineInBlock"/> defines in, over whatever the block holds. It is no new binding.
-    /// </summary>
-    internal void BringIntoBlock(Symbol symbol) => BlockFor(symbol.Name).DefineAs(symbol.Name, symbol);
-
-    private Scope BlockFor(string name)
+    internal void DefineInBlock(Symbol symbol)
     {
         var scope = CurrentScope;
-        while (scope.Name == HeaderScope && !scope.Contains(name))
+        while (scope.Name == HeaderScope && !scope.Contains(symbol.Name))
             scope = scope.Parent!;
-        return scope;
+        Define(symbol, scope);
+    }
+
+    /// <summary>What the names mean now in each scope that <see cref="DefineInBlock"/> may define in.</summary>
+    internal IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> NamesOfBlock()
+    {
+        var names = new List<(Scope, IReadOnlyDictionary<string, Symbol>)>();
+        var scope = CurrentScope;
+        names.Add((scope, scope.CopyOfNames()));
+        while (scope.Name == HeaderScope)
+        {
+            scope = scope.Parent!;
+            names.Add((scope, scope.CopyOfNames()));
+        }
+
+        return names;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="check"/> with every name meaning what it did when <paramref name="before"/> was taken
+    /// (<see cref="NamesOfBlock"/>), then brings back what was defined since. A name that meant nothing then, or that the check
+    /// stores (<paramref name="stored"/>), stays in view unless <paramref name="introduced"/> by a keyword: two bare stores
+    /// make one variable. Nothing is a new binding.
+    /// </summary>
+    internal T AsOf<T>(IReadOnlyList<(Scope Scope, IReadOnlyDictionary<string, Symbol> Names)> before,
+        IEnumerable<string> introduced, IEnumerable<string> stored, Func<T> check)
+    {
+        var since = before.SelectMany(static block => block.Scope.CopyOfNames()
+                .Select(now => (block.Scope, Name: now.Key, Was: block.Names.GetValueOrDefault(now.Key), Now: now.Value)))
+            .Where(static name => !ReferenceEquals(name.Was, name.Now)).ToList();
+        foreach (var (scope, name, was, _) in since)
+        {
+            if (was == null)
+                scope.Remove(name);
+            else
+                scope.DefineAs(name, was);
+        }
+
+        foreach (var (scope, name, was, now) in since)
+        {
+            if (was == null && !introduced.Contains(name) && (stored.Contains(name) || Lookup(name) == null))
+                scope.DefineAs(name, now);
+        }
+
+        var result = check();
+        foreach (var (scope, name, was, now) in since)
+        {
+            // An escaped name and a bare one are two variables in one place, which the one that was checked last keeps.
+            if (scope.Lookup(name, searchParent: false) is VariableSymbol checkedLast && !ReferenceEquals(checkedLast, was)
+                && now is VariableSymbol variable && variable.IsNameBacktickEscaped != checkedLast.IsNameBacktickEscaped)
+                continue;
+            scope.DefineAs(name, now);
+        }
+
+        return result;
     }
 
     private void Define(Symbol symbol, Scope scope)

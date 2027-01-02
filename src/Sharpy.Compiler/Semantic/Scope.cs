@@ -130,6 +130,8 @@ public class Scope
         _symbols[name] = symbol;
     }
 
+    internal IReadOnlyDictionary<string, Symbol> CopyOfNames() => new Dictionary<string, Symbol>(_symbols);
+
     public Symbol? Lookup(string name, bool searchParent = true)
     {
         if (!searchParent)

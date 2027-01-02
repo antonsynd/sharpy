@@ -34,7 +34,7 @@ internal partial class TypeChecker
             // container dispatches like `T` AND carries the `.Value` the emitted `.Contains` needs
             // when the payload is a struct (a tuple: `(int, int)?` has no Contains — CS1929).
             // It is checked first and runs second, unless one introduces a name for the other.
-            var before = NamesStoredIn(binOp.Right);
+            var before = _symbolTable.NamesOfBlock();
             var typedFirst = NeedleIsCheckedFirst(binOp.Left, binOp.Right)
                 ? CheckMembershipNeedle(binOp.Left, elementType: null)
                 : null;
@@ -1209,7 +1209,7 @@ internal partial class TypeChecker
             && (k == chain.Operators.Length || IsNoneTestLink(k, k + 1));
 
         var headIsNeedle = needleIndices.Contains(0) && !NeedleIsCheckedFirst(chain.Operands[0], chain.Operands[1]);
-        var before = NamesStoredIn(chain.Operands[1]);
+        var before = _symbolTable.NamesOfBlock();
         for (int i = 0; i < chain.Operands.Length; i++)
         {
             if (i == 0 && headIsNeedle)

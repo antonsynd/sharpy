@@ -860,7 +860,7 @@ internal class ControlFlowGraphBuilder
                 caseBlock.EntryExpressions.Add(matchCase.Guard);
 
             // An arm that is not taken may have stored: the next one is reached without its test and after it.
-            if (caseBlock.EntryExpressions.SelectMany(NarrowingFlowAnalysis.CollectExpressionStores).Any())
+            if (caseBlock.EntryExpressions.SelectMany(static entry => NarrowingFlowAnalysis.CollectExpressionStores(entry)).Any())
             {
                 var next = CreateBlock("match_next");
                 Connect(untaken, next);
