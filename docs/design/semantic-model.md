@@ -144,7 +144,8 @@ in all; see the experiment bed, finding 1).
 model as the claim `augmented-reads-first`, marked `unwritten`, and the table cell
 `param.rebindable` at `today`, listed in `UNWRITTEN`.
 
-**4. One compiler defect class (#2844, #2425).** A walrus onto the function's own parameter runs
+**4. One compiler defect class (#2844, #2425): cured by plan-892fe0**, whose definite assignment follows each
+binding: every position below now gives what the model says. As measured then: a walrus onto the function's own parameter runs
 at the top of the function body and is refused as a use before assignment (SPY0600) wherever the
 body of an `if`, `else`, `while`, `for`, `try` or `match` arm, or a comprehension, lies between the
 function and the walrus: 214 shapes. A plain store in the same positions runs. An `except` body, a
@@ -378,8 +379,8 @@ allowlist holds as a known red would speak for `ruled`, and no mapped cell is on
 
 | | Rows | Cells |
 |---|---|---|
-| Derived: the model's verdict, and the compiler's, is the row's | 10 (8 before slice 5) | 104, on 78 shapes (72 on 54 before slice 5) |
-| Outside the bound | 123: 55 load-time positions (piece 3), 35 spellings, 13 routes, 10 binding kinds, 9 member relations, 1 host | 6,167 |
+| Derived: the model's verdict, and the compiler's, is the row's | 10 (8 before slice 5) | 113, on 85 shapes (72 on 54 before slice 5) |
+| Outside the bound | 120: 53 load-time positions (piece 3), 35 spellings, 13 routes, 9 binding kinds, 9 member relations, 1 host | 6,158 |
 | Disagree | 0 | 0 |
 
 The derived rows: N1's three rows for a function body, a nested function, a lambda and a
@@ -387,7 +388,7 @@ comprehension element over a module variable or constant above or below (lines 3
 N1-innermost's two rows for a parameter or an enclosing local over a module or class-body binding
 (54, 55); N1-methods, a method's bare read of a member with nothing outside (58, SPY0200, which
 `closed` derives: slice 3, finding 1); and R-Y's two rows, the same read with a module binding
-outside, which reads it (122, 131). An outside row's reason is the one most of its cells have;
+outside, which reads it (121, 130). An outside row's reason is the one most of its cells have;
 each entry also tallies every cell's reason.
 
 **Findings.**
@@ -405,11 +406,13 @@ each entry also tallies every cell's reason.
 2. **The Read header miscounts its rows.** Line 20 reads `# --- Read: 134 rows, 6271 cells ---`;
    the section (lines 21 to 160) has 133 data rows (lines that are neither blank nor `#`), and has
    had since the file's first commit (cc420923). The cell count is right: the dump carries 6,271
-   Read cells of the `NameResolutionDifferentialTests` pool. No test reads the header.
+   Read cells of the `NameResolutionDifferentialTests` pool. No test reads the header. It says 130
+   since plan-892fe0, which the section has.
 3. **Cheap extensions, by rows gained per shape.** (a) A class member below its method
    (`static` and `const` placed `below`): about 288 shapes, brings lines 52 and 126 (20 cells) in,
    and would measure finding 1 directly. Done in slice 5. (b) A module `let` above: about 411 shapes, lines 153 and
-   154 (`MayRefuse kind:SPY0340`, 17 cells). (c) A module constant below: about 411 shapes, no new
+   154 (`MayRefuse kind:SPY0340`, 17 cells). Done with plan-892fe0: the two rows are gone, and the
+   cells are N1's. (c) A module constant below: about 411 shapes, no new
    row (its cells are in lines 32 and 35). The rest is other pieces: load-time positions (piece 3),
    member relations and kinds of a call or constructor form (piece 4).
 
@@ -504,7 +507,8 @@ The goal is that every answer about behaviour is derivable from the model and ch
 measurement. Item 21 listed rulings the model stated but no shape exercised. This slice adds
 `binding.reach_configs()`. The shapes are appended last, so no earlier key changes, and they are
 measured like every shape: sharpyc today, CPython 3.15.2, and the C# twin where one exists. **72
-shapes**, 13,366 in all.
+shapes**, 13,366 in all; 95 and 13,389 since plan-892fe0, which measures a walrus in the other headers
+(a `for` iterable, a `with` item, a `match` subject or guard, an `except` filter, a comprehension, a lambda).
 
 | Family | Shapes | What it decides |
 |---|---|---|
@@ -526,7 +530,7 @@ are).
 Three claims are added:
 
 - `binder-body-store`: a store in a binder's body writes the target, or is refused where the cell
-  says read-only, with the row's `fixed_code` (SPY0908 for `with`, SPY0704 for a comprehension's target).
+  says read-only, with the row's `fixed_code` (SPY0908 for `with`; SPY0704 for a comprehension's target until plan-892fe0).
 - `walrus-name-unassigned`: SPY0600.
 - `walrus-name-store`: writes the walrus's name, or its row's `fixed_code` as ruled (SPY0225: `(let x := e)`
   is a `let`).
@@ -539,7 +543,7 @@ IDisposable manager, a C# `using` variable; a dunder `__enter__`/`__exit__` mana
 **Each ruling now decides shapes.** Its counter-variant, judged as ruled over every shape, moves only
 this family's:
 
-- `comp-target-exception-kept`: 2 (refused SPY0704 today and in the variant; as ruled `w [1]`).
+- `comp-target-exception-kept`: 2 (refused SPY0704 in the variant, and until plan-892fe0; `w [1]` today and as ruled).
 - `binders-not-landed`: 2 (the `with` body stores).
 - `walrus-scope-enclosing-block`: 7:
   - two reads after an `if` and a `while` that would run (r 50);
@@ -931,18 +935,13 @@ the 34 left variables behind `global x`.
 
 **In the model.** `MODULE_BINDINGS` and `READ_MODULE_BINDINGS` gain `let` (last, so no existing key
 moves): 1,935 shapes, the same read and store shapes a module `const` has (13,294 in all; with slice 8's
-five binders over a module `let`, 1,940 of 13,366). Its row
+five binders over a module `let`, 1,940). Its row
 is BINDING_KINDS `module_let` (`MODULE_ROWS` maps the keyword to it; a function's `let` keeps its
-row), with a new property `module`: the module may bind it. Today `module_let` is a variable that is
-rebindable and declarable with `module` false: the claim `module-let-refused` (SPY0340,
-statements.md:154) refuses the program and wins over the five claims that would run it
-(`MODULE_LET_LOSERS`, basis "compiler"). Measured: all 1,935 refused; 1,085 report SPY0340 first,
-850 a checker code first (SPY0621 396, SPY0623 383, SPY0225 71), because today's checker reads a
-module `let` as a module variable before the validator refuses it (a bare store from a function gets
-SPY0621 and the steer "declare 'global x'", wrong for a `let`); the model gives each its first code,
-so today still equals the compiler. As ruled every property of `module_let` equals `const`'s, and
-each of the 1,935 gives what its `const` twin gives (791 run), under the baseline and every variant
-(`test_a_module_let_is_a_module_const_as_ruled`); `module-let-not-landed` undoes the ruling.
+row). **Landed** with plan-892fe0: each of the 1,935 has the verdict and output of its `const` twin
+(791 run), in the compiler, today and as ruled, under the baseline and every variant
+(`test_a_module_let_is_a_module_const`). Until then the compiler refused every one (SPY0340, or a
+checker code first), which a property `module`, a claim `module-let-refused` and a variant
+`module-let-not-landed` carried; the three are gone.
 **Limit:** the model has no property that tells `const` from a module `let`; the difference is the
 initializer (a compile-time constant or not), and every shape's module initializer is the literal 10.
 C# twin: `static readonly int x` (673 twins measured, Roslyn 5.12.0).
@@ -1062,7 +1061,7 @@ re-measured by `test_the_glossary_examples_are_measured`):
 
 **(iv) A function body.** A local `const` is allowed today (variable_declaration.md:10) with any
 initializer (measured: `const k: int = len([1, 2])` runs; rebinding it is SPY0225). A computed one
-becomes `let`, which is assign-once only once #1974 B1 lands.
+becomes `let`, which is assign-once (#1974 B1, landed).
 
 **(v) The generated C#.** The 78 become a C# `public const`, inlined into a consumer assembly and
 named by the constant convention (`math.pi` is `public const double Pi`, where the variable was a
@@ -1087,8 +1086,8 @@ last message". Row by row, with what carries each as ruled:
 
 The header row by example (`review.RQS_PROBES`, measured today for the five binders; the other
 columns derived): reassigning the target in its body runs today as in Python for `for`, `except` and
-`case`, crashes for `with` (SPY0908), and is SPY0704 for a comprehension's target (Python's
-SyntaxError); R-QS as written refuses each (a `let` rebound); as amended each runs as Python, the
+`case`, crashes for `with` (SPY0908), and was SPY0704 for a comprehension's target (Python's
+SyntaxError) until plan-892fe0; R-QS as written refuses each (a `let` rebound); as amended each runs as Python, the
 comprehension's target staying refused (the owner, 2026-12-12: "keep the exception, comprehension
 target stays a compile error"; dropped 2026-12-13, below: REGIONS `comp-target.rebindable` is now
 false today and true as ruled). A
@@ -1807,7 +1806,7 @@ before B, and one exception until 2026-12-13):
    escape it), at any level, `const`, a parameter, a binder target, and in an expression `(let x :=
    e)` or `(var x := e)`. A store position (`=`, `+=`, a bare walrus) never makes one: on a name
    nothing visible binds it is a compile error with Stage 2 (`bare-store-needs-let`, a walrus
-   included; `comp-walrus-needs-let`; `module_let.module`). The keywordless `x: int = 1` is retired
+   included; `comp-walrus-needs-let`). The keywordless `x: int = 1` is retired
    everywhere with Stage 2, a compile error with a fix-it to `let` or `var`. The shapes spell the
    `var` row keywordless; as ruled the verdicts are the `var` spelling's (`binding.SPELLING`), and
    a walrus header's are `(let x := e)`'s (`walrus-name-store`, `if-walrus.rebindable` false) or
@@ -1827,8 +1826,8 @@ before B, and one exception until 2026-12-13):
    definitely assigned and refused after it; an `elif`'s from its own test downward; a `while`
    test's fresh per pass (2026-12-13; the headers' `holder` cells and `walrus-name-unassigned`,
    slice 8). Two parts remain outside the model. One binding per pass is not a shape: no shape
-   calls a closure after its pass. The `elif` start's "hides nothing" has no program today: a
-   keyword walrus over a visible name.
+   calls a closure after its pass. Nor is the `elif` start's "hides nothing": a keyword walrus over a
+   visible name, which the compiler's own matrix holds (`KeywordBindingMatrixTests`, `header`).
 5. A read finds the innermost visible binding, outward: own, enclosing, module (`read-own`,
    `read-enclosing`, `read-module`).
 6. A module variable is the outermost scope: a function reads it bare, and with Stage 2 writes it
@@ -1857,8 +1856,8 @@ owner dropped it ("i agree to all"), superseding "keep the exception": as ruled 
 target like any var-like binder. C# runs the twin (`x => x = x + 1`, the cached hand program
 `rebind:comp-target`, prints `[2, 3]`), so the change moves Sharpy toward C# and away from Python's
 SyntaxError. Since slice 8 it decides 2 shapes, the walrus onto a comprehension's target in its
-element (`binder-body-store` reads `comp-target.rebindable`): refused today (SPY0704), `w [1]` as
-ruled. SPY0704 on the target is retired (a work item).
+element (`binder-body-store` reads `comp-target.rebindable`): `w [1]`, refused (SPY0704) until
+plan-892fe0 retired the code on the target.
 
 **What still stands under B**, checked against the model: binder targets var-like (rule 11; the
 REGIONS cells, a comprehension's target included since 2026-12-13); block
@@ -1870,16 +1869,16 @@ module-const card's twins unchanged). The 2026-12-12 accepted hazard is gone: ad
 variable now changes 0 pairs silently (58 under binders write) and turns 58 refused walruses into
 writes, which is loud.
 
-**Counts** (13,366 shapes with slice 8's 72, derived). Today's equal the compiler's, except the two
-`with`-target body stores, which crash it (SPY0908, #2858). Today 5,730 run and 7,636 are refused; as ruled
-5,854 and 7,512 (none raise). 4,447 move:
+**Counts** (13,389 shapes with slice 8's 95, derived; again since plan-892fe0). Today's equal the compiler's, except the two
+`with`-target body stores, which crash it (SPY0908, #2858). Today 5,571 run and 7,818 are refused; as ruled
+5,869 and 7,520 (none raise). 1,733 move (4,447 before plan-892fe0 landed a module `let` and an immutable one):
 
-- 1,428 run -> refuse;
-- 1,552 refuse -> run;
-- 1,467 change code only;
+- 556 run -> refuse;
+- 854 refuse -> run;
+- 323 change code only;
 - none runs with another output.
 
-**Still not python:** 555 shapes today; as ruled 1,087:
+**Still not python:** 661 shapes today; as ruled 1,087:
 
 - 135 reads after a block declaration that shadows an enclosing local or a module variable (ruling 1);
 - 658 bare stores that write an enclosing binding where python makes a new local (ruling A);
@@ -1893,11 +1892,11 @@ writes, which is loud.
 
 **C#** (twins; today -> ruled):
 
-- all three agree: 1,947 -> 2,380;
-- Sharpy = C# != python: 609 -> 1,132;
-- Sharpy = python != C#: 75 -> 100;
-- Sharpy alone: 433 -> 0;
-- all three differ: 838 -> 290, 96 of them binder reads, where C# refuses the reuse of a local
+- all three agree: 2,380 -> 2,380;
+- Sharpy = C# != python: 513 -> 1,132;
+- Sharpy = python != C#: 100 -> 100;
+- Sharpy alone: 0 -> 0;
+- all three differ: 909 -> 290, 96 of them binder reads, where C# refuses the reuse of a local
   (CS0136).
 
 **Each ruling's share**, with every other ruling landed (its counter variant against `ruled`, read
@@ -1906,14 +1905,12 @@ in the ruling's direction; C# twins toward / away):
 | Ruling | Counter variant | Moves | runs, now refused | refused, now runs | code only | other output | C# toward / away |
 |---|---|---|---|---|---|---|---|
 | A: bare store writes through, `nonlocal` retired | `nonlocal-required` | 656 | 0 | 656 | 0 | 0 | 124 / 0 |
-| Stage 2 with A, no-global and B's walrus | `stage2-not-landed` | 1,137 | 139 | 800 | 198 | 0 | 166 / 0 |
-| #1974 B1: `let` immutable | `let-stays-mutable` | 1,113 | 1,113 | 0 | 0 | 0 | 0 / 0 |
+| Stage 2 with A, no-global and B's walrus | `stage2-not-landed` | 1,140 | 142 | 800 | 198 | 0 | 166 / 0 |
 | R-KX, both halves | `rkx-not-landed` | 503 | 479 | 0 | 24 | 0 | 479 / 0 |
 | R-KX's nested half | `rkx-same-scope-only` | 160 | 136 | 0 | 24 | 0 | 136 / 0 |
 | Design B (against binders write, C) | `binders-write` | 311 | 76 | 121 | 56 | 58 | 72 / 64 |
 | No-global (against ruling 2) | `global-kept-b` | 688 | 0 | 338 | 350 | 0 | 172 / 16 |
 | No-global's writes: N6's `global` half reversed | `module-writes-need-global-b` | 253 | 0 | 142 | 111 | 0 | 42 / 0 |
-| `const` its usual meaning: a module `let` | `module-let-not-landed` | 1,940 | 0 | 796 | 1,144 | 0 | 465 / 0 |
 | Binder targets var-like: a store to a `with` target (slice 8) | `binders-not-landed` | 2 | 0 | 2 | 0 | 0 | 0 / 0 |
 | B's exception dropped: a walrus onto a comprehension's target (slice 8) | `comp-target-exception-kept` | 2 | 0 | 2 | 0 | 0 | 0 / 0 |
 | A keyword walrus's name in its construct (slice 8) | `walrus-scope-enclosing-block` | 7 | 2 | 0 | 5 | 0 | 0 / 0 |
@@ -1922,13 +1919,12 @@ Rulings 1 and C and the parameters ruling move no shape; R-QS's amendment is car
 above. The no-global rows use the isolating counter-variants `global-kept-b` and
 `module-writes-need-global-b` (only the global ruling undone, B kept); `global-kept` and
 `module-writes-need-global` stay the record of 2026-12-12 (the global-reads card). **Dead as
-ruled**: the claims `new-local` (B: no walrus declares), `interim-no-module-below` and
-`module-let-refused`; 9 resolutions (`new-local < member-not-bare`, `read-module <
-interim-no-module-below`, the five `... < module-let-refused`, and slice 8's `new-local <
-binder-body-store` and `new-local < walrus-name-store`); 19 cells. 14 of the cells are the REGIONS
+ruled**: the claims `new-local` (B: no walrus declares) and `interim-no-module-below`; 4 resolutions
+(`new-local < member-not-bare`, `read-module < interim-no-module-below`, and slice 8's `new-local <
+binder-body-store` and `new-local < walrus-name-store`); 22 cells. 14 of the cells are the REGIONS
 `python_local` column, which only the counter-variant `binders-write` reads (which binder writes).
-5 are the walrus headers' `unbinds`: flipped, it hides the name after an `if`, `elif`, `and`, `or` or
-`while` today, which the construct scope already does as ruled.
+8 are the walrus headers' `unbinds`: flipped, it hides the name after an `if`, `elif`, `and`, `or`,
+`while`, `for`, `match` or match expression today, which the construct scope already does as ruled.
 `crossing` keeps 49 shapes (R-KX's store half).
 
 **The work outside the model** (69 items can land now, 32 only with Stage 2; the page lists each
@@ -1965,11 +1961,11 @@ deprecation, the keywordless refusal with its fix-it; the migration's keywordles
 
 | Step | Needs first | Why |
 |---|---|---|
-| 1. A module `let` accepted (#1974 B9); a class-body `let` (exactly once) and `@static let`, then `@final` on a field deprecated | nothing | the stdlib's 34 and the fixtures' 12 computed class and struct constants need them; refused today (SPY0340, SPY0105) |
+| 1. A module `let` accepted (#1974 B9): **current** (plan-892fe0); a class-body `let` (exactly once) and `@static let`, then `@final` on a field deprecated | nothing | the fixtures' 12 computed class and struct constants need them; refused today (SPY0340, SPY0105) |
 | 2. Ruling C in the stdlib (78 `const`, 34 `let`) | 1 | the 78 compile as `const` today; it must precede 4 |
 | 3. The fixtures' computed `const`s to `let` | 1; the 8 in an interface wait on #2383 | each by what the fixture tests |
 | 4. A non-constant `const` initializer refused, steering to `let` | 2, 3; #2383 for an interface's | it refuses every computed `const` today |
-| 5. `var` a hard keyword (B11); `(let x := e)` and `(var x := e)` parsed, with their construct scope (the scope-end check, the `if` lowering in a block, the `elif` start, a `while` test per pass); SPY0704 on a comprehension's target retired; R-KX, `let` immutable, the `with` crash, #2844 | nothing | each stands alone; `var` as a name stops parsing; the keyword walrus forms parse nowhere today, so adding them changes no program |
+| 5. **Current** (plan-892fe0): `var` a hard keyword (B11); `(let x := e)` and `(var x := e)`, with their construct scope (the scope-end check, the `elif` start, a `while` test per pass); SPY0704 on a comprehension's target retired; `let` immutable (B1); #2844's cells. **Open:** R-KX, the `with` crash | nothing | each stands alone |
 | 6. Stage 2: a new name needs `let` or `var`; the keywordless form refused with a fix-it; a bare walrus on a new name refused (design B) | 5; the corpus migrated by #1974's codemod, the 56 fixture walruses on a new name respelled with a keyword | every bare first binding, keywordless declaration and new-name walrus is refused |
 | 7. Ruling A and no-global (R-QS row 4): write-through to an enclosing and a module variable; N6's `global` half reversed (#2424) | 6 | it lands with Stage 2 (decided); the store shapes are refused today. Design B moves no binder: a binder is fresh today, so nothing waits on the codemod for it |
 | 8. `nonlocal` and `global` deprecated, then removed | 7 | until 7 they are the only way to write an enclosing local or a module variable |
@@ -2080,7 +2076,7 @@ against design B (`ruled` since then).
 | `lambda-can-declare` | 0 | 72 derivations only: see 2 below |
 | `comprehension-is-a-function` | 281 | 81 walruses that run (as in python) are refused SPY0621 or SPY0225; 200 reads in a comprehension change their derivation, 8 of them their output, none to python's |
 | `class-is-not-closed` | 1,338 | 100 new clashes; 10 nonlocals run that python refuses; 225 reads read the member (slice 3, finding 2; 90 of them with the member below, slice 5), none as python does; the rest drop SPY0606 or change code |
-| `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores |
+| `let-immutable-now` | 975 | run->refuse: #1974's cell, all 975 pending stores; landed with plan-892fe0, so the variant is gone |
 | `parameters-let-like-now` | 1,403 (at both stages) | the rejected option of the 2026-12-11 ruling (R-GV's B3 as the 2026-12-09 ruling read it): 1,080 run->refuse (28 of them reads under `nonlocal`, slice 6); 323 change code (281 SPY0621 -> SPY0225, 42 SPY0623 gain SPY0225) |
 | `pending-rulings-landed` | 2,641 | the baseline judged at `ruled`; the 975 `let` stores, 558 bare stores rulings A and B write through, 180 bare stores Stage 2 refuses (a new name needs `let`; 88 of them ruling 2's too), 208 more ruling 2 moves (75 walruses become new locals, as in python), and 720 reads the gate counts (`test_what_the_pending_rulings_change_is_counted`): 234 above their own binding, 128 past a later enclosing binding, 129 the binders ruling, 98 under a declaration, 45 after a region and 86 plain reads that ruling 2 leaves unbound |
 | `rkx-same-scope-only` | 1,887 (128 against `ruled`) | the rejected option (c) of 2026-12-10: R-KX stays same-scope; against `ruled`, 56 of the 128 nested reads run again and 72 change code |
@@ -2103,7 +2099,7 @@ against design B (`ruled` since then).
 | `nonlocal-reaches-declared-global` (against `ruled`) | 1 | ruling B's rejected (b): refused -> runs, where python refuses |
 | `nonlocal-required` (against `ruled`) | 556 | ruling A's rejected form, the old rule: 556 refused (SPY0621) that run as ruled, none printing python's output |
 | `stage2-not-landed` (against `ruled`) | 738 | Stage 2 with A and B undone: 558 refused that run, 111 new locals (python's output) that run, 69 codes |
-| `let-stays-mutable` (against `ruled`) | 975 | #1974 B1 undone: the 975 `let` stores run |
+| `let-stays-mutable` (against `ruled`; landed with plan-892fe0, the variant removed) | 975 | #1974 B1 undone: the 975 `let` stores run |
 | `rkx-not-landed` (against `ruled`) | 321 | R-KX undone (both halves): 249 run, 72 change code |
 | `binders-not-landed` (against `ruled`) | 129 | the binders ruling undone: 87 run, 42 change code |
 | `use-before-definition-raises` | 392 | a read above the own binding raises UnboundLocalError: 322 raise as python does; the 63 the interim rule refuses run and read the module, none as python does; 7 declared reads drop SPY0200 |
@@ -2178,10 +2174,11 @@ member is never shadowed: the class body is closed, and a C# local may hide a fi
 
 | Variant | Changed | Run -> refuse | Mismatches removed | Refused that printed python's output |
 |---|---|---|---|---|
-| `no-shadowing` (enclosing functions) | 2,065 | 1,629 | 359 (R-KX 166, block 81, later 36, target 57, capture 19) | 1,270 |
-| `no-shadowing-with-module` | 5,008 | 3,367 | 530, all | 2,837 |
+| `no-shadowing` (enclosing functions) | 1,998 | 1,452 | 359 (R-KX 166, block 81, later 36, target 57, capture 19) | 1,093 |
+| `no-shadowing-with-module` | 4,833 | 2,914 | 530, all | 2,384 |
 
-It refuses stores, walruses and `nonlocal`s too (a store's own binding shadows). Redundant under it:
+(Counted again once #1974's `let` landed: 67 and 175 fewer changes, each a store the immutable `let` already
+refuses.) It refuses stores, walruses and `nonlocal`s too (a store's own binding shadows). Redundant under it:
 `read-own < target-reused-read-after`, `read-enclosing < read-own`, `read-enclosing <
 read-above-own-binding`, `read-enclosing < target-reused-read-after`; with the module, the claims
 `read-above-own-binding` and `target-reused-read-after` decide nothing and nine resolutions are
@@ -2337,8 +2334,8 @@ position, so it never declares; a fresh binding in an expression is `(let x := e
 statement does. Measured today (sharpyc on this branch; CPython 3.15.2 for the bare twins,
 `review.KW_WALRUS`): a bare walrus runs in an `if` test, a `while` test, a comprehension's condition,
 a call argument, a lambda's body, a statement of its own and after the `if` whose test made it, each
-with Python's output; `(let x := 5)` is SPY0100 and `(var x := 5)` SPY0104 everywhere (`var` is not
-a keyword yet). The 2026-12-12 silent class a lint to `(let x := e)` would have closed is gone.
+with Python's output; since plan-892fe0 both keyword forms run wherever it does, but for the last, where
+the name has ended with the `if` (SPY0200). The 2026-12-12 silent class a lint to `(let x := e)` would have closed is gone.
 
 **Where a keyword walrus's name lives: the construct** (decided 2026-12-13, "i agree to all", after
 the lean "i feel the construct block is better and safer/analogous to rust and swift"). The options
@@ -2436,7 +2433,7 @@ its counter-variants (`variants.DESIGN_OPTIONS`):
 
 | | (B) as ruled | (C) binders write | (A) keyword-only |
 |---|---|---|---|
-| shapes moved against today / against (B) | 6,004 / 0 | 6,014 / 280 | 6,172 / 184 |
+| shapes moved against today (of plan-892fe0) / against (B) | 4,300 / 0 | 4,310 / 280 | 4,468 / 184 |
 | add a module variable: silent pairs, a new name turned into a write | 0 | 58 | 0 |
 | add an enclosing local: the same | 0 | 24 | 0 |
 | add an enclosing local: a write / a read that moves to it (any write-through design) | 60 / 184 | 68 / 164 | 72 / 164 |
@@ -2508,7 +2505,7 @@ rule held there only for a new name or `for var x`; (B), as ruled, is fresh alwa
 
 ### Limits of the bed
 
-- **The shapes are fixed.** A variant is judged on the baseline's 13,366 shapes (the bed's tables count
+- **The shapes are fixed.** A variant is judged on the baseline's 13,389 shapes (the bed's tables count
   the 11,359 before slice 8 not under a module `let`; those 1,935 are their `const` twins as ruled under every variant). A lambda that holds
   statements, or a declaration in a comprehension, is not among them.
 - **Derived, not measured.** A variant's verdict is what the claims say under it. Where it runs,
@@ -2626,7 +2623,6 @@ and taken out of it; the what-ifs of a ruling against `ruled`, the rest against 
 | `comprehensions-leak` | today | 18 | 0 | 18 |
 | `comprehension-is-a-function` | today | 8 | 0 | 4 |
 | `rkx-same-scope-only` (option (c)) | ruled | 128 | 0 | 104 |
-| `let-stays-mutable` | ruled | 0 | 0 | 0 |
 | `global-kept` (ruling 2 as of 2026-12-12, a record) | ruled | 517 | 92 | 178 |
 | `module-writes-need-global` (as of 2026-12-12, a record) | ruled | 204 | 92 | 58 |
 | `global-kept-b` (ruling 2, with design B) | ruled | 409 | 16 | 167 |
@@ -2711,9 +2707,9 @@ were built ahead of piece 3 at the owner's request (2027-01-01). Next: piece 7's
   Stage 2's bare-store semantics (rulings A and B) is two pending claims, not a stage of its own.
   A program spelled with `let` is the same shape as its annotated twin.
   So the keyworded binder (`for var x`, the binders ruling's point 3) had no shape, and is gone with
-  design B (2026-12-13): a binder always declares. The keyword walrus (`(let x := e)`,
-  `(var x := e)`) has no program today (SPY0100, SPY0104): slice 8's walrus-header shapes spell
-  today's bare walrus, and as ruled their verdicts are the keyword forms' (one row per spelling).
+  design B (2026-12-13): a binder always declares. Slice 8's walrus-header shapes spell the bare
+  walrus, and as ruled their verdicts are the keyword forms' (one row per spelling), which
+  `test_the_keyword_walrus_shapes_are_what_the_compiler_does` runs spelled with the keyword.
   Slice 8 also stores in a binder's body (14 shapes), so REGIONS `rebindable` is measured.
 - **Pieces 1 to 6 compare only the first error code**, as `ruling_evidence.py` reports it; piece 7 compares each.
 - **It is not a proof.** "Derivable" means derived for every shape within the bounds.
@@ -2805,7 +2801,7 @@ construct header around it) lives in the enclosing block. Item 22 below.
    the Python job without a compiler; the cache goes stale when the compiler changes, and
    `test_the_cache_is_what_this_compiler_does` re-measures a live sample where a compiler is built.
 2. **Decided: its own class.** Is the walrus defect (finding 4) a cell of #2425 or a class of its
-   own? Filed as #2844 for the block positions; the comprehension cell is a comment on #2425.
+   own? Filed as #2844 for the block positions; the comprehension cell is a comment on #2425. Both cured by plan-892fe0.
 3. **Decided 2026-12-10: (a).** When #2425 lands, does R-KX reach a nested function's read? (Piece 2, findings 2 and 3.)
    A read in a nested function past a binding its enclosing function makes below the nested def:
    72 such shapes run today and read the module's (or a farther function's) value, where python
@@ -2866,9 +2862,9 @@ construct header around it) lives in the enclosing block. Item 22 below.
     `while` test's fresh per pass (a change from today's one hoisted local).
 19. **Open: `for let x`** (an immutable binder target): lukewarm, additive later; not offered by B.
 20. **Decided 2026-12-13: drop it** ("i agree to all"; superseding item 11): a walrus onto a
-    comprehension's `for` target writes it like any var-like binder (Python's SyntaxError, SPY0704
-    today; C# runs the twin). B has no exception. Since slice 8 it decides 2 shapes
-    (`comp-target.rebindable`, false today and true as ruled, read by `binder-body-store`).
+    comprehension's `for` target writes it like any var-like binder (Python's SyntaxError; C# runs the
+    twin), landed with plan-892fe0. B has no exception. Since slice 8 it decides 2 shapes
+    (`comp-target.rebindable`, read by `binder-body-store`).
 21. **Closed 2026-12-13 by slice 8** (72 shapes, measured; section "Slice 8"). The following are
     shapes now, each ruling deciding a non-zero number of them, the model equal to sharpyc on 70 of
     72, and no clash or gap at `ruled`:

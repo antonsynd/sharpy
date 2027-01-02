@@ -43,7 +43,7 @@ from .binding import (
 from .experiment import readers, sweep
 from .measure import load
 from .render import _region, predict, render
-from .ruletable import EXTENSIONS, MAPPING
+from .ruletable import MAPPING
 from .corpus_scan import CORPUS_AT
 from .csharp import MENTAL_HAND
 from .variants import VARIANTS, Variant, apply
@@ -282,14 +282,14 @@ BINDER_REBIND = (
     ("except ValueError as e: e = ValueError(\"b\"); print(e)", "runs, prints b", "prints b"),
     ("case v: v = v * 2; print(v)", "runs, prints 6", "prints 6"),
     ("with open(...) as fh: fh = open(...)", "crashes: SPY0908, C#'s CS1656 (a <code>using</code> variable is read-only)", "runs"),
-    ("[(x := x + 1) for x in [1, 2]]", "refused SPY0704", "SyntaxError (cannot rebind a comprehension iteration variable)"),
+    ("[(x := x + 1) for x in [1, 2]]", "runs, gives [2, 3]", "SyntaxError (cannot rebind a comprehension iteration variable)"),
 )
-BINDER_PARSE = (
-    ("for var x in [1, 2]:", "SPY0104 Expected In, got Identifier"),
-    ("with open(...) as var fh:", "SPY0104 Expected Colon, got Identifier"),
-    ("except ValueError as var e:", "SPY0104 Expected Colon, got Identifier"),
-    ("case var v:", "SPY0104 Expected Colon, got Identifier"),
-    ("[x for var x in [1, 2]]", "SPY0104 Expected In, got Identifier"),
+BINDER_PARSE = (  # `var` is a keyword since plan-892fe0
+    ("for var x in [1, 2]:", "SPY0100 Unexpected token: Var"),
+    ("with open(...) as var fh:", "SPY0100 Unexpected token: Var"),
+    ("except ValueError as var e:", "SPY0100 Unexpected token: Var"),
+    ("case var v:", "SPY0120 Expected a pattern, got 'var'"),
+    ("[x for var x in [1, 2]]", "SPY0100 Unexpected token: Var"),
 )
 
 
@@ -340,7 +340,7 @@ def decision_binders(ctx: Context) -> Card:
 never writes one. A bare walrus is the store position: it never declares.</li>
 <li>The binding is var-like: a store in the body writes it (2026-12-11; REGIONS <code>rebindable</code>),
 a comprehension's target included, which a walrus writes (2026-12-13, superseding the compile error kept
-on 2026-12-12; Python's SyntaxError, SPY0704 today).</li>
+on 2026-12-12; Python's SyntaxError).</li>
 <li>It is fresh per pass (owner, 2026-12-13: <q>fresh per pass yes</q>): a closure made in the body
 captures that pass's binding, as C#'s <code>foreach</code> and Rust's <code>for</code>, and as
 today's compiler does (Python shares one binding per loop: a deviation).</li>
@@ -392,43 +392,16 @@ escape names the identifier. Under design B no binder slot takes it: a binder al
     return card
 
 
-EXTENSION_SHAPES: Dict[str, Callable[[Config], bool]] = {
-    # one new shape per existing read shape that a twin of the extension would duplicate
-    "module-let-above": lambda c: c.module == "let",  # landed: the shapes it added
-}  # fmt: skip
-
-
 MODULE_LET = "let x: int = 1\ndef main() -> None:\n    print(x)\n"
-# measured by hand (sharpyc fdb5a69b): the cache's excluded["module/let"] is the same refusal
-MODULE_LET_SEEN = ("refused:SPY0340", "`let` declares a local binding and is not allowed at module level; "
-                   "module-scope bindings are `const`: use 'const NAME[: T] = ...'")  # fmt: skip
+MODULE_LET_SEEN = "runs:1\n"  # measured with sharpyc of plan-892fe0, which accepts it (#1974 B9)
 
 
 def decision_extensions(ctx: Context) -> Card:
     card = Card("decisions-bound-extensions", "The bound's extensions", "")
     mapping = json.loads(MAPPING.read_text())
-    items = []
-    for ext, what in EXTENSIONS.items():
-        cost = sum(1 for c in ctx.shapes if EXTENSION_SHAPES[ext](c))
-        rows = [
-            e
-            for e in mapping.values()
-            if e["category"] == "outside" and e.get("gains", {}).get(ext)
-        ]
-        cells = sum(e["gains"][ext] for e in rows)
-        lines = ", ".join(str(e["line"]) for e in sorted(rows, key=lambda e: e["line"]))
-        items.append(
-            f"<li><b>{inline_md(what[0].upper() + what[1:])}.</b> "
-            f"{num(f'ext.{ext}.shapes', cost, card)} shapes (every read and store shape a module "
-            f"<code>const</code> has); {num(f'ext.{ext}.rows', len(rows), card)} rule-table rows, outside in the "
-            f"committed mapping, would map {num(f'ext.{ext}.cells', cells, card)} cells (lines {lines}; "
-            f"<code>MayRefuse</code> SPY0340). The mapping is not regenerated here: that needs the table's dump, "
-            f"a C# test run.</li>"
-        )  # fmt: skip
     landed = sorted((c for c in ctx.shapes if any(f.binding in ("static_after", "const_after") for f in c.frames)),
                     key=lambda c: (len(c.frames), len(render(c)), c.key()))  # fmt: skip
     ex = landed[0]
-    excluded = ctx.meta.get("excluded", {}).get("module/let", "")
     card.body = f"""
 <p>The model enumerates program shapes up to a bound. Slice 4 compared it with the C# rule table
 (<code>name-resolution-rules.txt</code>): {num("ext.derived_rows", sum(e["category"] == "derived" for e in mapping.values()), card)} of the table's Read rows are derived and the rest are
@@ -439,13 +412,12 @@ smallest, and what today's compiler does:</p>
 {example(ctx, ex, [])}
 <p><b>Extension 2, a module <code>let</code>: landed</b> with the owner's ruling of 2026-12-11
 (<q>{esc(RULING_CONST_WORDS)}</q>), which gives it a purpose: as ruled a module <code>let</code> is the
-assign-once binding with a computed initializer, read bare (the module-const card).</p>
-<ul class="options">{"".join(items)}</ul>
+assign-once binding with a computed initializer, read bare (the module-const card). It added
+{num("ext.module-let.shapes", sum(c.module == "let" for c in ctx.shapes), card)} shapes, every read and store shape a
+module <code>const</code> has.</p>
 {code(MODULE_LET.rstrip())}
-<p>Today's compiler (measured): {observation(MODULE_LET_SEEN[0])}, SPY0340 "Statement in a
-declaration-only position": <q>{inline_md(MODULE_LET_SEEN[1])}</q>. The cache records the same for
-<code>module/let</code> ({esc(excluded)}), and every added shape is refused today (measured); as
-ruled each is its module-<code>const</code> twin.</p>"""
+<p>Today's compiler (measured): {observation(MODULE_LET_SEEN)}. Every added shape is its
+module-<code>const</code> twin, today and as ruled.</p>"""
     return card
 
 
@@ -899,8 +871,8 @@ CONST_OPTIONS = (
 )
 # Measured with sharpyc @ 1ac62e77d (src/ unchanged since): what each position takes today.
 LET_PROBES = (
-    ("a module <code>let</code>, read by a function", "let x: int = 1\ndef main() -> None:\n    print(x)\n", "refused:SPY0340"),
-    ("a module <code>let</code>, stored to bare from a function", "let x: int = 1\ndef main() -> None:\n    x = 2\n", "refused:SPY0621"),
+    ("a module <code>let</code>, read by a function", "let x: int = 1\ndef main() -> None:\n    print(x)\n", "runs:1\n"),
+    ("a module <code>let</code>, stored to bare from a function", "let x: int = 1\ndef main() -> None:\n    x = 2\n", "refused:SPY0225"),
     ("a class-body <code>let</code>", "class C:\n    let k: int = 1\ndef main() -> None:\n    print(C.k)\n", "refused:SPY0340"),
     ("a class-body <code>const</code> with a computed initializer", "def seven() -> int:\n    return 7\nclass C:\n    const K: int = seven()\ndef main() -> None:\n    print(C.K)\n", "runs:7\n"),
     ("a local <code>const</code> with a literal initializer", "def main() -> None:\n    const k: int = 3\n    print(k)\n", "runs:3\n"),
@@ -1167,8 +1139,7 @@ program is compiled (so it can be inlined, used as a parameter default, an attri
 <code>case</code> constant); a computed value keeps assign-once (a lock is never rebound) and stays
 bare, where option 2 would make it mutable module state behind <code>global x</code> (under ruling 2,
 withdrawn 2026-12-12); and
-<code>let</code> means one thing at every level, an assign-once binding (once #1974 B1 makes a
-function's <code>let</code> immutable).</p>
+<code>let</code> means one thing at every level, an assign-once binding.</p>
 <p><b>A compile-time constant, today</b> (<code>{esc(cite(*CONST_DEFINITION[0]))}</code>): <q>{inline_md(CONST_DEFINITION[0][1])}</q>
 (a numeric primitive, <code>char</code>, <code>str</code>, <code>bool</code> or an enum) <q>and its
 <b>initializer</b> folds to a constant expression without runtime calls</q>; the compiler's one
@@ -1177,13 +1148,10 @@ seam is <code>{esc(cite(*CONST_DEFINITION[1]))}</code>. <code>statements.md:303<
 to <code>static readonly</code>. That second half is what the ruling moves to <code>let</code>.</p>
 <p><b>In the model</b>: a module binding <code>let</code> (row <code>module_let</code> of
 BINDING_KINDS), immutable, bare, not declarable, enumerated at every read and store shape a module
-<code>const</code> has: {num("cl.shapes", len(lets), card)} shapes. <b>Today</b> every one is refused
-(measured: {num("cl.today.refused", sum(o.startswith("refused:") for o in seen), card)};
-<code>module-let-refused</code>, SPY0340); {num("cl.today.first", sum(o == "refused:SPY0340" for o in seen), card)}
-report SPY0340 first, and {num("cl.today.checker", sum(o != "refused:SPY0340" for o in seen), card)} report a
-checker code first, because today's checker reads a module <code>let</code> as a module variable
-before the validator refuses it (a bare store from a function is SPY0621 with the steer
-<q>declare 'global x'</q>, a misleading steer for a <code>let</code>). <b>As ruled</b> each of the
+<code>const</code> has: {num("cl.shapes", len(lets), card)} shapes. <b>Landed</b> (plan-892fe0): each has
+the verdict and output of its module-<code>const</code> twin in the compiler too (measured:
+{num("cl.today.same", sum(ctx.seen[c.key()]["sharpy"] == ctx.seen[twin(c).key()]["sharpy"] for c in lets), card)};
+{num("cl.today.runs", sum(o.startswith("runs:") for o in seen), card)} run). <b>As ruled</b> each of the
 {len(lets)} gives what its module-<code>const</code> twin gives: {num("cl.ruled.same", same, card)} the same
 verdict and output ({num("cl.ruled.runs", sum(o.startswith("runs:") for o in ruled), card)} run).
 <b>Limit:</b> the two rows differ in no property of the model ({", ".join(props) or "none"}); what
@@ -1331,8 +1299,7 @@ RQS_ROWS = (
      ("claim:walrus-on-fixed", "claim:own-fixed", "cell:BINDING_KINDS.param.rebindable=True"),
      "applied as ruled: a function's <code>let</code> is immutable (#1974 B1), so <code>own-fixed</code> and "
      "<code>walrus-on-fixed</code> refuse; a parameter is rebindable at every stage, so "
-     "<code>own-rebindable</code> writes it. Today a walrus onto a parameter in a block is refused "
-     "(SPY0600, #2844: a bug)."),
+     "<code>own-rebindable</code> writes it."),
     ("across a function boundary it follows N6",
      "writes the nearest visible binding as a plain <code>=</code> does once Stage 2 lands, a module variable "
      "included (no-global, 2026-12-12; from 2026-12-11 it read \"visible only under <code>global x</code>\")",
@@ -1354,9 +1321,9 @@ RQS_ROWS = (
      "saw before (<code>block.hides</code>, <code>comp.hides</code>); under a declared name R-MI refuses it "
      "(<code>binding-under-declaration</code>, SPY0623). Var-like is recorded (REGIONS <code>rebindable</code>) "
      "and read by <code>binder-body-store</code> (open item 21: a store in a binder's body writes its target; "
-     "a <code>with</code> target's crashes the compiler today, SPY0908). A comprehension's target is var-like as ruled (REGIONS <code>comp-target</code>, "
-     "false today, true as ruled): the exception kept on 2026-12-12 is dropped (2026-12-13), so B's rules need "
-     "none; today it is SPY0704, Python's SyntaxError, and C# runs the twin. Per pass is not a shape."),
+     "a <code>with</code> target's crashes the compiler today, SPY0908). A comprehension's target is var-like too (REGIONS <code>comp-target</code>): "
+     "the exception kept on 2026-12-12 is dropped (2026-12-13), so B's rules need none; it was SPY0704 until "
+     "plan-892fe0, is Python's SyntaxError, and C# runs the twin. Per pass is not a shape."),
     ("\"where either would print something other than Python does, the program is a compile error\"", "removed",
      (),
      "applied: no claim compares with Python. As ruled, the shapes that run and print other than Python "
@@ -1375,17 +1342,17 @@ RQS_PROBES = {  # (program, binder): (Sharpy source, sharpyc today, python ("-":
     ("reassign", "with"): ("def main() -> None:\n    with open(\"/dev/null\") as x:\n        x = open(\"/dev/null\")\n        print(x.name)\n", "crashes:SPY0908", "runs:/dev/null\n"),
     ("reassign", "except"): ("def main() -> None:\n    try:\n        raise ValueError(\"a\")\n    except ValueError as x:\n        x = ValueError(\"b\")\n        print(x)\n", "runs:b\n", "runs:b\n"),
     ("reassign", "case"): ("def main() -> None:\n    match 1:\n        case x:\n            x = x + 10\n            print(x)\n", "runs:11\n", "runs:11\n"),
-    ("reassign", "comp"): ("def main() -> None:\n    print([(x := x + 10) for x in [1, 2]])\n", "refused:SPY0704", "refused:SyntaxError"),
+    ("reassign", "comp"): ("def main() -> None:\n    print([(x := x + 10) for x in [1, 2]])\n", "runs:[11, 12]\n", "refused:SyntaxError"),
     ("reuse", "for"): ("def main() -> None:\n    x = 0\n    for x in [1, 2]:\n        pass\n    print(x)\n", "runs:0\n", "runs:2\n"),
     ("reuse", "with"): ("def main() -> None:\n    x = open(\"/etc/hostname\")\n    with open(\"/dev/null\") as x:\n        pass\n    print(x.name)\n", "runs:/etc/hostname\n", "runs:/dev/null\n"),
     ("reuse", "except"): ("def main() -> None:\n    x = ValueError(\"a\")\n    try:\n        raise ValueError(\"b\")\n    except ValueError as x:\n        pass\n    print(x)\n", "runs:a\n", "raises:UnboundLocalError"),
     ("reuse", "case"): ("def main() -> None:\n    x = 0\n    match 3:\n        case x:\n            pass\n    print(x)\n", "runs:0\n", "runs:3\n"),
     ("reuse", "comp"): ("def main() -> None:\n    x = 0\n    ys = [x for x in [1, 2]]\n    print(x)\n", "runs:0\n", "runs:0\n"),
-    ("var", "for"): ("def main() -> None:\n    x = 0\n    for var x in [1, 2]:\n        pass\n    print(x)\n", "refused:SPY0104", "-"),
-    ("var", "with"): ("def main() -> None:\n    x = open(\"/etc/hostname\")\n    with open(\"/dev/null\") as var x:\n        pass\n    print(x.name)\n", "refused:SPY0104", "-"),
-    ("var", "except"): ("def main() -> None:\n    x = ValueError(\"a\")\n    try:\n        raise ValueError(\"b\")\n    except ValueError as var x:\n        pass\n    print(x)\n", "refused:SPY0104", "-"),
-    ("var", "case"): ("def main() -> None:\n    x = 0\n    match 3:\n        case var x:\n            pass\n    print(x)\n", "refused:SPY0104", "-"),
-    ("var", "comp"): ("def main() -> None:\n    x = 0\n    ys = [x for var x in [1, 2]]\n    print(x)\n", "refused:SPY0104", "-"),
+    ("var", "for"): ("def main() -> None:\n    x = 0\n    for var x in [1, 2]:\n        pass\n    print(x)\n", "refused:SPY0100", "-"),
+    ("var", "with"): ("def main() -> None:\n    x = open(\"/etc/hostname\")\n    with open(\"/dev/null\") as var x:\n        pass\n    print(x.name)\n", "refused:SPY0100", "-"),
+    ("var", "except"): ("def main() -> None:\n    x = ValueError(\"a\")\n    try:\n        raise ValueError(\"b\")\n    except ValueError as var x:\n        pass\n    print(x)\n", "refused:SPY0100", "-"),
+    ("var", "case"): ("def main() -> None:\n    x = 0\n    match 3:\n        case var x:\n            pass\n    print(x)\n", "refused:SPY0120", "-"),
+    ("var", "comp"): ("def main() -> None:\n    x = 0\n    ys = [x for var x in [1, 2]]\n    print(x)\n", "refused:SPY0100", "-"),
 }  # fmt: skip
 COMPILE_ERROR = "compile error"
 
@@ -1466,7 +1433,7 @@ restated under design B (2026-12-13) every binder shadows, as today, so they pri
 prints, which for a comprehension's target is Python's too. <code>var</code> in a binder slot is not a
 form. A comprehension's target
 reassigned by a walrus was kept a compile error on 2026-12-12 (owner: <q>{esc(RQS_COMP_WORDS)}</q>;
-Python's SyntaxError, SPY0704 today); <b>superseded 2026-12-13</b> (owner: <q>{esc(SCOPE_WORDS)}</q>):
+Python's SyntaxError); <b>superseded 2026-12-13</b> (owner: <q>{esc(SCOPE_WORDS)}</q>):
 it is var-like like every binder, and the walrus writes it, as C# lets a lambda parameter be
 reassigned (its twin runs: <code>x =&gt; x = x + 1</code>); a <code>with</code>
 target reassigned crashes today's compiler (SPY0908), and as amended it runs, as in Python.</p>"""  # fmt: skip
@@ -1512,7 +1479,7 @@ STATUS = {  # a decision card's status line: what was decided, and when
     "not before it.",
     "decisions-module-const": "<b>Decided 2026-12-11</b> (ruling C, owner: \"const\"; refined the same day: "
     "\"give const its usual meaning\"). <code>const</code> is a compile-time constant; a module <code>let</code> "
-    "(pending: SPY0340 today) is the assign-once binding read bare. <b>Decided 2026-12-12: (b)</b> (owner: "
+    "is the assign-once binding read bare. <b>Decided 2026-12-12: (b)</b> (owner: "
     "\"class-body should be instance\"): a class-body <code>let</code> is an assign-once instance member; a "
     "computed class constant is <code>@static let</code>. The owner's four answers, the same day: <code>let</code> "
     "only (<code>@final</code> on a field deprecated), exactly once in its initializer or <code>__init__</code> "
@@ -1598,6 +1565,14 @@ REGION_NAMES = {
     "and-walrus": "a walrus right of `and` in an if test", "or-walrus": "a walrus right of `or` in an if test",
     "while-walrus": "a walrus in a while test", "stmt-walrus": "a walrus in a plain statement",
     "stmt-walrus-var": "a `(var x := e)` in a plain statement",
+    "for-walrus": "a walrus in a for statement's iterable", "with-walrus": "a walrus in a with item",
+    "match-walrus": "a walrus in a match statement's subject", "guard-walrus": "a walrus in a case guard",
+    "match-expression-walrus": "a walrus in a match expression's subject",
+    "match-expression-guard-walrus": "a walrus in a match expression's guard",
+    "except-walrus": "a walrus in an except filter", "lambda-walrus": "a walrus in a lambda",
+    "list-walrus": "a walrus in a list comprehension's `if`", "set-walrus": "a walrus in a set comprehension's `if`",
+    "dict-walrus": "a walrus in a dict comprehension's `if`", "generator-walrus": "a walrus in a generator's `if`",
+    "dict-spread-walrus": "a walrus in the `if` of a `{**d for ...}`",
 }  # fmt: skip
 SLOT = "slot"  # REGIONS' Layer S pointer: evidence for a test, not a property of the language
 
@@ -1735,11 +1710,6 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         lambda v: "A function names it by bare name, with no declaration." if v
         else "A function sees it only under global x (in itself or in a def around it); without one, "
         "a bare x does not name it."),
-    ("BINDING_KINDS", "module"): Template(
-        "The module may bind it. A module let is refused today (SPY0340) and accepted once the owner's ruling "
-        "of 2026-12-11 (\"give const its usual meaning\", #1974 B9) lands.",
-        lambda v: "The module may bind it." if v
-        else "The module may not bind it: the program is refused (SPY0340)."),
     ("BINDING_KINDS", "fixed_code"): Template(
         "The code a store over it is refused with, where it cannot be written; \"no code named\" "
         "where no sentence names one (the model then accepts any code).",
@@ -1751,9 +1721,10 @@ TEMPLATES: Dict[Tuple[str, str], Template] = {
         else "It is written after the use: below the read in its own function, below the nested "
         "function that holds the read, or below the functions at module level."),
     ("REGIONS", "holder"): Template(
-        "The scope the construct's binding belongs to: a block, a comprehension, or the function.",
+        "The scope the construct's binding belongs to: a block, a comprehension, a lambda, or the function.",
         lambda v: {"block": "The x it binds belongs to its block.",
                    "comp": "The x it binds belongs to the comprehension.",
+                   "lambda": "The x it binds belongs to the lambda.",
                    "": "The x it binds belongs to the function itself: a walrus has no scope of "
                    "its own (R-QS)."}[v]),
     ("REGIONS", "certain"): Template(
@@ -1792,19 +1763,15 @@ TEMPLATES = {
 }  # fmt: skip
 
 STAGE_RULINGS = {  # the ruling that changes a per-stage cell: its words, and its issue or source
-    ("let", "rebindable"): ("a let becomes immutable", 1974),
     ("with-as", "rebindable"): ("a binder target is var-like", "owner, 2026-12-11"),
-    ("comp-target", "rebindable"): ("a walrus writes a comprehension's target, like any binder (B's one exception dropped)", "owner, 2026-12-13"),
     ("comp-walrus", "rebindable"): ("(let x := e) declares a let; a bare walrus never declares (design B)", "owner, 2026-12-13"),
     **{(r, "holder"): ("a keyword walrus's name lives in the construct whose header or test it sits in", "owner, 2026-12-13")
-       for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus", "while-walrus")},
+       for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus", "while-walrus", "for-walrus", "match-walrus",
+                 "match-expression-walrus")},
     **{(r, "holder"): ("in a plain statement, its name lives in the enclosing block (\"yes enclosing block\")", "owner, 2026-12-13")
        for r in ("stmt-walrus", "stmt-walrus-var")},
     **{(r, "rebindable"): ("a walrus header's new name is (let x := e), immutable (design B, \"var x := e yes\")", "owner, 2026-12-13")
-       for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus", "while-walrus", "stmt-walrus")},
-    ("module_let", "rebindable"): ("a module let is assign-once (give const its usual meaning)", "owner, 2026-12-11"),
-    ("module_let", "declarable"): ("a module let is never written from a function (give const its usual meaning)", "owner, 2026-12-11"),
-    ("module_let", "module"): ("a module let is accepted (give const its usual meaning; #1974 B9)", "owner, 2026-12-11"),
+       for r in binding.WALRUS_HEADERS if r != "stmt-walrus-var"},
 }
 
 
@@ -2029,17 +1996,16 @@ GLOSSARY_EXAMPLES: Dict[Tuple[str, str], Tuple[str, str, str]] = {
     ("SCOPE_KINDS", "late"): ("def main() -> None:\n    y: int = 1\n    g = lambda: y\n    y = 10\n    print(g())\n", "runs:10\n", "runs:10\n"),
     ("SCOPE_KINDS", "hides"): ("def main() -> None:\n    if True:\n        z: int = 1\n    print(z)\n", "refused:SPY0200", "runs:1\n"),
     ("BINDING_KINDS", "variable"): ("def f() -> None:\n    pass\ndef main() -> None:\n    f = 1\n", "refused:SPY0622", "runs:"),
-    ("BINDING_KINDS", "rebindable"): ("def main() -> None:\n    let x: int = 1\n    x = 2\n    print(x)\n", "runs:2\n", "-"),
+    ("BINDING_KINDS", "rebindable"): ("def main() -> None:\n    let x: int = 1\n    x = 2\n    print(x)\n", "refused:SPY0225", "-"),
     ("BINDING_KINDS", "declarable"): ("def main() -> None:\n    n: int = 0\n    def inc() -> None:\n        n = 1\n    inc()\n", "refused:SPY0621", "runs:"),
     ("BINDING_KINDS", "fixed_code"): ("const K: int = 1\ndef main() -> None:\n    global K\n    K = 2\n", "refused:SPY0225", "-"),
-    ("BINDING_KINDS", "module"): ("let x: int = 1\ndef main() -> None:\n    print(x)\n", "refused:SPY0340", "-"),
     ("BINDING_KINDS", "bare"): ("x: int = 10\ndef main() -> None:\n    print(x)\n", "runs:10\n", "runs:10\n"),
     ("ORDERS", "precedes"): ("def main() -> None:\n    print(x)\nx: int = 1\n", "runs:1\n", "runs:1\n"),
     ("REGIONS", "holder"): ("def main() -> None:\n    ys: list[int] = [k for k in [1, 2]]\n    print(k)\n", "refused:SPY0200", "raises:NameError"),
     ("REGIONS", "certain"): ("def main() -> None:\n    ys: list[int] = [(w := k) for k in [1, 2]]\n    print(w)\n", "refused:SPY0200", "runs:2\n"),
     ("REGIONS", "target"): ("def main() -> None:\n    x: int = 10\n    for x in [1, 2, 3]:\n        pass\n    print(x)\n", "runs:10\n", "runs:3\n"),
     ("REGIONS", "rebindable"): ("def main() -> None:\n    for x in [1, 2]:\n        x = x * 10\n        print(x)\n", "runs:10\n20\n", "runs:10\n20\n"),
-    ("REGIONS", "fixed_code"): ("def main() -> None:\n    print([(x := x + 10) for x in [1, 2]])\n", "refused:SPY0704", "refused:SyntaxError"),
+    ("REGIONS", "fixed_code"): ("def main() -> None:\n    with open(\"/dev/null\") as x:\n        x = open(\"/dev/null\")\n        print(x.name)\n", "crashes:SPY0908", "runs:/dev/null\n"),
     ("REGIONS", "unbinds"): ("def main() -> None:\n    try:\n        raise ValueError(\"v\")\n    except ValueError as e:\n        pass\n    print(e)\n", "refused:SPY0200", "raises:UnboundLocalError"),
     ("REGIONS", "python_local"): ("x: int = 1\ndef main() -> None:\n    print(x)\n    for x in [2]:\n        pass\n", "runs:1\n", "raises:UnboundLocalError"),
     ("REGIONS", "slot"): ("for x in [1]:\n    pass\n", "", ""),
@@ -2053,10 +2019,9 @@ GLOSSARY_NOTES = {
     ("SCOPE_KINDS", "late"): "The lambda reads y when it runs, after y = 10.",
     ("SCOPE_KINDS", "hides"): "z belongs to the if body and ends with it.",
     ("BINDING_KINDS", "variable"): "A function name is not a variable.",
-    ("BINDING_KINDS", "rebindable"): "A let is rebound today; ruled, it is refused (#1974).",
+    ("BINDING_KINDS", "rebindable"): "A let is not rebindable: the store is refused (#1974).",
     ("BINDING_KINDS", "declarable"): "n is declarable, so the bare store from inc is a crossing; nonlocal n would write it.",
     ("BINDING_KINDS", "fixed_code"): "A const is not declarable: the store is refused with its code.",
-    ("BINDING_KINDS", "module"): "A module let is refused today; as ruled it is read bare like a const.",
     ("BINDING_KINDS", "bare"): "main reads the module's x bare, today and as ruled (no-global, 2026-12-12; under ruling 2 x was an unbound name in main until main declared global x).",
     ("ORDERS", "precedes"): "The module's x is below main (precedes: no), but the module is unordered, so main reads it.",
     ("REGIONS", "holder"): "k belongs to the comprehension.",
@@ -2349,7 +2314,7 @@ RULES = (
      "verdicts are the <code>var</code> spelling's (the #1974 audit). Likewise a walrus header's shapes spell "
      "today's bare <code>(x := e)</code>; as ruled their verdicts are <code>(let x := e)</code>'s, one row "
      "<code>(var x := e)</code>'s (open item 21).",
-     ("claim:bare-store-needs-let", "claim:comp-walrus-needs-let", "cell:BINDING_KINDS.module_let.module=True",
+     ("claim:bare-store-needs-let", "claim:comp-walrus-needs-let",
       "claim:walrus-name-store", "cell:REGIONS.if-walrus.rebindable=False", "cell:REGIONS.stmt-walrus-var.rebindable=True",
       "outside:the spelling decides no verdict: one row, two spellings (render's spelling=\"var\")")),
     ("<code>const</code> is a compile-time constant; <code>let</code> is an assign-once binding whose object "
@@ -2425,14 +2390,12 @@ DROPPED_EXCEPTION = ("A comprehension's <code>for</code> target was not reassign
 CONTRIBUTIONS = (
     ("Ruling A: a bare store writes through; <code>nonlocal</code> retired", "nonlocal-required"),
     ("Stage 2 with A and B: a new name needs <code>let</code> (#1974)", "stage2-not-landed"),
-    ("#1974 B1: a <code>let</code> is immutable", "let-stays-mutable"),
     ("R-KX, both halves (#2425)", "rkx-not-landed"),
     ("R-KX's nested half (2026-12-10)", "rkx-same-scope-only"),
     ("No-global (2026-12-12): a module variable read and written bare (against ruling 2)", "global-kept-b"),
     ("No-global's writes: N6's <code>global</code> half reversed (2026-12-12)", "module-writes-need-global-b"),
     ("Design B (2026-12-13): binders fresh, a bare walrus never declares (against design C, binders write)",
      "binders-write"),
-    ("<code>const</code> its usual meaning: a module <code>let</code> (2026-12-11)", "module-let-not-landed"),
     # open item 21 (2026-12-13): the shapes that exercise three rulings no shape decided before
     ("Binder targets var-like (2026-12-11): a store to a <code>with</code> target in its body", "binders-not-landed"),
     ("B's one exception dropped (2026-12-13): a walrus onto a comprehension's target writes it",
@@ -2504,32 +2467,15 @@ WORK = (
      "binder target is always fresh and shadows (design B, 2026-12-13); \"fresh per iteration\" stands "
      "(2026-12-13: \"fresh per pass yes\")",
      f"{VS_MD}|reusing a name that is read after the construct is refused"),
-    ("Spec sentences", NOW, "the walrus's lifetime, \"readable in the loop's <code>else</code> clause and after "
-     "the loop\": a keyword walrus's name lives in its construct (2026-12-13), so the <code>else</code> reads it "
-     "and a read after the loop is refused; an <code>elif</code>'s name from its own test down; a "
-     "<code>while</code> test's fresh per pass; the example becomes <code>(let n := probe(xs))</code> without "
-     "the read after", "walrus_operator.md|readable in the loop's `else` clause and after the loop"),
-    ("Spec sentences", NOW, "\"Rebinding the iteration variable with a walrus ... is also refused\" (SPY0704) "
-     "and its example: retired, the walrus writes the target (2026-12-13, B's exception dropped)",
-     "comprehensions.md|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
-    ("Spec sentences", NOW, "the same sentence and example in the walrus chapter",
-     "walrus_operator.md|Rebinding the iteration variable with a walrus in the element or condition is also refused"),
     ("Spec sentences", NOW, "Stage 2's description: add that it retires <code>nonlocal</code> (a pending note)",
-     "statements.md|Stage 2 (#1974) makes `let` required for a new local"),
-    ("Spec sentences", NOW, "\"module scope <code>const</code>-only\": stale since #1974's B9 amendment (statements.md:171 says so)",
-     "variable_declaration.md|module scope `const`-only"),
+     "statements.md|Stage 2 (#1974) makes `let` or `var` required for a new variable"),
     ("Spec sentences", NOW, "the keywordless shadowing forms Stage 2 retires: a compile error with a fix-it to "
      "<code>let</code> or <code>var</code>, in a function, a block and at module level (2026-12-12)",
      f"{VS_MD}|Stage 1 also accepts the keywordless shadowing forms, which Stage 2 retires (#1974)"),
-    ("Spec sentences", NOW, "the keyword table gains <code>var</code>, a hard keyword (#1974 B11; 2026-12-12), "
-     "with the backtick escape", "keywords.md|Fresh block-scoped binding"),
-    ("Spec sentences", NOW, "a module <code>let</code> is refused (SPY0340): it is accepted, assign-once and read "
-     "bare (#1974 B9, and the const ruling)",
-     "statements.md|`let` declares a local binding, so it is refused at module level"),
     ("Spec sentences", NOW, "a class-body <code>let</code> is refused, steering to a field or a <code>const</code>: "
      "it is an assign-once instance member (2026-12-12), and <code>@static let</code> a computed class constant "
      "(derived)",
-     "statements.md|`let` is likewise refused in a class, struct or interface body"),
+     "statements.md|Both keywords are refused in a class, struct or interface body"),
     ("Spec sentences", NOW, "\"no such thing as a per-instance constant\": the per-instance assign-once member is "
      "a class-body <code>let</code> (2026-12-12); \"<code>@final</code> field (if added in a future version)\" "
      "is stale, and <code>@final</code> on a field is deprecated",
@@ -2550,16 +2496,6 @@ WORK = (
      "statements.md|Constants are declared with `const` and are assign-once"),
     ("Spec sentences", NOW, "the example <code>const ANSWER: int = compute()</code> becomes a <code>let</code>",
      "statements.md|const ANSWER: int = compute()"),
-    ("Spec sentences", NOW, "the forms table: <code>let</code> \"Function bodies\" becomes any level; "
-     "<code>const</code> a compile-time constant",
-     "variable_declaration.md|Module, class, function"),
-    ("Spec sentences", NOW, "\"<code>let</code> is refused at module level ...: module-scope bindings are "
-     "<code>const</code>\"",
-     "variable_declaration.md|module-scope bindings are `const`"),
-    ("Spec sentences", NOW, "\"A module-level <code>let</code> is refused today\" (its section)",
-     "variable_declaration.md|A module-level `let` is refused today"),
-    ("Spec sentences", NOW, "the walrus over a parameter: it writes (R-QS row 3)",
-     "walrus_operator.md|over a `let` or a parameter it is refused as any write to them is"),
     ("rulings.yaml and the charter", STAGE2, "R-SZ: <code>nonlocal</code> past a later binding; it retires with "
      "<code>nonlocal</code>, and its refusal becomes the bare store's (<code>crossing</code>, R-KX)", "R-SZ"),
     ("rulings.yaml and the charter", STAGE2, "R-QS amended (2026-12-11), row 4: the walrus across a function "
@@ -2610,17 +2546,13 @@ WORK = (
      "pass, as C#'s <code>foreach</code> and Rust's <code>for</code>: a closure made in the body sees its own "
      "pass's value, where Python's one binding per loop gives the last. Silent (both run); today's compiler "
      "already does it; no shape counts it", ""),
-    ("deviations.yaml", NOW, "new beside it (2026-12-13): a <code>while</code> test's keyword-walrus name is fresh "
-     "per pass: a closure made in the body sees its own pass's value, where Python's one binding gives the last. "
-     "Silent (both run); a change from today's compiler (one hoisted local, the last value), so its row says "
-     "so; no shape counts it", ""),
     ("deviations.yaml", NOW, "new: a stdlib constant (<code>math.pi</code>) or <code>let</code> "
      "(<code>_lock</code>) cannot be rebound (ruling C)", ""),
     ("deviations.yaml", NOW, "<code>block-scoping-*</code>: unchanged (ruling 1 confirms them)", ""),
     ("Issues", NOW, "#2425: amend its contract to design B (S2 replaced: a binder shadows, never refused for "
      "reuse) and R-KX's nested half", "#2425"),
-    ("Issues", NOW, "#2844: stays open, a bug (a walrus onto the function's own parameter in a block); "
-     "parameters stay reassignable", "#2844"),
+    ("Issues", NOW, "#2844: its cells (a walrus onto the function's own parameter in a block) landed with "
+     "plan-892fe0; parameters stay reassignable", "#2844"),
     ("Issues", NOW, "#1974: amend B3 (withdrawn), B4 (binder targets fresh, as §2 had it, and "
      "<code>var</code>-like; design B, 2026-12-13) and B5 (a bare walrus on no binding is a compile error; "
      "<code>(let x := e)</code> and <code>(var x := e)</code> declare); Stage 2's list gains the "
@@ -2660,10 +2592,6 @@ WORK = (
      "level, with a fix-it to <code>let</code> or <code>var</code> (2026-12-12)", ""),
     ("Compiler", STAGE2, "<code>nonlocal</code>'s deprecation, like <code>auto</code>'s: its warning's code and "
      "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
-    ("Compiler", NOW, "#1974 B1: a <code>let</code> is immutable (SPY0225)", ""),
-    ("Compiler", NOW, "a module <code>let</code> accepted (B9): SPY0340 and its steer (\"module-scope bindings are "
-     "<code>const</code>\") retire at module level; it is read bare, never rebound, and lowers to a read-only "
-     "static, named as a variable; today's checker reads it as a variable (SPY0621 first)", ""),
     ("Compiler", NOW, "a new diagnostic: a <code>const</code> whose initializer is not a compile-time constant, "
      "steering to <code>let</code> (ConstEligibility already records the cause)", ""),
     ("Compiler", NOW, "a class-body <code>let</code> accepted as an instance member (SPY0340 retires in a class "
@@ -2686,34 +2614,6 @@ WORK = (
      "keeps working meanwhile; <code>@final</code> on a class or a method is untouched; the warning's code and "
      "timeline are left to the implementation plan (owner, 2026-12-12)", ""),
     ("Compiler", NOW, "R-KX: a read above its own declaration, or past a later enclosing binding", ""),
-    ("Compiler", NOW, "<code>var</code> a hard keyword (#1974 B11): <code>var</code> as a name stops parsing "
-     "(<code>var = 3</code> runs today), backticks escape it; the parser takes it in declarations and in "
-     "<code>(var x := e)</code>, never in a binder slot (design B)", ""),
-    ("Compiler", NOW, "the keyword walrus forms <code>(let x := e)</code> and <code>(var x := e)</code> "
-     "(2026-12-13; both are parse errors today, SPY0100 and SPY0104): a fresh binding that shadows, whose name "
-     "lives in its construct (2026-12-13); the binders need nothing: a fresh binding per construct and per pass "
-     "is today's lowering", ""),
-    ("Compiler", NOW, "the scope-end check: a read of a keyword walrus's name after its construct is refused "
-     "(\"not in scope\", SPY0200), where today's hoisted name runs; inside it a read stays allowed only where "
-     "definitely assigned (SPY0600)", ""),
-    ("Compiler", NOW, "the <code>if</code> lowering wrapped in a block: a C# pattern variable in an "
-     "<code>if</code> test lives in the enclosing block, so the emitted <code>if</code> (or its hoisted local) "
-     "goes in its own block, ending the name with the statement", ""),
-    ("Compiler", NOW, "the <code>elif</code> scope start: an <code>elif</code> test's name is declared at that "
-     "test and runs downward (C#'s <code>else if</code>): an earlier arm does not see it (it reads an outer "
-     "binding, if any; SPY0200 otherwise) and it hides nothing there", ""),
-    ("Compiler", NOW, "a <code>while</code> test's walrus name fresh per pass: declared in the loop, not "
-     "hoisted, so a closure made in the body captures its own pass (C#'s <code>while (e is var k)</code>); "
-     "today one hoisted local, and closures print the last value", ""),
-    ("Compiler", NOW, "SPY0704 on a comprehension's target retired (WalrusPositionValidator's rebinding check): "
-     "<code>(x := e)</code> onto it writes it, as C# lets a lambda parameter be reassigned; SPY0704 stays for "
-     "a walrus in the iterable", ""),
-    ("Compiler", NOW, "a lambda in a <code>while</code> body capturing a walrus-made name under <code>and</code> "
-     "(<code>while len(xs) &gt; 0 and (k := pop(xs)) &gt;= 0: fs.append(lambda: k)</code>) is refused SPY0600 "
-     "though <code>k</code> is definitely assigned there (a plain <code>print(k)</code> in the same body runs; "
-     "Python prints 2 2 2); it needs a walrus on the right of <code>and</code> and a closure read (a lambda or "
-     "a nested def), in an <code>if</code> test too. Filed as a cell on the class tracker #2144 "
-     f"(<a href=\"{ISSUE.format(2144)}#issuecomment-7665799163\">comment</a>)", "#2144"),
     ("Compiler", NOW, "a <code>with</code> target rebound in its body crashes today's compiler; as ruled it is "
      "reassignable", ""),
     ("Migration", NOW, "the stdlib: of its 112 never-written module variables, 78 become <code>const</code> and 34 "
@@ -2732,9 +2632,6 @@ WORK = (
      "after the construct: <code>walrus_sibling_rebind_1560</code> (an <code>if</code>) and "
      "<code>walrus_while_else_declaring_read_1724</code> (a <code>while</code>; its <code>else</code> read "
      "stays); each is rewritten when the codemod makes it a keyword walrus", ""),
-    ("Migration", NOW, "SPY0704 on the comprehension target retired: the <code>.error</code> fixture "
-     "<code>walrus_rebinding_iter_var_1724</code> (<code>[x := x for x in range(5)]</code>) runs, printing "
-     "[0, 1, 2, 3, 4]; with the two spec examples above", ""),
     ("Migration", STAGE2, "every bare walrus on a new name becomes <code>(let x := e)</code>, or "
      "<code>(var x := e)</code> where it is written again, by its write facts (#1974's codemod): 56 in the "
      "fixtures, none in the stdlib (the corpus scan); a binder needs nothing (design B keeps today's meaning)", ""),
@@ -2744,10 +2641,10 @@ WORK = (
 WORK_GROUPS = ("Spec sentences", "rulings.yaml and the charter", "The rule table", "deviations.yaml", "Issues",
                "Compiler", "Migration")
 DEPENDS = (  # step, what it needs first, why
-    ("1. A module <code>let</code> accepted (#1974 B9); a class-body <code>let</code> (exactly once) and "
-     "<code>@static let</code>, then <code>@final</code> on a field deprecated",
-     "nothing", "the 34 computed stdlib variables and the fixtures' 12 computed class and struct constants "
-     "need them; today they are refused (SPY0340, SPY0105)"),
+    ("1. A class-body <code>let</code> (exactly once) and <code>@static let</code>, then <code>@final</code> on "
+     "a field deprecated (a module <code>let</code>, #1974 B9, landed with plan-892fe0)",
+     "nothing", "the fixtures' 12 computed class and struct constants need them; today they are refused "
+     "(SPY0340, SPY0105)"),
     ("2. Ruling C in the stdlib (78 <code>const</code>, 34 <code>let</code>)", "1",
      "the 78 compile as <code>const</code> today (measured); it must precede step 4"),
     ("3. The fixtures' computed <code>const</code>s to <code>let</code>",
@@ -2756,10 +2653,9 @@ DEPENDS = (  # step, what it needs first, why
     ("4. A <code>const</code> with a non-constant initializer refused, steering to <code>let</code>",
      "2, 3; #2383 for an interface's",
      "it refuses every computed <code>const</code> written today"),
-    ("5. <code>var</code> a hard keyword (#1974 B11); <code>(let x := e)</code> and <code>(var x := e)</code> "
-     "parsed (their scope ruled first); R-KX, #1974 B1, the <code>with</code> crash, #2844",
-     "nothing", "each refuses or fixes on its own; <code>var</code> as a name stops parsing (backticks escape it); "
-     "the keyword walrus forms parse nowhere today, so adding them changes no program"),
+    ("5. R-KX, the <code>with</code> crash (<code>var</code>, an immutable <code>let</code>, the keyword "
+     "walrus forms with their scope, SPY0704 on a comprehension's target and #2844 landed with plan-892fe0)",
+     "nothing", "each refuses or fixes on its own"),
     ("6. Stage 2: a new name needs <code>let</code> or <code>var</code>; the keywordless <code>x: T = e</code> "
      "refused with a fix-it; a bare walrus on a new name refused (design B)", "5; the corpus migrated by #1974's "
      "codemod, the 56 fixture walruses on a new name respelled with a keyword",
@@ -3549,16 +3445,16 @@ sees the outer binding. The declare-or-write card compares the three designs.</p
 
 
 # The keyword walrus forms the owner wondered about (2026-12-12): measured with sharpyc @ the cache's sha and
-# CPython 3.15.2; re-measured by test_the_glossary_examples_are_measured. (position, program with {w}, bare
+# CPython 3.15.2; the keyword forms with plan-892fe0's; re-measured by test_the_glossary_examples_are_measured. (position, program with {w}, bare
 # walrus today, python's bare walrus, `let x := 5` today, `var x := 5` today)
 KW_WALRUS = (
-    ("an <code>if</code> test", "    if ({w}) > 0:\n        print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
-    ("a <code>while</code> test", "    while ({w}) > 0:\n        print(x)\n        break\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
-    ("a comprehension's condition", "    print([y for y in [1, 2] if ({w}) > 0])\n", "runs:[1, 2]\n", "runs:[1, 2]\n", "refused:SPY0100", "refused:SPY0104"),
-    ("a call argument", "    print(({w}))\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
-    ("a lambda's body", "    g: () -> int = lambda: ({w})\n    print(g())\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
-    ("a statement of its own", "    ({w})\n    print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
-    ("after the <code>if</code> whose test made it", "    if ({w}) > 0:\n        pass\n    print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0100", "refused:SPY0104"),
+    ("an <code>if</code> test", "    if ({w}) > 0:\n        print(x)\n", "runs:5\n", "runs:5\n", "runs:5\n", "runs:5\n"),
+    ("a <code>while</code> test", "    while ({w}) > 0:\n        print(x)\n        break\n", "runs:5\n", "runs:5\n", "runs:5\n", "runs:5\n"),
+    ("a comprehension's condition", "    print([y for y in [1, 2] if ({w}) > 0])\n", "runs:[1, 2]\n", "runs:[1, 2]\n", "runs:[1, 2]\n", "runs:[1, 2]\n"),
+    ("a call argument", "    print(({w}))\n", "runs:5\n", "runs:5\n", "runs:5\n", "runs:5\n"),
+    ("a lambda's body", "    g: () -> int = lambda: ({w})\n    print(g())\n", "runs:5\n", "runs:5\n", "runs:5\n", "runs:5\n"),
+    ("a statement of its own", "    ({w})\n    print(x)\n", "runs:5\n", "runs:5\n", "runs:5\n", "runs:5\n"),
+    ("after the <code>if</code> whose test made it", "    if ({w}) > 0:\n        pass\n    print(x)\n", "runs:5\n", "runs:5\n", "refused:SPY0200", "refused:SPY0200"),
 )  # fmt: skip
 KW_WALRUS_FORMS = {"bare": "x := 5", "let": "let x := 5", "var": "var x := 5"}
 
@@ -3689,8 +3585,8 @@ def keyword_walrus(ctx: Context) -> Card:
                    "a keyword walrus over a visible name has no program today, and no shape calls a closure later.")
     rows = "".join(
         f"<tr><td>{where}</td><td><code>{esc(kw_walrus_program(body, 'bare').strip())}</code></td>"
-        f"<td>{observation(bare)}</td><td>{observation(py)}</td><td>{esc(let.replace('refused:', ''))}</td>"
-        f"<td>{esc(var.replace('refused:', ''))}</td></tr>"
+        f"<td>{observation(bare)}</td><td>{observation(py)}</td><td>{observation(let)}</td>"
+        f"<td>{observation(var)}</td></tr>"
         for where, body, bare, py, let, var in KW_WALRUS
     )
     scope_rows = []
@@ -3740,8 +3636,8 @@ expression is spelled with a keyword, and both exist (owner: <q>{esc(KW_WALRUS_D
 is fresh and shadows any visible name, as a <code>let</code> or <code>var</code> statement does. The
 mirror of a binder is gone with <code>for var x</code>: a binder declares without a keyword.</p>
 <p><b>Today</b> (measured): a bare walrus runs in every position Python allows one, with Python's
-output; both keyword forms are parse errors (<code>let</code> SPY0100, <code>var</code> SPY0104, the
-second because <code>var</code> is not a keyword yet).</p>
+output; both keyword forms run wherever it does (plan-892fe0), and a read after the construct is
+refused (SPY0200).</p>
 <div class="tablewrap"><table><thead><tr><th>Position</th><th>Program (bare)</th><th>sharpyc, bare</th>
 <th>Python, bare</th><th><code>let x := 5</code></th><th><code>var x := 5</code></th></tr></thead>
 <tbody>{rows}</tbody></table></div>

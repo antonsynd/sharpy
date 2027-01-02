@@ -7,6 +7,7 @@ measures a sample again, so a stale cache is a red and not a silent pass.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -283,8 +284,8 @@ def _transitive(c, stage, order):
 def test_the_resolution_order_changes_nothing():
     """`judge` reads which claims fired once, before removing any loser (binding.Resolution): the
     reverse order and two shuffles give every shape the same answer at both stages. The control is
-    the transitive reading, which does depend on the order: it adds a second refusal code to 144
-    shape-stages, all `member-not-bare` (111, ruled) or `module-let-refused` (33, today)."""
+    the transitive reading, which does depend on the order: it adds a second refusal code to 111
+    shape-stages, all `member-not-bare` as ruled."""
     import random
 
     rng = random.Random(2859)
@@ -300,7 +301,7 @@ def test_the_resolution_order_changes_nothing():
             if any((x.status, x.verdicts) != (j.status, j.verdicts) for x in t):
                 assert all(x.status == "derived" and x.verdicts[0][0] == "refuse" for x in t), c.key()
                 moved[(stage, tuple(cl.id for cl, _ in j.fired))] += 1
-    assert moved == {("ruled", ("member-not-bare",)): 111, ("today", ("module-let-refused",)): 33}
+    assert moved == {("ruled", ("member-not-bare",)): 111}
 
 
 def _strings(value):
@@ -474,30 +475,6 @@ def test_every_claim_decides_something():
 
 
 # ---- the model against the compiler and python ---------------------------------------------
-# The block bodies in which the compiler refuses the walrus below (#2844). Measured: an `except`
-# body, a `finally` body, a `with` body, and the test of an `if` or a `while` add no refusal of
-# their own; they are refused only where one of these bodies encloses them.
-WALRUS_REFUSED_IN = ("if", "else", "while", "for", "try", "match")
-
-
-def known_divergence(c) -> bool:
-    """#2844 (blocks) and #2425 (comprehensions), one class: a walrus onto the function's own
-    parameter runs at the top of the function body and is refused as a use before assignment
-    (SPY0600) wherever the body of an `if`, `else`, `while`, `for`, `try` or `match` arm, or a
-    comprehension, lies between the function and the walrus. walrus_operator.md names the
-    comprehension position under #2425; the block positions are named nowhere."""
-    inside = c.frames[facts(c).fn + 1 :] if facts(c).fn is not None else ()
-    return (
-        c.module != "let"  # measured: a module `let` refuses the program first (SPY0340)
-        and c.use == "walrus"
-        and facts(c).own == "param"
-        and any(
-            f.kind == "comp" or (f.kind == "block" and f.form in WALRUS_REFUSED_IN)
-            for f in inside
-        )
-    )
-
-
 def test_the_cache_covers_every_config():
     from build_tools.semantic_model.measure import host_failure
 
@@ -554,9 +531,7 @@ def test_today_the_model_is_the_compiler():
     differs = [
         c for c in ALL if not _agrees(predict(judge(c)), SEEN[c.key()]["sharpy"])
     ]
-    assert [c.key() for c in differs if not known_divergence(c) and not with_target_crash(c)] == []
-    assert [c.key() for c in ALL if known_divergence(c) and c not in differs] == []
-    assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0600" for c in differs if known_divergence(c))
+    assert [c.key() for c in differs if not with_target_crash(c)] == []
     crashes = [c for c in differs if with_target_crash(c)]
     assert len(crashes) == 2 and all(SEEN[c.key()]["sharpy"] == "crashes:SPY0908" for c in crashes)
     assert all(predict(judge(c)) == "refused:SPY0908" for c in crashes)
@@ -630,6 +605,11 @@ def _store_to_a_reused_target(c) -> bool:
     return c.use in binding.BARE and f.at == binding.BINDER_BODY and f.binding != binding.NONE and f.region in binding.STATEMENT_BINDERS
 
 
+def _walrus_to_a_comprehension_target(c) -> bool:
+    """A walrus in a comprehension's element onto its own target: python's is a SyntaxError."""
+    return c.use == "walrus" and c.frames[-1].region == "comp-target" and c.frames[-1].at == "body"
+
+
 # Each running shape that prints something other than python is in exactly one named class, which
 # cites the issue or deviations.yaml row that holds it.
 PYTHON_DIFFERS = {
@@ -640,6 +620,7 @@ PYTHON_DIFFERS = {
     "a match capture reuses a name (#2425 comment 6664438945)": _read_past_a_match_capture,
     "a store in a binder's body writes its fresh target (construct-target-reuses-outer-name; design B)":
         _store_to_a_reused_target,
+    "walrus-writes-comprehension-target (deviations.yaml)": _walrus_to_a_comprehension_target,
 }
 
 
@@ -664,8 +645,11 @@ def test_a_program_that_runs_prints_what_python_prints():
     # past a later enclosing binding; 32 of the 110 with the member declared below the method),
     # and 60 reads after a binder nested in a binder (slice 7), each in its outer binder's class; and
     # open item 21's 25: 12 reads after a binder in a nested def and 4 after one over its own `let` and 4
-    # over a module `const` (the reused-target and match-capture classes), and 5 stores in a binder's body
-    assert len(differs) == 530 + 25
+    # over a module `const` (the reused-target and match-capture classes), 5 stores in a binder's body, and 2
+    # walruses onto a comprehension's target. Under a module `let` 104 more, its `const` twins'
+    of_let = [c for c in differs if c.module == "let"]
+    assert {replace(c, module="const").key() for c in of_let} <= set(named) and len(of_let) == 104
+    assert len(differs) - len(of_let) == 530 + 27
 
 
 def _store_writes_through(c) -> bool:
@@ -715,7 +699,7 @@ def test_what_still_differs_from_python_once_the_rulings_land():
     reads = [c for c in left if c.use == "read"]
     named = {c.key(): [n for n, p in PYTHON_DIFFERS.items() if p(c)] for c in reads}
     assert {k: v for k, v in named.items() if len(v) != 1} == {}
-    rkx, later, block, target, capture, _ = PYTHON_DIFFERS
+    rkx, later, block, target, capture, *_ = PYTHON_DIFFERS
     assert Counter(v[0] for v in named.values()) == {block: 135, target: 90, capture: 30}
     binders = [c for c in reads if _region(c) in binding.BINDERS]
     assert Counter(_region(c) for c in binders) == {b: 30 for b in binding.STATEMENT_BINDERS}
@@ -756,34 +740,25 @@ def test_what_still_differs_from_python_once_the_rulings_land():
 def test_what_the_pending_rulings_change_is_counted():
     """The configs whose answer differs between the two stages are #1974's, #2425's and the
     owner's work list (rulings A and B of 2026-12-11, no-global of 2026-12-12 and design B of
-    2026-12-13). 2,493 outside a module `let`.
+    2026-12-13). 1,518 outside a module `let`, whose 1,935 shapes are their module-`const` twins'
+    (test_a_module_let_is_a_module_const). #1974's immutable `let` and module `let` are `today`'s
+    since plan-892fe0.
 
-    The 1,935 shapes under a module `let` (refused today, SPY0340) move by the owner's ruling of
-    2026-12-11 and are counted apart.
-
-    Stores (2,002): 975, every one a store, augmented store or walrus over the function's own `let`,
-    which #1974 makes immutable; 558 bare stores in a nested scope that rulings A and B let write the
+    Stores (1,027): 558 bare stores in a nested scope that rulings A and B let write the
     enclosing binding (SPY0621 today); 253 that no-global lets write the module's variable (142 run,
     each SPY0621 today; 111 in a method of a class with a member of the name stay SPY0606, a code
     dropping); and 216 bare stores to a name no visible binding holds, which Stage 2 refuses (a new
     name needs `let`): 92 stores (56 new locals today, 36 refused today, SPY0606) and, since design
     B (a bare `:=` is a store position: "var x := e yes", the new name is `(let x := e)` or
     `(var x := e)`), 124 walruses (76 new locals today, each printing python's output; 48 SPY0606).
-    Each but the `let` stores moves only with Stage 2. A parameter moves nowhere: "keep params
+    Each moves only with Stage 2. A parameter moves nowhere: "keep params
     reassignable".
 
     Reads (491). Design B retired the binders-write reading of 2026-12-12, so a read after a binder
     moves only where the interim refusal goes (below)."""
     unstaged = apply(VARIANTS["stage2-not-landed"])  # Stage 2 not landed, so neither are A and B
-    # a module `let`: refused today (SPY0340), accepted as ruled, so each moves by that ruling (and
-    # by the others where its `const` twin moves); it is counted apart
-    module_let = apply(VARIANTS["module-let-not-landed"])
-    by_ml = {c.key() for c in CORE if c.module == "let"
-             and predict(judge(c, stage="ruled", model=module_let)) != predict(judge(c, stage="ruled"))}
-    assert len(by_ml) == 1935 and all("SPY0340" in predict(judge(c, stage="ruled", model=module_let))
-                                      for c in CORE if c.module == "let")
     changed = [c for c in CORE if c.module != "let" and predict(judge(c)) != predict(judge(c, stage="ruled"))]
-    assert len(changed) == 2493
+    assert len(changed) == 1518
     by_s2 = {
         c.key()
         for c in CORE
@@ -795,8 +770,7 @@ def test_what_the_pending_rulings_change_is_counted():
 
     stores = [c for c in changed if c.use != "read"]
     reads = [c for c in changed if c.use == "read"]
-    let = [c for c in stores if facts(c).own == "let"]
-    assert len(let) == 975 and not any(c.key() in by_s2 for c in let)
+    assert not any(facts(c).own == "let" for c in stores)
     through = [c for c in stores if _store_writes_through(c)]
     assert len(through) == 558 and all(c.key() in by_s2 for c in through)
     module = [c for c in stores if _store_writes_module(c)]
@@ -805,7 +779,7 @@ def test_what_the_pending_rulings_change_is_counted():
     assert len(member) == 111 and all(c.frames[0].kind == "class" for c in member)
     assert all(predict(judge(c, stage="ruled")) == "refused:SPY0606" for c in member)
     assert all(SEEN[c.key()]["sharpy"] == "refused:SPY0621" for c in module if c not in member)
-    rest = [c for c in stores if c not in let + through + module]
+    rest = [c for c in stores if c not in through + module]
     assert len(rest) == 216 and all(c.key() in by_s2 and c.module == "none" for c in rest)
     assert Counter(c.use for c in rest) == {"store": 92, "walrus": 124}
     assert all("bare-store-needs-let" in fired(c) for c in rest)
@@ -1189,28 +1163,23 @@ def test_what_global_and_nonlocal_are_for_today():
     )  # a new local: no write-through
 
 
-def test_a_module_let_is_a_module_const_as_ruled():
+def test_a_module_let_is_a_module_const():
     """The owner, 2026-12-11 ("give const its usual meaning"): a module `let` is assign-once and read
-    bare like a `const`. Today every shape under one is refused (SPY0340 is among the codes; the cache
-    agrees, test_today_the_model_is_the_compiler). As ruled each gives what its module-`const` twin
-    gives, under the baseline and under every variant but the one that undoes the ruling, which
-    refuses each again: the two rows differ in no property (the initializer, constant or not, is not
-    in the model)."""
+    bare like a `const`. Each shape under one gives what its module-`const` twin gives, in the compiler
+    (the cache), and in the model at both stages under every variant: the two rows differ in no
+    property (the initializer, constant or not, is not in the model)."""
     lets = [c for c in ALL if c.module == "let"]
     # 1,935 and open item 21's five binders over a module `let` (each beside its `const` twin)
     assert len(lets) == 1940 and len(lets) == sum(c.module == "const" for c in ALL)
-    assert all("SPY0340" in predict(judge(c)) for c in lets)
-    assert all(SEEN[c.key()]["sharpy"].startswith("refused:") for c in lets)
-    ruled = lambda row: {p: binding.value_at(v, "ruled") for p, v in row.items()}  # noqa: E731
-    assert ruled(binding.BINDING_KINDS["module_let"]) == ruled(binding.BINDING_KINDS["const"])
+    twin = lambda c: replace(c, module="const")  # noqa: E731
+    assert all(SEEN[c.key()]["sharpy"] == SEEN[twin(c).key()]["sharpy"] for c in lets)
+    assert binding.BINDING_KINDS["module_let"] == binding.BINDING_KINDS["const"]
     for name, variant in VARIANTS.items():
         model = apply(variant)
         for c in lets:
-            a, b = judge(c, stage="ruled", model=model), judge(replace(c, module="const"), stage="ruled", model=model)
-            if name == "module-let-not-landed":
-                assert "SPY0340" in predict(a), c.key()
-            else:
-                assert (a.verdicts, predict(a)) == (b.verdicts, predict(b)), (name, c.key())
+            for stage in ("today", "ruled"):
+                a, b = (judge(x, stage=stage, model=model) for x in (c, twin(c)))
+                assert (a.verdicts, predict(a)) == (b.verdicts, predict(b)), (name, stage, c.key())
 
 
 # ---- Open item 21 (2026-12-13): the rulings no shape decided before -------------------------------
@@ -1226,16 +1195,16 @@ def _family(c) -> str:
 
 
 def test_open_item_21_the_family_is_appended_and_derived():
-    """72 shapes, appended to the enumeration (no earlier key moves), each with one derived answer at
+    """95 shapes, appended to the enumeration (no earlier key moves), each with one derived answer at
     both stages: no clash and no gap."""
     reach = list(binding.reach_configs())
-    assert [c.key() for c in ALL[-len(reach):]] == [c.key() for c in reach] and len(REACH) == 72
+    assert [c.key() for c in ALL[-len(reach):]] == [c.key() for c in reach] and len(REACH) == 95
     assert Counter(_family(c) for c in reach) == {
         "binder in a nested def": 20, "binder over its own let": 5, "binder over a module const": 5,
-        "binder over a module let": 5, "store in a binder's body": 14, "walrus header, read": 17,
+        "binder over a module let": 5, "store in a binder's body": 14, "walrus header, read": 40,
         "walrus header, store": 6,
     }  # fmt: skip
-    assert len(binding.WALRUS_SITES) == 17
+    assert len(binding.WALRUS_SITES) == 40
     for c in reach:
         for stage in ("today", "ruled"):
             assert judge(c, stage=stage).status == "derived", (c.key(), stage)
@@ -1252,11 +1221,54 @@ def test_open_item_21_the_family_is_appended_and_derived():
     # without Stage 2 a walrus header is today's bare walrus (no `(let x := e)` without its codemod)
     s2 = apply(VARIANTS["stage2-not-landed"])
     headers = [c for c in reach if c.frames[-1].region in binding.WALRUS_HEADERS]
-    assert len(headers) == 23 and all(predict(judge(c, stage="ruled", model=s2)) == predict(judge(c)) for c in headers)
+    assert len(headers) == 46 and all(predict(judge(c, stage="ruled", model=s2)) == predict(judge(c)) for c in headers)
+
+
+# The constructs of `KeywordBindingCells.HeaderHosts` (the compiler's matrix, held to the tree's nodes there)
+# and the region of each. `and`, `or` and a plain statement are shapes of this model only.
+HEADER_REGIONS = {
+    "if": "if-walrus", "elif": "elif-walrus", "while": "while-walrus", "for": "for-walrus", "with": "with-walrus",
+    "match": "match-walrus", "case-guard": "guard-walrus", "match-expression": "match-expression-walrus",
+    "match-expression-guard": "match-expression-guard-walrus", "except-filter": "except-walrus",
+    "comprehension": "list-walrus", "set-comprehension": "set-walrus", "dict-comprehension": "dict-walrus",
+    "dict-spread-comprehension": "dict-spread-walrus", "generator": "generator-walrus", "lambda": "lambda-walrus",
+}  # fmt: skip
+
+
+def test_the_walrus_headers_are_the_compilers_matrix():
+    cells = (Path(binding.__file__).parents[2] / "src/Sharpy.Compiler.Tests/Integration/KeywordBindingCells.cs").read_text()
+    hosts = cells.split("> HeaderHosts = ", 1)[1].split("};", 1)[0]
+    assert set(re.findall(r'\] = "([\w-]+)"', hosts)) == set(HEADER_REGIONS)
+    assert set(HEADER_REGIONS.values()) | {"and-walrus", "or-walrus", "stmt-walrus", "stmt-walrus-var"} == set(
+        binding.WALRUS_HEADERS)
+
+
+@pytest.mark.semantic_live
+@pytest.mark.parametrize("keyword", ["let", "var"])
+def test_the_keyword_walrus_shapes_are_what_the_compiler_does(keyword):
+    """The cache spells each walrus header bare, which is its program today. Spelled with the keyword it is what the
+    model says as ruled (#1974 step 5, landed); a store in the construct is the one place the two keywords differ."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from build_tools.semantic_model.measure import measure_sharpy_stable
+    from build_tools.semantic_model.render import render
+
+    shapes = [c for c in binding.reach_configs() if c.frames[-1].region in binding.WALRUS_HEADERS]
+    # a region's row is `let`'s (rebindable false as ruled), but for `stmt-walrus-var`
+    shapes = [c for c in shapes if c.use == "read" or (c.frames[-1].region == "stmt-walrus-var") == (keyword == "var")]
+    with ThreadPoolExecutor(4) as pool:
+        seen = list(pool.map(
+            lambda c: measure_sharpy_stable(render(c).replace("(x := ", f"({keyword} x := ")), shapes))
+    # A bare store after the construct, where the name has ended, declares a new one until Stage 2 refuses it
+    stage2 = {"refused:*": "runs:site 1\n"}
+    want = [stage2.get(w, w) if c.frames[-1].at == "after" and c.use == "store" else w
+            for c in shapes for w in [predict(judge(c, stage="ruled"))]]
+    wrong = [(c.key(), o, w) for c, o, w in zip(shapes, seen, want) if o != w]
+    assert len(shapes) == (45 if keyword == "let" else 41) and wrong == []
 
 
 def test_open_item_21_today_is_the_compiler():
-    """Measured with sharpyc (cache): the model's `today` is the compiler on 70 of 72. The other two are
+    """Measured with sharpyc (cache): the model's `today` is the compiler on 93 of 95. The other two are
     a store to a `with` target in its body, which crashes the compiler (#2858: SPY0908, C#'s CS1656 on the
     lowered `using` variable); the model says the refusal it would be (with-as.rebindable today)."""
     reach = list(binding.reach_configs())
@@ -1294,7 +1306,7 @@ def test_open_item_21_each_ruling_decides_shapes():
             assert keys <= REACH, (cid, stage)
             decides[(cid, stage)] = len(keys)
     assert decides == {
-        ("binder-body-store", "today"): 9, ("binder-body-store", "ruled"): 13,
+        ("binder-body-store", "today"): 7, ("binder-body-store", "ruled"): 13,
         ("walrus-name-unassigned", "today"): 5, ("walrus-name-unassigned", "ruled"): 2,
         ("walrus-name-store", "today"): 0, ("walrus-name-store", "ruled"): 4,
     }  # fmt: skip
@@ -1306,14 +1318,14 @@ def test_open_item_21_against_python_and_csharp():
     As ruled 32 do: those 24 reads (a binder is fresh, in a nested def as anywhere; the 4 over a module
     `let` run as their `const` twins once ruled), the 6 body stores, and the 2 walruses onto a
     comprehension's target, which run where python refuses (SyntaxError). Moving from today to ruled:
-    19 (9 refused that run, 7 that run refused, 3 to another refusal). C#: 35 twins (the reads; a
+    15 (the 2 stores to a `with` target, which run; 10 that run refused, 3 to another refusal). C#: 35 twins (the reads; a
     walrus header and a bare store have none). Of the 30 outside a module `let`, 5 agree, 21 are Sharpy's
     and C#'s where python differs, and 4 differ all three ways: a statement binder over its own `let`,
     which C# refuses (CS0136) where Sharpy shadows and python rebinds."""
     reach = list(binding.reach_configs())
     moved = [c for c in reach if predict(judge(c)) != predict(judge(c, stage="ruled"))]
     kinds = Counter((predict(judge(c)).split(":")[0], predict(judge(c, stage="ruled")).split(":")[0]) for c in moved)
-    assert kinds == {("refused", "runs"): 9, ("runs", "refused"): 7, ("refused", "refused"): 3}
+    assert kinds == {("refused", "runs"): 2, ("runs", "refused"): 10, ("refused", "refused"): 3}
     left = [c for c in reach if (r := predict(judge(c, stage="ruled"))).startswith("runs:") and r != SEEN[c.key()]["python"]]
     assert Counter(c.use for c in left) == {"read": 24, "store": 4, "walrus": 4}
     assert all(SEEN[c.key()]["python"] == "refused:SyntaxError" for c in left if c.frames[-1].region == "comp-target")

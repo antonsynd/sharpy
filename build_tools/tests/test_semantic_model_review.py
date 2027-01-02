@@ -148,7 +148,8 @@ def test_the_decision_numbers_are_the_models(pages):
         python = SEEN[c.key()]["python"]
         return o != python and not python.startswith("raises:")
 
-    assert n["rkx.affected"] == len(affected) == 104
+    # 32 of them are the module-`let` twins, which run since plan-892fe0
+    assert n["rkx.affected"] == len(affected) == 104 + 32
     assert (n["rkx.running"], n["rkx.interim"]) == (len(running), len(interim))
     assert n["rkx.python_raises"] == sum(
         SEEN[c.key()]["python"].startswith("raises:") for c in affected
@@ -157,16 +158,16 @@ def test_the_decision_numbers_are_the_models(pages):
     ran = [c for c in affected if runs(ruled[c.key()])]
     assert (n["rkx.c.refused"], n["rkx.c.runs"]) == (len(affected) - len(ran), len(ran))
     assert n["rkx.c.wrong"] == sum(differs(c, ruled[c.key()]) for c in ran)
-    # (b) keeps the interim rule: it refuses the 24 interim shapes and runs the 80 that run today.
+    # (b) keeps the interim rule: it refuses the 24 interim shapes and runs the 112 that run today.
     # (Under ruling 2, superseded 2026-12-12, it had nothing left to refuse and was (c).)
-    assert (n["rkx.b.refused"], n["rkx.b.runs"], n["rkx.b.wrong"]) == (24, 80, 76)
-    assert (n["rkx.c.refused"], n["rkx.c.runs"], n["rkx.c.wrong"]) == (0, 104, 98)
-    assert (len(interim), len(running)) == (24, 80)
+    assert (n["rkx.b.refused"], n["rkx.b.runs"], n["rkx.b.wrong"]) == (24, 112, 106)
+    assert (n["rkx.c.refused"], n["rkx.c.runs"], n["rkx.c.wrong"]) == (0, 136, 128)
+    assert (len(interim), len(running)) == (24, 112)
     # What still differs once every ruling lands: test_what_still_differs_from_python_once_the_
     # rulings_land pins the same counts by class
     # (design B, 2026-12-13: a binder's fresh target leaves 120 reads after a binder, 108 of them
     # printing what they print today)
-    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530, 216, 39)
+    assert (n["residue.today"], n["residue.kept"], n["residue.joined"]) == (530 + 100, 216, 39)  # 100 under a module `let`
     assert (n["residue.left"], n["residue.block"], n["residue.binder"]) == (255, 135, 120)
     # 2: the binders rulings (2026-12-11, 12 and 13) and their options; test_the_binders_ruling_and_its_
     # options pins the same counts from the variants
@@ -182,15 +183,8 @@ def test_the_decision_numbers_are_the_models(pages):
     # 4: the bound extensions
     mapping = json.loads(MAPPING.read_text())
     reads = [c for c in DATED if c.use == "read"]
-    assert n["ext.module-let-above.shapes"] == sum(1 for c in DATED if c.module == "let") == 1935  # landed
-    for ext in ("module-let-above",):
-        gained = [
-            e
-            for e in mapping.values()
-            if e["category"] == "outside" and ext in e.get("gains", {})
-        ]
-        assert n[f"ext.{ext}.rows"] == len(gained)
-        assert n[f"ext.{ext}.cells"] == sum(e["gains"][ext] for e in gained)
+    assert n["ext.module-let.shapes"] == sum(1 for c in DATED if c.module == "let") == 1935
+    assert n["ext.derived_rows"] == sum(e["category"] == "derived" for e in mapping.values())
     assert n["shapes"] == len(ALL)  # the glossary counts every shape
 
 
@@ -203,7 +197,7 @@ def test_a_cells_weight_is_its_flip(ctx, pages):
     )
     flip = Variant("flip", "", scopes={"class": {"closed": False}})
     assert n["tables-scope-class.closed.today"] == compare(flip, "today", ALL).changed
-    flip = Variant("flip", "", bindings={"let": {"rebindable": {"today": False}}})
+    flip = Variant("flip", "", bindings={"let": {"rebindable": True}})
     assert (
         n["tables-binding-let.rebindable.today"] == compare(flip, "today", ALL).changed
     )
@@ -245,6 +239,10 @@ def test_a_cells_weight_is_its_flip(ctx, pages):
 # shapes the frame grammar builds never reach the fact that would ask it for these rows. MASKED: a judgement
 # reads it, and another claim gives the same answer either way. A row is uniform across its table, so these
 # stay: each is still the row's answer, read by the bed's counter-variants or by shapes not yet built.
+CLAUSE_WALRUSES = (  # the headers of #1974's `header` matrix beside `if`, `elif`, `while` and the plain statement
+    "dict-spread-walrus dict-walrus except-walrus for-walrus generator-walrus guard-walrus lambda-walrus list-walrus "
+    "match-expression-guard-walrus match-expression-walrus match-walrus set-walrus with-walrus"
+)
 INERT_UNREAD = {
     ("SCOPE_KINDS", "statements"): ("block class comp def lambda", "the frame grammar's (which nestings are shapes), never a judgement's"),
     ("SCOPE_KINDS", "declares"): ("block class comp", "read for the use's own function (Facts.fn_declares), a def or a lambda"),
@@ -253,36 +251,39 @@ INERT_UNREAD = {
     ("SCOPE_KINDS", "closed"): ("block comp lambda", "read for a frame that binds `x` (Facts.outer, facts()); the frame grammar binds it in a def or a class body only, a block's, a comprehension's or a lambda's binding being a region's"),
     ("SCOPE_KINDS", "ordered"): ("block class comp lambda", "read for an enclosing def's binding (Facts.visible_at); a class body's is a member (closed), and the others bind no `x` in a frame"),
     ("BINDING_KINDS", "bare"): ("field let param static", "read for the module's binding (a var, const, module_let, def or class: a module `let` is the module_let row)"),
-    ("BINDING_KINDS", "module"): ("field let param static", "read for the module's binding, as `bare`"),
     ("BINDING_KINDS", "variable"): ("field static", "read for the use's own, enclosing or module binding; a field or a static is a class member, which no bare name reaches"),
     ("BINDING_KINDS", "declarable"): ("class def field static", "read for an outer binding once it is a variable (a def or a class is not), never for a member"),
     ("BINDING_KINDS", "rebindable"): ("class def field static", "read for a binding once it is a variable (a def or a class is not), never for a member"),
     ("REGIONS", "certain"): ("and-walrus comp-target elif-walrus else except except-as finally for for-target if if-walrus match "
-                             "match-capture or-walrus stmt-walrus stmt-walrus-var try while while-walrus with with-as",
+                             "match-capture or-walrus stmt-walrus stmt-walrus-var try while while-walrus with with-as " + CLAUSE_WALRUSES,
                              "read after a construct whose binding is seen there (Facts.region_certain); a block's or a "
                              "comprehension's is hidden there (its holder hides), and a walrus header's is WALRUS_SITES's cell"),
     ("REGIONS", "unbinds"): ("comp-target else except except-as finally for for-target if match match-capture stmt-walrus "
-                             "stmt-walrus-var try while with with-as",
+                             "stmt-walrus-var try while with with-as dict-spread-walrus dict-walrus except-walrus "
+                             "generator-walrus guard-walrus lambda-walrus list-walrus match-expression-guard-walrus "
+                             "set-walrus with-walrus",
                              "read after a construct whose holder does not hide it (Facts.region_seen); a plain statement's "
                              "walrus is seen at the next statement, never after"),
-    ("REGIONS", "target"): ("and-walrus comp-walrus elif-walrus or-walrus stmt-walrus stmt-walrus-var",
+    ("REGIONS", "target"): ("and-walrus comp-walrus elif-walrus or-walrus stmt-walrus stmt-walrus-var " + CLAUSE_WALRUSES,
                             "read by Facts.body_binder at a use in a construct's body, which only a binder's shapes have (the "
                             "other readers, binder_reuses_* and binder_written, are the counter-variants')"),
     ("REGIONS", "rebindable"): ("and-walrus@ruled and-walrus@today comp-walrus@ruled comp-walrus@today elif-walrus@ruled "
-                                "elif-walrus@today else except finally for if match or-walrus@ruled or-walrus@today try while with",
+                                "elif-walrus@today else except finally for if match or-walrus@ruled or-walrus@today try while with "
+                                + " ".join(f"{r}@{s}" for r in CLAUSE_WALRUSES.split() for s in STAGES),
                                 "read for a store to the region's binding where it is in scope (binder-body-store, "
                                 "walrus-name-store); no shape stores to a block's declaration in its body, to a "
                                 "comprehension walrus's name, or to an `and`/`or`/`elif` header's name where it is seen"),
 }  # fmt: skip
 INERT_MASKED = {
     "BINDING_KINDS.const.rebindable=True": "declaration-over-fixed stops on 256 declarations over a const; the claims left still give SPY0225 and SPY0623",
-    "BINDING_KINDS.module_let.rebindable@ruled=True": "the same 256 over a module `let`, as ruled",
+    "BINDING_KINDS.module_let.rebindable=True": "the same 256 over a module `let`",
     "REGIONS.comp-walrus.unbinds=True": "read-region-unready stops on 3 reads after a comprehension walrus; read-unbound still refuses each SPY0200",
     "SCOPE_KINDS.def.declares=False": "cannot-declare-crossing fires on 1,166 more shapes today (48 ruled), each also refused SPY0621 by crossing",
     "SCOPE_KINDS.lambda.declares=True": "cannot-declare-crossing stops on 90 shapes today (1 ruled), each still refused SPY0621 by crossing",
     **{f"REGIONS.{r}.python_local=False": "read by Facts.comp_binder on 1 to 4 reads today; no claim fires differently"
        for r in ("and-walrus", "comp-walrus", "elif-walrus", "if-walrus", "or-walrus", "stmt-walrus", "stmt-walrus-var",
-                 "while-walrus")},
+                 "while-walrus", *(r for r in CLAUSE_WALRUSES.split() if r != "lambda-walrus"))},
+    "REGIONS.lambda-walrus.python_local=True": "read by Facts.comp_binder, as the rows above: no claim fires differently",
     **{f"REGIONS.{r}.target=True": "read on 4 reads per stage under `global x` past a block's declaration; "
        "binding-under-declaration refuses each SPY0623 either way, and no claim fires differently"
        for r in ("if", "else", "while", "for", "try", "except", "finally", "match", "with")},
@@ -314,7 +315,7 @@ def test_every_cell_moves_a_shape_or_says_why(ctx):
     for name in inert:
         read = any(reach.get((s, flipped_cell(by_name[name]))) for s in STAGES)
         assert read == (name in INERT_MASKED), name
-    assert (len(ctx.flips), len(unread), len(INERT_MASKED)) == (205, 99, 24)
+    assert (len(ctx.flips), len(unread), len(INERT_MASKED)) == (269, 157, 37)
 
 
 def test_every_decision_card_has_a_status_line(pages):
@@ -414,7 +415,7 @@ def test_the_glossary_examples_are_measured():
         checks.append((snippet, measure_sharpy, snippet, sharpy))
         if python != "-":
             checks.append((snippet, measure_python, snippet + "main()\n", python))
-    checks.append(("MODULE_LET", measure_sharpy, review.MODULE_LET, review.MODULE_LET_SEEN[0]))
+    checks.append(("MODULE_LET", measure_sharpy, review.MODULE_LET, review.MODULE_LET_SEEN))
     for what, snippet, seen in review.CONST_PROBES + review.LET_PROBES + review.VAR_PROBES:  # and #1974's `var`
         checks.append((what, measure_sharpy, snippet, seen))
     for _, what, snippet, seen in review.CLASS_PROBES:  # the class-body `let` (2026-12-12)
@@ -580,7 +581,6 @@ def test_each_rule_in_force_is_carried_by_the_model():
     # var-like as ruled, carried by REGIONS like every binder
     assert review.RULE_EXCEPTIONS == ()
     assert "cell:REGIONS.comp-target.rebindable=True" in dict(review.RULES)[review.RULES[10][0]]
-    assert binding.value_at(binding.REGIONS["comp-target"]["rebindable"], "today") is False
     for text, ties in review.RULES:
         assert ties, text
         for tie in ties:
@@ -609,19 +609,19 @@ def test_where_the_rulings_leave_the_language(pages):
         kinds = [predict(judge(c, stage=stage)).split(":", 1)[0] for c in ALL]
         assert (n[f"rl.{stage}.runs"], n[f"rl.{stage}.refused"], n[f"rl.{stage}.raises"]) == (
             kinds.count("runs"), kinds.count("refused"), kinds.count("raises"))  # fmt: skip
-    # the 1,935 shapes under a module `let` (2026-12-11): refused today, as ruled their `const` twins'
-    # answers (791 run), so they add 791 runs and 1,935 moves (791 to a run, 1,144 to another code); open
-    # item 21's 72 (2026-12-13) run 52 today and 54 as ruled (5 of them over a module `let`) and move 19
+    # the 1,935 shapes under a module `let` (2026-12-11) give their `const` twins' answers; a store to a
+    # function's own `let` is refused; both since plan-892fe0. Open item 21's 95 (2026-12-13) run 77 today
+    # and 69 as ruled (5 of them over a module `let`) and move 15
     # (test_open_item_21_against_python_and_csharp)
-    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5678 + 52, 5009 + 791 + 54)
+    assert (n["rl.today.runs"], n["rl.ruled.runs"]) == (5494 + 77, 5009 + 791 + 69)
     landed = compare(VARIANTS["pending-rulings-landed"], "today", ALL)
-    assert n["rl.moved"] == landed.changed == 2493 + 1935 + 19
+    assert n["rl.moved"] == landed.changed == 1518 + 200 + 15
     assert (n["rl.moved.run_refuse"], n["rl.moved.refuse_run"], n["rl.moved.refuse_other"]) == (
         landed.count("run->refuse"), landed.count("refuse->run"), landed.count("refuse->other")
-    ) == (1421 + 7, 752 + 791 + 9, 320 + 1144 + 3)  # fmt: skip
+    ) == (446 + 100 + 10, 752 + 100 + 2, 320 + 3)  # fmt: skip
     # design B: no shape runs with another output than today's (the binders shadow as today's do)
     assert landed.count("run->other") == 0 and "rl.moved.run_other" not in n
-    assert n["rl.left.today"] == 530 + 25  # open item 21's 25 (test_a_program_that_runs_prints_what_python_prints)
+    assert n["rl.left.today"] == 530 + 104 + 27  # a module `let`'s twins and open item 21's 27 (test_a_program_that_runs_prints_what_python_prints)
     # test_what_still_differs_from_python_once_the_rulings_land's classes, with the 100 write-through
     # twins over a module `let`: 658 writes through, 142 to the module (no-global), 135 block reads, 120
     # reads after a binder whose fresh target shadows (design B); and open item 21's 32 (24 such reads, 6
@@ -639,7 +639,6 @@ def test_where_the_rulings_leave_the_language(pages):
         changed, toward, away = csharp.variant_agreement(VARIANTS[name], ALL, SEEN, "ruled")
         assert (n[f"rl.c.{name}.cs_toward"], n[f"rl.c.{name}.cs_away"]) == (away, toward)
     assert n["rl.c.nonlocal-required.refuse_run"] == 556 + 100  # ruling A lets 556 run, and 100 module-let twins
-    assert n["rl.c.module-let-not-landed.refuse_run"] == 791 + 5  # the const ruling lets the module `let`s run
     assert n["rl.c.global-kept-b.refuse_run"] == 333 + 5  # no-global lets 333 run that ruling 2 refused, and 5 of item 21
     # open item 21: each ruling it exercises decides shapes (test_open_item_21_each_ruling_decides_shapes)
     assert {name: n[f"rl.c.{name}.changed"] for name in ("binders-not-landed", "comp-target-exception-kept",
@@ -652,21 +651,20 @@ def test_where_the_rulings_leave_the_language(pages):
     # writes). `crossing` keeps 49 (no-global's stores past a later enclosing binding among them) and
     # `cannot-declare-crossing` fires again; three claims retire with `nonlocal`
     dead = review.dead_at_ruled(review.Context(ALL, SEEN, {}, {}, ""))
-    # and the module `let`'s refusal with the five resolutions it wins (2026-12-11)
-    assert dead["claims"] == ["new-local", "interim-no-module-below", "module-let-refused"]
-    assert dead["resolutions"] == ["new-local < member-not-bare", "read-module < interim-no-module-below"] + [
-        f"{loser} < module-let-refused" for loser in binding.MODULE_LET_LOSERS] + [
+    assert dead["claims"] == ["new-local", "interim-no-module-below"]
+    assert dead["resolutions"] == ["new-local < member-not-bare", "read-module < interim-no-module-below",
         "new-local < binder-body-store", "new-local < walrus-name-store"]  # open item 21: no new local as ruled
     dead_cells = pages[0].split("rl.dead.cells", 1)[1].split("</p>", 1)[0]
     # every region's but the comprehension walrus's, which decides nothing today either
     assert sorted(re.findall(r"REGIONS\.([\w-]+)\.python_local=", dead_cells)) == sorted(
         r for r in binding.REGIONS if r != "comp-walrus" and r not in binding.WALRUS_HEADERS)
-    # and a walrus header's `unbinds`: flipped, it hides the name after the statement today, which the
-    # construct scope does as ruled (a plain statement has no after)
+    # and the `unbinds` of a walrus header whose name is the function's today: flipped, it hides the name after
+    # the statement today, which the construct scope does as ruled (a plain statement has no after)
     assert sorted(re.findall(r"REGIONS\.([\w-]+)\.unbinds=", dead_cells)) == sorted(
-        r for r in binding.WALRUS_HEADERS if not r.startswith("stmt-"))
+        r for r in binding.WALRUS_HEADERS
+        if not r.startswith("stmt-") and binding.value_at(binding.REGIONS[r]["holder"], "today") == "")
     assert dead["nonlocal"] == ["nonlocal-names-a-local", "nonlocal-not-nested", "nonlocal-bound-below"]
-    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (3, 7 + 2, 14 + 5)
+    assert (n["rl.dead.claims"], n["rl.dead.resolutions"], n["rl.dead.cells"]) == (2, 2 + 2, 14 + 8)
     assert n["rl.crossing"] == len(_fires("crossing")) == 49
     assert all(any(f.binding == "var_after" for f in c.frames) for c in _fires("crossing"))  # past a later binding
     assert all(predict(judge(c, stage="ruled")) == "refused:SPY0621" for c in _fires("crossing"))
@@ -714,7 +712,7 @@ def test_the_work_list_cites_what_is_there(pages):
     # no-global, binders write and the retired keywordless form added six (2026-12-12); design B three
     # (2026-12-13: the walrus's scoping, the comprehension walrus, N5's S2 sentence); the scope rulings
     # three (2026-12-13: the walrus's lifetime, and the iteration-variable rebinding in both chapters)
-    assert spec == 38
+    assert spec == 28
     assert all(any(w[0] == g for w in review.WORK) for g in review.WORK_GROUPS)
     # open item 21's compiler finding is cited where it was filed (#2858), as the shapes that pin it are
     crash = [w for w in review.WORK if w[3] == "#2858"]
@@ -769,7 +767,7 @@ def _ties_hold(ties):
 
 def test_the_const_ruling_is_the_models(pages):
     """"give const its usual meaning" (owner, 2026-12-11): the module-const card's numbers, re-derived.
-    The module `let`'s shapes are refused today (measured) and are their `const` twins as ruled; the
+    The module `let`'s shapes are their `const` twins, in the compiler and as ruled; the
     fixture positions are a scan of the sources (the constant / computed split is sharpyc's, by hand)."""
     from dataclasses import replace
     from pathlib import Path
@@ -778,9 +776,8 @@ def test_the_const_ruling_is_the_models(pages):
     lets = [c for c in DATED if c.module == "let"]
     seen = [SEEN[c.key()]["sharpy"] for c in lets]
     assert n["cl.shapes"] == len(lets) == 1935
-    assert n["cl.today.refused"] == sum(o.startswith("refused:") for o in seen) == 1935
-    assert (n["cl.today.first"], n["cl.today.checker"]) == (1085, 850)
-    assert {o for o in seen if o != "refused:SPY0340"} == {"refused:SPY0621", "refused:SPY0623", "refused:SPY0225"}
+    assert n["cl.today.same"] == 1935
+    assert n["cl.today.runs"] == sum(o.startswith("runs:") for o in seen)
     assert n["cl.ruled.same"] == 1935 and n["cl.ruled.runs"] == 791
     same = [c for c in lets if predict(judge(c, stage="ruled")) == predict(judge(replace(c, module="const"), stage="ruled"))]
     assert len(same) == 1935
@@ -896,7 +893,7 @@ def test_the_rqs_amendment_is_the_models(pages):
     for today, amended, ties, _ in review.RQS_ROWS:
         _ties_hold(ties)
     assert "cell:REGIONS.comp-target.rebindable=True" in review.RQS_ROWS[4][2]
-    assert binding.REGIONS["comp-target"]["rebindable"] == {"today": False, "ruled": True}  # SPY0704 today
+    assert binding.REGIONS["comp-target"]["rebindable"] is True
     assert review.STATUS["decisions-rqs-amendment"].startswith("<b>Decided 2026-12-11</b>")
     assert review.RQS_COMP_WORDS in review.STATUS["decisions-rqs-amendment"]
     assert "<b>Rows 1 and 5 restated 2026-12-13</b>" in review.STATUS["decisions-rqs-amendment"]
@@ -920,7 +917,8 @@ def test_the_rqs_amendment_is_the_models(pages):
         assert review.rqs_derived("var", binder, region) == (
             review.COMPILE_ERROR + " (no <code>var</code> binder)",
             review.COMPILE_ERROR + " (not a form: a binder always declares)")
-        assert review.RQS_PROBES[("var", binder)][1] == "refused:SPY0104"  # no `var` binder today
+        # no `var` binder: a keyword where the pattern's or the target's name goes
+        assert review.RQS_PROBES[("var", binder)][1] == ("refused:SPY0120" if binder == "case" else "refused:SPY0100")
 
 
 # ---- #1974's October rulings, audited, and the no-global experiment (2026-12-12; nothing ruled) ----
@@ -1117,16 +1115,13 @@ def test_the_keyword_walrus_card(ctx, pages):
     assert "<b>Scope decided 2026-12-13</b>" in card and review.esc(review.SCOPE_WORDS) in card
     # a plain statement's keyword walrus: the enclosing block (owner, 2026-12-13, confirming the option)
     assert f"<b>Confirmed 2026-12-13</b> (owner: <q>{review.esc(review.STMT_SCOPE_WORDS)}</q>)" in card
-    # the SPY0600 closure finding is cited where it was filed (a cell on #2144), not listed unfiled
-    finding = [w for w in review.WORK if "is refused SPY0600" in w[2]]
-    assert len(finding) == 1 and finding[0][3] == "#2144" and "#issuecomment-7665799163" in finding[0][2]
     assert not any("not filed" in w[2] for w in review.WORK)
     for fixture in ("walrus_sibling_rebind_1560", "walrus_while_else_declaring_read_1724"):
         assert fixture in card and any(fixture in w[2] for w in review.WORK)
     assert review.esc(review.KW_WALRUS_DECIDED) in card and review.esc(review.KW_SCOPE_LEAN) in card
     assert len(review.KW_WALRUS) == 7
-    for _, _, bare, python, let, var in review.KW_WALRUS:
-        assert bare == python and (let, var) == ("refused:SPY0100", "refused:SPY0104")
+    for where, _, bare, python, let, var in review.KW_WALRUS:  # the keyword's name ends with its construct
+        assert bare == python and let == var == ("refused:SPY0200" if where.startswith("after") else bare)
     # the scope table: one row per case, a cell per measured site, and every measured site a slot
     assert card.count("<td>—</td>") == len(review.WALRUS_SCOPE_CASES) * len(review.WALRUS_SCOPE_SITES) - len(
         review.WALRUS_SCOPE_SEEN)
@@ -1329,11 +1324,11 @@ def test_the_designs_card_is_the_models(ctx, pages):
         fires += refused
     assert fires == 76 + 48
     expected = {
-        "B": {"today": 6004, "vs_b": 0, "resid": 1055, "resid.store": 800, "resid.binder": 120, "resid.block": 135,
+        "B": {"today": 4300, "vs_b": 0, "resid": 1055, "resid.store": 800, "resid.binder": 120, "resid.block": 135,
               "loud": 3712, "loud.walrus-new": 124, "loud.comp-walrus-needs-let": 3, "loud.bare-binder-needs-var": 0},
-        "C": {"today": 6014, "vs_b": 280, "resid": 955, "resid.store": 800, "resid.binder": 20, "resid.block": 135,
+        "C": {"today": 4310, "vs_b": 280, "resid": 955, "resid.store": 800, "resid.binder": 20, "resid.block": 135,
               "loud": 3699, "loud.walrus-new": 0, "loud.comp-walrus-needs-let": 0, "loud.bare-binder-needs-var": 0},
-        "A": {"today": 6172, "vs_b": 184, "resid": 981, "resid.store": 800, "resid.binder": 46, "resid.block": 135,
+        "A": {"today": 4468, "vs_b": 184, "resid": 981, "resid.store": 800, "resid.binder": 46, "resid.block": 135,
               "loud": 3749, "loud.walrus-new": 124, "loud.comp-walrus-needs-let": 3, "loud.bare-binder-needs-var": 21},
     }  # fmt: skip
     for key, values in expected.items():

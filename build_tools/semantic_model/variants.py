@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional, Tuple
 
 from . import binding
-from .binding import BASE, STAGES, USES, WALRUS_HEADERS, Claim, Config, Facts, Model, Resolution, refuse
+from .binding import BASE, REGIONS, STAGES, USES, WALRUS_HEADERS, Claim, Config, Facts, Model, Resolution, refuse, value_at
 
 
 @dataclass(frozen=True)
@@ -531,11 +531,8 @@ RULING_UNDO: Dict[str, Variant] = {
         "bare store or walrus declares a new local or crosses, as today; a walrus header stays today's bare "
         "walrus, a `var` of the function (the codemod to `(let x := e)` is Stage 2's).",
         disable=("bare-store-writes-through", "bare-store-needs-let", "bare-store-writes-module"),
-        regions={r: {"rebindable": {"ruled": True}, "holder": {"ruled": ""}} for r in WALRUS_HEADERS}, stage="ruled"),
-    "let-stays-mutable": Variant(
-        "let-stays-mutable",
-        "#1974 B1 not landed: a `let` is rebound by its own function as today.",
-        bindings={"let": {"rebindable": {"ruled": True}}}, stage="ruled"),
+        regions={r: {"rebindable": {"ruled": True}, "holder": {"ruled": value_at(REGIONS[r]["holder"], "today")}}
+                 for r in WALRUS_HEADERS}, stage="ruled"),
     "rkx-not-landed": Variant(
         "rkx-not-landed",
         "R-KX not landed (neither half): a read above its own declaration, or past a later enclosing "
@@ -549,7 +546,7 @@ RULING_UNDO: Dict[str, Variant] = {
     "comp-target-exception-kept": Variant(
         "comp-target-exception-kept",
         "B's one exception kept (2026-12-12, dropped 2026-12-13): a walrus onto a comprehension's target is a "
-        "compile error, as today (SPY0704; Python's SyntaxError).",
+        "compile error, as until plan-892fe0 (SPY0704; Python's SyntaxError).",
         regions={"comp-target": {"rebindable": {"ruled": False}}}, stage="ruled"),
     "walrus-scope-enclosing-block": Variant(
         "walrus-scope-enclosing-block",
@@ -557,13 +554,6 @@ RULING_UNDO: Dict[str, Variant] = {
         "all\" chose the construct): it is read, or refused as not definitely assigned, after its statement.",
         regions={r: {"holder": {"ruled": ""}} for r in ("if-walrus", "elif-walrus", "and-walrus", "or-walrus",
                                                          "while-walrus")}, stage="ruled"),
-    "module-let-not-landed": Variant(
-        "module-let-not-landed",
-        "#1974 B9 not landed (the owner's 2026-12-11 \"give const its usual meaning\" undone): a module "
-        "`let` is refused (SPY0340) as today.",
-        bindings={"module_let": {"module": {"ruled": False}}}, stage="ruled",
-        resolve=(Resolution("bare-store-writes-through", ("module-let-refused",), "compiler",
-                            "As today: the refused module `let` refuses the program, so nothing of it runs."),)),
 }
 
 
@@ -639,11 +629,6 @@ VARIANTS: Dict[str, Variant] = {
             "What if methods saw class-body names by bare name, as nested functions see an "
             "enclosing function's locals?",
             scopes={"class": {"closed": False}},
-        ),
-        Variant(
-            "let-immutable-now",
-            "What if #1974's immutable `let` landed today?",
-            bindings={"let": {"rebindable": {"today": False}}},
         ),
         Variant(
             "parameters-let-like-now",
