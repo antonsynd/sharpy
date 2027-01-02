@@ -633,18 +633,39 @@ internal sealed class NarrowingFlowAnalysis
     internal static IEnumerable<string> NamesIn(Node node, bool stored)
     {
         var inside = node.GetChildNodes().SelectMany(child => NamesIn(child, stored));
-        var clauses = node.GetChildNodes().OfType<ForClause>().ToList();
         return node switch
         {
             Identifier identifier => inside.Append(identifier.Name),
             WalrusExpression walrus when stored => inside.Append(walrus.Target),
             LambdaExpression lambda => inside.Except(lambda.Parameters.Select(static parameter => parameter.Name))
                 .Concat(lambda.Parameters.Where(static parameter => parameter.DefaultValue != null).SelectMany(parameter => NamesIn(parameter.DefaultValue!, stored))),
-            _ when clauses.Count > 0 => inside
-                .Except(clauses.SelectMany(static clause => CollectAssignedTargets(clause.Target)).OfType<Identifier>().Select(static target => target.Name))
-                .Concat(NamesIn(clauses[0].Iterator, stored)),
+            _ when node.GetChildNodes().Any(static child => child is ComprehensionClause) => InComprehension(node),
             _ => inside,
         };
+
+        // Each clause names what the clauses before it bind, and the element what all of them do.
+        List<string> InComprehension(Node comprehension)
+        {
+            var names = new List<string>();
+            var bound = new HashSet<string>();
+            foreach (var part in comprehension.GetChildNodes().OrderBy(static child => child is not ComprehensionClause))
+            {
+                if (part is ForClause loop)
+                {
+                    AddUnbound(loop.Iterator);
+                    bound.UnionWith(CollectAssignedTargets(loop.Target).OfType<Identifier>().Select(static target => target.Name));
+                    AddUnbound(loop.Target);
+                }
+                else
+                {
+                    AddUnbound(part);
+                }
+            }
+
+            return names;
+
+            void AddUnbound(Node part) => names.AddRange(NamesIn(part, stored).Where(name => !bound.Contains(name)));
+        }
     }
 
     private static IEnumerable<(string Key, Expression? Value)> Paths(Expression target)

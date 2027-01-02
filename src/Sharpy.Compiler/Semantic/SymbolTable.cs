@@ -471,12 +471,20 @@ public class SymbolTable : IGlobalSymbolTable
     /// Defines a name that a bare walrus or an inline <c>out</c> binds: in the enclosing block, past every open
     /// <see cref="HeaderScope"/>, except one that holds the name already, where this is its next version.
     /// </summary>
-    internal void DefineInBlock(Symbol symbol)
+    internal void DefineInBlock(Symbol symbol) => Define(symbol, BlockFor(symbol.Name));
+
+    /// <summary>
+    /// Makes <paramref name="symbol"/>, which is defined already, what its name means in the block that
+    /// <see cref="DefineInBlock"/> defines in, over whatever the block holds. It is no new binding.
+    /// </summary>
+    internal void BringIntoBlock(Symbol symbol) => BlockFor(symbol.Name).DefineAs(symbol.Name, symbol);
+
+    private Scope BlockFor(string name)
     {
         var scope = CurrentScope;
-        while (scope.Name == HeaderScope && !scope.Contains(symbol.Name))
+        while (scope.Name == HeaderScope && !scope.Contains(name))
             scope = scope.Parent!;
-        Define(symbol, scope);
+        return scope;
     }
 
     private void Define(Symbol symbol, Scope scope)

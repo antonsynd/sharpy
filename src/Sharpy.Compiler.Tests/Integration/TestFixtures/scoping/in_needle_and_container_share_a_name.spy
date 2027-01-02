@@ -8,6 +8,10 @@ def values(f: (int) -> int) -> list[int?]:
     return [None()]
 
 
+def pairs(n: int) -> list[tuple[int?, int]]:
+    return [(None(), n)]
+
+
 def twice(n: int) -> list[int?]:
     return [None(), Some(n)]
 
@@ -71,4 +75,10 @@ def main() -> None:
     print((a := None()) in values(lambda a: a))
     print((b := None()) in [q for b in [1, 2] for q in twice(b)])
     print((c := 2) in [c for c in range(c)], c)
+    var d = 1
+    print((let d := 2) in [d for i in [0] for d in [d + i]])
+    var e = 1
+    print((let e := 2) in [(e := 2) for e in [0]], e)
+    f = 1
+    print((None(), give(out f: int)) in pairs(f), f)
     both_store(0)

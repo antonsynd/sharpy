@@ -1,0 +1,34 @@
+# A name that the container of an `in` stores, and that means something else before it: a builtin, a module, a class or a
+# function. The needle reads what was there, and what follows reads the container's variable.
+import math
+
+
+class Taken:
+    pass
+
+
+def made() -> int:
+    return 5
+
+
+const LIMIT: int = 4
+
+
+def main() -> None:
+    print(3 in [(max := 3)], max)
+    print(3 in [(id := 3)] == [3], id)
+    print(len([1]) in [(len := 1)], len)
+    if 3 in [(min := 3), 4]:
+        print(min)
+    print([v for v in [1, 2] if v in [(next := 2)]])
+    while 3 in [(hash := 3)]:
+        print(hash)
+        break
+    if 3 in [(let sum := 3)]:
+        print(sum)
+    print(sum([1, 2]))
+    print(3 in [(let math := 3)], math)
+    print(3 in [(let Taken := 3)] == [3], Taken)
+    print(made() in [(let made := 3)], made)
+    if LIMIT in [(let LIMIT := 4)]:
+        print("limit", LIMIT)
