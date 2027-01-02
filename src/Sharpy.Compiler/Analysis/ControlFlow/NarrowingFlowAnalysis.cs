@@ -681,14 +681,15 @@ internal sealed class NarrowingFlowAnalysis
     }
 
     /// <summary>
-    /// The names that a walrus or an inline <c>out</c> in <paramref name="node"/> stores to, for what is around it: with a
-    /// keyword (<paramref name="introduced"/>) or without one. With <paramref name="comprehensions"/>, in those of it too.
+    /// The names that a walrus, an <c>out</c> or a <c>ref</c> in <paramref name="node"/> stores to, for what is around it: with
+    /// a keyword (<paramref name="introduced"/>) or without one. With <paramref name="comprehensions"/>, in those of it too.
     /// </summary>
     internal static IEnumerable<(string Name, bool IsEscaped)> StoredIn(Node node, bool introduced, bool comprehensions = false)
         => CollectExpressionStores(node, comprehensions).SelectMany(store => store switch
         {
             WalrusExpression walrus when walrus.Introducer != Introducer.None == introduced => new[] { (walrus.Target, walrus.IsNameBacktickEscaped) },
             ModifiedArgument { InlineName: { } name } argument when argument.Introducer != Introducer.None == introduced => new[] { (name, argument.IsNameBacktickEscaped) },
+            ModifiedArgument { InlineName: null, Argument: Identifier target } when !introduced => new[] { (target.Name, target.IsNameBacktickEscaped) },
             _ => Enumerable.Empty<(string, bool)>(),
         });
 

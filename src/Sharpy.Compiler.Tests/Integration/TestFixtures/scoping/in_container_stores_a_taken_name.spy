@@ -140,6 +140,7 @@ def a_slot_and_a_comprehension() -> None:
     other = 0
     print(other, ((`other` := 1) + keep(readers, lambda: `other`)) in [(`other` := 2)], readers.pop()())
     print([(min := q) + keep(readers, lambda: min) for q in [1]] in [[(min := 2)]], min, readers.pop()())
+    print(fill(out pow) in [(pow := 3), 2], pow)
     low = 0
     readers.append(lambda: low)
     print((low := 1) in [(`low` := 2)], readers.pop()())
