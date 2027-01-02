@@ -170,11 +170,11 @@ Base `2d1cd93fe`. Branch `claude/p21b`. Owner's go-ahead for the DRAFT stamp: in
 - [x] T7 module `let` — lead — blocked by T6
 - [x] T8 #2125 — lead — blocked by T6
 - [x] T9 shadowing — lead — blocked by T6
-- [ ] T10 header scopes, `while` — lead — blocked by T6
-- [ ] T11 generator clauses, the last rows — lead — blocked by T10
-- [ ] T12 walrus readers, unparser — lead — blocked by T10
-- [ ] T13 name-resolution axes — lead — blocked by T12
-- [ ] T14 spec, explanations, deviations, fixtures — lead — blocked by T12
+- [x] T10 header scopes, `while` — lead — blocked by T6
+- [x] T11 generator clauses, the last rows — lead — blocked by T10
+- [x] T12 walrus readers, unparser — lead — blocked by T10
+- [x] T13 name-resolution axes — lead — blocked by T12
+- [x] T14 spec, explanations, deviations, fixtures — lead — blocked by T12
 - [ ] T15 semantic model — lead — blocked by T12
 - [ ] Format, `/simplify`, gate, sweeps, staleness, spec examples — lead and `verification-expert` — blocked by all
 - [ ] Pull request, reviews — lead
