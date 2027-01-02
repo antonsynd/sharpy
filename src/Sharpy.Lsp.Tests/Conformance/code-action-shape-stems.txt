@@ -8,10 +8,10 @@
 # GENERATED, HUMAN-REVIEWED: bash build_tools/regenerate_corpus_pins.sh rewrites the rows and the `# total` lines; review
 # the diff (a new stem's rows are its own; a moved row of an existing stem is a finding until explained). A new key's cite row in
 # code-action-shape-allowlist.txt is written by hand (the loader names it), and so is a drained key's deletion.
-# total stems identity keys=14 rows=2264
-# total stems crlf keys=8 rows=298
-# total stems cr keys=8 rows=310
-# total stems comment keys=7 rows=307
+# total stems identity keys=14 rows=2306
+# total stems crlf keys=8 rows=302
+# total stems cr keys=8 rows=313
+# total stems comment keys=7 rows=310
 extract-method identity diagnostics Formatting/module_docstring_then_statement # #2294
 extract-method identity diagnostics abstract_class_interface_stubs # #2294
 extract-method identity diagnostics access_modifiers/access_modifiers # #2294
@@ -289,6 +289,11 @@ extract-method identity diagnostics decorators/deprecated_struct_zero_arg_overlo
 extract-method identity diagnostics decorators/readonly_assign_error # #2294
 extract-method identity diagnostics deferred_overload_open_target_refused_1589 # #2294
 extract-method identity diagnostics deferred_overload_two_callables_1589 # #2294
+extract-method identity diagnostics definite_assignment/constant_operand_in_parentheses # #2294
+extract-method identity diagnostics definite_assignment/pattern_stores_reach_the_arm # #2294
+extract-method identity diagnostics definite_assignment/unpacking_stores_in_turn # #2294
+extract-method identity diagnostics definite_assignment/walrus_on_a_parameter_in_a_block_2844 # #2294
+extract-method identity diagnostics definite_assignment/with_without_a_target # #2294
 extract-method identity diagnostics definite_assignment/write_kinds_ok_1635 # #2294
 extract-method identity diagnostics delegates/delegate_with_lambda_0012 # #2294
 extract-method identity diagnostics dict_iterable_acceptance # #2294
@@ -403,6 +408,7 @@ extract-method identity diagnostics expressions/bare_tuple_assignment # #2294
 extract-method identity diagnostics expressions/cond_truth_distributed_1743 # #2294
 extract-method identity diagnostics expressions/integer_literal_large_hex # #2294
 extract-method identity diagnostics expressions/is_identity_spellings_survive_retirement # #2294
+extract-method identity diagnostics expressions/keyword_walrus_match_in_an_initializer # #2294
 extract-method identity diagnostics expressions/lambda_comprehension_param_b5_08 # #2294
 extract-method identity diagnostics expressions/membership_in_string # #2294
 extract-method identity diagnostics expressions/mixed_comparison_chain # #2294
@@ -620,6 +626,7 @@ extract-method identity diagnostics lambdas/lambda_subscript_body_then_arg # #22
 extract-method identity diagnostics lambdas/lambda_type_inference_0023 # #2294
 extract-method identity diagnostics lambdas/lambda_typed_0001 # #2294
 extract-method identity diagnostics lambdas/lambda_wrong_arg_count # #2294
+extract-method identity diagnostics lambdas/value_of_a_body_for_no_result # #2294
 extract-method identity diagnostics list_backing_variadic_stays_checked # #2294
 extract-method identity diagnostics list_index_checked_guards # #2294
 extract-method identity diagnostics literal_string_positions_1731 # #2294
@@ -643,9 +650,18 @@ extract-method identity diagnostics named_tuples/named_tuple_0028 # #2294
 extract-method identity diagnostics naming/naming_convention_class_warning # #2294
 extract-method identity diagnostics naming/underscore_local_designations # #2294
 extract-method identity diagnostics narrowing/and_narrowing # #2294
+extract-method identity diagnostics narrowing/narrowing_and_the_stores_of_one_statement # #2294
 extract-method identity diagnostics narrowing/narrowing_early_return # #2294
 extract-method identity diagnostics narrowing/narrowing_elif_chain # #2294
+extract-method identity diagnostics narrowing/narrowing_ends_at_a_store_for_the_next_target # #2294
+extract-method identity diagnostics narrowing/narrowing_ends_at_a_store_in_a_condition # #2294
+extract-method identity diagnostics narrowing/narrowing_ends_at_a_store_in_an_expression # #2294
+extract-method identity diagnostics narrowing/narrowing_ends_at_a_store_of_the_target_before # #2294
+extract-method identity diagnostics narrowing/narrowing_ends_with_the_copies # #2294
+extract-method identity diagnostics narrowing/narrowing_is_one_bindings # #2294
 extract-method identity diagnostics narrowing/narrowing_nested_if_same_var # #2294
+extract-method identity diagnostics narrowing/narrowing_of_an_element_is_not_its_blocks_own # #2294
+extract-method identity diagnostics narrowing/narrowing_of_an_element_outlives_a_block_of_its_index # #2294
 extract-method identity diagnostics narrowing/narrowing_or_rhs # #2294
 extract-method identity diagnostics narrowing/narrowing_retest_after_assert # #2294
 extract-method identity diagnostics narrowing/narrowing_ternary # #2294
@@ -755,6 +771,8 @@ extract-method identity diagnostics question_mark_in_finally # #2294
 extract-method identity diagnostics scoping/class_pattern_past_nested_type_2812 # #2294
 extract-method identity diagnostics scoping/dataclass_base_either_order_2423 # #2294
 extract-method identity diagnostics scoping/declared_store_chain_root_2424 # #2294
+extract-method identity diagnostics scoping/in_needle_and_container_share_a_name # #2294
+extract-method identity diagnostics scoping/keyword_walrus_under_a_nonlocal # #2294
 extract-method identity diagnostics scoping/later_module_read_before_block_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_block_def_2425 # #2294
 extract-method identity diagnostics scoping/later_module_read_block_kinds_2425 # #2294
@@ -1067,6 +1085,7 @@ extract-method identity parse collections/element_access_messages_2404 # #2294
 extract-method identity parse collections/list_literal_return_type # #2294
 extract-method identity parse collections/set_literal_0025 # #2294
 extract-method identity parse collections/spread_dict_0009 # #2294
+extract-method identity parse comprehensions/generator_filter_inline_out # #2294
 extract-method identity parse comprehensions/single_for_generator_source # #2294
 extract-method identity parse comprehensions/walrus_comprehension_scope # #2294
 extract-method identity parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
@@ -1109,6 +1128,7 @@ extract-method identity parse deferred_overload_user_generic_1589 # #2294
 extract-method identity parse definite_assignment/except_handler_reads_try_body_spy0600_1664 # #2294
 extract-method identity parse definite_assignment/nested_def_never_assigned_1681 # #2294
 extract-method identity parse definite_assignment/struct_field_assigned_in_try_only_error_1664 # #2294
+extract-method identity parse definite_assignment/with_without_a_target # #2294
 extract-method identity parse definite_assignment/write_kinds_ok_1635 # #2294
 extract-method identity parse delegates/delegate_as_param_0001 # #2294
 extract-method identity parse delegates/delegate_declaration_0012 # #2294
@@ -1331,6 +1351,7 @@ extract-method identity parse lambdas/higher_order_function_0019 # #2294
 extract-method identity parse lambdas/lambda_argument_position_unrefused # #2294
 extract-method identity parse lambdas/lambda_as_argument_0001 # #2294
 extract-method identity parse lambdas/lambda_bare_body_then_arg # #2294
+extract-method identity parse lambdas/lambda_body_name_per_call # #2294
 extract-method identity parse lambdas/lambda_inferred_mod # #2294
 extract-method identity parse lambdas/lambda_inferred_str_repeat # #2294
 extract-method identity parse lambdas/lambda_kwarg_value_after_bare_body # #2294
@@ -1362,10 +1383,19 @@ extract-method identity parse named_tuples/function_return # #2294
 extract-method identity parse naming/naming_convention_method_warning # #2294
 extract-method identity parse naming/underscore_local_designations # #2294
 extract-method identity parse narrowing/and_narrowing # #2294
+extract-method identity parse narrowing/narrowing_and_the_stores_of_one_statement # #2294
+extract-method identity parse narrowing/narrowing_ends_at_a_store_for_the_next_item # #2294
+extract-method identity parse narrowing/narrowing_ends_at_a_store_in_a_condition # #2294
+extract-method identity parse narrowing/narrowing_ends_at_a_store_in_an_expression # #2294
+extract-method identity parse narrowing/narrowing_ends_at_a_store_of_the_target_before # #2294
+extract-method identity parse narrowing/narrowing_ends_with_the_copies # #2294
+extract-method identity parse narrowing/narrowing_is_one_bindings # #2294
 extract-method identity parse narrowing/narrowing_isinstance_plain_read # #2294
 extract-method identity parse narrowing/narrowing_or_condition # #2294
 extract-method identity parse narrowing/narrowing_reassignment_use_after # #2294
+extract-method identity parse narrowing/narrowing_survives_a_namesake_capture # #2294
 extract-method identity parse narrowing/narrowing_ternary_optional_unwrap # #2294
+extract-method identity parse narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method identity parse operand_order/index_assign_hoisted_index_1885 # #2294
 extract-method identity parse operand_order/index_read_1853 # #2294
 extract-method identity parse operand_order/pipe_operand_order_1853 # #2294
@@ -1435,6 +1465,8 @@ extract-method identity parse question_mark_with_coalesce # #2294
 extract-method identity parse scoping/callee_innermost_over_overloaded_def_2423 # #2294
 extract-method identity parse scoping/declared_store_chain_root_2424 # #2294
 extract-method identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
+extract-method identity parse scoping/in_container_stores_a_taken_name # #2294
+extract-method identity parse scoping/keyword_walrus_under_a_nonlocal # #2294
 extract-method identity parse scoping/later_module_read_block_alias_2425 # #2294
 extract-method identity parse scoping/later_module_read_block_kinds_2425 # #2294
 extract-method identity parse scoping/later_module_read_def_before_2425 # #2294
@@ -1680,15 +1712,19 @@ extract-variable identity parse lambdas/arrow_lambda_multi_params # #2294
 extract-variable identity parse lambdas/arrow_lambda_no_params # #2294
 extract-variable identity parse lambdas/arrow_lambda_return_type # #2294
 extract-variable identity parse lambdas/higher_order_function_0001 # #2294
+extract-variable identity parse lambdas/lambda_body_name_per_call # #2294
 extract-variable identity parse lambdas/lambda_conditional_0001 # #2294
 extract-variable identity parse lambdas/lambda_multi_args_0001 # #2294
 extract-variable identity parse lambdas/lambda_no_args_0001 # #2294
 extract-variable identity parse lambdas/lambda_subscript_body_then_arg # #2294
+extract-variable identity parse lambdas/value_of_a_body_for_no_result # #2294
 extract-variable identity parse operators/comparison_chain_mixed_lowerings_1642 # #2294
 extract-variable identity parse operators/comparison_chain_strings_1642 # #2294
 extract-variable identity parse scoping/auto_lambda_ring_2423 # #2294
 extract-variable identity parse scoping/declared_store_chain_root_2424 # #2294
 extract-variable identity parse scoping/function_body_read_of_redeclared_builtin_2423 # #2294
+extract-variable identity parse scoping/in_container_stores_a_taken_name # #2294
+extract-variable identity parse scoping/keyword_walrus_under_a_nonlocal # #2294
 extract-variable identity parse scoping/later_module_read_lambda_before_2425 # #2294
 extract-variable identity parse scoping/later_module_read_top_nested_2425 # #2294
 extract-variable identity parse scoping/load_time_read_of_redeclared_builtin_2423 # #2294
@@ -1720,6 +1756,7 @@ inline-function identity diagnostics generics/list_invariance_call_1748 # #2296
 inline-function identity diagnostics interop/clr_array_to_list_formal_refused_1531 # #2296
 inline-function identity diagnostics optional_result/maybe_chained # #2296
 inline-function identity diagnostics optional_result/optional_type_0029 # #2296
+inline-function identity diagnostics scoping/in_container_stores_a_taken_name # #2296
 inline-function identity diagnostics types/literal_string_error # #2296
 inline-variable identity diagnostics basics/backtick_member_access # #2296
 inline-variable identity diagnostics builtins/constructor_reference_pinned # #2296
@@ -1815,6 +1852,7 @@ remove-annotation identity diagnostics match/match_subject_cast_narrowing_no_dea
 remove-annotation identity diagnostics name_collision/collision_field # #2296
 remove-annotation identity diagnostics name_collision/grid_delegate_vs_module_var # #2296
 remove-annotation identity diagnostics name_collision/no_collision_event_split_accessors # #2296
+remove-annotation identity diagnostics narrowing/narrowing_of_an_element_outlives_a_block_of_its_index # #2296
 remove-annotation identity diagnostics nested_validator_lookup_1461 # #2296
 remove-annotation identity diagnostics nullable_none_throws # #2296
 remove-annotation identity diagnostics operators/comparison_chain_middle_needle_own_type_2648 # #2296
@@ -1832,6 +1870,7 @@ remove-annotation identity diagnostics pattern_matching/match_expression_0042 # 
 remove-annotation identity diagnostics pattern_matching/match_type_binding_0004 # #2296
 remove-annotation identity diagnostics properties/property_auto_set_backing_field_collision_2395 # #2296
 remove-annotation identity diagnostics scoping/auto_lambda_ring_2423 # #2296
+remove-annotation identity diagnostics scoping/in_container_stores_a_taken_name # #2296
 remove-annotation identity diagnostics scoping/later_module_read_before_block_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_block_def_2425 # #2296
 remove-annotation identity diagnostics scoping/later_module_read_block_kinds_2425 # #2296
@@ -2019,6 +2058,7 @@ wrap-try identity diagnostics decorators/deprecated_chaining_unselected_overload
 wrap-try identity diagnostics deferred_overload_annotated_pin_1589 # #2296
 wrap-try identity diagnostics deferred_overload_selection_1589 # #2296
 wrap-try identity diagnostics definite_assignment/closure_reads_keyword_walrus_spy0600_2144 # #2296
+wrap-try identity diagnostics definite_assignment/element_store_value_before_the_index # #2296
 wrap-try identity diagnostics definite_assignment/lambda_never_assigned_spy0600_1635 # #2296
 wrap-try identity diagnostics delegates/delegate_declaration_0012 # #2296
 wrap-try identity diagnostics delegates/delegate_void_0001 # #2296
@@ -2156,6 +2196,7 @@ wrap-try identity diagnostics lambdas/lambda_closure_0001 # #2296
 wrap-try identity diagnostics lambdas/lambda_multi_args_0001 # #2296
 wrap-try identity diagnostics lambdas/lambda_type_inference_0023 # #2296
 wrap-try identity diagnostics lambdas/lambda_type_inference_0084 # #2296
+wrap-try identity diagnostics lambdas/value_of_a_body_for_no_result # #2296
 wrap-try identity diagnostics len_bytes # #2296
 wrap-try identity diagnostics list_count_index_types # #2296
 wrap-try identity diagnostics list_index_nonnegative_fast_path # #2296
@@ -2170,6 +2211,7 @@ wrap-try identity diagnostics named_tuples/function_return # #2296
 wrap-try identity diagnostics named_tuples/named_tuple_0028 # #2296
 wrap-try identity diagnostics naming/underscore_local_designations # #2296
 wrap-try identity diagnostics narrowing/and_narrowing # #2296
+wrap-try identity diagnostics narrowing/narrowing_ends_at_a_store_in_an_expression # #2296
 wrap-try identity diagnostics narrowing/narrowing_parenthesized_subject # #2296
 wrap-try identity diagnostics nested_struct_interface_1528 # #2296
 wrap-try identity diagnostics nested_types/nested_underscore_within_hierarchy_1259 # #2296
@@ -2354,6 +2396,7 @@ extract-method crlf diagnostics match_class_pattern_open_generic_filled # #2294
 extract-method crlf diagnostics narrowing/narrowing_and_rhs_isinstance # #2294
 extract-method crlf diagnostics narrowing/narrowing_nested_if # #2294
 extract-method crlf diagnostics narrowing/narrowing_none_check # #2294
+extract-method crlf diagnostics narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method crlf diagnostics nested_types/nested_default_public_1259 # #2294
 extract-method crlf diagnostics operand_order/index_store_1853 # #2294
 extract-method crlf diagnostics operators/comparison_chain_middle_operand_uncast_2648 # #2294
@@ -2412,6 +2455,7 @@ extract-method crlf parse builtins/map_multi_unannotated # #2294
 extract-method crlf parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method crlf parse builtins/zip_basic # #2294
 extract-method crlf parse class_with_init/init_augmented_store_2439 # #2294
+extract-method crlf parse comprehensions/generator_filter_inline_out # #2294
 extract-method crlf parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method crlf parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method crlf parse decorators/decorator_args_basic_0001 # #2294
@@ -2453,6 +2497,7 @@ extract-method crlf parse lambdas/higher_order_function_0019 # #2294
 extract-method crlf parse lambdas/lambda_as_argument_0001 # #2294
 extract-method crlf parse name_collision/grid_delegate_both_escaped # #2294
 extract-method crlf parse narrowing/narrowing_reassignment_use_after # #2294
+extract-method crlf parse narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method crlf parse operators/comparison_chain_middle_operand_uncast_2648 # #2294
 extract-method crlf parse operators/membership_none_is_false_lowering_2635 # #2294
 extract-method crlf parse operators/membership_raising_literal_needle_first_2645 # #2294
@@ -2491,6 +2536,7 @@ extract-variable crlf parse events/event_with_lambda_subscribe_0059 # #2294
 extract-variable crlf parse functions/operator_sections # #2294
 extract-variable crlf parse indirect_callee/bound_callable_ref # #2294
 inline-function crlf diagnostics async/async_comprehension_iterator_nested # #2296
+inline-function crlf diagnostics narrowing/store_to_an_unnarrowed_namesake # #2296
 inline-variable crlf diagnostics basics/arithmetic_operators_0015 # #2296
 inline-variable crlf diagnostics basics/decimal_literal_exponent_forms # #2296
 inline-variable crlf diagnostics basics/escaped_wildcard_binds_2166 # #2296
@@ -2656,6 +2702,7 @@ extract-method cr diagnostics name_collision/grid_delegate_both_escaped # #2294
 extract-method cr diagnostics narrowing/narrowing_nested_if # #2294
 extract-method cr diagnostics narrowing/narrowing_none_check # #2294
 extract-method cr diagnostics narrowing/narrowing_optional_callee # #2294
+extract-method cr diagnostics narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method cr diagnostics nested_types/nested_default_public_1259 # #2294
 extract-method cr diagnostics optional_result/result_type_0016 # #2294
 extract-method cr diagnostics optional_result/result_unwrap_0002 # #2294
@@ -2712,6 +2759,7 @@ extract-method cr parse builtins/map_multi_unannotated # #2294
 extract-method cr parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method cr parse builtins/zip_basic # #2294
 extract-method cr parse class_with_init/init_augmented_store_2439 # #2294
+extract-method cr parse comprehensions/generator_filter_inline_out # #2294
 extract-method cr parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method cr parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method cr parse decorators/decorator_args_basic_0001 # #2294
@@ -2753,6 +2801,7 @@ extract-method cr parse lambdas/higher_order_function_0019 # #2294
 extract-method cr parse lambdas/lambda_as_argument_0001 # #2294
 extract-method cr parse name_collision/grid_delegate_both_escaped # #2294
 extract-method cr parse narrowing/narrowing_reassignment_use_after # #2294
+extract-method cr parse narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method cr parse operators/comparison_chain_middle_operand_uncast_2648 # #2294
 extract-method cr parse operators/membership_none_is_false_lowering_2635 # #2294
 extract-method cr parse operators/membership_raising_literal_needle_first_2645 # #2294
@@ -3036,6 +3085,7 @@ extract-method comment parse builtins/map_multi_unannotated # #2294
 extract-method comment parse builtins/qualified_constructor_reference_pinned # #2294
 extract-method comment parse builtins/zip_basic # #2294
 extract-method comment parse class_with_init/init_augmented_store_2439 # #2294
+extract-method comment parse comprehensions/generator_filter_inline_out # #2294
 extract-method comment parse constants/attr_arg_decimal_const_module_function_refused_2432 # #2294
 extract-method comment parse context_managers/exit_order_dunder1_sole_return # #2294
 extract-method comment parse decorators/decorator_args_basic_0001 # #2294
@@ -3077,6 +3127,7 @@ extract-method comment parse lambdas/higher_order_function_0019 # #2294
 extract-method comment parse lambdas/lambda_as_argument_0001 # #2294
 extract-method comment parse name_collision/grid_delegate_both_escaped # #2294
 extract-method comment parse narrowing/narrowing_reassignment_use_after # #2294
+extract-method comment parse narrowing/store_to_an_unnarrowed_namesake # #2294
 extract-method comment parse operators/comparison_chain_middle_operand_uncast_2648 # #2294
 extract-method comment parse operators/membership_none_is_false_lowering_2635 # #2294
 extract-method comment parse operators/membership_raising_literal_needle_first_2645 # #2294
@@ -3165,6 +3216,7 @@ wrap-try comment diagnostics classes/constructor_chaining_target_declared_first 
 wrap-try comment diagnostics collections/list_literal_0017 # #2296
 wrap-try comment diagnostics collections/multi_for_set_comprehension # #2296
 wrap-try comment diagnostics dataclasses/dataclass_const_1794 # #2296
+wrap-try comment diagnostics definite_assignment/with_body_store_after_the_item # #2296
 wrap-try comment diagnostics errors/declaration_position_dataclass_in_while_builtin_name # #2296
 wrap-try comment diagnostics generators/generator_basic_0007 # #2296
 wrap-try comment diagnostics generators/generator_basic_0014 # #2296
