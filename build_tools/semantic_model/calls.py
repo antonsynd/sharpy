@@ -27,6 +27,7 @@ from .binding import Claim, Resolution, Verdict, fire, refuse, run
 from .csharp import _ind
 
 PYTHON = True
+OPTIONS = ()
 
 # --------------------------------------------------------------------------------------------
 # Definitions: a kind of parameter (flexible_arguments.md, Tier 0; function_variadic_arguments.md).

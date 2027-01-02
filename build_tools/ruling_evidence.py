@@ -190,7 +190,7 @@ def is_internal(code: str) -> bool:
     return False
 
 
-def _raised(name: str, printed: str) -> str:
+def raised(name: str, printed: str) -> str:
     return "raises:" + name + ("\n" + printed if printed else "")
 
 
@@ -280,7 +280,7 @@ def observe_sharpy(code: int, out: str, err: str) -> str:
         return "runs:" + printed
     net = NET_EXCEPTION_RE.search(err)
     if net:
-        return _raised(net.group(1).rsplit(".", 1)[-1], printed)
+        return raised(net.group(1).rsplit(".", 1)[-1], printed)
     raise EvidenceError(
         f"the program exited {code} without an unhandled-exception report:\n{err.strip()[:800]}"
     )
@@ -308,7 +308,7 @@ def measure_python(program: str, python: Optional[str] = None, files: Optional[D
         return "runs:" + out
     if ended.startswith("refused:"):
         return ended
-    return _raised(ended.split(":", 1)[1], out)
+    return raised(ended.split(":", 1)[1], out)
 
 
 def derive_door(before: str, after: str, python: str = "no-twin") -> Dict[str, object]:

@@ -28,6 +28,7 @@ from .calls import BY_NAME, Param
 from .csharp import _ind
 
 PYTHON = True
+OPTIONS = ()
 
 # --------------------------------------------------------------------------------------------
 # Definitions: an argument, `#` for its label and `@` for its value.

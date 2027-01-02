@@ -32,6 +32,7 @@ from .binding import Claim, Verdict, fire, refuse, run
 from .pieces import Divergence
 
 PYTHON = False  # "No twin, no vote": python checks no declared type, so it has no answer to ask for
+OPTIONS = ()
 
 
 # --------------------------------------------------------------------------------------------

@@ -7,11 +7,11 @@ asks another question than the model in the five ways of STEPS, and a read that 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Iterable, Mapping, Tuple
 
-from .later import BASE, BODIES, Facts, Model, Shape, execute, judge, settled
+from .later import BASE, BODIES, Facts, Shape, execute, judge, settled
 from .pieces import Divergence, cells, compiler
 
 # The steps, for each body:
@@ -23,12 +23,12 @@ from .pieces import Divergence, cells, compiler
 STEPS = ("clauses", "iterated", "left", "seen", "checked")
 
 
-@dataclass(frozen=True, eq=False)
-class Compiler(Model):
-    steps: Mapping[str, Mapping[str, object]] = field(default_factory=dict)
+@dataclass(frozen=True)
+class Compiler:
+    steps: Mapping[str, Mapping[str, object]]
 
 
-RIGHT = Compiler(BASE.bodies, BASE.homes, BASE.claims, {b: dict.fromkeys(STEPS, True) for b in BODIES})
+RIGHT = Compiler({b: dict.fromkeys(STEPS, True) for b in BODIES})
 DEFECTS: Tuple[Divergence, ...] = (
     Divergence("a-clause-is-not-asked", "#2144",
                "a read in an iterable or a condition of a comprehension or a generator expression is never refused",
@@ -40,7 +40,7 @@ DEFECTS: Tuple[Divergence, ...] = (
     Divergence("a-defer-is-asked-at-the-end-of-the-function", "#3059",
                "every `defer` of a function is asked where the last statement of the function ends, whatever block it stands "
                "in and however that is left, and not at all in a function that ends in a `return`",
-               cells("left", ("defer", "defer-set"))),
+               cells("left", ("defer",))),
     Divergence("the-store-of-a-body-is-not-seen", "#2144",
                "a variable that gets its value in a call of a nested function has none after the call",
                cells("seen", ("def-set",))),
@@ -55,39 +55,29 @@ def made(defects: Tuple[Divergence, ...]) -> Compiler:
     return compiler(RIGHT, defects)
 
 
-def missing_at_the_end(s: Shape) -> bool:
-    """Whether a deferred read is refused where all of them are asked at the end of the function, the last first. Nothing
-    is asked where no statement falls through to there. A loop and an `if` may be passed by, so a store inside is none."""
-    if not s.falls or BASE.homes[s.home]["value"]:
-        return False
-    inside = s.loop
-    has = False
-    for e in s.events:
-        inside = {"{": True, "}": False}.get(e, inside)
-        has = has or (e == "s" and not inside)
-    return not has and s.events.index("m") > (s.events.index("d") if "d" in s.events else -1)
+def at_the_end(s: Shape) -> Shape:
+    """The program the compiler asks about: what the function defers stands at its end, the last first."""
+    rest = tuple(e for e in s.events if e not in "md") if not s.loop else ()  # a loop may be passed by, with its stores
+    deferred = tuple({"m": "m", "d": "s"}[e] for e in reversed(s.events) if e in "md")
+    return replace(s, body="comp", home="set" if BASE.homes[s.home]["value"] else "bare", events=rest + deferred, loop=False)
 
 
-def refused(s: Shape, c: Compiler) -> bool:
-    does, j = c.steps[s.body], judge(s)
+def refused(s: Shape, does: Mapping[str, object]) -> bool:
+    """Each step that is wrong changes the program that is asked about, or where its body is asked."""
     if not does["clauses"]:
         return False
-    asked = s
-    if "c" in s.events and not does["seen"]:
-        asked = replace(s, events=tuple(e for e in s.events if e not in ("c", "?c")))  # the calls leave no store
-    if BODIES[s.body]["deferred"] and not does["left"]:
-        own = BODIES[s.body]["writes"] and bool(Facts(s, BASE, {**settled(j), "when": "never"}).misses_by_text)
-        return own or missing_at_the_end(s)
+    if not does["left"]:
+        return s.falls and judge(at_the_end(s)).facts.misses
     if not does["iterated"]:
-        return Facts(s, BASE, {**settled(j), "when": "made"}).misses
-    return settled(judge(asked))["unset"] == "refused"
+        return Facts(s, BASE, {**settled(judge(s)), "when": "made"}).misses
+    if not does["seen"]:
+        s = replace(s, events=tuple(e for e in s.events if e not in ("c", "?c")))  # the calls leave no store
+    return settled(judge(s))["allowed"] == "no"
 
 
 def today(s: Shape, defects: Iterable[Divergence] = DEFECTS) -> str:
     """What the compiler with these defects does: `runs:` and what is printed, what is raised, or the error code."""
-    c = made(tuple(defects))
-    if refused(s, c):
+    does = made(tuple(defects)).steps[s.body]
+    if refused(s, does):
         return "SPY0600"
-    answers = settled(judge(s))
-    late = "raises" if c.steps[s.body]["checked"] else "default"
-    return execute(s, c, {**answers, "unset": late})
+    return execute(s, BASE, {**settled(judge(s)), "unset": "raises" if does["checked"] else "default"})

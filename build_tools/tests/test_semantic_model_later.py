@@ -11,6 +11,7 @@ import functools
 from collections import Counter
 from dataclasses import replace
 
+from build_tools.ruling_evidence import kind_of
 from build_tools.semantic_model import later, measure_pieces
 from build_tools.semantic_model.later import (
     BASE,
@@ -48,6 +49,13 @@ def said(s, stage: str = "today") -> str:
 
 def answer(s, question: str, stage: str = "today") -> str:
     return settled(judge(s, stage))[question]
+
+
+def read(s, stage: str = "today") -> str:
+    """What becomes of the shape's read: it is "proved" to find a value, "refused", "raises", or gives the "default"."""
+    if not judge(s, stage).facts.misses:
+        return "proved"
+    return "refused" if answer(s, "allowed", stage) == "no" else answer(s, "unset", stage)
 
 
 # ---- the shapes ----------------------------------------------------------------------------------
@@ -101,14 +109,14 @@ def test_every_claim_is_needed():
     for claim in CLAIMS:
         model = replace(BASE, claims=tuple(c for c in CLAIMS if c is not claim))
         stage = "ruled" if claim.stage == "pending" else "today"
-        assert {judge(s, stage, model).status for s in ALL} >= {"gap"}, claim.id
+        assert any(judge(s, stage, model).status == "gap" for s in ALL), claim.id
 
 
 def test_two_claims_that_disagree_are_a_clash():
     """The control: a sentence that takes the other answer clashes on each shape where both speak."""
     others = {"when": "made", "sees": "copy", "pass": "one", "again": "runs", "first": "first", "unset": "default"}
-    for question, other in others.items():
-        use = {"when": "when", "again": "when", "first": "when", "unset": "unset"}.get(question, "value")
+    for question, other in (*others.items(), ("allowed", "no"), ("allowed", "yes")):
+        use = "read" if question in ("allowed", "unset") else "when"
         rival = replace(CLAIMS[0], id="rival", uses=(use,), guard=lambda s, f: True, verdict=later.says(question, other))
         model = replace(BASE, claims=(*CLAIMS, rival))
         apart = [s for s in ALL if question in judge(s).asked and answer(s, question) != other]
@@ -119,8 +127,9 @@ def test_every_question_has_each_answer():
     assert {q: {answer(s, q) for s in ALL if q in judge(s).asked} for q in QUESTIONS} == {
         "when": {"made", "asked", "left"}, "sees": {"variable"}, "pass": {"fresh", "one"},
         "again": {"runs", "nothing"}, "first": {"last"},
-        "unset": {"never", "refused", "raises"}}  # fmt: skip
-    assert {answer(s, "unset", "ruled") for s in ALL} == {"never", "default"}
+        "allowed": {"yes", "no"}, "unset": {"raises"}}  # fmt: skip
+    assert {read(s) for s in ALL} == {"proved", "refused", "raises"}
+    assert {read(s, "ruled") for s in ALL} == {"proved", "default"}
 
 
 def test_no_claim_names_a_row():
@@ -132,30 +141,27 @@ def test_no_claim_names_a_row():
 
 
 def test_every_cell_moves_a_shape():
-    """Each cell of the two tables turned. Four kinds move nothing: only a generator is asked whether it is a function's, and
-    nothing that is called whether it is a generator; a display reads where it stands, as a first iterable does; and where
-    `b()` stands is where the store is, whatever the table calls `b`."""
-    cells = [("bodies", row, prop, not v) for row, props in BODIES.items() for prop, v in props.items()]
+    """Each cell of the two tables turned to some other value. What making a body gives is asked only of one that is kept
+    and reads: a `defer` gives nothing, and a body that stores is not asked."""
+    values = {p: dict.fromkeys(row[p] for row in BODIES.values()) for p in ("runs", "gives", "writes")}
+    cells = [("bodies", row, p, x) for row, props in BODIES.items() for p, v in props.items() for x in values[p] if x != v]
     cells += [("homes", row, prop, not v) for row, props in HOMES.items() for prop, v in props.items()]
-    still = set()
+    still = {(row, prop) for _, row, prop, _ in cells}
     for table, row, prop, value in cells:
         model = with_cell(BASE, table, row, prop, value)
         about = (s for s in ALL if row == (s.body if table == "bodies" else s.home))
-        if all(judge(s, model=model).status == "derived" and predict(judge(s, model=model)) == predict(judge(s)) for s in about):
-            still.add((row, prop))
-    lazy, called = ({b for b, row in BODIES.items() if row[prop]} for prop in ("lazy", "called"))
-    kinds = [*((b, "yields") for b in set(BODIES) - lazy), *((b, "lazy") for b in called)]
-    assert still == {*kinds, ("comp", "first"), ("def-set", "called")}
+        if any(judge(s, model=model).status != "derived" or predict(judge(s, model=model)) != predict(judge(s)) for s in about):
+            still.discard((row, prop))
+    assert still == {(b, "gives") for b, row in BODIES.items() if row["gives"] == "nothing" or row["writes"]}
 
 
 def test_a_proved_read_finds_a_value():
-    """Where the claims say that every path assigns, no run reads without a value; and what "raises" holds does miss on
-    some path, though these two runs need not take it."""
+    """Where every path assigns, no run reads without a value; and where a read "raises" some run does raise, though not
+    each: the two runs need not take the path."""
     for s in ALL:
-        by = answer(s, "unset")
-        if by == "never":
+        if read(s) == "proved":
             assert execute(s, BASE, {**settled(judge(s)), "unset": "raises"}).startswith("runs:"), s.key()
-    some = Counter(said(s).split(":")[0] for s in ALL if answer(s, "unset") == "raises")
+    some = Counter(kind_of(said(s)) for s in ALL if read(s) == "raises")
     assert set(some) == {"raises", "runs"}
 
 
@@ -168,7 +174,7 @@ def test_the_bodies_are_four():
     for s in once:
         assert said(s) == said(replace(s, body=same[s.body])), s.key()
     assert (len(asked), len(once)) == (1324, 853)
-    for s in (s for s in ALL if s.body == "gen-first" and s.events.count("c") + s.loop == 1):
+    for s in (s for s in ALL if s.body == "gen-first" and not Facts(s, BASE).iterated_again):
         assert said(s) == said(replace(s, body="comp")), s.key()
 
 
@@ -185,8 +191,8 @@ def test_python_has_one_variable_for_the_loop_and_refuses_nothing():
     assert [s.key() for s in ALL if SEEN[s.key()]["python"] != pythons(s)] == []
     # where the model lets a program run, they differ only by two deviations: one variable for each pass (R-LG), and a
     # generator function whose object may be iterated again
-    other = [s for s in ALL if answer(s, "unset") == "never" and pythons(s) != said(s)]
-    assert all(answer(s, "pass") == "fresh" or (BODIES[s.body]["yields"] and answer(s, "again") == "runs") for s in other)
+    other = [s for s in ALL if read(s) == "proved" and pythons(s) != said(s)]
+    assert all(answer(s, "pass") == "fresh" or answer(s, "again") == "runs" for s in other)
     assert Counter(s.loop and HOMES[s.home]["inside"] for s in other) == {True: 301, False: 178}
 
 
@@ -207,8 +213,9 @@ def roslyns(s) -> str:
 def test_roslyn_prints_the_same_where_it_compiles():
     twins = [s for s in ALL if no_csharp(s) is None]
     assert [(s.key(), SEEN[s.key()]["csharp"]) for s in twins if SEEN[s.key()]["csharp"] != roslyns(s)] == []
-    assert Counter((roslyns(s).split(":")[0], answer(s, "unset")) for s in twins) == {
-        ("runs", "never"): 2868, ("refused", "refused"): 723, ("refused", "raises"): 464, ("refused", "never"): 329}  # fmt: skip
+    assert Counter((kind_of(roslyns(s)), read(s)) for s in twins) == {
+        ("runs", "proved"): 2868, ("refused", "refused"): 723, ("refused", "raises"): 464,
+        ("refused", "proved"): 329}  # fmt: skip
 
 
 # ---- the model against the compiler --------------------------------------------------------------
@@ -238,7 +245,7 @@ def outcome(s) -> str:
         return "right"
     if seen == "SPY0600":
         return "refused"
-    return {"SPY0600": "not refused", "raises": "the default"}[right.split(":")[0]]
+    return {"SPY0600": "not refused", "raises": "the default"}[kind_of(right)]
 
 
 def test_what_the_defects_do():

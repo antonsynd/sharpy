@@ -1158,10 +1158,10 @@ holds it. The fields of an object while its `__init__` runs are the next slice.)
 - **`BODIES`**, 11 rows, by what makes each run: a call (`def`, lambda), an iteration (a generator function; the element, the
   condition and the second iterable of a generator expression), the end of its block (`defer`), or nothing, as it runs where it
   stands (a list comprehension, and the first iterable of a generator expression). Two of them store to the variable.
-- **`HOMES`**, 5 rows: has the variable a value from the start, and is there one for each pass of a loop.
-- **14 claims that hold today**, and one pending (R-RT). Each answers one of six questions: what runs the body, whether it sees the
-  variable or a copy, whether a pass of the loop has a variable of its own, what a second iteration does, which of two `defer`s
-  is first, and what a read does that finds no value.
+- **`HOMES`**, 5 rows: has the variable a value from the start, is there one for each pass of a loop, and is it the loop's target.
+- **16 claims that hold today**, and two pending (R-RT). Each answers one of seven questions: what runs the body, whether it sees
+  the variable or a copy, whether a pass of the loop has a variable of its own, what a second iteration does, which of two
+  `defer`s is first, whether the program is accepted, and what a read does that finds no value.
 
 A shape is a body, a home, and what the function around them does, in order: 5,076 shapes of up to four stores or ways to leave
 (`return`, `raise`, `break`, `continue`, a call that raises), some in an `if`. "On every path" is asked by running every path,
@@ -1213,6 +1213,10 @@ What it found:
    that R-RT does not make needless (item 35).
 5. **Two pages said what is not so**, and are corrected: lambdas.md on the variable of a loop (item 36), and
    variable_declaration.md on `defer` (item 37).
+6. **The page asks less of a `defer` than of a `finally`.** What a `try` body assigns is not assigned in its `finally`, since any
+   statement may raise; what is assigned below a `defer` is, unless a `return`, `raise`, `break` or `continue` leaves the block
+   first. So a `defer` after which a call raises reads a variable without a value, and that is an error at run time (17 shapes).
+   R-RT ends this too.
 
 Left out, with reasons, in `later.LEFT_OUT`; among them a narrowing that a later body relies on, for which there is no sentence.
 Outside the listed shapes, 400 random longer programs were measured, and both the compiler and CPython did what was predicted

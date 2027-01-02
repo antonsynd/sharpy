@@ -43,7 +43,7 @@ class Piece(Protocol):
     """A module that holds a piece's shapes and how each is written."""
 
     PYTHON: bool  # a shape has a python twin, `render(s, py=True)`
-    # and it may have OPTIONS, a tuple: what `sharpyc run` is given for each of its programs
+    OPTIONS: Tuple[str, ...]  # what `sharpyc run` is given beside each of its programs
 
     def shapes(self) -> Iterator[Any]: ...
     def render(self, s: Any) -> str: ...
@@ -76,11 +76,11 @@ def observe(program: str, pipe: Optional[str] = None, options: Tuple[str, ...] =
 
 def observe_shape(module: Piece, shape, pipe: Optional[str] = None) -> Dict[str, str]:
     """What a shape's program did, and where it runs the answer to the shape's further question, if it has one."""
-    seen = observe(module.render(shape), pipe, getattr(module, "OPTIONS", ()))
+    seen = observe(module.render(shape), pipe, module.OPTIONS)
     asked = module.probe(shape) if seen["sharpy"].startswith("runs:") else None
     if asked is not None:
         name, program, answer = asked
-        said = "\n".join(run_sharpyc(program, pipe)[1:])
+        said = "\n".join(run_sharpyc(program, pipe, options=module.OPTIONS)[1:])
         found = answer.search(said)
         if found is None:
             raise evidence.EvidenceError(f"{shape.key()}: nothing answers `{name}`: {said[:300]}")
@@ -123,11 +123,12 @@ class Servers:
 
 
 def digest(module: Piece, shape) -> str:
-    """What an entry was measured on: changes with any of the shape's programs."""
+    """What an entry was measured on: changes with any of the shape's programs, and with the piece's options."""
     texts = [module.render(shape), module.render(shape, py=True) if module.PYTHON else "",
              module.render_cs(shape) if module.no_csharp(shape) is None else ""]  # fmt: skip
     asked = module.probe(shape)
     texts += [asked[1]] if asked is not None else []
+    texts += module.OPTIONS
     return hashlib.sha256("\0".join(texts).encode()).hexdigest()[:12]
 
 
