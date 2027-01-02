@@ -89,6 +89,8 @@ LEFT_OUT: Dict[str, str] = {
     "a type with no zero": "the same paths; `len(x)` of a `str` that got no value is a NullReferenceException where an "
     "`int` prints 0, and R-RT refuses the declaration",
     "`functools.partial`": "refused by R-UV",
+    "the spelling `var x: int`": "what the stage `ruled` is about: R-RT gives a default to a `var` local, and `x: int` alone is "
+    "refused (R-RH). The programs here are written in today's spelling",
 }
 
 
@@ -146,12 +148,12 @@ def _shapes() -> Iterator[Shape]:
 
 
 def _deferred(body: str) -> Iterator[Shape]:
-    """A body that reads is asked in a function that returns nothing, and in short programs in one that returns a value."""
+    """A `defer` that reads is asked in a function that returns nothing, and in short programs in one that returns a value."""
     reads = not BODIES[body]["writes"]
     for s in _deferred_in(body):
         if not reads or sum(e not in "md{}" for e in s.events) < 2:
             yield s
-        if reads:
+        if reads or "d" in s.events:
             yield replace(s, falls=True)
 
 
@@ -596,9 +598,17 @@ class Facts:
         return self.body("gives") in ("sequence", "generator") and sum("c" in e for e in self.shape.events) + self.shape.loop > 1
 
     @property
-    def stored(self) -> bool:
-        """The function stores to the variable, in some place."""
-        return bool({"s", "?s"} & set(self.shape.events))
+    def stored(self) -> str:
+        """Where the function stores to the variable: "below" the body, where a store can follow it, only "above", or nowhere."""
+        s = self.shape
+        again = s.loop and not self.home("inside")  # the next pass stores to the same variable
+        below = s.events if again else s.events[s.events.index("m") :]
+        return "below" if {"s", "?s"} & set(below) else "above" if {"s", "?s"} & set(s.events) else ""
+
+    @property
+    def named(self) -> bool:
+        """It is a lambda or a nested `def`, the bodies the page speaks of."""
+        return self.body("gives") in ("function", "sequence")
 
     @cached_property
     def missed(self) -> FrozenSet[Tuple[str, str]]:
@@ -674,10 +684,23 @@ CLAIMS: List[Claim] = [
     Claim("assigned-nowhere", "B7",
           f"{VD}: a local assigned nowhere in the enclosing function is refused (SPY0600), since the closure could be "
           "called after the enclosing function returns",
-          READ, lambda s, f: f.misses_asked and not f.stored, says("allowed", "no"), stage="now", issue="#2788"),
+          READ, lambda s, f: f.misses_asked and f.named and not f.stored, says("allowed", "no"), stage="now", issue="#2788"),
     Claim("assigned-later", "B7",
           f"{VD}: a read, in a lambda or a nested `def`, of a local assigned later in the enclosing scope is definitely assigned",
-          READ, lambda s, f: f.misses_asked and f.stored, says("allowed", "yes"), stage="now", issue="#2788"),
+          READ, lambda s, f: f.misses_asked and f.named and f.stored == "below", says("allowed", "yes"),
+          stage="now", issue="#2788"),
+    Claim("a-generator-with-no-store", "B7",
+          f"{VD} has the rule for a lambda and a nested `def`; the same for a generator expression",
+          READ, lambda s, f: f.misses_asked and not f.named and not f.stored, says("allowed", "no"), stage="now", issue="#2788",
+          unwritten=True),
+    Claim("a-generator-and-a-later-store", "B7", f"{VD}: as above",
+          READ, lambda s, f: f.misses_asked and not f.named and f.stored == "below", says("allowed", "yes"), stage="now",
+          issue="#2788", unwritten=True),
+    Claim("stored-above-on-some-path", "B7",
+          f"{VD} has a local assigned later and one assigned nowhere, and not one that is assigned above the body on some path; "
+          "measured: the compiler accepts it",
+          READ, lambda s, f: f.misses_asked and f.stored == "above", says("allowed", "yes"), stage="now", issue="#2788",
+          unwritten=True),
     Claim("deferred-and-assigned-later", "B7",
           f"{VD}: a deferred read of a local that is assigned later in the block is definitely assigned, unless a `return`, "
           "`raise`, `break` or `continue` leaves the block first",

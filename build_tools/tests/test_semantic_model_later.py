@@ -60,11 +60,11 @@ def read(s, stage: str = "today") -> str:
 
 # ---- the shapes ----------------------------------------------------------------------------------
 def test_the_shapes():
-    assert len(ALL) == len(BY_KEY) == 5572
+    assert len(ALL) == len(BY_KEY) == 5728
     assert {s.body for s in ALL} == set(BODIES) and {s.home for s in ALL} == set(HOMES)
     assert {e for s in ALL for e in s.events} == {*WAYS, "m", "c", "s", "d", "}"}
     assert Counter((s.loop, s.falls) for s in ALL) == {
-        (False, False): 2934, (False, True): 1036, (True, False): 1335, (True, True): 267}  # fmt: skip
+        (False, False): 2934, (False, True): 1192, (True, False): 1335, (True, True): 267}  # fmt: skip
 
 
 def test_a_program_is_its_shape_written_out():
@@ -132,6 +132,12 @@ def test_every_question_has_each_answer():
         "allowed": {"yes", "no"}, "unset": {"raises"}}  # fmt: skip
     assert {read(s) for s in ALL} == {"proved", "refused", "raises"}
     assert {read(s, "ruled") for s in ALL} == {"proved", "default"}
+
+
+def test_what_no_sentence_says():
+    """The page has the rule for a lambda and a nested `def`, and for a local assigned later or nowhere."""
+    fired = Counter(c.id for s in ALL for c, _ in judge(s).fired if c.unwritten)
+    assert fired == {"a-generator-and-a-later-store": 160, "stored-above-on-some-path": 98, "a-generator-with-no-store": 67}
 
 
 def test_no_claim_names_a_row():
@@ -216,14 +222,14 @@ def test_roslyn_prints_the_same_where_it_compiles():
     twins = [s for s in ALL if no_csharp(s) is None]
     assert [(s.key(), SEEN[s.key()]["csharp"]) for s in twins if SEEN[s.key()]["csharp"] != roslyns(s)] == []
     assert Counter((kind_of(roslyns(s)), read(s)) for s in twins) == {
-        ("runs", "proved"): 3226, ("refused", "refused"): 769, ("refused", "raises"): 464,
-        ("refused", "proved"): 421}  # fmt: skip
+        ("runs", "proved"): 3339, ("refused", "refused"): 781, ("refused", "raises"): 464,
+        ("refused", "proved"): 452}  # fmt: skip
 
 
 # ---- the model against the compiler --------------------------------------------------------------
 def test_the_compiler_is_the_model_with_its_defects():
-    """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes, to the last line; with none of them
-    it does what the model says."""
+    """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes, to the last line. With none of them it
+    is the model: later_today.py has no other difference (this is no check of the model itself)."""
     assert [(s.key(), today(s)) for s in ALL if today(s) != DID[s]] == []
     assert [s.key() for s in ALL if today(s, ()) != said(s)] == []
 
@@ -232,9 +238,9 @@ def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
     measurement, and the row is deleted."""
     assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != DID[s] for s in ALL) for d in DEFECTS} == {
-        "a-read-too-early-is-the-default": 589,
+        "a-read-too-early-is-the-default": 590,
         "a-generator-is-asked-where-it-stands": 198,
-        "a-defer-is-asked-at-the-end-of-the-function": 154,
+        "a-defer-is-asked-at-the-end-of-the-function": 156,
         "a-clause-is-not-asked": 79,
         "the-store-of-a-body-is-not-seen": 40,
     }
@@ -251,12 +257,12 @@ def outcome(s) -> str:
 
 
 def test_what_the_defects_do():
-    assert Counter(map(outcome, ALL)) == {"right": 4674, "the default": 427, "refused": 293, "not refused": 178}
+    assert Counter(map(outcome, ALL)) == {"right": 4828, "the default": 427, "refused": 294, "not refused": 179}
     # each program that goes wrong by running does what the ruling R-RT makes of it, and all but 16 print what no store wrote
     wrong = [s for s in ALL if outcome(s) in ("not refused", "the default")]
     assert all(DID[s] == said(s, "ruled") for s in wrong)
     misses = [s for s in wrong if execute(s, BASE, {**settled(judge(s)), "unset": "raises"}).startswith("raises:")]
-    assert (len(wrong), len(misses)) == (605, 589)
+    assert (len(wrong), len(misses)) == (606, 590)
     # and the programs refused for nothing run under it
     assert all(said(s, "ruled").startswith("runs:") for s in ALL if outcome(s) == "refused")
     # and the most usual of them, a nested function or a lambda called before the store

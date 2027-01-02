@@ -31,7 +31,8 @@ class Compiler:
 RIGHT = Compiler({b: dict.fromkeys(STEPS, True) for b in BODIES})
 DEFECTS: Tuple[Divergence, ...] = (
     Divergence("a-clause-is-not-asked", "#2144",
-               "a read in an iterable or a condition of a comprehension or a generator expression is never refused",
+               "a read in an iterable or a condition of a comprehension or a generator expression is never refused, where "
+               "that is not itself in a nested function",
                cells("clauses", ("gen-if", "gen-inner", "gen-first"))),
     Divergence("a-generator-is-asked-where-it-stands", "#2144",
                "a read in the element of a generator expression is refused where the variable gets its value before the "
@@ -58,7 +59,8 @@ def made(defects: Tuple[Divergence, ...]) -> Compiler:
 def at_the_end(s: Shape) -> Shape:
     """The program the compiler asks about: what the function defers stands at its end, the last first."""
     rest = tuple(e for e in s.events if e not in "md") if not s.loop else ()  # a loop may be passed by, with its stores
-    deferred = tuple({"m": "m", "d": "s"}[e] for e in reversed(s.events) if e in "md")
+    reads = "d" if BODIES[s.body]["writes"] else "m"
+    deferred = tuple("m" if e == reads else "s" for e in reversed(s.events) if e in "md")
     return replace(s, body="comp", home="set" if BASE.homes[s.home]["value"] else "bare", events=rest + deferred, loop=False)
 
 

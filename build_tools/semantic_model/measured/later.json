@@ -21465,6 +21465,552 @@
 "sharpy": "runs:d 10\nd 10\nf 0\nd 10\nd 10\nf 0\n",
 "warnings": ""
 },
+"defer-set bare falls: ?s ?s d m": {
+"csharp": "refused:CS0165",
+"of": "5525ded8ae1b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s ?s m d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "a00eb51358f3",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: ?s d ?s m": {
+"csharp": "refused:CS0165",
+"of": "7b0fed8c7095",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s d m": {
+"csharp": "refused:CS0165",
+"of": "eeeb588e56e8",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s d m ?s": {
+"csharp": "refused:CS0165",
+"of": "b81b47fe9dda",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s d m s": {
+"csharp": "refused:CS0165",
+"of": "001f87abe3c6",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s d s m": {
+"csharp": "refused:CS0165",
+"of": "6f3fdd2813f6",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s m ?s d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "3de0e7fe1357",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: ?s m d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "d80ff8d6946e",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: ?s m d ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "cb28d19d1241",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: ?s m d s": {
+"csharp": "refused:CS0165",
+"of": "3b1791249cbc",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s m s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "645373dfaf31",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "402de94fc888",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: ?s s m d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "f757211c6406",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d ?s ?s m": {
+"csharp": "refused:CS0165",
+"of": "2f2e72696fc1",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d ?s m": {
+"csharp": "refused:CS0165",
+"of": "e136d8aec336",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d ?s m ?s": {
+"csharp": "refused:CS0165",
+"of": "c0d154891b7b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d ?s m s": {
+"csharp": "refused:CS0165",
+"of": "b1e00a839753",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d ?s s m": {
+"csharp": "refused:CS0165",
+"of": "830a09a1bd7c",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m": {
+"csharp": "refused:CS0165",
+"of": "aed0348e6c2c",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m ?s": {
+"csharp": "refused:CS0165",
+"of": "aff355416bb5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m ?s ?s": {
+"csharp": "refused:CS0165",
+"of": "8f0d4e71d3b5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m ?s s": {
+"csharp": "refused:CS0165",
+"of": "0ce71656cf3f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m s": {
+"csharp": "refused:CS0165",
+"of": "e48868804e53",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m s ?s": {
+"csharp": "refused:CS0165",
+"of": "4a4567a6759c",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d m s s": {
+"csharp": "refused:CS0165",
+"of": "46adc277ceef",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d s ?s m": {
+"csharp": "refused:CS0165",
+"of": "d7fb1f197739",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d s m": {
+"csharp": "refused:CS0165",
+"of": "f564ac00e69e",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d s m ?s": {
+"csharp": "refused:CS0165",
+"of": "127c5473e54a",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d s m s": {
+"csharp": "refused:CS0165",
+"of": "33f06d82668e",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: d s s m": {
+"csharp": "refused:CS0165",
+"of": "9c5d2a4b200d",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m ?s ?s d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "37a190f03f94",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m ?s d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "ea9e26b92922",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m ?s d ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "74a42489ed87",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m ?s d s": {
+"csharp": "refused:CS0165",
+"of": "278b9952dbaf",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m ?s s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "f16fddf99498",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m d": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "c91640d08be1",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m d ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "61516a6af1ec",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m d ?s ?s": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "81b1822f49d9",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: m d ?s s": {
+"csharp": "refused:CS0165",
+"of": "0d9a0faad9ea",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m d s": {
+"csharp": "refused:CS0165",
+"of": "ea61549c618d",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m d s ?s": {
+"csharp": "refused:CS0165",
+"of": "cfb1a123ffe9",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m d s s": {
+"csharp": "refused:CS0165",
+"of": "4e2bea64cf55",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m s ?s d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "079e53846dc0",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m s d": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "0c9fda23145c",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m s d ?s": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "2859c50544ad",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m s d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "60f4bf438f0a",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: m s s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "e4eb9f74bd9f",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s ?s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "4933ee89b604",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s ?s m d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "954d673c9795",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s d ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "d12ac0f82c2f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "8a289fe61306",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s d m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "d36a297536a2",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s d m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "f63e94041fe1",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s d s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "edd9d645aeb4",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s m ?s d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "fdeb5ab6bf76",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s m d": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "42f382e44e2d",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s m d ?s": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "66f8bf134c37",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s m d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "0eecf715f6ce",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s m s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "efe12c0e48e8",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "cc4318a82eb6",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s s m d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "67ec0c8eae65",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "443c67b42b37",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "58dda03f56d8",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { m d }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "fb56c8707dc9",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { m d } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "9539c8f9b008",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { s d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c23f9540775f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { s d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "3b9628144605",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { s m d }": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "447a1e6a6ead",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: s { s m d } s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "a9576f542a3f",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { d m }": {
+"csharp": "refused:CS0165",
+"of": "fdde8e8dc996",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { d m } s": {
+"csharp": "refused:CS0165",
+"of": "1c49e9c42bb8",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { m d }": {
+"codes": "SPY0600",
+"csharp": "refused:CS0165",
+"of": "323f0364f012",
+"python": "raises:UnboundLocalError",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: { m d } s": {
+"csharp": "refused:CS0165",
+"of": "fcbb3d7a2d60",
+"python": "raises:UnboundLocalError",
+"sharpy": "runs:d 0\nf\nd 0\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { s d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "6184a4207f39",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { s d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "1c8f20bcd05b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set bare falls: { s m d }": {
+"codes": "SPY0600",
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "cd5a86c97d07",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "refused:SPY0600"
+},
+"defer-set bare falls: { s m d } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "f15d7d0dd62f",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
 "defer-set bare: ?s ?s d m": {
 "codes": "SPY0600",
 "csharp": "refused:CS0165",
@@ -22380,6 +22926,552 @@
 "of": "3ecc01fa330b",
 "python": "runs:f 30\nf 30\n",
 "sharpy": "runs:f 30\nf 30\n",
+"warnings": ""
+},
+"defer-set set falls: ?s ?s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "960ba1614c91",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s ?s m d": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "9c99eae8e04a",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s d ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "12347d9fe2bd",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "a0d2587e3127",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s d m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "9ce0e9ec7480",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s d m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "f1dd8c30ccba",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s d s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c212130d97ad",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s m ?s d": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "80f384dac782",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s m d": {
+"csharp": "runs:d 1\nf\nd 10\nf\n",
+"of": "6b1f12b7dec3",
+"python": "runs:d 1\nf\nd 10\nf\n",
+"sharpy": "runs:d 1\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s m d ?s": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "dcc698c64f81",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s m d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "9d9cf8c3d09c",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s m s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "4e09610f55c4",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "b2487747380f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: ?s s m d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "91342736ee19",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d ?s ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "1f0b48c1d759",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c9ca956cdc83",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d ?s m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "4abd1f179335",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d ?s m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "4502f9f312d5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d ?s s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "e89f707a4c8b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "6d28035b8b33",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "b0c2f04b0096",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m ?s ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "e3a6ba68bead",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m ?s s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "eb331a78955a",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "79964d332ffb",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m s ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "9311ea0fd175",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d m s s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "fe0ea5d4d137",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d s ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "329e126e5dc5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "982762fa6c29",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d s m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "5e020e1d8f3d",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d s m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c9c1f6f58b33",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: d s s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "ce434c8f3466",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m ?s ?s d": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "60b18f29725e",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m ?s d": {
+"csharp": "runs:d 1\nf\nd 10\nf\n",
+"of": "cba1caa4cdd2",
+"python": "runs:d 1\nf\nd 10\nf\n",
+"sharpy": "runs:d 1\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m ?s d ?s": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "e686380c3053",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m ?s d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "c3ca03b27285",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m ?s s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "372229bb3047",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d": {
+"csharp": "runs:d 1\nf\nd 1\nf\n",
+"of": "08b4222df01f",
+"python": "runs:d 1\nf\nd 1\nf\n",
+"sharpy": "runs:d 1\nf\nd 1\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d ?s": {
+"csharp": "runs:d 1\nf\nd 10\nf\n",
+"of": "990e7f6fe9f5",
+"python": "runs:d 1\nf\nd 10\nf\n",
+"sharpy": "runs:d 1\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d ?s ?s": {
+"csharp": "runs:d 1\nf\nd 20\nf\n",
+"of": "41d7c7337dea",
+"python": "runs:d 1\nf\nd 20\nf\n",
+"sharpy": "runs:d 1\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d ?s s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "ef1fc1b9c3e0",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "7d15b78e7c35",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d s ?s": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "4db703ec826d",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m d s s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "8185919382d7",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m s ?s d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "c2842a70e2d3",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m s d": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "913d21971951",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m s d ?s": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "a9a9b85378e2",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m s d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "10e2298917bd",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: m s s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "d56f49a8f60a",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s ?s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "36bc5acaa6c4",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s ?s m d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "e3c34aed9ef7",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s d ?s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "b6e3f4bb471a",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "12c49df9233f",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s d m ?s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "cc9454d4d8a3",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s d m s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "619db7a31744",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s d s m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "03dcc02c6880",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s m ?s d": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "067e214f7fd5",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s m d": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "94be300580dd",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s m d ?s": {
+"csharp": "runs:d 10\nf\nd 20\nf\n",
+"of": "0e945f31ec10",
+"python": "runs:d 10\nf\nd 20\nf\n",
+"sharpy": "runs:d 10\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s m d s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "a83e913ed78b",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s m s d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "19398e9d43e3",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s s d m": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "ceead4fd5f7b",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s s m d": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "1aae33542415",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "36740d35d558",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "348c70ef02bf",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { m d }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "9026aabbb742",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { m d } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "97b32a59f7ca",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { s d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "3fdcf65fa2fb",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { s d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "c4a8624f5c88",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { s m d }": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "51f9f2afc667",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: s { s m d } s": {
+"csharp": "runs:d 20\nf\nd 20\nf\n",
+"of": "5572b67cf73c",
+"python": "runs:d 20\nf\nd 20\nf\n",
+"sharpy": "runs:d 20\nf\nd 20\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "0a84bc8c615e",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "13b781f6b53c",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { m d }": {
+"csharp": "runs:d 1\nf\nd 1\nf\n",
+"of": "748879397810",
+"python": "runs:d 1\nf\nd 1\nf\n",
+"sharpy": "runs:d 1\nf\nd 1\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { m d } s": {
+"csharp": "runs:d 1\nf\nd 1\nf\n",
+"of": "443020cbc3ef",
+"python": "runs:d 1\nf\nd 1\nf\n",
+"sharpy": "runs:d 1\nf\nd 1\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { s d m }": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "460dbfc2c4e5",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { s d m } s": {
+"csharp": "runs:d 90\nf\nd 90\nf\n",
+"of": "8245edc15fe9",
+"python": "runs:d 90\nf\nd 90\nf\n",
+"sharpy": "runs:d 90\nf\nd 90\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { s m d }": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "adaaa2891b29",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
+"warnings": ""
+},
+"defer-set set falls: { s m d } s": {
+"csharp": "runs:d 10\nf\nd 10\nf\n",
+"of": "eb53d5873edf",
+"python": "runs:d 10\nf\nd 10\nf\n",
+"sharpy": "runs:d 10\nf\nd 10\nf\n",
 "warnings": ""
 },
 "defer-set set: ?s ?s d m": {
