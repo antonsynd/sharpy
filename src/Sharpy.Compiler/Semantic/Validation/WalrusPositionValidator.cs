@@ -6,99 +6,57 @@ using Sharpy.Compiler.Shared;
 namespace Sharpy.Compiler.Semantic.Validation;
 
 /// <summary>
-/// Validates PEP 572 restrictions on walrus expressions in comprehensions:
-/// - Walrus in comprehension iterable position (SPY0704)
-/// - Walrus rebinding the iteration variable (SPY0704)
+/// Refuses a walrus in a comprehension's iterable (PEP 572, SPY0704). A keyword walrus with no construct to live in is
+/// refused under the same code by the checker, which knows the scope it stands in.
 /// </summary>
 internal class WalrusPositionValidator : ValidatingAstWalker
 {
     public override string Name => "WalrusPositionValidator";
     public override int Order => 408;
 
-    private void CheckComprehension(ImmutableArray<ComprehensionClause> clauses, params Expression[] elements)
+    private void CheckIterables(ImmutableArray<ComprehensionClause> clauses)
     {
-        var allTargetNames = new HashSet<string>();
-
-        foreach (var clause in clauses)
+        foreach (var clause in clauses.OfType<ForClause>())
         {
-            if (clause is ForClause forClause)
+            // Only through child expressions: a nested comprehension's clauses are not entered.
+            if (AstHelper.ContainsDescendant(
+                clause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression))
             {
-                // Only through child expressions: a nested comprehension's clauses are not entered.
-                if (AstHelper.ContainsDescendant(
-                    forClause.Iterator, n => n is WalrusExpression, stopAt: n => n is not Expression))
-                {
-                    AddError(
-                        "Assignment expression cannot be used in a comprehension iterable expression",
-                        forClause.Iterator.LineStart, forClause.Iterator.ColumnStart,
-                        DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
-                }
-
-                CollectTargetNamesRecursive(forClause.Target, allTargetNames);
+                AddError(
+                    "Assignment expression cannot be used in a comprehension iterable expression",
+                    clause.Iterator.LineStart, clause.Iterator.ColumnStart,
+                    DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
             }
         }
-
-        if (allTargetNames.Count > 0)
-        {
-            foreach (var element in elements)
-                CheckWalrusRebindingInNode(element, allTargetNames);
-
-            foreach (var clause in clauses)
-                CheckWalrusRebindingInNode(clause, allTargetNames);
-        }
-    }
-
-    private static void CollectTargetNamesRecursive(Expression target, HashSet<string> names)
-    {
-        if (target is Identifier id)
-            names.Add(id.Name);
-        else if (target is TupleLiteral tuple)
-        {
-            foreach (var elem in tuple.Elements)
-                CollectTargetNamesRecursive(elem, names);
-        }
-        else if (target is StarExpression star)
-            CollectTargetNamesRecursive(star.Operand, names);
-    }
-
-    private void CheckWalrusRebindingInNode(Node node, HashSet<string> targetNames)
-    {
-        if (node is WalrusExpression walrus && targetNames.Contains(walrus.Target))
-        {
-            AddError(
-                $"Assignment expression cannot rebind comprehension iteration variable '{walrus.Target}'",
-                walrus.LineStart, walrus.ColumnStart,
-                DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
-            return;
-        }
-
-        if (node is ForClause)
-            return;
-
-        foreach (var child in node.GetChildNodes())
-            CheckWalrusRebindingInNode(child, targetNames);
     }
 
     public override void VisitListComprehension(ListComprehension node)
     {
-        CheckComprehension(node.Clauses, node.Element);
+        CheckIterables(node.Clauses);
         base.VisitListComprehension(node);
     }
 
     public override void VisitSetComprehension(SetComprehension node)
     {
-        CheckComprehension(node.Clauses, node.Element);
+        CheckIterables(node.Clauses);
         base.VisitSetComprehension(node);
     }
 
     public override void VisitDictComprehension(DictComprehension node)
     {
-        CheckComprehension(node.Clauses, node.Key, node.Value);
+        CheckIterables(node.Clauses);
         base.VisitDictComprehension(node);
+    }
+
+    public override void VisitDictSpreadComprehension(DictSpreadComprehension node)
+    {
+        CheckIterables(node.Clauses);
+        base.VisitDictSpreadComprehension(node);
     }
 
     public override void VisitGeneratorExpression(GeneratorExpression node)
     {
-        CheckComprehension(node.Clauses, node.Element);
+        CheckIterables(node.Clauses);
         base.VisitGeneratorExpression(node);
     }
 }

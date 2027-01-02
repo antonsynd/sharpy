@@ -771,6 +771,7 @@ internal partial class TypeChecker
                 // parameter default does: a const only (P21h D8, TypeChecker.ClassScopeRule).
                 SemanticType defaultType;
                 using (_symbolTable.ResolveInDeclaringScope(enabled: !param.IsLateBound))
+                using (ScopedValue.Push(ref _defaultValueScope, _symbolTable.CurrentScope))
                 using (ScopedValue.Push(ref _initializerOwner, ParameterDefaultReader(param, functionDef)))
                 {
                     using (EnterStore(StorePosition.ParameterDefault, paramType, param.DefaultValue))

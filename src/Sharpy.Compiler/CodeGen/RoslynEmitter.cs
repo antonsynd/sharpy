@@ -101,7 +101,13 @@ internal partial class RoslynEmitter : ICodeEmitter
         /// operand, match guard and arm result, assert message, ordering capture). Declarations
         /// pass through to the enclosing scope sink.
         /// </summary>
-        Evaluation
+        Evaluation,
+
+        /// <summary>
+        /// A <c>while</c> test. As <see cref="Evaluation"/>, but the declaration of a keyword walrus, whose name is
+        /// fresh in every pass (R-UC), terminates here.
+        /// </summary>
+        Pass
     }
 
     /// <summary>
@@ -139,14 +145,15 @@ internal partial class RoslynEmitter : ICodeEmitter
     /// <summary>
     /// Routes a scope-lifetime declaration to the innermost <see cref="HoistSinkKind.Scope"/>
     /// sink, skipping every manufactured evaluation sink in between. See
-    /// <see cref="HoistSinkKind"/>.
+    /// <see cref="HoistSinkKind"/>. One <paramref name="ofHeader"/>, a keyword walrus's, stops at a
+    /// <see cref="HoistSinkKind.Pass"/> sink.
     /// </summary>
-    private void HoistDeclaration(StatementSyntax stmt)
+    private void HoistDeclaration(StatementSyntax stmt, bool ofHeader = false)
     {
         // Stack<T> enumerates top-of-stack first.
         foreach (var sink in _sinks)
         {
-            if (sink.Kind == HoistSinkKind.Scope)
+            if (sink.Kind == HoistSinkKind.Scope || (ofHeader && sink.Kind == HoistSinkKind.Pass))
             {
                 sink.Declarations.Add(stmt);
                 return;
@@ -219,6 +226,26 @@ internal partial class RoslynEmitter : ICodeEmitter
         }
 
         return sink.Evaluations;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="generate"/>, a <c>while</c> test, under a <see cref="HoistSinkKind.Pass"/> sink, and returns
+    /// the declarations that are fresh in every pass apart from the evaluations.
+    /// </summary>
+    private (List<StatementSyntax> Fresh, List<StatementSyntax> Evaluations) WithPassSink(System.Action generate)
+    {
+        var sink = new HoistSink(HoistSinkKind.Pass);
+        _sinks.Push(sink);
+        try
+        {
+            generate();
+        }
+        finally
+        {
+            _sinks.Pop();
+        }
+
+        return (sink.Declarations, sink.Evaluations);
     }
 
     /// <summary>

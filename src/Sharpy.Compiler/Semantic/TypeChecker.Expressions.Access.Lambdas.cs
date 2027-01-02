@@ -104,6 +104,7 @@ internal partial class TypeChecker
                 // default is evaluated at call time, in the body, and keeps the lambda's scope.
                 SemanticType defaultType;
                 using (_symbolTable.ResolveInDeclaringScope(enabled: !param.IsLateBound))
+                using (ScopedValue.Push(ref _defaultValueScope, _symbolTable.CurrentScope))
                 using (EnterStore(StorePosition.LambdaParameterDefault, paramTypes[i], param.DefaultValue))
                     defaultType = CheckExpression(param.DefaultValue);
                 if (paramTypes[i] is not UnknownType)

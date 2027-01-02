@@ -4,17 +4,3 @@
 # does not give, `unparsed` for any of the parser's, `missing` (a refusal the law gives is not given: of the program, or of one read in
 # it), `ran` (with another value), `csharp` (the twin's C# differs), `threw` or `timeout`. A cell under a row that passes, or is red another
 # way, fails the test: narrow or delete the row in the commit that fixes the cell.
-target/walrus/{list,set,dict,generator}/* SPY0704 # #1974 a walrus to a comprehension target is refused (its target half retires with the keyword walrus)
-shadow/const/{let-walrus,var-walrus}/* SPY0225 # #1974 a keyword walrus is a bare one (a store), so it is refused over a constant of its scope
-store/let-walrus/*/* missing # #1974 a `let` walrus is a bare one: its own function writes it again
-introduce/{let-walrus,var-walrus}/{enclosing-function-const,module-const}/* SPY0225 # #1974 a keyword walrus is a bare one (a store), so it is refused over an outer constant
-introduce/{let-walrus,var-walrus}/module-variable/*|introduce/{let-walrus,var-walrus}/{enclosing-block,enclosing-function}/nested-def|header/*/lambda/{after,later-operand}/outer SPY0621 # #1974 a keyword walrus is a store to another function's variable
-introduce/{let-walrus,var-walrus}/{enclosing-block,enclosing-function}/{defer,elif,else,except,finally,for,for-else,if,match-arm,try,try-else,while,while-else,with}|introduce/{let-walrus,var-walrus}/same-scope/*|binding/{let-walrus,var-walrus}/outer-assigned|header/*/while/{body-fresh-per-pass,closure-of-the-test-in-else}/no-outer ran # #1974 a keyword walrus writes the outer variable, and one variable serves every pass of a `while`
-header/*/{if,elif,while,for,with,match,match-expression,match-expression-guard,case-guard,except-filter,statement,dict-comprehension,dict-spread-comprehension}/*/outer|header/*/{comprehension,set-comprehension}/{after,element-from-filter,later-filter,later-operand}/outer SPY0220 # #1974 a keyword walrus writes the outer variable, whose type is another
-header/*/{comprehension,set-comprehension,lambda}/operand-unassigned/outer SPY0222 # #1974 the same store, judged at the operand that reads the outer variable
-header/*/generator/*/outer SPY0354 # #1974 the same store, judged at the call the generator is passed to
-header/let/{if,elif,while,for,with,match,case-guard,except-filter,statement}/store/no-outer|header/*/{if,while,for,match,match-expression}/after/no-outer|binding/{let-walrus,var-walrus}/outer-read missing # #1974 a keyword walrus' name takes every store, and lives in the block, not in the construct whose header holds it
-header/*/elif/after/no-outer SPY0600 # #1974 the same: after the chain, the name is in scope and unassigned
-outside/*/{parameter-default,method-default,lambda-default,enum-member}/direct SPY0401 # #1974 a keyword walrus in a value with no block to live in is judged as no constant
-outside/*/{module-const,module-annotated,module-let,module-var,class-const,class-field,class-static,struct-static}/direct|outside/*/*/dict-spread missing # #1974 a keyword walrus in a value with no block to live in is accepted
-outside/*/{class-property,module-property}/direct SPY0909 # #1974 the same, in a property's default

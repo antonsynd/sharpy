@@ -238,7 +238,7 @@ public class SymbolTable : IGlobalSymbolTable
     {
         return scopeName switch
         {
-            "if-then" or "elif" or "if-else" => "if",
+            HeaderScope or "if-then" or "elif" or "if-else" => "if",
             "while-body" => "while",
             "for-body" => "for",
             "try" or "try-else" or "finally" => "try",
@@ -376,7 +376,7 @@ public class SymbolTable : IGlobalSymbolTable
 
         return scopeName switch
         {
-            "if-then" or "elif" or "if-else"
+            HeaderScope or "if-then" or "elif" or "if-else"
                 or "while-body" or "while-else"
                 or "for-body" or "for-else"
                 or "try" or "except" or "try-else" or "finally"
@@ -458,15 +458,35 @@ public class SymbolTable : IGlobalSymbolTable
     /// </summary>
     internal bool IsInsideLedgerOwningScope => _currentFunctionScopeId >= 0;
 
-    public void Define(Symbol symbol)
+    /// <summary>
+    /// The scope around a whole statement or match expression whose header holds a keyword walrus: the name lives in
+    /// that construct (R-UC, #1974). No other binding the header makes belongs to it (<see cref="DefineInBlock"/>).
+    /// </summary>
+    internal const string HeaderScope = "header";
+
+    public void Define(Symbol symbol) => Define(symbol, CurrentScope);
+
+    /// <summary>
+    /// Defines a name that a bare walrus or an inline <c>out</c> binds: in the enclosing block, past every open
+    /// <see cref="HeaderScope"/>, except one that holds the name already, where this is its next version.
+    /// </summary>
+    internal void DefineInBlock(Symbol symbol)
     {
-        CurrentScope.Define(symbol);
+        var scope = CurrentScope;
+        while (scope.Name == HeaderScope && !scope.Contains(symbol.Name))
+            scope = scope.Parent!;
+        Define(symbol, scope);
+    }
+
+    private void Define(Symbol symbol, Scope scope)
+    {
+        scope.Define(symbol);
         RecordAliasDeclaringScope(symbol);
 
         if (_currentFunctionScopeId >= 0
             && _functionLedgers.TryGetValue(_currentFunctionScopeId, out var ledger))
         {
-            ledger.Append(symbol, CurrentScope.Id, _nextBindingSequence++);
+            ledger.Append(symbol, scope.Id, _nextBindingSequence++);
         }
     }
 

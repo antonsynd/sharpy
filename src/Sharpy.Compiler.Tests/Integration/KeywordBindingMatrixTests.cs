@@ -86,7 +86,7 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             ["store"] = (2 * 23 + 10) * 4 - 2 // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
                 + 2 * 2 * (23 * 4 - 1) // keywords x mixed spellings x the same
                 + 2 * 4 * 3, // in a module-level value: keywords x stores x spellings
-            ["header"] = (75 * 2 + 1 + 9 * 2) * 2, // (reads x keywords, the `var` read, and stores x keywords) x outers
+            ["header"] = (80 * 2 + 2 + 9 * 2) * 2, // (reads x keywords, the `var` reads, and stores x keywords) x outers
             ["parentheses"] = 2 * 11 * 2, // keywords x positions x (without its own parentheses, with them)
             ["outside"] = 2 * (14 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
             ["definite"] = (2 + 2 * 4 * 2 + 2 * 2 * 6 * 2) * (11 + 10), // conditions x (bare reads, `let` reads)

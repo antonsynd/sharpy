@@ -861,6 +861,19 @@ def main():
         callLine.Should().NotContain(t => t.TokenType == TParameter, "the inline name is not a read");
     }
 
+    /// <summary>Each form that carries an introducer: both keywords are coloured alike, and the walrus' at its own place.</summary>
+    [Theory]
+    [InlineData("    KW x = 5", 4)]
+    [InlineData("    KW x: int = 5", 4)]
+    [InlineData("    print((KW   x := 5))", 11)]
+    [InlineData("    if (KW x := 5) > 1: pass", 8)]
+    public void Introducer_IsAKeywordToken(string line, int column)
+    {
+        foreach (var keyword in new[] { "let", "var" })
+            CollectTokensFrom($"def main():\n{line.Replace("KW", keyword)}\n").Where(t => t.Line == 1 && t.TokenType == TKeyword)
+                .Should().Equal(new[] { Keyword(1, column, 3) }, keyword);
+    }
+
     [Fact]
     public void OutLet_WideSpacing_KeywordTokenSitsOnTheLetToken()
     {

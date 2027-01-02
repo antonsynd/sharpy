@@ -1,4 +1,4 @@
-# Walrus rebinding comprehension iteration variable is refused (PEP 572, #1724)
+# A walrus to a comprehension's own target stores to it (#1724, #1974): the target is a variable, as a `for` statement's is.
 def main() -> None:
     xs: list[int] = [x := x for x in range(5)]
     print(xs)

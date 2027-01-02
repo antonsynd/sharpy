@@ -100,6 +100,15 @@ internal static class AstHelper
     }
 
     /// <summary>
+    /// Whether <paramref name="expression"/> holds a keyword walrus whose name lives outside it: a lambda, a
+    /// comprehension and a match expression are the home of the names made in them (R-UC, #1974).
+    /// </summary>
+    internal static bool IntroducesName(Expression expression)
+        => ContainsDescendant(expression, static n => n is WalrusExpression { Introducer: not Introducer.None },
+            stopAt: static n => n is LambdaExpression or MatchExpression or ListComprehension or SetComprehension
+                or DictComprehension or DictSpreadComprehension or GeneratorExpression);
+
+    /// <summary>
     /// True when <paramref name="root"/> or any descendant satisfies <paramref name="predicate"/>.
     /// A structural descendant walk over <see cref="Node.GetChildNodes"/> — there is no kind list
     /// to go stale, which is how the member-call, index, keyword-argument, star-argument,

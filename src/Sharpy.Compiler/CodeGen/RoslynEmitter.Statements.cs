@@ -198,7 +198,7 @@ internal partial class RoslynEmitter
             // N6 declarations (#2424) decide which binding a store writes; they emit nothing.
             Sharpy.Compiler.Parser.Ast.GlobalStatement or NonlocalStatement => null,
             Sharpy.Compiler.Parser.Ast.BreakStatement brk => GenerateBreak(brk),
-            Sharpy.Compiler.Parser.Ast.ContinueStatement => SyntaxFactory.ContinueStatement(),
+            Sharpy.Compiler.Parser.Ast.ContinueStatement cont => GenerateContinue(cont),
             AssertStatement assert => GenerateAssert(assert),
             RaiseStatement raise => GenerateRaise(raise),
             IfStatement ifStmt => GenerateIf(ifStmt),

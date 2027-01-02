@@ -1344,12 +1344,33 @@ internal partial class TypeChecker
         _symbolTable.ExitScope();
     }
 
+    /// <summary>
+    /// Opens the construct's own scope when <paramref name="header"/>, its test, iterable or scrutinee, holds a keyword
+    /// walrus (<see cref="SymbolTable.HeaderScope"/>). An <c>elif</c> opens another inside its chain's. The caller
+    /// closes them with <see cref="LeaveHeaders"/> at the construct's end.
+    /// </summary>
+    private void EnterHeader(Expression header)
+    {
+        if (AstHelper.IntroducesName(header))
+            _symbolTable.EnterScope("header");
+    }
+
+    /// <summary>Closes the headers opened since <paramref name="outer"/> was the current scope.</summary>
+    private void LeaveHeaders(Scope outer)
+    {
+        while (!ReferenceEquals(_symbolTable.CurrentScope, outer))
+            _symbolTable.ExitScope();
+    }
+
     private void CheckIf(IfStatement ifStmt)
     {
+        var outer = _symbolTable.CurrentScope;
+
         // Resolve reads in the condition against the facts in effect at the branch point (#1042),
         // so a narrowed value from the enclosing flow is visible in a nested condition.
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(ifStmt.Test) ?? _currentFacts;
 
+        EnterHeader(ifStmt.Test);
         ReportNotTruthTestable(ifStmt.Test, CheckTruthinessTest(ifStmt.Test), "If condition must be boolean");
 
         // Check then branch. Narrowing inside the body is driven by the CFG facts each statement
@@ -1362,6 +1383,7 @@ internal partial class TypeChecker
         {
             _currentFacts = _narrowingFlow?.FactsBeforeBranch(elif.Test) ?? _currentFacts;
 
+            EnterHeader(elif.Test);
             ReportNotTruthTestable(elif.Test, CheckTruthinessTest(elif.Test), "Elif condition must be boolean");
 
             _symbolTable.EnterScope("elif");
@@ -1375,6 +1397,8 @@ internal partial class TypeChecker
             CheckBlockAndExitScope(ifStmt.ElseBody);
         }
 
+        LeaveHeaders(outer);
+
         // #817 (early-exit narrowing of statements following the if) is handled natively by the CFG
         // dataflow: when the then-branch exits, the else-edge facts flow to the post-if statements,
         // and read-site resolution materializes the accessor per node (#1081).
@@ -1382,8 +1406,10 @@ internal partial class TypeChecker
 
     private void CheckWhile(WhileStatement whileStmt)
     {
+        var outer = _symbolTable.CurrentScope;
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(whileStmt.Test) ?? _currentFacts;
 
+        EnterHeader(whileStmt.Test);
         ReportNotTruthTestable(whileStmt.Test, CheckTruthinessTest(whileStmt.Test), "While condition must be boolean");
 
         // Body narrowing is applied via CFG facts (#1042); read sites materialize the accessor (#1081).
@@ -1400,6 +1426,8 @@ internal partial class TypeChecker
                 CheckStatement(stmt);
             _symbolTable.ExitScope();
         }
+
+        LeaveHeaders(outer);
     }
 
     private void CheckFor(ForStatement forStmt)
@@ -1414,6 +1442,8 @@ internal partial class TypeChecker
         // facts at that point so an enclosing narrowing is visible (#1042).
         _currentFacts = _narrowingFlow?.FactsBeforeBranch(forStmt.Iterator) ?? _currentFacts;
 
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(forStmt.Iterator);
         SemanticType iterType;
         using (ScopedValue.Push(ref _currentIterationSource, forStmt.Iterator))
             iterType = CheckExpression(forStmt.Iterator);
@@ -1481,6 +1511,8 @@ internal partial class TypeChecker
                 CheckStatement(stmt);
             _symbolTable.ExitScope();
         }
+
+        LeaveHeaders(outer);
     }
 
     /// <summary>

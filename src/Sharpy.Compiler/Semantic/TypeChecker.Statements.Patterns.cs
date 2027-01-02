@@ -88,6 +88,14 @@ internal partial class TypeChecker
 
     private void CheckMatch(MatchStatement matchStmt)
     {
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(matchStmt.Scrutinee);
+        CheckMatchArms(matchStmt);
+        LeaveHeaders(outer);
+    }
+
+    private void CheckMatchArms(MatchStatement matchStmt)
+    {
         var scrutineeType = CheckMatchSubject(matchStmt.Scrutinee);
 
         foreach (var matchCase in matchStmt.Cases)

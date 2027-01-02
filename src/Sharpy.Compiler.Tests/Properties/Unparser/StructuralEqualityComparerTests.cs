@@ -327,4 +327,22 @@ public class StructuralEqualityComparerTests
         Assert.True(Comparer.Equals(OutArgument(isLet: true, line: 1), OutArgument(isLet: true, line: 7)));
         Assert.False(Comparer.Equals(OutArgument(isLet: true), OutArgument(isLet: false)));
     }
+
+    private static WalrusExpression Walrus(Introducer introducer, int line = 1) => new()
+    {
+        Target = "x",
+        Value = new IntegerLiteral { Value = "1", LineStart = line },
+        Introducer = introducer,
+        LineStart = line
+    };
+
+    [Theory]
+    [InlineData(Introducer.None, Introducer.Let)]
+    [InlineData(Introducer.None, Introducer.Var)]
+    [InlineData(Introducer.Let, Introducer.Var)]
+    public void WalrusExpression_OfAnotherIntroducer_IsNotEqual(Introducer one, Introducer other)
+    {
+        Assert.True(Comparer.Equals(Walrus(one, line: 1), Walrus(one, line: 7)));
+        Assert.False(Comparer.Equals(Walrus(one), Walrus(other)));
+    }
 }

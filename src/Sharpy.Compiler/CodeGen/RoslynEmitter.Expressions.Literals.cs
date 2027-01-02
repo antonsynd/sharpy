@@ -675,7 +675,7 @@ internal partial class RoslynEmitter
         HoistDeclaration(DeclareLocal(declType, EscapedIdentifier(varName),
             PostfixUnaryExpression(
                 SyntaxKind.SuppressNullableWarningExpression,
-                LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
+                LiteralExpression(SyntaxKind.DefaultLiteralExpression))), ofHeader: walrus.Introducer != Introducer.None);
 
         return ParenthesizedExpression(
             AssignmentExpression(

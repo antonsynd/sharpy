@@ -323,6 +323,13 @@ internal static class KeywordBindingCells
         ("while", "after-break", Reach.Own, "0", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    print(x)\n    break\nelse:\n    print(\"else\")"),
         ("while", "after-continue", Reach.Own, "2", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\n    if t:\n        continue\n    print(\"no\")\nelse:\n    print(x)"),
         ("while", "bare-beside", Reach.Own, "2", "n: int = 0\nwhile (y := f(n)) < 2 and (KW x := f(n)) < 2:\n    n += 1\nprint(y)"),
+        // A `break` or `continue` of the `else` belongs to the loop around it, past a `match` and under a `finally`.
+        ("while", "else-break-of-the-outer-loop", Reach.Own, "1", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        print(x)\n        break\n    print(\"no\")"),
+        ("while", "else-continue-in-a-match", Reach.Own, "2", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        match x:\n            case 1:\n                continue\n            case _:\n                pass\n        print(x)"),
+        ("while", "else-break-a-finally-cancels", Reach.Own, "1\n2", "n: int = 0\nwhile n < 2:\n    n += 1\n    while (KW x := f(n)) > 9:\n        pass\n    else:\n        try:\n            try:\n                break\n            finally:\n                raise ValueError(\"c\")\n        except ValueError:\n            pass\n        print(x)"),
+        // A closure made where the name may have no value is refused there, though a later store would give it one.
+        ("while", "closure-of-a-pass-that-skips-it", Reach.OwnUnassigned, "", "fs: list[() -> object] = []\nn: int = 0\nwhile n < 2 and ((n != 0 and (KW x := f(7)) > 0) or n == 0):\n    fs.append(lambda: x)@\n    n += 1\nprint(len(fs))"),
+        ("while", "closure-stored-later", Reach.OwnUnassigned, "", "while t or (var x := f(4)) > 0:\n    g = lambda: x@\n    x = 7\n    print(g())\n    break"),
         ("while", "after", Reach.Outer, "", "n: int = 0\nwhile (KW x := f(n)) < 2:\n    n += 1\nprint(x)@"),
         ("for", "body", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    print(x)"),
         ("for", "else", Reach.Own, "4", "for v in [(KW x := f(4))]:\n    pass\nelse:\n    print(x)"),
@@ -367,6 +374,7 @@ internal static class KeywordBindingCells
         ("generator", "later-operand", Reach.Own, "8", "print(sum((KW x := f(v)) + x for v in [4]))"),
         ("lambda", "later-operand", Reach.Own, "8", "g = lambda: (KW x := f(4)) + x\nprint(g())"),
         ("lambda", "operand-unassigned", Reach.OwnUnassigned, "", "g = lambda: (1 if t else (KW x := f(4))) + x@\nprint(g())"),
+        ("lambda", "closure-unassigned", Reach.OwnUnassigned, "", "g = lambda: (1 if t else (KW x := f(4))) + (lambda: x)()@\nprint(g())"),
         ("lambda", "after", Reach.Outer, "", "g = lambda: (KW x := f(4))\nprint(x)@"),
         ("statement", "later-operand", Reach.Own, "8", "print((KW x := f(4)) + x)"),
         ("statement", "next-statement", Reach.Own, "4", "y0 = (KW x := f(4)) + 1\nprint(x)"),

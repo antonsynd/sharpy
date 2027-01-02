@@ -442,8 +442,9 @@ internal static class NameResolutionRosters
     /// CheckDelegate and <c>EnterTypeBodyScope</c> (5). 61 since NameResolver does the same, <c>DefineTypeParameters</c>:
     /// it replaces the binders of the class, struct, interface, delegate and union declarations (5). 60 since it defines
     /// a module function at one site, whether the name is free or a builtin's. 59 since a transitive base and a transitive
-    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>.</summary>
-    internal const int BinderSiteCensus = 59;
+    /// interface are auto-imported by one method, <c>InheritanceResolver.TryAutoImport</c>. 63 since plan-892fe0 D7: a keyword
+    /// walrus is a binder beside the bare one, and its refused position a third; <c>SymbolTable</c> has two wrappers more.</summary>
+    internal const int BinderSiteCensus = 63;
 
     /// <summary><c>TypeAnnotation</c>-typed AST properties: 23 since P93 D4 added <c>ComparisonChain.HeadCheckType</c>.</summary>
     internal const int TypeAnnotationScalarCensus = 23;
@@ -456,7 +457,7 @@ internal static class NameResolutionRosters
     /// <summary>32 since plan-074752 D1 added <c>GlobalStatement</c> and <c>NonlocalStatement</c>.</summary>
     internal const int StatementSubclassCensus = 32;
 
-    internal const int BlockFamilyCensus = 20;
+    internal const int BlockFamilyCensus = 21;
 
     internal const int FunctionLikeFamilyCensus = 7;
 
@@ -659,7 +660,7 @@ internal static class NameResolutionRosters
         ("TypeChecker.Statements.cs:CheckAssignment(newSymbol)", BinderImage.Store(StoreForm.Assign, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
         // A module variable or `let` is NameResolver's declaration (plan-777361 D1): this store declares locals only.
         ("TypeChecker.Statements.cs:CheckVariableDeclaration(newSymbol)", BinderImage.Store(StoreForm.LetOrVar, BindingKind.LocalVar, BindingKind.LocalLet, BindingKind.LambdaTypedLocal)),
-        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Store(StoreForm.Walrus, BindingKind.LocalVar, BindingKind.Inner)),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#3", BinderImage.Store(StoreForm.Walrus, BindingKind.LocalVar, BindingKind.Inner)),
         (CheckModifiedArgumentSite, BinderImage.StoreAndLocal(StoreForm.OutLet, LocalTarget.OutLet, BindingKind.LocalLet)),
 
         // LOCAL construct targets
@@ -704,6 +705,10 @@ internal static class NameResolutionRosters
         (ImportBinderSite, BinderImage.Declaring(BindingKind.ImportedName)),
 
         // Excluded: the census's own subject
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", BinderImage.Out(ExcludedAxis.NotAKind, "a keyword walrus with no home is refused (SPY0704): bound so that its reads are not refused too")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", BinderImage.Out(ExcludedAxis.NotAKind, "the keyword walrus: KeywordBindingMatrixTests' `header` and `store` families")),
+        ("SymbolTable.cs:Define(symbol, CurrentScope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.Define over the wrapper that takes a scope: every other row is its caller")),
+        ("SymbolTable.cs:DefineInBlock(symbol, scope)", BinderImage.Out(ExcludedAxis.CompilerInternal, "SymbolTable.DefineInBlock over the wrapper that takes a scope: every other row is its caller")),
         ("SymbolTable.cs:Define(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.Define wrapper over Scope.Define: every other row is its caller")),
         ("SymbolTable.cs:TryDefine(symbol)", BinderImage.Out(ExcludedAxis.CompilerInternal, "the SymbolTable.TryDefine wrapper over Scope.Define: every other row is its caller")),
 
@@ -1042,6 +1047,7 @@ internal static class NameResolutionRosters
         ("dict-comprehension", ComprehensionTarget()),
         ("dict-spread-comprehension", ComprehensionTarget()),
         ("generator-expression", ComprehensionTarget()),
+        ("header", Roster.Out<ConstructCell>(ExcludedAxis.NotAKind, "holds the name of its header's keyword walrus and no other: KeywordBindingMatrixTests' `header` family")),
         ("defer", Roster.Out<ConstructCell>(ExcludedAxis.GatedConstruct, "behind the defer feature; the harness deploys no flags")));
 
     // ---------------------------------------------------------------------------------------------------------
@@ -1687,7 +1693,9 @@ internal static class NameResolutionRosters
     /// generator owes.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<DeclarationShapes>> N6DeclaredBinders = Roster.Map(
         ("TypeChecker.Statements.cs:CheckAssignment(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
-        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, "a refused position: no body holds it")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#2", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, "a keyword walrus makes a binding beside the declared one: KeywordBindingMatrixTests")),
+        ("TypeChecker.Expressions.cs:CheckWalrusExpression(newSymbol)#3", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         ("TypeChecker.Statements.Patterns.cs:CheckTupleUnpackingElements(newSymbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         ("TypeChecker.Statements.Unpacking.cs:DefineUnpackingSymbol(symbol)", Roster.Out<DeclarationShapes>(ExcludedAxis.NotAKind, StoreWritesTheDeclaredBinding)),
         // R-KX: a `let` or an annotated declaration of a declared name.
@@ -2032,7 +2040,7 @@ public partial class NameResolutionDifferentialTests
 {
     private const string SyntheticBinderFile = "SyntheticBinders.cs";
 
-    private static readonly string[] BinderMethodNames = { "Define", "DefineAs", "TryDefine" };
+    private static readonly string[] BinderMethodNames = { "Define", "DefineAs", "TryDefine", "DefineInBlock" };
 
     private static readonly string[] BinderReceiverTypes =
     {

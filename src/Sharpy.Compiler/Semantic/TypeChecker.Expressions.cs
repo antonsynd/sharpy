@@ -316,7 +316,7 @@ internal partial class TypeChecker
                 modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
                 nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart,
                 isLet: modArg.Introducer == Introducer.Let);
-            _symbolTable.Define(newSymbol);
+            _symbolTable.DefineInBlock(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
 
@@ -924,22 +924,45 @@ internal partial class TypeChecker
         };
     }
 
+    /// <summary>The scope a parameter's default is being checked in, which takes no name of the default's (Q3).</summary>
+    private Scope? _defaultValueScope;
+
+    /// <summary>
+    /// Whether a keyword walrus here has a construct or a block its name can live in (R-UC). The value of a module
+    /// variable, of a member of a type body and of a default is neither; a lambda or a comprehension in one is.
+    /// </summary>
+    private bool KeywordWalrusHasAHome
+        => _symbolTable.CurrentScope.Kind is SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.Block
+            && !ReferenceEquals(_symbolTable.CurrentScope, _defaultValueScope);
+
     private SemanticType CheckWalrusExpression(WalrusExpression walrus)
     {
-        if (TryReportNonVariableRedefinition(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span))
+        var introduces = walrus.Introducer != Introducer.None;
+        var homeless = introduces && !KeywordWalrusHasAHome;
+        if (homeless)
+        {
+            AddError(
+                $"'({walrus.Introducer.Prefix()}{walrus.Target} := ...)' has no block or construct to live in: a module-level "
+                + "value, a class-body value and a default take no keyword walrus",
+                walrus, code: DiagnosticCodes.ValidationOverflow.WalrusInProhibitedPosition);
+        }
+        else if (TryReportNonVariableRedefinition(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span))
+        {
             return SemanticType.Unknown;
+        }
 
         // Python class-scope rule (#1786, R-Y): ':=' is a store, so a bare walrus onto a name the
         // enclosing class body declares is refused like every other store form. Without this it
         // declared a fresh local and the program compiled, writing nothing the reader meant.
-        if (TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
+        if (!introduces && TryRefuseBareStore(walrus.Target, walrus, BareStoreForm.Walrus, walrus))
             return SemanticType.Unknown;
 
         RecordModuleAccessCrossingClassMember(walrus.Target, walrus);
 
         // N6 (plan-074752 D2, plan-4f7aad D2): a declared name's candidate is the binding its declaration
         // names, read from the declaration (StoreValidationBinding), never a nearer binding of the spelling.
-        var candidate = StoreValidationBinding(walrus.Target);
+        // A keyword walrus stores to no binding: it makes one.
+        var candidate = introduces ? null : StoreValidationBinding(walrus.Target);
         if (candidate is VariableSymbol { IsConstant: true })
         {
             ReportStoreToConstant(walrus.Target, introduces: false, walrus);
@@ -1009,8 +1032,13 @@ internal partial class TypeChecker
         }
 
         var newSymbol = NewVariable(walrus.Target, walrus.IsNameBacktickEscaped, bindingType, walrus,
-            walrus.LineStart, walrus.ColumnStart);
-        _symbolTable.Define(newSymbol);
+            walrus.LineStart, walrus.ColumnStart, isLet: walrus.Introducer == Introducer.Let);
+        if (homeless)
+            _symbolTable.TryDefine(newSymbol); // refused above: defined where it can be, so its reads are not refused too
+        else if (introduces)
+            _symbolTable.Define(newSymbol);
+        else
+            _symbolTable.DefineInBlock(newSymbol);
         RecordExpressionBinding(walrus, newSymbol, predecessor, bindingType);
         _semanticInfo.SetWalrusSymbol(walrus, newSymbol);
 
@@ -1050,6 +1078,15 @@ internal partial class TypeChecker
     }
 
     private SemanticType CheckMatchExpression(MatchExpression matchExpr)
+    {
+        var outer = _symbolTable.CurrentScope;
+        EnterHeader(matchExpr.Scrutinee);
+        var type = CheckMatchExpressionArms(matchExpr);
+        LeaveHeaders(outer);
+        return type;
+    }
+
+    private SemanticType CheckMatchExpressionArms(MatchExpression matchExpr)
     {
         var scrutineeType = CheckMatchSubject(matchExpr.Scrutinee);
 

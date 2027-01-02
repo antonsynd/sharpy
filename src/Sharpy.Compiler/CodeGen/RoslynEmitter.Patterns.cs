@@ -98,6 +98,18 @@ internal partial class RoslynEmitter
         return GenerateMatchAsSwitch(scrutineeExpr, arms, needsUnreachableDefault);
     }
 
+    /// <summary>Ends <paramref name="body"/> with a <c>break</c> unless its last statement already jumps.</summary>
+    private static void AddBreakUnlessItJumps(List<StatementSyntax> body)
+    {
+        var last = body.LastOrDefault();
+        if (last is not (ReturnStatementSyntax or ThrowStatementSyntax
+            or BreakStatementSyntax or ContinueStatementSyntax or GotoStatementSyntax)
+            && !(last is YieldStatementSyntax { ReturnOrBreakKeyword.RawKind: (int)SyntaxKind.BreakKeyword }))
+        {
+            body.Add(BreakStatement());
+        }
+    }
+
     /// <summary>
     /// The default lowering: one C# <c>switch</c> section per arm, guards in <c>when</c> clauses.
     /// Used whenever no guard hoists — C#'s <c>when</c> already evaluates a guard once, per arm,
@@ -113,14 +125,7 @@ internal partial class RoslynEmitter
         {
             var bodyStatements = new List<StatementSyntax>(arm.Body);
 
-            // Only add break if the last statement isn't an unconditional jump
-            var lastStatement = bodyStatements.LastOrDefault();
-            if (lastStatement is not (ReturnStatementSyntax or ThrowStatementSyntax
-                or BreakStatementSyntax or ContinueStatementSyntax)
-                && !(lastStatement is YieldStatementSyntax { ReturnOrBreakKeyword.RawKind: (int)SyntaxKind.BreakKeyword }))
-            {
-                bodyStatements.Add(BreakStatement());
-            }
+            AddBreakUnlessItJumps(bodyStatements);
 
             SwitchLabelSyntax caseLabel = arm.IsWildcardWithoutGuard
                 ? DefaultSwitchLabel()

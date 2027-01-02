@@ -574,6 +574,8 @@ public class ReplSessionTests
     // refuse the binder (SPY0623), and the module variable keeps its value.
     [Theory]
     [InlineData(new[] { "var x = 10", "x = 5" }, "5")]
+    [InlineData(new[] { "print((let x := 5))" }, "5")]
+    [InlineData(new[] { "print((var x := 10))", "x = 5" }, "5")]
     [InlineData(new[] { "for x in range(3):\n    x = 7\n" }, "1")]
     public async Task PromptStore_ToAPromptBinder_WritesThatBinding_NoGlobalStated(string[] inputs, string printed)
     {
@@ -587,6 +589,22 @@ public class ReplSessionTests
         Assert.Equal(printed + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
         Assert.Equal("1" + Environment.NewLine, (await AssertEvaluates(session, "read_x()")).Output);
         Assert.DoesNotContain("global", session.GetAccumulatedSource(), StringComparison.Ordinal);
+    }
+
+    // A keyword walrus at the prompt is a new binding over an earlier prompt's `x`, whose closures keep their value.
+    [Theory]
+    [InlineData("let")]
+    [InlineData("var")]
+    public async Task PromptKeywordWalrus_ShadowsAnEarlierPromptsName(string keyword)
+    {
+        var session = new ReplSession();
+        await AssertEvaluates(session, "var x: int = 1");
+        await AssertEvaluates(session, "g: () -> int = lambda: x");
+
+        await AssertEvaluates(session, $"print(({keyword} x := 5))");
+
+        Assert.Equal("5" + Environment.NewLine, (await AssertEvaluates(session, "print(x)")).Output);
+        Assert.Equal("1" + Environment.NewLine, (await AssertEvaluates(session, "print(g())")).Output);
     }
 
     // Positive control for the absences above: a store states it, for the stored module names only.

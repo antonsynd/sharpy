@@ -457,6 +457,9 @@ internal class ConstantPositionValidator : ValidatingAstWalker
         // not skipped — SPY0401 is its one verdict.
         if (ReadsRefusedInstanceMember(defaultValue, semanticInfo))
             return;
+        // A keyword walrus in a default was refused by the checker (SPY0704).
+        if (AstHelper.IntroducesName(defaultValue))
+            return;
         // N2 at module level (plan-777361 D6, R-LJ) has no enclosing-type member to find. A load-time read of a builtin its
         // module declares at or after the reader is refused with SPY0619 at the read, in a module function's default as in
         // any other initializer. That read is judged before the constant position, as D3's is.
