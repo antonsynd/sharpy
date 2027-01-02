@@ -176,5 +176,5 @@ Base `2d1cd93fe`. Branch `claude/p21b`. Owner's go-ahead for the DRAFT stamp: in
 - [x] T13 name-resolution axes — lead — blocked by T12
 - [x] T14 spec, explanations, deviations, fixtures — lead — blocked by T12
 - [x] T15 semantic model — lead — blocked by T12
-- [ ] Format, `/simplify`, gate, sweeps, staleness, spec examples — lead and `verification-expert` — blocked by all
-- [ ] Pull request, reviews — lead
+- [x] Format, `/simplify`, gate, sweeps, staleness, spec examples — lead and `verification-expert` — 97396/0/10 @ fd19590e5 (measured, run 53313626024); Python Build Tools red by the scorecard baseline alone (six #1925 rows, the owner's decision)
+- [x] Pull request, reviews — lead
