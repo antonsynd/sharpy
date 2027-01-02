@@ -3133,6 +3133,6 @@ construct header around it) lives in the enclosing block. Item 22 below.
     parameters** ("agree"). (Piece 7, slice 4; R-RG.) So a default may read the parameters before it. The compiler does that
     for `=>` at a function or a method (at an `__init__` or a nested function `=>` crashes, #2793), and R-RG gives the rule to `=`, which takes its place. Python has no twin, as it evaluates a default once.
     expressions.md has the sentence, as no page of the specification has such a default yet (#2793).
-34. **Open: what runs first in `x |> o().m(y)`?** (Piece 7, slice 4; not modelled.) "Left to right" has `x` before `o()`.
-    pipe_operator.md lowers it to `o().m(x, y)`, which has `o()` first, and the compiler does that. (a) `x`, `o()`, `y`; (b) the
-    page's lowering, and then a sentence that says so.
+34. **Decided 2027-01-02: (a), in `x |> o().m(y)` the piped value runs first** ("x first"). (Piece 7, slice 4; not modelled.)
+    The order is `x`, `o()`, `y`: "left to right" holds without an exception. pipe_operator.md has the sentence. The compiler
+    writes `o().m(x, y)`, which has `o()` first (#2694). The option not taken: (b) the order of that lowering.

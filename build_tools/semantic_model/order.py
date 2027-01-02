@@ -90,8 +90,8 @@ LEFT_OUT: Dict[str, str] = {
     "a spread in a call that is piped into": "slice 1 asks no pipe; random ones are refused, or lose a value",
     "a spread into a function value": "one right call is left, of a tuple; slice 1 has no function value",
     "a default that is evaluated at each call, in `super().m(...)`": "the override has to repeat it, and runs its own first",
-    "a pipe into a method of an expression with an effect": "`x |> o().m(y)`: left to right `x` is first, and pipe_operator.md "
-    "lowers it to a call with `o()` first; no sentence decides",
+    "a pipe into a method of an expression with an effect": "`x |> o().m(y)`: pipe_operator.md has `x` first, "
+    "and the compiler `o()` (#2694); not measured here",
     "a pipe into a lambda": "a rewriting of its own (#2995)",
 }
 
