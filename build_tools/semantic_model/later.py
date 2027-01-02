@@ -666,7 +666,7 @@ CLAIMS: List[Claim] = [
           WHEN, lambda s, f: f.body("first") or not (f.body("called") or f.body("lazy") or f.body("deferred")),
           says("when", "made")),
     Claim("a-deferred-body-runs-at-the-end", "A1",
-          f"{VD}: `defer` bodies run at scope exit, after every statement of the enclosing scope",
+          f"{VD}: `defer` bodies run when the enclosing block is left, whichever way it is left",
           WHEN, lambda s, f: f.body("deferred"), says("when", "left")),
     Claim("a-generator-function-runs-again", "A1",
           f"{DOC}generators.md: every `for` loop over the same object runs the body again from the start "

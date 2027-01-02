@@ -1211,8 +1211,8 @@ What it found:
 4. **R-RT answers all of it.** Under that ruling a `var` local reads its type's default and any other local has an initializer, so
    no local is without a value. Those 589 programs then print what is right, and the 273 run. So the analysis needs no repair
    that R-RT does not make needless (item 35).
-5. **Two pages say what is not so**: lambdas.md on the variable of a loop (item 36), and variable_declaration.md on `defer`
-   (item 37).
+5. **Two pages said what is not so**, and are corrected: lambdas.md on the variable of a loop (item 36), and
+   variable_declaration.md on `defer` (item 37).
 
 Left out, with reasons, in `later.LEFT_OUT`; among them a narrowing that a later body relies on, for which there is no sentence.
 Outside the listed shapes, 400 random longer programs were measured, and both the compiler and CPython did what was predicted
@@ -3211,14 +3211,15 @@ construct header around it) lives in the enclosing block. Item 22 below.
 34. **Decided 2027-01-02: (a), in `x |> o().m(y)` the piped value runs first** ("x first"). (Piece 7, slice 4; not modelled.)
     The order is `x`, `o()`, `y`: "left to right" holds without an exception. pipe_operator.md has the sentence. The compiler
     writes `o().m(x, y)`, which has `o()` first (#2694). The option not taken: (b) the order of that lowering.
-35. **Open: is the analysis of locals repaired before R-RT?** (Piece 3, finding 4 of slice 1.) Options: (a, recommended) no: the cells
-    go to #2144, #3059 and #2788, and R-RT, which makes each of them right, is built; until then a helper that is called too early
-    prints 0. (b) the clauses of a comprehension and the `defer` are repaired now, as small changes, and the rest waits. (c) all
-    five are repaired, and a read that is too early raises `UnboundLocalError`, as it does below a `with` that swallows an error.
-36. **Open: lambdas.md on the variable of a loop.** (Piece 3, finding 5 of slice 1.) Its section "Closure Semantics" says that the
-    lambdas of a loop print `[2, 2, 2]`. By R-LG, deviations.yaml and the compiler it is `[0, 1, 2]`. The way out that the page gives,
-    `lambda captured=i: captured`, is refused (SPY0220 in the page's own program). Options: (a, recommended) the page is corrected to R-LG. (b) as is.
-37. **Open: variable_declaration.md on `defer`.** (Piece 3, finding 5 of slice 1.) It says that a `defer` body runs "after every
-    statement of the enclosing scope", so that what it reads is assigned. That is not so where a `return` or a `raise` leaves the
-    block before the store. Options: (a, recommended) the sentence says that the body runs however its block is left, so that a read is
-    assigned where every way out has assigned it. (b) the sentence goes with R-RT, as the whole section does.
+35. **Decided 2027-01-02: (a), the analysis of locals is not repaired before R-RT** ("agree"). (Piece 3, finding 4 of slice 1.) The
+    cells are on #2144, #3059 and #2788, and R-RT makes each of them right. Until it is built a helper that is called too early
+    prints 0. The options not taken: (b) the clauses of a comprehension and the `defer` are repaired now, as small changes;
+    (c) all five are repaired, and a read that is too early raises `UnboundLocalError`, as it does below a `with` that
+    swallows an error.
+36. **Decided 2027-01-02: (a), lambdas.md follows R-LG** ("agree"). (Piece 3, finding 5 of slice 1.) Its section "Closure Semantics" said
+    that the lambdas of a loop print `[2, 2, 2]`. By R-LG, deviations.yaml and the compiler it is `[0, 1, 2]`. The way out that
+    the page gave, `lambda captured=i: captured`, is refused (SPY0220 in the page's own program), and is gone.
+37. **Decided 2027-01-02: (a), variable_declaration.md says that a `defer` body runs however its block is left** ("agree"). (Piece 3,
+    finding 5 of slice 1.) It said "after every statement of the enclosing scope", so that what the body reads is assigned. That is
+    not so where a `return` or a `raise` leaves the block before the store. The option not taken: (b) the sentence goes with
+    R-RT, as the whole section does.

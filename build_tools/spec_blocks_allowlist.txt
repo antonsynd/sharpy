@@ -30,7 +30,6 @@ interface_default_methods.md::f4bc136131  # SPY0248 first #1952
 lambdas.md::0726bdc749  # SPY0203 first #1952
 lambdas.md::32e542e9aa  # SPY0203 first #1952
 lambdas.md::ecb81f76af  # SPY0343 first #1952
-lambdas.md::f9edad7cde  # SPY0220 first #1952
 match_statement.md::99372e1dad  # SPY0104 first #2525
 maybe_expressions.md::151bf85f81  # SPY0103 first #2525
 membership_operators.md::b85e7711be  # SPY0202 first #1952
