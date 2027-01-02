@@ -163,8 +163,8 @@ def main() -> None:
     print(both(1.5, 7))     # [1.5, 7.0]: T is float, since an int converts to a float
 ```
 
-`both(7, 1.5)` is the same call with its arguments turned round, so `T` is `float` there too. `both(1, "a")` is refused
-(`SPY0237`): neither type converts to the other.
+`both(7, 1.5)` is the same call with its arguments turned round, so `T` is `float` there too. `both(1, "a")` is refused,
+since neither type converts to the other: `T` cannot be inferred (see [Generics](generics.md)).
 
 > **Current implementation status.** The checker lets the first argument decide: `both(1.5, 7)` runs, and `both(7, 1.5)` is
 > refused ([#3070](https://github.com/antonsynd/sharpy/issues/3070)). It also types `[]` and `None()` before `T` is closed, and
