@@ -277,6 +277,7 @@ public partial class Lexer
         { "auto", TokenType.Auto },
         { "const", TokenType.Const },
         { "let", TokenType.Let },
+        { "var", TokenType.Var },
         { "lambda", TokenType.Lambda },
         { "type", TokenType.Type },
 

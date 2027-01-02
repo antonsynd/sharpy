@@ -227,9 +227,9 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 var varMods = ModDeclaration | genMod;
                 if (v.IsConst)
                     varMods |= ModReadonly;
-                // `let x: T = e` (#1974): the statement starts at the `let` token.
-                if (v.IsLet)
-                    PushNameToken(tokens, v.LineStart, v.ColumnStart, LetKeywordLength, TKeyword, 0);
+                // `let x: T = e`, `var x: T` (#1974): the statement starts at the keyword.
+                if (v.Introducer != Introducer.None)
+                    PushNameToken(tokens, v.LineStart, v.ColumnStart, IntroducerLength, TKeyword, 0);
                 PushNameToken(tokens, v.NameLineStart, v.NameColumnStart, v.NameColumnEnd - v.NameColumnStart, TVariable, varMods);
                 CollectDecorators(v.Decorators, tokens);
                 if (v.InitialValue != null)
@@ -308,13 +308,13 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 break;
 
             case Assignment assignStmt:
-                if (assignStmt.IsLet)
+                if (assignStmt.Introducer != Introducer.None)
                 {
                     // `let x = e` / `let a, *rest = e` (#1974): the statement starts at the `let`
                     // token, and every name under the target is a declaration, exactly like the
                     // VariableDeclaration name above. A keywordless `x = e` target stays a plain
                     // expression walk (no variable token).
-                    PushNameToken(tokens, assignStmt.LineStart, assignStmt.ColumnStart, LetKeywordLength, TKeyword, 0);
+                    PushNameToken(tokens, assignStmt.LineStart, assignStmt.ColumnStart, IntroducerLength, TKeyword, 0);
                     CollectLetTargetTokens(assignStmt.Target, tokens, ModDeclaration | genMod, parameterNames, semanticQuery);
                 }
                 else
@@ -415,8 +415,8 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
         }
     }
 
-    /// <summary>Source length of the <c>let</c> keyword (#1974).</summary>
-    private const int LetKeywordLength = 3;
+    /// <summary>Source length of each keyword that introduces a binding, <c>let</c> and <c>var</c> (#1974).</summary>
+    private const int IntroducerLength = 3;
 
     /// <summary>Source length of the <c>global</c> keyword (N6).</summary>
     private const int GlobalKeywordLength = 6;
@@ -438,7 +438,7 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
 
     /// <summary>
     /// Pushes a <see cref="TVariable"/> declaration token for every name under a <c>let</c>
-    /// target (#1974). The parser admits exactly these shapes (<c>RefuseNonNameLetTarget</c>):
+    /// target (#1974). The parser admits exactly these shapes (<c>RefuseNonNameTarget</c>):
     /// a name, a tuple of targets (nested included), and a starred name.
     /// </summary>
     private static void CollectLetTargetTokens(
@@ -704,6 +704,8 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 break;
 
             case WalrusExpression walrus:
+                if (walrus.Introducer != Introducer.None)
+                    PushNameToken(tokens, walrus.IntroducerLine, walrus.IntroducerColumn, IntroducerLength, TKeyword, 0);
                 CollectExpressionTokens(walrus.Value, tokens, parameterNames, semanticQuery);
                 break;
 
@@ -764,11 +766,11 @@ internal sealed class SharpySemanticTokensHandler : SemanticTokensHandlerBase
                 PushNameToken(tokens, modArg.LineStart, modArg.ColumnStart, modLen, TKeyword, 0);
                 if (modArg.InlineType != null)
                     CollectTypeAnnotationTokens(modArg.InlineType, tokens);
-                if (modArg.IsLet)
+                if (modArg.Introducer != Introducer.None)
                 {
                     // `out let v[: T]` (#1974): `let` is a keyword at its own recorded position
                     // (the node starts at `out`), and the inline name is a fresh declaration.
-                    PushNameToken(tokens, modArg.LetLine, modArg.LetColumn, LetKeywordLength, TKeyword, 0);
+                    PushNameToken(tokens, modArg.IntroducerLine, modArg.IntroducerColumn, IntroducerLength, TKeyword, 0);
                     CollectLetTargetTokens(modArg.Argument, tokens, ModDeclaration, parameterNames, semanticQuery);
                     break;
                 }

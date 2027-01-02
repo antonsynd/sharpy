@@ -361,6 +361,13 @@ public partial class Parser
                         return ParseParenTupleRest(ParseStarredElement(), startLine, startColumn, startToken);
                     }
 
+                    if (IsIntroducingWalrusStart())
+                    {
+                        var walrus = ParseIntroducingWalrus();
+                        Expect(TokenType.RightParen);
+                        return ParenthesizedFrom(walrus, startLine, startColumn, startToken);
+                    }
+
                     var expr = ParseExpression();
 
                     // Generator expression: (expr for x in iterable)
@@ -399,15 +406,7 @@ public partial class Parser
                         return LowerOperatorSectionToLambda(expr, startLine, startColumn, startToken);
                     }
 
-                    return new Parenthesized
-                    {
-                        Expression = expr,
-                        LineStart = startLine,
-                        ColumnStart = startColumn,
-                        LineEnd = Previous.Line,
-                        ColumnEnd = Previous.Column + Previous.Length,
-                        Span = GetSpanFromTokens(startToken, Previous)
-                    };
+                    return ParenthesizedFrom(expr, startLine, startColumn, startToken);
                 }
 
             case TokenType.LeftBracket:
@@ -867,6 +866,17 @@ public partial class Parser
             Span = combinedSpan
         };
     }
+
+    /// <summary>The parenthesized <paramref name="expression"/>, whose closing ')' was consumed last.</summary>
+    private Parenthesized ParenthesizedFrom(Expression expression, int startLine, int startColumn, Token startToken) => new()
+    {
+        Expression = expression,
+        LineStart = startLine,
+        ColumnStart = startColumn,
+        LineEnd = Previous.Line,
+        ColumnEnd = Previous.Column + Previous.Length,
+        Span = GetSpanFromTokens(startToken, Previous)
+    };
 
     /// <summary>
     /// Parses the rest of a parenthesized tuple after its first element, through the closing ')'.

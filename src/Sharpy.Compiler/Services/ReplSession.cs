@@ -410,7 +410,7 @@ public class ReplSession
             {
                 switch (statement.UnwrapDecorated())
                 {
-                    case VariableDeclaration { IsConst: false, IsLet: false } variable:
+                    case VariableDeclaration { IsConst: false, Introducer: not Introducer.Let } variable:
                         moduleBindings[variable.Name] = Spelling(variable.Name, variable.IsNameBacktickEscaped);
                         break;
                     case PropertyDef property:
@@ -484,11 +484,14 @@ public class ReplSession
             case Assignment assignment:
                 foreach (var target in TargetNames(assignment.Target))
                 {
-                    if (assignment.IsLet)
+                    if (assignment.Introducer != Introducer.None)
                         binders.Add(target);
                     else
                         stores.Add(target);
                 }
+                break;
+            case WalrusExpression { Introducer: not Introducer.None } introduction:
+                binders.Add(introduction.Target);
                 break;
             case WalrusExpression walrus:
                 stores.Add(walrus.Target);

@@ -585,7 +585,7 @@ internal partial class NameResolver
                 ResolveMethodDeclaration(method, owner);
                 break;
 
-            case VariableDeclaration { IsLet: true }:
+            case VariableDeclaration { Introducer: Introducer.Let }:
                 // A `let` in a type body is refused (SPY0340) by TypeBodyStatementValidator; it
                 // must not also register a field (#1974).
                 break;

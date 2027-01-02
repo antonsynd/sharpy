@@ -15,7 +15,7 @@ def none() -> int:
 def alldef(a: int = 1) -> int:
     return a
 
-def var(*xs: int) -> int:
+def `var`(*xs: int) -> int:
     return 1
 
 def var2(a: str, *xs: int) -> int:
@@ -52,7 +52,7 @@ def main():
     r21 = 1 |> f(1, 2, 3)
     r22 = 1 |> two(1, 2)
     r23 = 1 |> var2(1, "x", 2)
-    r24 = 1 |> var("a", 3)
+    r24 = 1 |> `var`("a", 3)
     r25 = 1 |> two(multiplier=3)
     r26 = 1 |> undefined_x
     r27 = 1 |> int

@@ -11,7 +11,7 @@ namespace Sharpy.Compiler.Tests.Lexer;
 /// <summary>
 /// #2300 row C7 (P68): every keyword the SPEC lists is pinned to its <see cref="TokenType"/> inside
 /// the Lexer namespaces. <see cref="Roster"/> is a literal spelled from
-/// <c>docs/language_specification/keywords.md</c>'s two tables — Hard Keywords (51 rows; the stale
+/// <c>docs/language_specification/keywords.md</c>'s two tables — Hard Keywords (52 rows; the stale
 /// <c>to</c> row, removed in 0.8.0 per <c>type_casting.md</c>, is gone; <c>global</c> and
 /// <c>nonlocal</c> joined it from the retired Reserved Rejected table when N6 gave them their
 /// meaning, plan-074752) and Future Keywords (<c>defer</c>, <c>do</c>) — plus the
@@ -27,7 +27,7 @@ namespace Sharpy.Compiler.Tests.Lexer;
 /// <c>self</c>.</para>
 ///
 /// <para><b>Whole-suite control.</b> <c>Integration.ReservedWordAsNameMatrixTests.Roster_IsTheLexerKeywordTable</c>
-/// pins the lexer's 53-name table (minus <c>self</c>) for the reserved-word-as-name matrix; it sits
+/// pins the lexer's 54-name table (minus <c>self</c>) for the reserved-word-as-name matrix; it sits
 /// outside the Stryker filter (<c>Sharpy.Compiler.Tests.Lexer.|Sharpy.Compiler.Tests.Properties.Lexer.</c>),
 /// which is why this roster exists inside it.</para>
 ///
@@ -87,6 +87,7 @@ public class KeywordRosterTests
         ("True", TokenType.True, Hard),
         ("try", TokenType.Try, Hard),
         ("type", TokenType.Type, Hard),
+        ("var", TokenType.Var, Hard),
         ("while", TokenType.While, Hard),
         ("with", TokenType.With, Hard),
         ("yield", TokenType.Yield, Hard),
@@ -148,7 +149,7 @@ public class KeywordRosterTests
     public void KeywordNames_IsTheSpecRoster()
     {
         Roster.Select(r => r.Keyword).Should().OnlyHaveUniqueItems();
-        Roster.Count(r => r.SpecTable == Hard).Should().Be(51, "keywords.md Hard Keywords");
+        Roster.Count(r => r.SpecTable == Hard).Should().Be(52, "keywords.md Hard Keywords");
         Roster.Count(r => r.SpecTable == Future).Should().Be(2, "keywords.md Future Keywords");
         Roster.Count(r => r.SpecTable == Contextual).Should().Be(1, "self");
 

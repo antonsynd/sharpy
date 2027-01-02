@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Shared;
 
 namespace Sharpy.Compiler.Tests.Integration;
@@ -104,7 +105,7 @@ internal static class BlockKinds
     /// and receives a list — and <see cref="Literal"/> spells an int value in that slot.
     /// </summary>
     public sealed record Spelling(
-        string Id, bool WritesThrough, bool IsLet, System.Func<string, string, string> Store, string SlotType = "int")
+        string Id, bool WritesThrough, Introducer Introducer, System.Func<string, string, string> Store, string SlotType = "int")
     {
         public string Literal(string value) => SlotType == "int" ? value : $"[{value}]";
     }
@@ -120,20 +121,20 @@ internal static class BlockKinds
     /// </summary>
     public static readonly Spelling[] Spellings =
     {
-        new("bare", WritesThrough: true, IsLet: false, (n, v) => $"{n} = {v}"),
-        new("annotated", WritesThrough: false, IsLet: false, (n, v) => $"{n}: int = {v}"),
-        new("let", WritesThrough: false, IsLet: true, (n, v) => $"let {n} = {v}"),
-        new("let-annotated", WritesThrough: false, IsLet: true, (n, v) => $"let {n}: int = {v}"),
-        new("let-tuple", WritesThrough: false, IsLet: true, (n, v) => $"let {n}, y = {v}, 3"),
-        new("let-star", WritesThrough: false, IsLet: true, (n, v) => $"let {n}, *rest = [{v}, 3]"),
-        new("bare-tuple", WritesThrough: true, IsLet: false, (n, v) => $"{n}, y = {v}, 3"),
-        new("bare-star", WritesThrough: true, IsLet: false, (n, v) => $"{n}, *rest = [{v}, 3]"),
+        new("bare", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n} = {v}"),
+        new("annotated", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"{n}: int = {v}"),
+        new("let", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n} = {v}"),
+        new("let-annotated", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}: int = {v}"),
+        new("let-tuple", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}, y = {v}, 3"),
+        new("let-star", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let {n}, *rest = [{v}, 3]"),
+        new("bare-tuple", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n}, y = {v}, 3"),
+        new("bare-star", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"{n}, *rest = [{v}, 3]"),
         // The star-LEAF position (#1974, P21a): the predecessor's name is the starred target, not
         // the head — the star arm of BindUnpackingLeaf, flat and nested.
-        new("bare-star-leaf", WritesThrough: true, IsLet: false, (n, v) => $"y, *{n} = [0, {v}]", "list[int]"),
-        new("let-star-leaf", WritesThrough: false, IsLet: true, (n, v) => $"let y, *{n} = [0, {v}]", "list[int]"),
-        new("bare-nested-star-leaf", WritesThrough: true, IsLet: false, (n, v) => $"y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
-        new("let-nested-star-leaf", WritesThrough: false, IsLet: true, (n, v) => $"let y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
+        new("bare-star-leaf", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"y, *{n} = [0, {v}]", "list[int]"),
+        new("let-star-leaf", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let y, *{n} = [0, {v}]", "list[int]"),
+        new("bare-nested-star-leaf", WritesThrough: true, Introducer: Introducer.None, (n, v) => $"y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
+        new("let-nested-star-leaf", WritesThrough: false, Introducer: Introducer.Let, (n, v) => $"let y, (z, *{n}) = 0, [0, {v}]", "list[int]"),
     };
 
     public enum PredecessorScope { None, SameScope, EnclosingBlock, EnclosingFunction, Module }

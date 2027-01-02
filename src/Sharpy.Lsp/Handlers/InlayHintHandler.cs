@@ -108,7 +108,7 @@ internal sealed class SharpyInlayHintHandler : InlayHintsHandlerBase
                 // the name (`x = 1` then `let x = 5` in a nested block shadows), so the lexical
                 // first-binding test does not gate it; the checker's record still does.
                 var isFirstLexicalBinding = scope.TryDeclare(assignTarget.Name);
-                var isDeclaring = (isFirstLexicalBinding || assignment.IsLet)
+                var isDeclaring = (isFirstLexicalBinding || assignment.Introducer != Introducer.None)
                     && assignment.Operator == AssignmentOperator.Assign
                     && analysis.SemanticInfo?.GetTargetBinding(assignTarget)?.Kind != TargetBindingKind.Rebinds;
 

@@ -1469,13 +1469,13 @@ internal partial class TypeChecker
     /// a tuple-TYPED expression rather than a literal: there is no per-element node then, and the
     /// classification is type-only.
     /// </param>
-    /// <param name="introduces">
-    /// True for a <c>let</c> tuple (<c>let a, b = e</c>, #1974): every name under the target is a
+    /// <param name="introducer">
+    /// The keyword of <c>let a, b = e</c> or <c>var a, b = e</c> (#1974): every name under the target is a
     /// fresh binding (see <see cref="StatementStorePredecessor"/>), including nested tuple targets.
     /// </param>
     private void CheckTupleUnpackingElements(
         ImmutableArray<Expression> targets, IReadOnlyList<SemanticType> valueTypes,
-        IReadOnlyList<Expression>? valueNodes = null, bool introduces = false)
+        IReadOnlyList<Expression>? valueNodes = null, Introducer introducer = Introducer.None)
     {
         for (int i = 0; i < targets.Length; i++)
         {
@@ -1489,13 +1489,13 @@ internal partial class TypeChecker
                 // by name like the plain form. Without this the element declared a fresh local and
                 // the program compiled silently. A `let` element is the explicit new local the
                 // refusal steers to (#1974), so it is exempt.
-                if (!introduces
+                if (introducer == Introducer.None
                     && TryRefuseBareStore(tupleTargetId.Name, tupleTargetId, BareStoreForm.TupleElement, tupleTargetId))
                 {
                     continue;
                 }
 
-                if (!introduces)
+                if (introducer == Introducer.None)
                     RecordModuleAccessCrossingClassMember(tupleTargetId.Name, tupleTargetId);
 
                 // A hoisted def/class of the name in this scope makes the element a duplicate
@@ -1508,10 +1508,10 @@ internal partial class TypeChecker
                 }
 
                 // The one introduce-vs-write-through decision (#1974).
-                var store = StatementStorePredecessor(tupleTargetId.Name, introduces);
+                var store = StatementStorePredecessor(tupleTargetId.Name, introducer);
                 if (store.RefusedConstant != null)
                 {
-                    ReportStoreToConstant(tupleTargetId.Name, introduces, tupleTargetId, " in tuple unpacking");
+                    ReportStoreToConstant(tupleTargetId.Name, introducer != Introducer.None, tupleTargetId, " in tuple unpacking");
                     continue;
                 }
 
@@ -1553,7 +1553,7 @@ internal partial class TypeChecker
                 // Create/redefine with inferred type from tuple element
                 var newSymbol = NewCapture(tupleTargetId, elementType);
                 _symbolTable.Define(newSymbol);
-                if (introduces)
+                if (introducer == Introducer.Let)
                     RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
@@ -1582,7 +1582,7 @@ internal partial class TypeChecker
                 CheckUnpackingTargets(nestedTuple.Elements, valueElemType,
                     UnpackingPosition.Assignment,
                     targetElem.LineStart, targetElem.ColumnStart, targetElem.Span,
-                    valueNode: valueElemNode, nested: true, introduces: introduces);
+                    valueNode: valueElemNode, nested: true, introducer: introducer);
             }
             else
             {
@@ -1657,7 +1657,7 @@ internal partial class TypeChecker
     /// </remarks>
     private IReadOnlyList<SemanticType> CheckStarValueElements(
         ImmutableArray<Expression> targets, IReadOnlyList<Expression> valueNodes,
-        int targetsBefore, int targetsAfter, bool introduces)
+        int targetsBefore, int targetsAfter, Introducer introducer)
     {
         var types = new List<SemanticType>(valueNodes.Count);
 
@@ -1667,7 +1667,7 @@ internal partial class TypeChecker
             // The slot is the declared type of the binding the target writes through to — none for
             // a fresh (`let`) target or a refused const, whose leaf binder reports it (#1974).
             var slot = target is Identifier id
-                && StatementStorePredecessor(id.Name, introduces).Predecessor is { } predecessor
+                && StatementStorePredecessor(id.Name, introducer).Predecessor is { } predecessor
                 ? DeclaredBindingType(predecessor)
                 : null;
 

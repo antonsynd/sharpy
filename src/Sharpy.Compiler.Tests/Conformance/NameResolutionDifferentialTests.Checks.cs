@@ -260,37 +260,37 @@ public partial class NameResolutionDifferentialTests
 
     /// <summary>What a kind's declaration says in the parser's own nodes, for the kinds a declaration of the name spells. <c>let</c> is no symbol flag (the cube's comment says so), so a <c>let</c> spelled as a
     /// variable lands on the same row of the same cube: only the node tells them apart. <c>Lambda</c> is the initializer's node, which tells a lambda-typed local from a variable holding anything else.</summary>
-    private static readonly IReadOnlyDictionary<BindingKind, (bool IsLet, bool IsConst, bool Lambda)> DeclarationSpellings = new Dictionary<BindingKind, (bool, bool, bool)>
+    private static readonly IReadOnlyDictionary<BindingKind, (Introducer Introducer, bool IsConst, bool Lambda)> DeclarationSpellings = new Dictionary<BindingKind, (Introducer, bool, bool)>
     {
-        [BindingKind.ModuleVar] = (false, false, false),
-        [BindingKind.ModuleLet] = (true, false, false),
-        [BindingKind.ModuleLiteralConst] = (false, true, false),
-        [BindingKind.ModuleComputedConst] = (false, true, false),
-        [BindingKind.StaticField] = (false, false, false),
-        [BindingKind.InstanceField] = (false, false, false),
-        [BindingKind.ClassLiteralConst] = (false, true, false),
-        [BindingKind.ClassComputedConst] = (false, true, false),
-        [BindingKind.LocalVar] = (false, false, false),
-        [BindingKind.LocalLet] = (true, false, false),
-        [BindingKind.LocalLiteralConst] = (false, true, false),
-        [BindingKind.LocalComputedConst] = (false, true, false),
-        [BindingKind.EnclosingLocal] = (false, false, false),
-        [BindingKind.LambdaTypedLocal] = (false, false, true),
+        [BindingKind.ModuleVar] = (Introducer.None, false, false),
+        [BindingKind.ModuleLet] = (Introducer.Let, false, false),
+        [BindingKind.ModuleLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.ModuleComputedConst] = (Introducer.None, true, false),
+        [BindingKind.StaticField] = (Introducer.None, false, false),
+        [BindingKind.InstanceField] = (Introducer.None, false, false),
+        [BindingKind.ClassLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.ClassComputedConst] = (Introducer.None, true, false),
+        [BindingKind.LocalVar] = (Introducer.None, false, false),
+        [BindingKind.LocalLet] = (Introducer.Let, false, false),
+        [BindingKind.LocalLiteralConst] = (Introducer.None, true, false),
+        [BindingKind.LocalComputedConst] = (Introducer.None, true, false),
+        [BindingKind.EnclosingLocal] = (Introducer.None, false, false),
+        [BindingKind.LambdaTypedLocal] = (Introducer.None, false, true),
     };
 
-    /// <summary>The declaration of the name in the program is the node the kind says: <c>let x = e</c> is an <see cref="Assignment"/> with <c>IsLet</c>, and every other spelling a <see cref="VariableDeclaration"/>.</summary>
+    /// <summary>The declaration of the name in the program is the node the kind says: <c>let x = e</c> is an <see cref="Assignment"/> with <c>Introducer</c>, and every other spelling a <see cref="VariableDeclaration"/>.</summary>
     private static IEnumerable<string> DeclarationSpellingProblems(BindingKind kind, IEnumerable<Node> program)
     {
         if (!DeclarationSpellings.TryGetValue(kind, out var says))
             yield break;
         var nodes = program.SelectMany(Descendants).ToList();
-        var declared = nodes.OfType<VariableDeclaration>().Where(d => d.Name == RoundTripName).Select(d => (d.IsLet, d.IsConst, Lambda: d.InitialValue is LambdaExpression))
-            .Concat(nodes.OfType<Assignment>().Where(a => a.IsLet && a.Target is Identifier { Name: RoundTripName }).Select(a => (a.IsLet, IsConst: false, Lambda: a.Value is LambdaExpression)))
+        var declared = nodes.OfType<VariableDeclaration>().Where(d => d.Name == RoundTripName).Select(d => (d.Introducer, d.IsConst, Lambda: d.InitialValue is LambdaExpression))
+            .Concat(nodes.OfType<Assignment>().Where(a => a.Introducer != Introducer.None && a.Target is Identifier { Name: RoundTripName }).Select(a => (a.Introducer, IsConst: false, Lambda: a.Value is LambdaExpression)))
             .ToList();
         if (declared.Count != 1)
             yield return $"{kind}: {declared.Count} declarations of {RoundTripName} in its program";
         else if (declared[0] != says)
-            yield return $"{kind}: the parser says (IsLet, IsConst, lambda initializer) = {declared[0]}, and the kind is {says}";
+            yield return $"{kind}: the parser says (Introducer, IsConst, lambda initializer) = {declared[0]}, and the kind is {says}";
     }
 
     /// <summary>D3.1: totality can only say each source value is mapped. The verify round swapped <c>TypeKind.Struct ↔ ModuleEnum</c>, two binder rows and a

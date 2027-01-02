@@ -243,7 +243,7 @@ internal partial class TypeChecker
 
     private SemanticType CheckModifiedArgument(ModifiedArgument modArg)
     {
-        // Handle inline out declarations: out value: int, out value: auto, out let value[: int]
+        // Handle inline out declarations: out value: int, out value: auto, out let value[: int], out var value[: int]
         if (modArg.InlineName != null)
         {
             // Resolve the inline type annotation via TypeResolver (TypeResolver returns UnknownType
@@ -261,18 +261,19 @@ internal partial class TypeChecker
             if (TryReportNonVariableRedefinition(modArg.InlineName, modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span))
                 return SemanticType.Unknown;
 
-            // `out let v` introduces (#1974, R-BM): it has no predecessor and, like a `let`
-            // statement, is refused only by a const of the name in the SAME scope. `out v: T` /
+            // `out let v` and `out var v` introduce (#1974, R-BM): they have no predecessor and, like a
+            // `let` statement, is refused only by a const of the name in the SAME scope. `out v: T` /
             // `out v: auto` rebind an existing variable only where it is the calling function's own
             // (N6 D8, the owner's O2 ruling): a name bound outside the function is no predecessor, so
             // the declaration is a fresh local, reaching no const, type or N6 check of the outer name.
-            var candidate = modArg.IsLet
+            var introduces = modArg.Introducer != Introducer.None;
+            var candidate = introduces
                 ? _symbolTable.Lookup(modArg.InlineName, searchParents: false)
                 : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
                     ?? InlineOutSameFunctionBinding(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
-                AddError(modArg.IsLet
+                AddError(introduces
                         ? $"Cannot redefine constant variable '{modArg.InlineName}'"
                         : $"Cannot reassign constant variable '{modArg.InlineName}'",
                     modArg.Argument.LineStart, modArg.Argument.ColumnStart,
@@ -280,7 +281,7 @@ internal partial class TypeChecker
                 return SemanticType.Unknown;
             }
 
-            var predecessor = modArg.IsLet
+            var predecessor = introduces
                 ? null
                 : ExpressionRebindingPredecessor(candidate, modArg.IsNameBacktickEscaped);
             var bindingType = resolvedType;
@@ -313,7 +314,7 @@ internal partial class TypeChecker
                 modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
                 nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart);
             _symbolTable.Define(newSymbol);
-            if (modArg.IsLet)
+            if (modArg.Introducer == Introducer.Let)
                 RecordLetBinding(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
@@ -514,8 +515,8 @@ internal partial class TypeChecker
         }
 
         AddError(
-            (modArg.IsLet
-                ? $"Cannot infer the type of 'out let {modArg.InlineName}'"
+            (modArg.Introducer != Introducer.None
+                ? $"Cannot infer the type of 'out {modArg.Introducer.Prefix()}{modArg.InlineName}'"
                 : $"Cannot infer the type of 'auto' for '{modArg.InlineName}'")
             + ": the callee has no resolved signature",
             modArg.Argument.LineStart, modArg.Argument.ColumnStart,

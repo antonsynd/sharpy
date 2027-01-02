@@ -66,6 +66,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
             Parenthesized a => Equals(a.Expression, ((Parenthesized)y).Expression),
             SuperExpression => true,
             WalrusExpression a => a.Target == ((WalrusExpression)y).Target
+                && a.Introducer == ((WalrusExpression)y).Introducer
                 && a.IsNameBacktickEscaped == ((WalrusExpression)y).IsNameBacktickEscaped
                 && Equals(a.Value, ((WalrusExpression)y).Value),
             TryExpression a => Equals(a.Operand, ((TryExpression)y).Operand) && TypeAnnotationsEqual(a.ExceptionTypes, ((TryExpression)y).ExceptionTypes),
@@ -243,7 +244,7 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
 
     private bool ModifiedArgumentEquals(ModifiedArgument a, ModifiedArgument b) =>
         a.Modifier == b.Modifier
-        && a.IsLet == b.IsLet
+        && a.Introducer == b.Introducer
         && a.InlineName == b.InlineName
         && a.IsNameBacktickEscaped == b.IsNameBacktickEscaped
         && NullableTypeEquals(a.InlineType, b.InlineType)
@@ -268,13 +269,13 @@ public sealed class StructuralEqualityComparer : IEqualityComparer<Node>
     }
 
     private bool AssignmentEquals(Assignment a, Assignment b) =>
-        a.Operator == b.Operator && a.IsLet == b.IsLet && Equals(a.Target, b.Target) && Equals(a.Value, b.Value);
+        a.Operator == b.Operator && a.Introducer == b.Introducer && Equals(a.Target, b.Target) && Equals(a.Value, b.Value);
 
     private bool VarDeclEquals(VariableDeclaration a, VariableDeclaration b) =>
         a.Name == b.Name
         && a.IsNameBacktickEscaped == b.IsNameBacktickEscaped
         && a.IsConst == b.IsConst
-        && a.IsLet == b.IsLet
+        && a.Introducer == b.Introducer
         && NullableTypeEquals(a.Type, b.Type)
         && Equals(a.InitialValue, b.InitialValue)
         && DecoratorsEqual(a.Decorators, b.Decorators);

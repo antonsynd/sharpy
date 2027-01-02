@@ -572,7 +572,7 @@ internal static class NameResolutionRosters
     private const string NotInThisScope = "no binder of this scope sets the flag (D3.e's census)";
 
     /// <summary><c>SymbolKind.Variable</c> × defining <see cref="ScopeKind"/> × deciding flag: the whole product, so a
-    /// flag alone never decides a kind. <c>let</c> / <c>var</c> is the AST's <c>IsLet</c>, not a symbol flag.</summary>
+    /// flag alone never decides a kind. <c>let</c> / <c>var</c> is the AST's <c>Introducer</c>, not a symbol flag.</summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<BindingKind>> VariableCube = Roster.Map(
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, NoFlag), Roster.To(BindingKind.ModuleVar, BindingKind.ModuleLet)),
         (CubeKey(SymbolKind.Variable, ScopeKind.Module, "IsConstant"), Roster.To(BindingKind.ModuleLiteralConst, BindingKind.ModuleComputedConst)),
@@ -741,7 +741,7 @@ internal static class NameResolutionRosters
     /// The spellings <c>CheckModifiedArgument(newSymbol)</c> binds, one site with four spellings. <c>out let</c> always
     /// introduces (R-BM, #1974), which is the <see cref="StoreForm.OutLet"/> a let by another spelling; <c>out v: T</c> and
     /// <c>out v: auto</c> rebind an existing variable as a walrus does (the checker's own comment), so they are the
-    /// <c>out</c> store of excluded axis (iii) and NOT that form. Asserted against the parser's <c>IsLet</c>.
+    /// <c>out</c> store of excluded axis (iii) and NOT that form. Asserted against the parser's <c>Introducer</c>.
     /// </summary>
     internal static readonly IReadOnlyDictionary<string, RosterEntry<StoreForm>> OutSpellings = Roster.Map(
         ("out let v", Roster.To(StoreForm.OutLet)),
@@ -2636,12 +2636,12 @@ public partial class NameResolutionDifferentialTests
             }
 
             bool isOutLetForm = entry.Image.Contains(StoreForm.OutLet);
-            if (argument.IsLet != isOutLetForm)
-                problems.Add($"'{spelling}': the parser says IsLet={argument.IsLet}, the roster says StoreForm.OutLet={isOutLetForm}");
+            if ((argument.Introducer == Introducer.Let) != isOutLetForm)
+                problems.Add($"'{spelling}': the parser says {argument.Introducer}, the roster says StoreForm.OutLet={isOutLetForm}");
         }
 
         problems.AddRange(Roster.ShapeProblems(NameResolutionRosters.OutSpellings));
-        AssertNoProblems(problems, "StoreForm.OutLet is exactly the spellings CheckModifiedArgument treats as introducing (IsLet, R-BM)");
+        AssertNoProblems(problems, "StoreForm.OutLet is exactly the spellings CheckModifiedArgument treats as introducing (Introducer, R-BM)");
     }
 
     private static IEnumerable<Node> Descendants(Node node)
@@ -2865,7 +2865,7 @@ public partial class NameResolutionDifferentialTests
         foreach (var let in new[] { nameof(Assignment), nameof(VariableDeclaration) })
         {
             if (!split.Let.Contains(let))
-                problems.Add($"{let} {{ IsLet }} is the ModuleLet kind's module route, but the validator's let arm does not name it");
+                problems.Add($"{let} {{ Introducer }} is the ModuleLet kind's module route, but the validator's let arm does not name it");
         }
 
         split.Text.Should().Contain("UnwrapDecorated()", "DecoratedStatement's transparency is the validator's unwrap");
@@ -2876,7 +2876,7 @@ public partial class NameResolutionDifferentialTests
     private sealed record ValidatorSplit(HashSet<string> Admitted, HashSet<string> Executable, HashSet<string> Let, string Text);
 
     /// <summary>The first <c>switch</c> of <c>ModuleLevelValidator</c>, by arm: an arm that files <c>executableStatements</c> or
-    /// <c>letStatements</c>, and every other arm, which admits. A label's own pattern gives the statement type; a <c>default</c> has
+    /// <c>introductions</c>, and every other arm, which admits. A label's own pattern gives the statement type; a <c>default</c> has
     /// none, so a statement in no arm is executable by the validator's default.</summary>
     private static ValidatorSplit ModuleLevelValidatorSplit()
     {
@@ -2892,7 +2892,7 @@ public partial class NameResolutionDifferentialTests
         {
             var body = string.Concat(section.Statements.Select(s => s.ToString()));
             var side = body.Contains("executableStatements.Add", StringComparison.Ordinal) ? executable
-                : body.Contains("letStatements.Add", StringComparison.Ordinal) ? let
+                : body.Contains("introductions.Add", StringComparison.Ordinal) ? let
                 : admitted;
 
             foreach (var label in section.Labels)

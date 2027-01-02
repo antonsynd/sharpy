@@ -45,6 +45,7 @@ The following are reserved keywords in Sharpy:
 | `True` | Boolean true literal |
 | `try` | Try block |
 | `type` | Type alias declaration |
+| `var` | Fresh binding that can be assigned again (variable declaration) |
 | `while` | While loop |
 | `with` | Context manager |
 | `yield` | Generators |

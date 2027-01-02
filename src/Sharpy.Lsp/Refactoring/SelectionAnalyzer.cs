@@ -280,7 +280,7 @@ internal static class SelectionAnalyzer
         statement is DecoratedStatement
         || statement is FunctionDef or ClassDef or StructDef or InterfaceDef or EnumDef or UnionDef or DelegateDef
             or PropertyDef or TypeAlias or ImportStatement or FromImportStatement
-        || statement is VariableDeclaration { IsLet: false };
+        || statement is VariableDeclaration { Introducer: not Introducer.Let };
 
     /// <summary>
     /// Finds the FunctionDef that contains the given position.

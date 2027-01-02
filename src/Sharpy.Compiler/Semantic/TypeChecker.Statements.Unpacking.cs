@@ -36,15 +36,15 @@ internal partial class TypeChecker
     /// checked under the DECLARED slot of the target it lands on, so a bare <c>None</c> types under
     /// that slot instead of as <c>void</c> (#1707, #1812). Null for for/with/comprehension.
     /// </param>
-    /// <param name="introduces">
-    /// True for a <c>let</c> assignment target (#1974): every name bound at every depth is a fresh
+    /// <param name="introducer">
+    /// The keyword of a <c>let</c> or <c>var</c> assignment (#1974): every name bound at every depth is a fresh
     /// binding (see <see cref="StatementStorePredecessor"/>). Only the assignment position reads it;
     /// the <c>for</c>/<c>with</c>/comprehension targets are introducers by position.
     /// </param>
     private void CheckUnpackingTargets(
         ImmutableArray<Expression> targets, SemanticType source,
         UnpackingPosition position, int errLine, int errCol, Text.TextSpan? errSpan,
-        Expression? valueNode = null, bool nested = false, bool introduces = false)
+        Expression? valueNode = null, bool nested = false, Introducer introducer = Introducer.None)
     {
         // A bare sole-starred group `(*a)` survives canonicalization as a SpreadElement (a comma
         // `(*a,)` or a list display `[*a]` would have become a StarExpression). Python refuses it in
@@ -95,7 +95,7 @@ internal partial class TypeChecker
             if (valueNodes != null && valueNodes.Count >= targetsBefore + targetsAfter
                 && (hasStar || valueNodes.Count == targets.Length))
             {
-                var perElement = CheckStarValueElements(targets, valueNodes, targetsBefore, targetsAfter, introduces);
+                var perElement = CheckStarValueElements(targets, valueNodes, targetsBefore, targetsAfter, introducer);
                 RecomposeTupleLiteralType(valueNode, valueNodes);
                 source = new TupleType { ElementTypes = perElement.ToList() };
                 _semanticInfo.SetExpressionType(valueNode, source);
@@ -120,7 +120,7 @@ internal partial class TypeChecker
             }
 
             var restType = hasStar
-                ? StarRestElementType(tupleType, targetsBefore, targetsAfter, targets[starIndex], position, introduces)
+                ? StarRestElementType(tupleType, targetsBefore, targetsAfter, targets[starIndex], position, introducer)
                 : SemanticType.Unknown;
             for (int i = 0; i < targets.Length; i++)
             {
@@ -129,7 +129,7 @@ internal partial class TypeChecker
                 bool isStar = i == starIndex;
                 int element = i < starIndex ? i : arity - targets.Length + i;
                 BindUnpackingLeaf(targets[i], isStar ? ListOf(restType) : tupleType.ElementTypes[element],
-                    position, isStar ? null : valueNodes?[element], introduces);
+                    position, isStar ? null : valueNodes?[element], introducer);
             }
         }
         else if (hasStar && SequenceElementType(source) is { } seqElem)
@@ -138,7 +138,7 @@ internal partial class TypeChecker
             for (int i = 0; i < targets.Length; i++)
             {
                 var elemType = i == starIndex ? listType : seqElem;
-                BindUnpackingLeaf(targets[i], elemType, position, valueNode: null, introduces);
+                BindUnpackingLeaf(targets[i], elemType, position, valueNode: null, introducer);
             }
         }
         else
@@ -170,7 +170,7 @@ internal partial class TypeChecker
     /// </summary>
     private SemanticType StarRestElementType(
         TupleType source, int targetsBefore, int targetsAfter,
-        Expression starTarget, UnpackingPosition position, bool introduces)
+        Expression starTarget, UnpackingPosition position, Introducer introducer)
     {
         var restTypes = new List<SemanticType>();
         for (int ri = targetsBefore; ri < source.ElementTypes.Count - targetsAfter; ri++)
@@ -190,7 +190,7 @@ internal partial class TypeChecker
             // const (#1974). The positional introducers (for / with / comprehension) keep the
             // name-directed slot they had.
             var predecessor = position == UnpackingPosition.Assignment
-                ? StatementStorePredecessor(starId.Name, introduces).Predecessor
+                ? StatementStorePredecessor(starId.Name, introducer).Predecessor
                 : (_symbolTable.Lookup(starId.Name, searchParents: false)
                     ?? _symbolTable.Lookup(starId.Name, searchParents: true)) as VariableSymbol;
             if (predecessor != null
@@ -211,7 +211,7 @@ internal partial class TypeChecker
     /// <summary>Binds one unpacking target (star, identifier, nested tuple, or complex store).</summary>
     private void BindUnpackingLeaf(
         Expression target, SemanticType elemType, UnpackingPosition position,
-        Expression? valueNode, bool introduces)
+        Expression? valueNode, Introducer introducer)
     {
         switch (target)
         {
@@ -220,7 +220,7 @@ internal partial class TypeChecker
                 // writes through to an existing binding, is refused on a const and on a bare class
                 // attribute, and is fresh under `let` (#1974, #2149). It used to always declare, so
                 // `a, *rest = …` over a module `rest` left the module binding untouched.
-                var starBound = BindAssignmentUnpackingIdentifier(starId, elemType, introduces, starLeaf: starExpr);
+                var starBound = BindAssignmentUnpackingIdentifier(starId, elemType, introducer, starLeaf: starExpr);
                 _semanticInfo.SetExpressionType(starExpr, starBound ?? elemType);
                 break;
 
@@ -231,7 +231,7 @@ internal partial class TypeChecker
                 break;
 
             case Identifier id when position == UnpackingPosition.Assignment:
-                BindAssignmentUnpackingIdentifier(id, elemType, introduces);
+                BindAssignmentUnpackingIdentifier(id, elemType, introducer);
                 break;
 
             case Identifier id:
@@ -244,7 +244,7 @@ internal partial class TypeChecker
             case TupleLiteral nested:
                 CheckUnpackingTargets(nested.Elements, elemType, position,
                     nested.LineStart, nested.ColumnStart, nested.Span,
-                    valueNode: valueNode, nested: true, introduces: introduces);
+                    valueNode: valueNode, nested: true, introducer: introducer);
                 break;
 
             default:
@@ -268,9 +268,9 @@ internal partial class TypeChecker
     /// </summary>
     /// <returns>The bound type, or null when the store was refused.</returns>
     private SemanticType? BindAssignmentUnpackingIdentifier(
-        Identifier id, SemanticType elemType, bool introduces, StarExpression? starLeaf = null)
+        Identifier id, SemanticType elemType, Introducer introducer, StarExpression? starLeaf = null)
     {
-        if (!introduces)
+        if (introducer == Introducer.None)
         {
             if (TryRefuseBareStore(id.Name, id, BareStoreForm.TupleElement, id))
                 return null;
@@ -283,10 +283,10 @@ internal partial class TypeChecker
         if (TryReportNonVariableRedefinition(id.Name, id.LineStart, id.ColumnStart, id.Span))
             return null;
 
-        var store = StatementStorePredecessor(id.Name, introduces);
+        var store = StatementStorePredecessor(id.Name, introducer);
         if (store.RefusedConstant != null)
         {
-            ReportStoreToConstant(id.Name, introduces, id, " in tuple unpacking");
+            ReportStoreToConstant(id.Name, introducer != Introducer.None, id, " in tuple unpacking");
             return null;
         }
 
@@ -309,7 +309,7 @@ internal partial class TypeChecker
         }
 
         DefineUnpackingSymbol(id, boundType, predecessor);
-        if (introduces && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
+        if (introducer == Introducer.Let && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
             RecordLetBinding(letSymbol);
         return boundType;
     }

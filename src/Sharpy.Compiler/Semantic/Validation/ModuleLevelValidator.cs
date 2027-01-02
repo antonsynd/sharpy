@@ -25,6 +25,9 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         "`let` declares a local binding and is not allowed at module level; "
         + "module-scope bindings are `const`: use 'const NAME[: T] = ...'";
 
+    /// <summary>The SPY0340 text for an unannotated module-level <c>var</c>: other modules read its type.</summary>
+    internal const string ModuleVarMessage = "A 'var' at module level needs a type: write 'var x: T = ...'";
+
     private SemanticContext _context = null!;
 
     public override void Validate(Module module, SemanticContext context)
@@ -36,7 +39,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         bool hasEscapedMain = false;
         var executableStatements = new List<Statement>();
         var untypedVariables = new List<VariableDeclaration>();
-        var letStatements = new List<Statement>();
+        var introductions = new List<Statement>();
 
         // First pass: categorize all top-level statements
         foreach (var topLevel in module.Body)
@@ -81,9 +84,9 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 // shapes must be claimed before the arms below: the annotated `let x: T = e` would
                 // otherwise pass the VariableDeclaration arm as a valid module variable, and the bare
                 // `let x = e` would get the generic executable-statement text without the steer.
-                case Assignment { IsLet: true }:
-                case VariableDeclaration { IsLet: true }:
-                    letStatements.Add(stmt);
+                case Assignment { Introducer: not Introducer.None }:
+                case VariableDeclaration { Introducer: Introducer.Let }:
+                    introductions.Add(stmt);
                     break;
 
                 case VariableDeclaration varDecl:
@@ -132,9 +135,10 @@ internal class ModuleLevelValidator : SemanticValidatorBase
 
         // A module-level `let` is refused under the same code as any other non-declaration
         // statement at module level, with the ruled steer to `const` (R-BL).
-        foreach (var stmt in letStatements)
+        foreach (var stmt in introductions)
         {
-            AddError(_context, ModuleLetMessage, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
+            var message = stmt is Assignment { Introducer: Introducer.Var } ? ModuleVarMessage : ModuleLetMessage;
+            AddError(_context, message, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Executable statements are never allowed at module level.

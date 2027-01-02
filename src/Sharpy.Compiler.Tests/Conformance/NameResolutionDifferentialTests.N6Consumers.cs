@@ -350,7 +350,7 @@ public partial class NameResolutionDifferentialTests
         ("FunctionDef", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
         ("TypeAlias", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (Q4)")),
         ("VariableDeclaration", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX; Q4 for a const)")),
-        ("Assignment { IsLet: true }", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX)")),
+        ("Assignment { Introducer: not Introducer.None }", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-KX)")),
         ("WithStatement", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
         ("TryStatement", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),
         ("BindingPattern", Roster.Out<N6UseForm>(ExcludedAxis.NotAKind, BinderAtEveryPosition + " (R-MI)")),

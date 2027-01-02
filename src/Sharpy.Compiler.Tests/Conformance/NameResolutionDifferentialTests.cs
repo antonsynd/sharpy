@@ -318,8 +318,6 @@ public partial class NameResolutionDifferentialTests
     /// (plan-074752 A5): since P79 every N6 cell is refused by N6's own codes, or by the program's own other line its rule admits.</summary>
     private static readonly IReadOnlyDictionary<(string Rule, string Seen), int> EarlierRefusals = new Dictionary<(string, string), int>
     {
-        // A comprehension's walrus over a visible module name: SPY0600 refuses the read ahead of the rule's own code (#2425).
-        [("S2-walrus", "SPY0600")] = 21,
         // R-LJ: an import its module redeclares is refused at the declaration, the collision, before the read (plan-777361 D6).
         [("N2-module", "SPY0204")] = 4,
         // D2.9: the imported outer's read is `len(digits)`, and over an int-valued member of the name that is the protocol refusal.
@@ -372,9 +370,8 @@ public partial class NameResolutionDifferentialTests
         ["R-SY"] = new[] { "SPY0621" },
         // N1-arity: nothing refuses today (the CS1729 ICE is #2021's, ruling 47), so the entry is a ratchet: a refusal under this rule is red until it names its code.
         ["N1-arity"] = Array.Empty<string>(),
-        // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS): SPY0621. SPY0600 refuses
-        // the read first where #2144's gap leaves one, until the rule's own code lands with #2425.
-        ["S2-walrus"] = new[] { "SPY0600", "SPY0621" },
+        // A comprehension's walrus over a module or enclosing name is N6's store of the containing function (R-QS).
+        ["S2-walrus"] = new[] { "SPY0621" },
         ["R-KG"] = new[] { "SPY0200" },
         // R-KT: nothing refuses a struct `self` capture today, and the refusal's code lands with #2434.
         ["R-KT"] = Array.Empty<string>(),

@@ -1,5 +1,6 @@
 using System.Reflection;
 using FluentAssertions;
+using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Xunit;
 using ParameterModifier = Sharpy.Compiler.Parser.Ast.ParameterModifier;
@@ -540,8 +541,8 @@ public partial class NameResolutionDifferentialTests
                 problems.Add($"'{text}': the parser says it {(declares ? "declares" : "declares nothing")}, the roster says the opposite");
             if (!declares)
                 continue;
-            if (argument.IsLet != let || (argument.InlineType?.Name ?? "") != annotation)
-                problems.Add($"'{text}' parses as let={argument.IsLet}, annotation='{argument.InlineType?.Name}'");
+            if ((argument.Introducer == Introducer.Let) != let || (argument.InlineType?.Name ?? "") != annotation)
+                problems.Add($"'{text}' parses as introducer={argument.Introducer}, annotation='{argument.InlineType?.Name}'");
             var spelling = Enum.Parse<StoreSpelling>(entry.Image.Single());
             if (StoreText(spelling, "x") != $"f0({text})")
                 problems.Add($"'{text}' maps to {spelling}, which spells '{StoreText(spelling, "x")}'");

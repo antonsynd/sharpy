@@ -315,7 +315,7 @@ public class DispatchSiteInventoryTests
         // (SPY0107 at the offending element). The refusal matrix in LetStatementParserTests asserts
         // code and @line:col for member, index, self-member, call, tuple-element and annotated
         // targets (per-guard mutation 742849c21 M18: default arm bypassed -> 7 red).
-        ["Parser/Parser.Definitions.cs::Parser.RefuseNonNameLetTarget"] = "refusal-net:LetStatementParserTests",
+        ["Parser/Parser.Definitions.cs::Parser.RefuseNonNameTarget"] = "refusal-net:LetStatementParserTests",
         // P21a (#1974): the one type-body statement classifier (class/struct/interface/union). Its
         // `let` arms refuse with SPY0340 and are netted by LetPositionRefusalTests (exactly one
         // diagnostic per host x spelling). The default arm is NOT a contractual ignore — executable
@@ -509,7 +509,7 @@ public class DispatchSiteInventoryTests
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectExpressionTokens"] = "guarded-by:SemanticTokensDispatchTotalityTests",
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectComprehensionClauseTokens"] = "guarded-by:SemanticTokensDispatchTotalityTests",
         // P21a (#1974): declaration tokens under a `let` target. Arms mirror the shapes the parser
-        // admits (RefuseNonNameLetTarget: name, tuple, star, sole spread); the default arm is
+        // admits (RefuseNonNameTarget: name, tuple, star, sole spread); the default arm is
         // unreachable from the parser and falls back to the keywordless expression walk. Netted by
         // SemanticTokensTests' let region (name, annotated, starred and nested-tuple targets).
         ["Sharpy.Lsp/Handlers/SemanticTokensHandler.cs::SharpySemanticTokensHandler.CollectLetTargetTokens"] = "refusal-net:SemanticTokensTests",

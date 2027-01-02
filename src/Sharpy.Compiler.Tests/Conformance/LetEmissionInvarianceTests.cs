@@ -21,28 +21,24 @@ using Sharpy.Compiler.Tests.Infrastructure;
 namespace Sharpy.Compiler.Tests.Conformance.LetEmissionInvarianceTests;
 
 /// <summary>
-/// Differential instrument for #1974 Stage 1 (P21a Phase 6), and the acceptance oracle 21b's codemod
-/// reuses: <b>prefixing <c>let</c> at a statement store that already DECLARES changes nothing in the
-/// emitted C#.</b>
+/// Differential instrument for #1974, and the acceptance oracle of the corpus codemod: <b>writing <c>let</c> or <c>var</c>
+/// at a statement that already DECLARES changes nothing in the emitted C#.</b>
 ///
-/// <para>For every single-file fixture under <c>TestFixtures/</c> that compiles, the instrument
-/// derives a TWIN from the fixture's own <see cref="SemanticInfo"/>: <c>let </c> is inserted before
-/// every function-scope <see cref="Assignment"/> with <c>Operator == Assign</c> whose EVERY
-/// identifier target (the single name, each tuple element, the starred name) the checker recorded
-/// as <see cref="TargetBindingKind.Declares"/> — a tuple with one <c>Rebinds</c> element is left
-/// alone, since <c>let</c> would make that element fresh — and before every function-scope non-const
-/// <see cref="VariableDeclaration"/> with an initializer. Both are compiled through the production
-/// single-file path and the Roslyn-normalised C# must be byte-identical. A declaring store and its
-/// <c>let</c> twin reach the same emitter arm by construction (Design Decision 1): any difference is
-/// a finding — the emitter deciding something from a fact other than <c>TargetBinding</c>.</para>
+/// <para>For every single-file fixture under <c>TestFixtures/</c> that compiles, the instrument derives a TWIN in which
+/// every function-scope declaration carries the keyword <see cref="DeclarationKeywords"/> chooses from the fixture's own
+/// <see cref="SemanticInfo"/>: <c>let</c> where no store follows, <c>var</c> where one does or where the declaration has no
+/// value. A tuple that declares one name and writes another binding takes no keyword and is left alone. Both programs are
+/// compiled through the production single-file path and the Roslyn-normalised C# must be byte-identical. A declaring store
+/// and its twin reach the same emitter arm by construction: any difference is a finding — the emitter deciding something
+/// from a fact other than <c>TargetBinding</c>.</para>
 ///
 /// <para><b>Why text insertion, not unparsing.</b> The twin is the fixture's source with
-/// <c>let </c> inserted at each chosen statement's 1-based <c>LineStart/ColumnStart</c>. Unparsing
+/// the keyword inserted at each chosen statement's 1-based <c>LineStart/ColumnStart</c>. Unparsing
 /// the AST would re-lay-out the whole file (comments, blank lines, wrapping), moving line numbers,
 /// and the emitted C# carries <c>#line</c> directives — every fixture would differ for a reason that
-/// has nothing to do with <c>let</c>. Insertion touches only the prefixed lines and keeps every line
+/// has nothing to do with the keyword. Insertion touches only the prefixed lines and keeps every line
 /// number. Its one hazard, a wrong insertion point, is closed by re-parsing the twin: the number of
-/// <c>IsLet</c> store nodes must grow by exactly the number of insertions, else the cell fails as
+/// nodes with an <c>Introducer</c> must grow by exactly the number of insertions, else the cell fails as
 /// an instrument error, not a finding.</para>
 ///
 /// <para><b>Positive control</b> (<see cref="PositiveControl_LetAtAWriteThroughSite_ChangesTheCSharpAndTheOutput"/>):
@@ -97,7 +93,7 @@ public class Controls : FileBasedIntegrationTestsBase
         original.SemanticInfo!.GetTargetBinding(writeThrough[0].Target)?.Kind
             .Should().Be(TargetBindingKind.Rebinds, "the control site must be a write-through store");
 
-        var twin = InsertLet(source, new[] { new Site(writeThrough[0].LineStart, writeThrough[0].ColumnStart, "Assignment") });
+        var twin = InsertKeywords(source, new[] { new Site(writeThrough[0].LineStart, writeThrough[0].ColumnStart, "let") });
         AssertTwinParsesAsIntended(ControlFixture, source, twin, 1);
 
         var twinResult = Compile(twin, fileName, FeatureFlags.None);
@@ -115,7 +111,7 @@ public class Controls : FileBasedIntegrationTestsBase
 
     /// <summary>
     /// The site finder on the control fixture: the two function-scope annotated declarations are
-    /// sites; the write-through accumulator (<c>Rebinds</c>) is not.
+    /// sites, the accumulator a <c>var</c>; the store to it (<c>Rebinds</c>) is not.
     /// </summary>
     [Fact]
     public void SiteFinder_OnTheControlFixture_PicksTheDeclaringStoresOnly()
@@ -125,8 +121,8 @@ public class Controls : FileBasedIntegrationTestsBase
         original.Success.Should().BeTrue(Errors(original));
 
         TwinSites(original.Ast!, original.SemanticInfo!)
-            .Select(s => $"L{s.Line}:C{s.Column} {s.Kind}")
-            .Should().Equal("L3:C5 VariableDeclaration", "L9:C5 VariableDeclaration");
+            .Select(s => $"L{s.Line}:C{s.Column} {s.Keyword}")
+            .Should().Equal("L3:C5 var", "L9:C5 let");
     }
 
     /// <summary>
@@ -201,11 +197,11 @@ public abstract class LetTwinShard
         if (sites.Count == 0)
         {
             Output.WriteLine($"LETINV {testName} no-site");
-            allowlisted.Should().BeFalse($"{testName} is allowlisted ({cite}) but has no let site: delete its entry");
+            allowlisted.Should().BeFalse($"{testName} is allowlisted ({cite}) but has no site: delete its entry");
             return;
         }
 
-        var twin = InsertLet(source, sites);
+        var twin = InsertKeywords(source, sites);
         AssertTwinParsesAsIntended(testName, source, twin, sites.Count);
 
         var twinResult = Compile(twin, fileName, features);
@@ -218,7 +214,7 @@ public abstract class LetTwinShard
         if (verdict == "identical")
         {
             allowlisted.Should().BeFalse(
-                $"{testName}'s let twin now emits identical C# — {cite} is fixed for it: delete its line from "
+                $"{testName}'s twin now emits identical C# — {cite} is fixed for it: delete its line from "
                 + $"Conformance/{AllowlistFileName}");
             return;
         }
@@ -230,9 +226,9 @@ public abstract class LetTwinShard
             ? FirstDifference(Comparable(original.GeneratedCSharp!), Comparable(twinResult.GeneratedCSharp!))
             : "the twin does not compile:\n" + Errors(twinResult);
         Assert.Fail(
-            $"{testName}: prefixing `let` at {sites.Count} declaring store(s) "
-            + $"({string.Join(", ", sites.Select(s => $"L{s.Line}:C{s.Column} {s.Kind}"))}) changed the emitted C#. "
-            + $"A declaring store and its let twin must reach the same emitter arm. {detail}");
+            $"{testName}: a keyword at {sites.Count} declaration(s) "
+            + $"({string.Join(", ", sites.Select(s => $"L{s.Line}:C{s.Column} {s.Keyword}"))}) changed the emitted C#. "
+            + $"A declaration and its twin must reach the same emitter arm. {detail}");
     }
 }
 
@@ -373,7 +369,7 @@ internal static class Instrument
     // Site finding and twin construction
     // ================================================================
 
-    internal sealed record Site(int Line, int Column, string Kind);
+    internal sealed record Site(int Line, int Column, string Keyword);
 
     /// <summary>
     /// The statement stores in a function scope: bodies of functions, property and event accessors,
@@ -405,76 +401,17 @@ internal static class Instrument
         }
     }
 
-    /// <remarks>A declaring store of a name some nested function declares <c>nonlocal</c> is no site (N6, plan-074752 D2):
-    /// that binding is written from the nested function, and <c>nonlocal</c> over a <c>let</c> is SPY0225, so its twin is
-    /// a different program, as a write-through site's is. The exclusion is by name, file-wide: it can only drop sites.</remarks>
     internal static List<Site> TwinSites(Module module, SemanticInfo info)
     {
-        var sites = new List<Site>();
-        var nonlocalNames = NonlocalNames(module);
-        foreach (var store in FunctionScopeStores(module))
-        {
-            switch (store)
-            {
-                case VariableDeclaration { Name: var declared } when nonlocalNames.Contains(declared):
-                    break;
-                case Assignment { Operator: AssignmentOperator.Assign, IsLet: false } assignment:
-                    {
-                        var names = new List<Identifier>();
-                        if (TargetNames(assignment.Target, names)
-                            && names.Count > 0
-                            && names.All(id => info.GetTargetBinding(id)?.Kind == TargetBindingKind.Declares
-                                && !nonlocalNames.Contains(id.Name)))
-                        {
-                            sites.Add(new Site(assignment.LineStart, assignment.ColumnStart, "Assignment"));
-                        }
-
-                        break;
-                    }
-                case VariableDeclaration { IsConst: false, IsLet: false, InitialValue: not null, Type: not null } declaration:
-                    sites.Add(new Site(declaration.LineStart, declaration.ColumnStart, "VariableDeclaration"));
-                    break;
-            }
-        }
-
-        return sites;
+        var keywords = new DeclarationKeywords(new[] { module }, info);
+        return FunctionScopeStores(module)
+            .Select(store => (Store: store, Keyword: keywords.Of(store)))
+            .Where(site => site.Keyword is DeclarationKeyword.Let or DeclarationKeyword.Var)
+            .Select(site => new Site(site.Store.LineStart, site.Store.ColumnStart, site.Keyword == DeclarationKeyword.Let ? "let" : "var"))
+            .ToList();
     }
 
-    /// <summary>Every name a <c>nonlocal</c> statement in the module declares.</summary>
-    private static HashSet<string> NonlocalNames(Module module)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        var stack = new Stack<Node>(new Node[] { module });
-        while (stack.Count > 0)
-        {
-            var node = stack.Pop();
-            if (node is NonlocalStatement nonlocal)
-                names.UnionWith(nonlocal.Names.Select(n => n.Name));
-            foreach (var child in node.GetChildNodes())
-                stack.Push(child);
-        }
-
-        return names;
-    }
-
-    /// <summary>The identifiers under a store target, or false when the target is not names-only (a member or index target cannot take <c>let</c>).</summary>
-    internal static bool TargetNames(Expression target, List<Identifier> names)
-    {
-        switch (target)
-        {
-            case Identifier id:
-                names.Add(id);
-                return true;
-            case TupleLiteral tuple:
-                return tuple.Elements.All(e => TargetNames(e, names));
-            case StarExpression star:
-                return TargetNames(star.Operand, names);
-            default:
-                return false;
-        }
-    }
-
-    internal static string InsertLet(string source, IEnumerable<Site> sites)
+    internal static string InsertKeywords(string source, IEnumerable<Site> sites)
     {
         var lines = source.Split('\n');
         foreach (var site in sites.OrderByDescending(s => s.Line).ThenByDescending(s => s.Column))
@@ -486,31 +423,31 @@ internal static class Instrument
                 throw new InvalidOperationException($"site L{site.Line}:C{site.Column} is outside its line: '{line}'");
 
             // A parenthesised annotated name `(c): int = 5` reports its statement start at the NAME
-            // (measured: C6, not the `(` at C5), so `let` goes before the opening parentheses.
+            // (measured: C6, not the `(` at C5), so the keyword goes before the opening parentheses.
             while (at > 0 && line[at - 1] == '(')
                 at--;
-            lines[index] = line.Substring(0, at) + "let " + line.Substring(at);
+            lines[index] = line.Substring(0, at) + site.Keyword + " " + line.Substring(at);
         }
 
         return string.Join("\n", lines);
     }
 
-    /// <summary>The twin re-parses with exactly <paramref name="insertions"/> more <c>let</c> store nodes than the original.</summary>
+    /// <summary>The twin re-parses with exactly <paramref name="insertions"/> more introduced stores than the original.</summary>
     internal static void AssertTwinParsesAsIntended(string testName, string source, string twin, int insertions)
     {
-        var before = LetStoreCount(source);
-        var after = LetStoreCount(twin);
+        var before = IntroducedStoreCount(source);
+        var after = IntroducedStoreCount(twin);
         after.Should().Be(before + insertions,
-            $"{testName}: the twin must parse with one more let store per insertion — an instrument fault, "
+            $"{testName}: the twin must parse with one more introduced store per insertion — an instrument fault, "
             + "not a finding, if it does not");
     }
 
-    internal static int LetStoreCount(string source)
+    internal static int IntroducedStoreCount(string source)
     {
         var lexer = new global::Sharpy.Compiler.Lexer.Lexer(source, NullLogger.Instance);
         var parser = new global::Sharpy.Compiler.Parser.Parser(lexer.TokenizeAll(), NullLogger.Instance);
         var module = parser.ParseModule();
-        return AstDescendants.SelfAndDescendants(module).Count(n => n is Assignment { IsLet: true } or VariableDeclaration { IsLet: true });
+        return AstDescendants.SelfAndDescendants(module).Count(n => n is Assignment { Introducer: not Introducer.None } or VariableDeclaration { Introducer: not Introducer.None });
     }
 
     // ================================================================
@@ -566,7 +503,7 @@ internal static class Instrument
     /// <summary>
     /// The Roslyn-normalised C# with the SOURCE COLUMNS of every span-form <c>#line (l, c) - (l, c)</c>
     /// directive removed; line numbers, the generated-side offset, the file name and every code line
-    /// are kept byte-for-byte. Inserting <c>let </c> keeps every line number but shifts the columns
+    /// are kept byte-for-byte. Inserting a keyword keeps every line number but shifts the columns
     /// of the prefixed line by four — the twin's source differs there by construction, so those
     /// columns are position metadata of a different text, not an emission decision (measured: without
     /// this, every twin differed at the statement's end column alone).
@@ -583,7 +520,7 @@ internal static class Instrument
             var x = i < a.Length ? a[i] : "<end>";
             var y = i < b.Length ? b[i] : "<end>";
             if (x != y)
-                return $"First differing C# line {i + 1}:\n  original: {x.Trim()}\n  let twin: {y.Trim()}";
+                return $"First differing C# line {i + 1}:\n  original: {x.Trim()}\n  twin: {y.Trim()}";
         }
 
         return "The normalised C# differs only in length.";

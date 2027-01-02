@@ -76,8 +76,8 @@ internal sealed class FunctionBlockBindings
                     Add(declaration.Name, blockKind, declaration.LineStart);
                     break;
 
-                case Assignment { IsLet: true } letStatement:
-                    AddTarget(letStatement.Target, blockKind);
+                case Assignment { Introducer: not Introducer.None } introduction:
+                    AddTarget(introduction.Target, blockKind);
                     break;
 
                 // A nested def binds its name here; its body is its own scope and is not walked.

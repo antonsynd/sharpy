@@ -95,11 +95,11 @@ internal sealed class TrackedLocals
                     new TrackedLocal(declaration, byKeyword: false));
                 break;
             case WalrusExpression walrus when IntroducesItsName(walrus) && _semanticInfo.GetWalrusSymbol(walrus) is { } symbol:
-                Track(symbol, walrus.Target, walrus.IsNameBacktickEscaped, new TrackedLocal(null, byKeyword: false));
+                Track(symbol, walrus.Target, walrus.IsNameBacktickEscaped, new TrackedLocal(null, byKeyword: walrus.Introducer != Introducer.None));
                 break;
             case ModifiedArgument { InlineName: { } name } argument
                     when IntroducesItsName(argument) && _semanticInfo.GetInlineOutSymbol(argument) is { } symbol:
-                Track(symbol, name, argument.IsNameBacktickEscaped, new TrackedLocal(null, byKeyword: argument.IsLet));
+                Track(symbol, name, argument.IsNameBacktickEscaped, new TrackedLocal(null, byKeyword: argument.Introducer != Introducer.None));
                 break;
         }
 

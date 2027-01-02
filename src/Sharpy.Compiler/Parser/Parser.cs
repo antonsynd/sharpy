@@ -459,7 +459,8 @@ public partial class Parser
     /// <list type="bullet">
     /// <item><c>case</c> parses as a plain identifier in expression position, so <c>case = 1</c>
     /// is accepted today and stays so.</item>
-    /// <item><c>let</c> has its own steer naming the keyword and the escape (TryConsumeLet).</item>
+    /// <item><c>let</c> and <c>var</c> have their own steer naming the keyword and the escape
+    /// (TryConsumeIntroducer).</item>
     /// <item>A keyword followed by <c>:</c> and the end of the line is a block header
     /// (<c>try:</c>, <c>else:</c>, <c>finally:</c>, <c>except:</c>), never a binding; Sharpy has no
     /// single-line suites, so <c>try: int = 0</c> can only be a binding.</item>
@@ -474,7 +475,7 @@ public partial class Parser
     {
         if (!IsReservedWordToken(Current))
             return false;
-        if (!decorated && Current.Type is TokenType.Case or TokenType.Let)
+        if (!decorated && Current.Type is TokenType.Case or TokenType.Let or TokenType.Var)
             return false;
 
         var next = Peek().Type;
@@ -828,30 +829,30 @@ public partial class Parser
     }
 
     /// <summary>
-    /// Parses the inline declaration <c>out let x</c> / <c>out let x: T</c> (#1974, R-BM) with
-    /// <see cref="Current"/> on the <c>let</c> token. <c>let</c> after <c>ref</c> or <c>in</c> is
-    /// refused by name here — the <see cref="Ast.ModifiedArgument"/> invariant
-    /// <c>IsLet ⇒ Modifier == Out</c> is never left to a runtime assertion. Without an annotation
+    /// Parses the inline declaration <c>out let x</c> / <c>out let x: T</c> (#1974, R-BM), or the same with <c>var</c>, with
+    /// <see cref="Current"/> on the keyword. A keyword after <c>ref</c> or <c>in</c> is
+    /// refused by name here — the <see cref="Ast.ModifiedArgument"/> invariant that only an <c>out</c> has an
+    /// <see cref="Ast.Introducer"/> is never left to a runtime assertion. Without an annotation
     /// the binding's type flows from the callee's parameter.
     /// </summary>
-    private Ast.ModifiedArgument ParseOutLetArgument(Token modToken, Ast.ParameterModifier mod)
+    private Ast.ModifiedArgument ParseOutIntroduction(Token modToken, Ast.ParameterModifier mod)
     {
-        var letToken = Current;
+        var introducer = Current;
         if (mod != Ast.ParameterModifier.Out)
         {
             throw ReportError(
-                $"'let' declares a fresh inline variable only after 'out' ('out let x'); '{modToken.Value} let' is not valid",
-                letToken.Line, letToken.Column, DiagnosticCodes.Parser.UnexpectedToken, span: GetSpanFromToken(letToken));
+                $"'{introducer.Value}' declares a fresh inline variable only after 'out' ('out {introducer.Value} x'); '{modToken.Value} {introducer.Value}' is not valid",
+                introducer.Line, introducer.Column, DiagnosticCodes.Parser.UnexpectedToken, span: GetSpanFromToken(introducer));
         }
 
-        Advance(); // consume `let`
+        Advance(); // consume the keyword
         var nameToken = Current;
         // A backticked dotted name (`a.b`) is a member-access chain, not a name.
         if (nameToken.Type != TokenType.Identifier
             || (nameToken.IsBacktickEscaped && nameToken.Value.Contains('.', StringComparison.Ordinal)))
         {
             throw ReportError(
-                $"'out let' requires a name ('out let x' or 'out let x: T'), got {nameToken.Type}",
+                $"'out {introducer.Value}' requires a name ('out {introducer.Value} x' or 'out {introducer.Value} x: T'), got {nameToken.Type}",
                 nameToken.Line, nameToken.Column, DiagnosticCodes.Parser.ExpectedToken, span: CurrentSpan);
         }
 
@@ -872,9 +873,9 @@ public partial class Parser
             InlineName = name.Name,
             IsNameBacktickEscaped = name.IsNameBacktickEscaped,
             InlineType = inlineType,
-            IsLet = true,
-            LetLine = letToken.Line,
-            LetColumn = letToken.Column,
+            Introducer = IntroducerOf(introducer),
+            IntroducerLine = introducer.Line,
+            IntroducerColumn = introducer.Column,
             LineStart = modToken.Line,
             ColumnStart = modToken.Column,
             LineEnd = inlineType?.LineEnd ?? name.LineEnd,
@@ -910,6 +911,7 @@ public partial class Parser
         TokenType.Continue => true,
         TokenType.Const => true,
         TokenType.Let => true,
+        TokenType.Var => true,
         TokenType.Property => true,
         TokenType.Event => true,
         TokenType.Type => true,
@@ -1294,7 +1296,7 @@ public partial class Parser
                 TokenType.Property => ParsePropertyDef(),
                 TokenType.Event => ParseEventDef(),
                 // Allow decorators on variable declarations (e.g., @static field in class body)
-                TokenType.Identifier => ParseSimpleStatement(),
+                TokenType.Identifier or TokenType.Var => ParseSimpleStatement(),
                 // Statement-scoped @suppress may prefix an import (#1124): parse it normally and
                 // wrap it in a DecoratedStatement below. Every module.Body import scan classifies
                 // through Statement.UnwrapDecorated, so the wrapped import still registers, resolves,
@@ -1555,11 +1557,11 @@ public partial class Parser
                         : Ast.ParameterModifier.Out;
                     Advance();
 
-                    // Inline `out let x` / `out let x: T` (#1974, R-BM): always a fresh binding.
-                    // `let` is a keyword, so a Let token here can only start that declaration.
-                    if (Current.Type == TokenType.Let)
+                    // Inline `out let x` / `out var x: T` (#1974, R-BM): always a fresh binding. Both are
+                    // keywords, so the token here can only start that declaration.
+                    if (Current.Type is TokenType.Let or TokenType.Var)
                     {
-                        args.Add(ParseOutLetArgument(modToken, mod));
+                        args.Add(ParseOutIntroduction(modToken, mod));
                     }
                     else
                     {

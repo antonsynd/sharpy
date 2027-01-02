@@ -83,9 +83,9 @@ internal static class KeywordBindingCells
     // ================================================================
 
     /// <summary>The <c>var</c> twins of <see cref="BlockKinds.Spellings"/>' <c>let</c> forms: each introduces a fresh binding over every predecessor.</summary>
-    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.IsLet)
+    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Let)
         .Select(s => new BlockKinds.Spelling(
-            "var" + s.Id["let".Length..], WritesThrough: false, IsLet: false,
+            "var" + s.Id["let".Length..], WritesThrough: false, Introducer: Introducer.Var,
             (n, v) => "var" + s.Store(n, v)["let".Length..], s.SlotType))
         .ToArray();
 
@@ -93,8 +93,8 @@ internal static class KeywordBindingCells
     internal static readonly BlockKinds.Spelling[] ExpressionSpellings = new[] { "let", "var" }
         .SelectMany(k => new BlockKinds.Spelling[]
         {
-            new($"{k}-walrus", WritesThrough: false, IsLet: k == "let", (n, v) => $"y = ({k} {n} := {v}) + 1"),
-            new($"out-{k}", WritesThrough: false, IsLet: k == "let", (n, v) => $"give{v}(out {k} {n})"),
+            new($"{k}-walrus", WritesThrough: false, Introducer: k == "let" ? Introducer.Let : Introducer.Var, (n, v) => $"y = ({k} {n} := {v}) + 1"),
+            new($"out-{k}", WritesThrough: false, Introducer: k == "let" ? Introducer.Let : Introducer.Var, (n, v) => $"give{v}(out {k} {n})"),
         })
         .ToArray();
 
@@ -118,9 +118,9 @@ internal static class KeywordBindingCells
 
     private static IEnumerable<Cell> Shadow()
     {
-        var constant = new BlockKinds.Spelling("const", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: int = {v}");
-        var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, IsLet: false, (n, v) => $"const {n}: str = \"{v}\"");
-        var keywords = BlockKinds.Spellings.Where(s => s.IsLet).Concat(VarSpellings).Concat(ExpressionSpellings).ToArray();
+        var constant = new BlockKinds.Spelling("const", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: int = {v}");
+        var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: str = \"{v}\"");
+        var keywords = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Let).Concat(VarSpellings).Concat(ExpressionSpellings).ToArray();
         var firsts = new (string Id, string Text)[] { ("const", "const x: int = 1"), ("let", "let x: int = 1"), ("var", "var x: int = 1"), ("annotated", "x: int = 1") };
         foreach (var kind in BlockKinds.StoreKinds)
             foreach (var (first, text) in firsts)

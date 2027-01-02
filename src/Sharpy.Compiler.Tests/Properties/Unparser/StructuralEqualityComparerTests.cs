@@ -276,7 +276,7 @@ public class StructuralEqualityComparerTests
         Assert.False(Comparer.Equals(decorated, plain));
     }
 
-    // #1974: IsLet is syntax that changes meaning (fresh binding vs write-through), so it is part
+    // #1974: Introducer is syntax that changes meaning (fresh binding vs write-through), so it is part
     // of structural equality on all three nodes that carry it. Each flip has an equal-flag
     // positive control, so a comparer that ignored the flag would fail the flip, not the control.
 
@@ -284,7 +284,7 @@ public class StructuralEqualityComparerTests
     {
         Target = new Identifier { Name = "x", LineStart = line },
         Value = new IntegerLiteral { Value = "1", LineStart = line },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 
@@ -300,7 +300,7 @@ public class StructuralEqualityComparerTests
         Name = "x",
         Type = new TypeAnnotation { Name = "int" },
         InitialValue = new IntegerLiteral { Value = "1", LineStart = line },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 
@@ -317,7 +317,7 @@ public class StructuralEqualityComparerTests
         Argument = new Identifier { Name = "v", LineStart = line },
         InlineName = "v",
         InlineType = new TypeAnnotation { Name = "int" },
-        IsLet = isLet,
+        Introducer = isLet ? Introducer.Let : Introducer.None,
         LineStart = line
     };
 

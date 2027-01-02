@@ -551,7 +551,7 @@ internal partial class TypeChecker
     /// <summary>
     /// D2's use check: a use of a declared name before its declaration (python's "used prior to
     /// global declaration"), and every fresh binder of a declared name anywhere in the function —
-    /// a <c>let</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
+    /// a <c>let</c>, <c>var</c> or annotated declaration (R-KX), a <c>for</c> / <c>with</c> / <c>except</c> target,
     /// a match capture, an inline <c>out</c> declaration, a comprehension's target (O1), a nested
     /// def, a local <c>const</c> or <c>type</c> (Q4) — is SPY0623, the construct targets with the
     /// steer to assign inside the construct (R-MI, R-LS). A store (<c>=</c>, an augmented operator,
@@ -589,8 +589,8 @@ internal partial class TypeChecker
         var outer = declaration.Kind == N6DeclarationKind.Global ? "the module's" : "the enclosing function's";
         var message = binder switch
         {
-            "let" or "annotated" =>
-                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "let" ? "a 'let'" : "an annotated")} "
+            "let" or "var" or "annotated" =>
+                $"'{name}' is declared '{declaration.Keyword} {name}' in this function, so {(binder == "annotated" ? "an annotated" : $"a '{binder}'")} "
                 + $"declaration of it after the declaration is refused (R-KX): '{name}' is {outer} binding for the whole "
                 + $"function. Assign it with '{name} = ...', or declare a local of another name",
             "def" or "const" or "type" =>
@@ -635,15 +635,15 @@ internal partial class TypeChecker
 
                 case VariableDeclaration declaration:
                     Use(declaration.Name, declaration.NameLineStart, declaration.NameColumnStart, declaration.Span,
-                        declaration.IsConst ? "const" : declaration.IsLet ? "let" : "annotated", inComprehension);
+                        declaration.IsConst ? "const" : declaration.Introducer switch { Introducer.Let => "let", Introducer.Var => "var", _ => "annotated" }, inComprehension);
                     if (declaration.InitialValue != null)
                         Visit(declaration.InitialValue, inComprehension);
                     return;
 
-                case Assignment { IsLet: true } letAssignment:
-                    foreach (var target in TargetIdentifiers(letAssignment.Target))
-                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, "let", inComprehension);
-                    Visit(letAssignment.Value, inComprehension);
+                case Assignment { Introducer: not Introducer.None } introduction:
+                    foreach (var target in TargetIdentifiers(introduction.Target))
+                        Use(target.Name, target.LineStart, target.ColumnStart, target.Span, introduction.Introducer == Introducer.Let ? "let" : "var", inComprehension);
+                    Visit(introduction.Value, inComprehension);
                     return;
 
                 case ForStatement forStatement:
@@ -732,7 +732,8 @@ internal partial class TypeChecker
                     return;
 
                 case WalrusExpression walrus:
-                    Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span, null, inComprehension: false);
+                    Use(walrus.Target, walrus.LineStart, walrus.ColumnStart, walrus.Span,
+                        walrus.Introducer switch { Introducer.Let => "let", Introducer.Var => "var", _ => null }, inComprehension: false);
                     Visit(walrus.Value, inComprehension);
                     return;
 
