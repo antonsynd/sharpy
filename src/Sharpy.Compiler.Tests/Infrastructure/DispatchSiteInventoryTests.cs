@@ -364,31 +364,22 @@ public class DispatchSiteInventoryTests
         // --- New pending-guard rows found by typed census (residue issue) ---
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.BuildTry"] = "documented-by-design:Analysis/ControlFlow/ControlFlowGraphBuilder.cs:BuildTry",
         ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.CollectBindingKeysInto"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectAssignedNames"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectTargetReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectDeferredTargetReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
-        // ScopedChildren / CollectBodyFlatBindings: the ONE binding-form roster the deferred-read,
-        // flow-positioned-read and write-through walks all descend through (#1910). An arm per
-        // construct that BINDS a name; a construct that binds nothing takes the default and passes
-        // the shadow set through. A missing arm is exactly the defect these guard — it makes a
-        // deferred body's own binding look like a read of a same-named outer local.
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.ScopedChildren"] = "guarded-by:ScopeBindingFormMatrixTests",
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.CollectBodyFlatBindings"] = "guarded-by:ScopeBindingFormMatrixTests",
-        // ComputeWalrusWhenTrueFalse: one arm per construct that evaluates a sub-expression
-        // conditionally (and/or/not, ternary, comparison chain, `??`, comprehension, lambda, walrus)
-        // plus a default arm that unions every child. The default arm is the SAFE direction for an
-        // unlisted kind — it credits the walrus, which is what the pre-existing behaviour did — so
-        // partiality cannot refuse a legal program; the behaviour of the cells that MUST be
-        // conditional is pinned by the DA rows of HoistProducerContextMatrixTests.
-        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.ComputeWalrusWhenTrueFalse"] = "documented-by-design:Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs:ComputeWalrusWhenTrueFalse",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoredNames"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
+        // The expression kinds with an order or a condition of their own, and the node kinds that store: the roster test ties each
+        // to the AST, so a new kind is classified rather than taking the default arm (every part evaluated, in order).
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Condition"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::Walker.Statement"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoresIn"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.StoreTargetOf"] = "guarded-by:DefiniteAssignmentRosterTests",
+        ["Analysis/ControlFlow/TrackedLocals.cs::TrackedLocals.TrackIn"] = "guarded-by:DefiniteAssignmentRosterTests",
         // TryGetConstantTruth: the constant-operand rule of C# §9.4.4 (?:, and, or) keys on a boolean
         // literal or `not` of one — deliberately NOT a general fold, because this is a reachability
         // judgement and a fold that disagreed with the emitter's would refuse a program that runs;
         // the default arm returns null and the general formula applies (the safe direction).
         ["Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs::DefiniteAssignmentAnalysis.TryGetConstantTruth"] = "documented-by-design:Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs:TryGetConstantTruth",
-        // AddWithTargetBaseReads: an assignment-target-shape dispatch, the same universe the other
+        // TargetBaseReads: an assignment-target-shape dispatch, the same universe the other
         // target walkers range over.
-        ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.AddWithTargetBaseReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
+        ["Analysis/ControlFlow/ControlFlowGraphBuilder.cs::ControlFlowGraphBuilder.TargetBaseReads"] = "guarded-by:AssignmentTargetDispatchTotalityTests",
         ["Analysis/ControlFlow/NarrowingFlowAnalysis.cs::NarrowingConditionInterpreter.DescribeTupleTypeExpression"] = "documented-by-design:Analysis/ControlFlow/NarrowingFlowAnalysis.cs:DescribeTupleTypeExpression",
         // ValueIsDefinitelyNotNone — the RemoveNone-survival predicate of Kill (plan-757fbb Decision 4): a
         // shape it does not list answers "possibly None" and kills, so partiality is the safe direction.

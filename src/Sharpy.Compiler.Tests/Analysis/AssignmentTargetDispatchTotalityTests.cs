@@ -82,10 +82,8 @@ public class AssignmentTargetDispatchTotalityTests
     {
         ("src/Sharpy.Compiler/Semantic/TypeChecker.Utilities.cs", "FirstInvalidAssignmentTarget"),
         ("src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs", "CollectBindingKeysInto"),
-        ("src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs", "AddWithTargetBaseReads"),
-        ("src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs", "CollectAssignedNames"),
-        ("src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs", "CollectTargetReads"),
-        ("src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs", "CollectDeferredTargetReads"),
+        ("src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs", "TargetBaseReads"),
+        ("src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs", "StoredNames"),
         ("src/Sharpy.Compiler/Semantic/TypeChecker.Statements.cs", "TargetBindsName"),
         ("src/Sharpy.Lsp/Refactoring/ScopeAnalyzer.cs", "CollectAssignmentTargets"),
         ("src/Sharpy.Lsp/Handlers/BindingScopeWalker.cs", "MarkTargetBound"),
@@ -131,20 +129,20 @@ public class AssignmentTargetDispatchTotalityTests
             $"  Missing: {string.Join(", ", expected.Except(arms))}");
     }
 
-    // --- ControlFlowGraphBuilder.AddWithTargetBaseReads ---
-    // A `with … as` target is a WRITE; only a NON-identifier target also reads its base. Arms ==
-    // universe: Identifier is the no-op arm (the with binds the name), TupleLiteral and
+    // --- ControlFlowGraphBuilder.TargetBaseReads ---
+    // A store target is a WRITE; only a NON-identifier target also reads its base. Arms ==
+    // universe: Identifier is the empty arm (the store binds the name), TupleLiteral and
     // StarExpression recurse, MemberAccess contributes its object, IndexAccess its object and its
     // index. Targets are canonical: no Parenthesized arm.
 
     [Fact]
-    public void AddWithTargetBaseReads_Arms_AreKnown()
+    public void TargetBaseReads_Arms_AreKnown()
     {
         var arms = SwitchArmScan.CaseTypeNames(
             "src/Sharpy.Compiler/Analysis/ControlFlow/ControlFlowGraphBuilder.cs",
-            "AddWithTargetBaseReads");
+            "TargetBaseReads");
         Assert.NotEmpty(arms);
-        _output.WriteLine($"AddWithTargetBaseReads arms: {string.Join(", ", arms.OrderBy(a => a))}");
+        _output.WriteLine($"TargetBaseReads arms: {string.Join(", ", arms.OrderBy(a => a))}");
 
         Assert.True(arms.SetEquals(Universe),
             $"Arms differ from the assignment-target universe.\n" +
@@ -152,65 +150,20 @@ public class AssignmentTargetDispatchTotalityTests
             $"  Missing: {string.Join(", ", Universe.Except(arms))}");
     }
 
-    // --- DefiniteAssignmentAnalysis.CollectAssignedNames ---
-    // Arms == universe = {Identifier, TupleLiteral, StarExpression, IndexAccess, MemberAccess}.
-    // IndexAccess and MemberAccess are no-op arms (they mutate a container, not rebind a name).
+    // --- DefiniteAssignmentAnalysis.StoredNames ---
+    // Arms: {Identifier, TupleLiteral, StarExpression}; default gives no name for
+    // MemberAccess/IndexAccess (they mutate a container, not rebind a name).
     // Targets are canonical: no Parenthesized arm.
 
     [Fact]
-    public void CollectAssignedNames_Arms_AreKnown()
+    public void StoredNames_Arms_AreKnown()
     {
         var arms = SwitchArmScan.CaseTypeNames(
             "src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs",
-            "CollectAssignedNames");
+            "StoredNames");
         Assert.NotEmpty(arms);
-        _output.WriteLine($"CollectAssignedNames arms: {string.Join(", ", arms.OrderBy(a => a))}");
+        _output.WriteLine($"StoredNames arms: {string.Join(", ", arms.OrderBy(a => a))}");
 
-        var expected = Expect(Array.Empty<string>());
-        Assert.True(arms.SetEquals(expected),
-            $"Arms differ from expected (universe).\n" +
-            $"  Extra: {string.Join(", ", arms.Except(expected))}\n" +
-            $"  Missing: {string.Join(", ", expected.Except(arms))}");
-    }
-
-    // --- DefiniteAssignmentAnalysis.CollectTargetReads ---
-    // Arms: {Identifier, TupleLiteral, StarExpression}; default calls CollectReadsFromExpr
-    // for IndexAccess/MemberAccess sub-expression reads. Identifier is a no-op (pure binding,
-    // no read). Targets are canonical: no Parenthesized arm.
-
-    [Fact]
-    public void CollectTargetReads_Arms_AreKnown()
-    {
-        var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs",
-            "CollectTargetReads");
-        Assert.NotEmpty(arms);
-        _output.WriteLine($"CollectTargetReads arms: {string.Join(", ", arms.OrderBy(a => a))}");
-
-        // MemberAccess/IndexAccess → default → CollectReadsFromExpr (their sub-expressions are reads).
-        var expected = Expect(new[] { nameof(MemberAccess), nameof(IndexAccess) });
-        Assert.True(arms.SetEquals(expected),
-            $"Arms differ from expected.\n" +
-            $"  Extra: {string.Join(", ", arms.Except(expected))}\n" +
-            $"  Missing: {string.Join(", ", expected.Except(arms))}");
-    }
-
-    // --- DefiniteAssignmentAnalysis.CollectDeferredTargetReads ---
-    // Deferred-read counterpart of CollectTargetReads (same target-shape universe):
-    // Arms: {Identifier, TupleLiteral, StarExpression}; default calls CollectDeferredReads
-    // for IndexAccess/MemberAccess sub-expression reads. Identifier is a no-op (a bare
-    // write-through target is collected separately). Targets are canonical: no Parenthesized arm.
-
-    [Fact]
-    public void CollectDeferredTargetReads_Arms_AreKnown()
-    {
-        var arms = SwitchArmScan.CaseTypeNames(
-            "src/Sharpy.Compiler/Analysis/ControlFlow/DefiniteAssignmentAnalysis.cs",
-            "CollectDeferredTargetReads");
-        Assert.NotEmpty(arms);
-        _output.WriteLine($"CollectDeferredTargetReads arms: {string.Join(", ", arms.OrderBy(a => a))}");
-
-        // MemberAccess/IndexAccess → default → CollectDeferredReads (their sub-expressions are reads).
         var expected = Expect(new[] { nameof(MemberAccess), nameof(IndexAccess) });
         Assert.True(arms.SetEquals(expected),
             $"Arms differ from expected.\n" +

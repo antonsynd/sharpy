@@ -58,9 +58,10 @@ def try_parse(s: str, result: out int) -> bool:
     return False
 
 # Usage - caller must use `out` keyword
-value: int
-if try_parse("42", out value):
-    print(f"Parsed: {value}")  # Parsed: 42
+def main() -> None:
+    value: int
+    if try_parse("42", out value):
+        print(f"Parsed: {value}")  # Parsed: 42
 ```
 
 **Rules:**

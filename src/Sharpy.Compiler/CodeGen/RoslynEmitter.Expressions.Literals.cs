@@ -647,6 +647,7 @@ internal partial class RoslynEmitter
             {
                 if (walrusWrap != null)
                     value = WrapInOptionalSome(value, walrusWrap);
+                value = WrapRuntimeAssignedStore(RuntimeAssignedFlagFor(symbol), value);
                 // A Guarded value's store is N__set(value), an expression of the value (plan-775c50 D4).
                 var assignExpr = ParenthesizedExpression(
                     PlainStore(GetCodeGenInfo(symbol), walrus, StoreTargetName(walrus, varName), value));

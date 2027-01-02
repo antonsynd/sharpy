@@ -26,11 +26,11 @@ namespace Sharpy.Compiler.Analysis.ControlFlow;
 internal static class MustAssignDataflow
 {
     /// <summary>Runs the must-assign fixpoint to convergence, honouring or ignoring suppression edges.</summary>
-    internal static (Dictionary<BasicBlock, HashSet<string>> InSets, Dictionary<BasicBlock, HashSet<string>> OutSets) RunFixpoint(
+    internal static (Dictionary<BasicBlock, HashSet<T>> InSets, Dictionary<BasicBlock, HashSet<T>> OutSets) RunFixpoint<T>(
         ControlFlowGraph cfg,
-        HashSet<string> universe,
-        Dictionary<BasicBlock, HashSet<string>> assignedInBlock,
-        IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
+        HashSet<T> universe,
+        Dictionary<BasicBlock, HashSet<T>> assignedInBlock,
+        IReadOnlyDictionary<BasicBlock, (HashSet<T> WhenTrue, HashSet<T> WhenFalse)>? edgeAssigned,
         bool honourSuppression)
     {
         var inSets = InitializeSets(cfg, universe);
@@ -47,7 +47,7 @@ internal static class MustAssignDataflow
                     continue;
 
                 var inSet = ComputeInSet(block, universe, inSets, outSets,
-                    edgeWalrus, honourSuppression);
+                    edgeAssigned, honourSuppression);
                 if (inSet == null)
                     continue;
 
@@ -59,7 +59,7 @@ internal static class MustAssignDataflow
                     changed = true;
                 }
 
-                var newOut = new HashSet<string>(inSet);
+                var newOut = new HashSet<T>(inSet);
                 newOut.UnionWith(assignedInBlock[block]);
 
                 if (!newOut.SetEquals(outSets[block]))
@@ -77,18 +77,18 @@ internal static class MustAssignDataflow
     /// Computes in[<paramref name="block"/>] from its predecessors, or returns <c>null</c> when
     /// the block has no predecessors of any honoured kind (unreachable — the caller skips it).
     /// When a predecessor has a <see cref="ConditionalBranchTerminator"/> and an entry in
-    /// <paramref name="edgeWalrus"/>, its contribution to the in-set is augmented with the
-    /// when-true or when-false walrus set depending on which successor this block is.
+    /// <paramref name="edgeAssigned"/>, its contribution to the in-set is augmented with the
+    /// when-true or when-false set depending on which successor this block is.
     /// </summary>
-    /// <param name="universe">The full name set (the lattice top for intersection).</param>
+    /// <param name="universe">Every tracked key (the lattice top for intersection).</param>
     /// <param name="inSets">Current in-sets; read for exception and suppression predecessors.</param>
     /// <param name="outSets">Current out-sets; read for normal predecessors.</param>
-    public static HashSet<string>? ComputeInSet(
+    public static HashSet<T>? ComputeInSet<T>(
         BasicBlock block,
-        HashSet<string> universe,
-        IReadOnlyDictionary<BasicBlock, HashSet<string>> inSets,
-        IReadOnlyDictionary<BasicBlock, HashSet<string>> outSets,
-        IReadOnlyDictionary<BasicBlock, (HashSet<string> WhenTrue, HashSet<string> WhenFalse)>? edgeWalrus,
+        HashSet<T> universe,
+        IReadOnlyDictionary<BasicBlock, HashSet<T>> inSets,
+        IReadOnlyDictionary<BasicBlock, HashSet<T>> outSets,
+        IReadOnlyDictionary<BasicBlock, (HashSet<T> WhenTrue, HashSet<T> WhenFalse)>? edgeAssigned,
         bool honourSuppression)
     {
         // A suppression edge is followed only when honoured (#1839). Ignoring it can make the block
@@ -99,18 +99,18 @@ internal static class MustAssignDataflow
             && (!honourSuppression || block.SuppressionPredecessors.Count == 0))
             return null;
 
-        var inSet = new HashSet<string>(universe);
+        var inSet = new HashSet<T>(universe);
         foreach (var pred in block.Predecessors)
         {
-            if (edgeWalrus != null
+            if (edgeAssigned != null
                 && pred.Terminator is ConditionalBranchTerminator cbt
-                && edgeWalrus.TryGetValue(pred, out var walrusSets))
+                && edgeAssigned.TryGetValue(pred, out var branchSets))
             {
-                var adjusted = new HashSet<string>(outSets[pred]);
+                var adjusted = new HashSet<T>(outSets[pred]);
                 if (ReferenceEquals(block, cbt.TrueTarget))
-                    adjusted.UnionWith(walrusSets.WhenTrue);
+                    adjusted.UnionWith(branchSets.WhenTrue);
                 else if (ReferenceEquals(block, cbt.FalseTarget))
-                    adjusted.UnionWith(walrusSets.WhenFalse);
+                    adjusted.UnionWith(branchSets.WhenFalse);
                 inSet.IntersectWith(adjusted);
             }
             else
@@ -131,63 +131,22 @@ internal static class MustAssignDataflow
                 inSet.IntersectWith(inSets[pred]);
         }
 
-        // One or more block-scoped binders (for-target, with-as, except-as) end here: for those
-        // names, the state is whatever the binder's block was entered with — the binder itself
-        // never assigned the outer name (BasicBlock.RebindScopeEntries).
-        if (block.RebindScopeEntries.Count > 0)
-            ApplyScopeExits(block, inSet, inSets);
-
         return inSet;
-    }
-
-    /// <summary>
-    /// Restores every name bound by a binder block that goes out of scope at
-    /// <paramref name="block"/> to the state the binder was ENTERED with. When several binders end
-    /// at the same block (sibling <c>except</c> handlers reaching one merge/finally block) a name
-    /// bound by more than one of them is restored as assigned only if EVERY such binder was entered
-    /// with it assigned — the must-assign lattice meets, it never joins.
-    /// </summary>
-    private static void ApplyScopeExits(
-        BasicBlock block,
-        HashSet<string> inSet,
-        IReadOnlyDictionary<BasicBlock, HashSet<string>> inSets)
-    {
-        // Only sibling binders can disagree about a name, so the bookkeeping set is allocated
-        // solely for the multi-binder case.
-        HashSet<string>? unassignedByASibling =
-            block.RebindScopeEntries.Count > 1 ? new HashSet<string>() : null;
-
-        foreach (var scopeEntry in block.RebindScopeEntries)
-        {
-            var entryState = inSets[scopeEntry];
-            foreach (var name in scopeEntry.EntryRebinds)
-            {
-                if (entryState.Contains(name) && unassignedByASibling?.Contains(name) != true)
-                {
-                    inSet.Add(name);
-                }
-                else
-                {
-                    inSet.Remove(name);
-                    unassignedByASibling?.Add(name);
-                }
-            }
-        }
     }
 
     /// <summary>
     /// The optimistic starting state for a must-assign fixpoint: the entry block holds nothing;
     /// every other block starts at the lattice top and only ever shrinks.
     /// </summary>
-    private static Dictionary<BasicBlock, HashSet<string>> InitializeSets(
-        ControlFlowGraph cfg, HashSet<string> universe)
+    private static Dictionary<BasicBlock, HashSet<T>> InitializeSets<T>(
+        ControlFlowGraph cfg, HashSet<T> universe)
     {
-        var sets = new Dictionary<BasicBlock, HashSet<string>>(cfg.Blocks.Count);
+        var sets = new Dictionary<BasicBlock, HashSet<T>>(cfg.Blocks.Count);
         foreach (var block in cfg.Blocks)
         {
             sets[block] = block == cfg.Entry
-                ? new HashSet<string>()
-                : new HashSet<string>(universe);
+                ? new HashSet<T>()
+                : new HashSet<T>(universe);
         }
         return sets;
     }

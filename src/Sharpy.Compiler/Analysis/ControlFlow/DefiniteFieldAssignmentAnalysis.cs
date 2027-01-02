@@ -48,7 +48,7 @@ internal static class DefiniteFieldAssignmentAnalysis
 
         // Step 2: Run the must-assign fixpoint shared with DefiniteAssignmentAnalysis.
         var (_, outSets) = MustAssignDataflow.RunFixpoint(
-            cfg, allFields, assignedInBlock, edgeWalrus: null, honourSuppression: true);
+            cfg, allFields, assignedInBlock, edgeAssigned: null, honourSuppression: true);
 
         // Step 3: Result — find the exit block's normal predecessors and
         // intersect their out-sets.

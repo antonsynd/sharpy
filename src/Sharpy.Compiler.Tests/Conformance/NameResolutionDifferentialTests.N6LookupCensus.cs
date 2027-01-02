@@ -226,18 +226,6 @@ public partial class NameResolutionDifferentialTests
         ["DecoratorValidator.BracketAttributes.cs"] = (3, LookupOut.Decorator),
         ["DecoratorValidator.Tests.cs"] = (1, LookupOut.Decorator),
         ["DecoratorValidator.cs"] = (1, LookupOut.Decorator),
-        // plan-4f7aad T4: the analyzed body's own `global` / `nonlocal` names come from D1's record (N6Bindings.Declared), no longer from the
-        // spellings of its declaration statements (2 sites gone); a nested def's declared names reach ScopedChildren as N6Bindings.ForeignIn.
-        ["DefiniteAssignmentAnalysis.cs:Analyze"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectAssignedNames"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectBodyFlatBindings(walrus.Target)"] = (1, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:CollectDeferredReads"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectReadsFromExpr"] = (2, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:CollectWalrusBareDecls"] = (4, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:ComputeWalrusWhenTrueFalse"] = (1, N6Consumer.Walrus),
-        ["DefiniteAssignmentAnalysis.cs:FindBareDeclarations"] = (1, N6Consumer.SiblingRead),
-        ["DefiniteAssignmentAnalysis.cs:ScopedChildren"] = (4, N6Consumer.SiblingRead),
         ["DefiniteFieldAssignmentAnalysis.cs:IsSelfFieldAssignment"] = (1, LookupOut.Attribute),
         ["DunderSignatureValidator.cs"] = (1, LookupOut.Decl),
         ["FunctoolsPartialHelper.cs"] = (1, LookupOut.Module),
@@ -289,6 +277,9 @@ public partial class NameResolutionDifferentialTests
         ["SemanticContext.cs"] = (1, LookupOut.Type),
         ["SymbolLookupAdapter.cs"] = (5, LookupOut.Impl),
         ["SymbolTable.cs"] = (11, LookupOut.Impl),
+        // plan-892fe0 D5: definite assignment resolves through the recorded binding; the spelling answers only for a store or a read the checker refused.
+        ["TrackedLocals.cs:StoredBy"] = (4, N6Consumer.SiblingRead),
+        ["TrackedLocals.cs:TrackIn"] = (2, LookupOut.Decl),
         ["TypeChecker.CalleeResolution.cs:OverloadListOf"] = (1, N6Consumer.Call),
         // plan-4f7aad T2: the callee, a delegate callee, the lambda body's callee and operand and functools.partial's target read the bare-read
         // binding (BareBindingOf): the identifier's recorded symbol, the declared binding under `global` / `nonlocal`. T9: before the read it asks the
@@ -438,7 +429,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(277, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(264, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -462,8 +453,9 @@ public partial class NameResolutionDifferentialTests
             + "287 - 1 (the bare callee of a generic reference, looked up once for the tuple arm and the rest) = 286; "
             + "286 - 1 (the module of a dotted alias, now looked up with a dotted type's, in QualifyingModuleOf) = 285; "
             + "285 - 7 (the eight declarations that ask whether their name is taken, now RefuseRedefinition's one lookup) = 278; "
-            + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(277);
+            + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277; "
+            + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(264);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

@@ -299,6 +299,28 @@ def main() -> None:
     print(n)   # error SPY0600: variable 'n' is used before being assigned
 ```
 
+The run-time check needs a store that sets the flag. The call that assigns an `out` argument sets none, so a read that
+such a call in the `with` body may or may not have reached is refused (SPY0600):
+
+<!-- spec-sweep: error SPY0600 -->
+```python
+class Suppressor:
+    def __enter__(self) -> int:
+        return 1
+
+    def __exit__(self, exc_type: object?, exc_val: Exception?, exc_tb: object?) -> bool:
+        return True
+
+def give(r: out int) -> None:
+    r = 5
+
+def main() -> None:
+    n: int
+    with Suppressor():
+        give(out n)
+    print(n)   # error SPY0600: Variable 'n' is used before being assigned
+```
+
 > **`as` targets are block-scoped.** Unlike Python, a `with … as name` target does not persist after
 > the block (a fresh `as` target read outside is SPY0200). A pre-declared local rebound by
 > `with … as n` therefore is **not** assigned after the block, and reading it is an ordinary

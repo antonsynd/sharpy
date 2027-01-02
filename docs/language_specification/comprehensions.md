@@ -204,7 +204,7 @@ def main() -> None:
 ```
 
 A walrus in the **element** or **condition** position is accepted — it is local to the
-comprehension, unless it reuses a visible outer name read after it (see above):
+comprehension, unless it reuses a visible outer name (see above):
 
 ```python
 xs: list[int] = [1, 2, 3]

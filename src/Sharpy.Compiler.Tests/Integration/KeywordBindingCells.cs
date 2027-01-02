@@ -444,22 +444,32 @@ internal static class KeywordBindingCells
     // outside: a keyword walrus where no function body is (owner, 2027-01-01, Q3 and Q6)
     // ================================================================
 
-    /// <summary>A value outside a function body: where it stands, the text around <c>VALUE</c>, and how to read it. A constant position takes no closure.</summary>
-    private static readonly (string Id, string Text, string Read, bool Constant)[] OutsideHosts =
+    /// <summary>A value outside a function body: where it stands, the property of the syntax tree that holds it, the text around <c>VALUE</c>, and how to read
+    /// it. A constant position takes no closure.</summary>
+    internal static readonly (string Id, string Property, string Text, string Read, bool Constant)[] OutsideHosts =
     {
-        ("module-annotated", "y: int = VALUE\n\n", "y", false),
-        ("module-let", "let y: int = VALUE\n\n", "y", false),
-        ("module-var", "var y: int = VALUE\n\n", "y", false),
-        ("module-const", "const y: int = VALUE\n\n", "y", false),
-        ("module-property", "property y: int = VALUE\n\n", "y", false),
-        ("class-field", "class A:\n    y: int = VALUE\n\n", "A().y", false),
-        ("class-static", "class A:\n    @static\n    y: int = VALUE\n\n", "A.y", false),
-        ("class-const", "class A:\n    const y: int = VALUE\n\n", "A.y", false),
-        ("class-property", "class A:\n    property y: int = VALUE\n\n", "A().y", false),
-        ("struct-static", "struct A:\n    z: int\n    @static\n    y: int = VALUE\n\n", "A.y", false),
-        ("parameter-default", "def g(y: int = VALUE) -> int:\n    return y\n\n", "g()", true),
-        ("method-default", "class A:\n    def g(self, y: int = VALUE) -> int:\n        return y\n\n", "A().g()", true),
-        ("lambda-default", "def g() -> int:\n    h = lambda y: int = VALUE: y\n    return h()\n\n", "g()", true),
+        ("module-annotated", "VariableDeclaration.InitialValue", "y: int = VALUE\n\n", "y", false),
+        ("module-let", "VariableDeclaration.InitialValue", "let y: int = VALUE\n\n", "y", false),
+        ("module-var", "VariableDeclaration.InitialValue", "var y: int = VALUE\n\n", "y", false),
+        ("module-const", "VariableDeclaration.InitialValue", "const y: int = VALUE\n\n", "y", false),
+        ("module-property", "PropertyDef.DefaultValue", "property y: int = VALUE\n\n", "y", false),
+        ("class-field", "VariableDeclaration.InitialValue", "class A:\n    y: int = VALUE\n\n", "A().y", false),
+        ("class-static", "VariableDeclaration.InitialValue", "class A:\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("class-const", "VariableDeclaration.InitialValue", "class A:\n    const y: int = VALUE\n\n", "A.y", false),
+        ("class-property", "PropertyDef.DefaultValue", "class A:\n    property y: int = VALUE\n\n", "A().y", false),
+        ("struct-static", "VariableDeclaration.InitialValue", "struct A:\n    z: int\n    @static\n    y: int = VALUE\n\n", "A.y", false),
+        ("parameter-default", "Parameter.DefaultValue", "def g(y: int = VALUE) -> int:\n    return y\n\n", "g()", true),
+        ("method-default", "Parameter.DefaultValue", "class A:\n    def g(self, y: int = VALUE) -> int:\n        return y\n\n", "A().g()", true),
+        ("enum-member", "EnumMember.Value", "enum A:\n    Y = VALUE\n\n", "A.Y.value", true),
+        ("lambda-default", "Parameter.DefaultValue", "def g() -> int:\n    h = lambda y: int = VALUE: y\n    return h()\n\n", "g()", true),
+    };
+
+    /// <summary>The constants outside a function body that are no host of <see cref="OutsideHosts"/>, each with its reason.</summary>
+    internal static readonly IReadOnlyDictionary<string, string> NotOutsideHosts = new Dictionary<string, string>
+    {
+        ["Decorator.Arguments"] = "an attribute's argument: a literal",
+        ["LiteralPattern.Literal"] = "a pattern stands in a function body",
+        ["RelationalPattern.Value"] = "a pattern stands in a function body",
     };
 
     private static IEnumerable<Cell> Outside()
@@ -467,7 +477,7 @@ internal static class KeywordBindingCells
         const string prelude = Identity + "def call(g: () -> int) -> int:\n    return g()\n\n";
         foreach (var keyword in new[] { "let", "var" })
         {
-            foreach (var (host, text, read, constant) in OutsideHosts)
+            foreach (var (host, _, text, read, constant) in OutsideHosts)
                 foreach (var (form, value) in new[]
                 {
                     // The name would belong to the module, the type body or the default itself: no reader, so refused.
@@ -767,7 +777,8 @@ internal static class KeywordBindingCells
             ("constructor", "print(Box(out x, x).n)"),
         })
             yield return new Cell($"argument/same-call/{host}", Program(Refused(statement, UnassignedCode)));
-        yield return new Cell("argument/same-call/conditional-access", Program("h: Host? = Some(Host())\nh?.give(out x)\n" + Refused("print(x)", UnassignedCode)));
+        foreach (var (host, callee) in new[] { ("conditional-access", "h?.give"), ("conditional-access-parenthesized", "(h?.give)") })
+            yield return new Cell($"argument/same-call/{host}", Program($"h: Host? = Some(Host())\n{callee}(out x)\n" + Refused("print(x)", UnassignedCode)));
 
         // Whatever the call's form, what it assigned is assigned after it. A callee with a `*` parameter loses the argument's `out` (SPY0908,
         // CS1620, #2944) whatever its local holds: no law of this matrix.
@@ -789,6 +800,19 @@ internal static class KeywordBindingCells
         })
             foreach (var (form, operand) in new[] { ("walrus", "(x := 5)"), ("out", "int(give(out x))") })
                 yield return new Cell($"argument/skipped-{form}/{host}", skipping + Program(statement.Replace("OPERAND", operand) + "\n" + Refused("print(x)", UnassignedCode)));
+
+        // A `with` that suppresses may leave a store unrun, which a flag the store sets tells at run time. The call that assigns an
+        // `out` argument sets none, so a read after it is refused; a read no such call can come before keeps the flag.
+        var suppressing = "class Sup:\n    def __enter__(self) -> int:\n        return 1\n\n    def __exit__(self, t: object?, v: Exception?, tb: object?) -> bool:\n        return True\n\n";
+        foreach (var (host, body, output) in new[]
+        {
+            ("walrus", "with Sup():\n    y0 = (x := 5) + 1\nprint(x)", "5"),
+            ("out", "with Sup():\n    give(out x)\n" + Refused("print(x)", UnassignedCode), null),
+            ("read-before-the-out", "with Sup():\n    x = 4\nprint(x)\ngive(out x)\nprint(x)", "4\n5"),
+            ("read-around-the-out", "for i0 in range(2):\n    with Sup():\n        x = 4\n    " + Refused("print(x)", UnassignedCode) + "\n    with Sup():\n        give(out x)", null),
+            ("closure", "with Sup():\n    give(out x)\n" + Refused("h0 = lambda: x", UnassignedCode) + "\nprint(h0())", null),
+        })
+            yield return new Cell($"argument/suppressed/{host}", suppressing + Program(body), Output: output);
 
         // And an inner call is complete before its outer call reads the next argument.
         yield return new Cell("argument/same-call/inner-call-first", Program("print(last(give(out x), x))"), Output: "True");
@@ -861,6 +885,7 @@ internal static class KeywordBindingCells
         (typeof(ReturnStatement), nameof(ReturnStatement.Value), "", "def g() -> int:\n    x: int\n    return x  @\n\ndef main() -> None:\n    print(g())\n"),
         (typeof(SetComprehension), nameof(SetComprehension.Element), "", "x: int\nprint({x for v in [1]})  @"),
         (typeof(SetLiteral), nameof(SetLiteral.Elements), "", "x: int\nprint({1, x})  @"),
+        (typeof(StarExpression), nameof(StarExpression.Operand), "", "x: int\nys = [[0]]\n(t0, *ys[x]) = [5, 6]  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Object), "", "xs: list[int]\nprint(xs[0:1])  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Start), "", "x: int\nprint([1, 2][x:])  @"),
         (typeof(SliceAccess), nameof(SliceAccess.Stop), "", "x: int\nprint([1, 2][:x])  @"),
@@ -880,18 +905,21 @@ internal static class KeywordBindingCells
         (typeof(YieldStatement), nameof(YieldStatement.Value), "", "def g() -> int:\n    x: int\n    yield x  @\n\ndef main() -> None:\n    print(list(g()))\n"),
     };
 
+    internal const string AConstant = "a constant";
+
+    internal const string OutsideAFunction = "a value outside a function: the family outside";
+
     /// <summary>The expression-typed properties with no cell in <see cref="UnassignedReads"/>, each with its reason.</summary>
     internal static readonly IReadOnlyDictionary<string, string> NotReadWhereItStands = new Dictionary<string, string>
     {
         ["AsPattern.Name"] = "binds the name",
         ["BindingPattern.Name"] = "binds the name",
-        ["StarExpression.Operand"] = "binds the name; over a subscript it reads the index, which has no cell yet (#2144)",
-        ["Decorator.Arguments"] = "a constant",
-        ["EnumMember.Value"] = "a constant",
-        ["Parameter.DefaultValue"] = "a constant",
-        ["PropertyDef.DefaultValue"] = "a value outside a function: the family outside",
-        ["LiteralPattern.Literal"] = "a constant",
-        ["RelationalPattern.Value"] = "a constant",
+        ["Decorator.Arguments"] = AConstant,
+        ["EnumMember.Value"] = AConstant,
+        ["Parameter.DefaultValue"] = AConstant,
+        ["PropertyDef.DefaultValue"] = OutsideAFunction,
+        ["LiteralPattern.Literal"] = AConstant,
+        ["RelationalPattern.Value"] = AConstant,
         ["GuardPattern.Guard"] = "no pattern of its own: the arm's guard",
         ["RaiseStatement.Cause"] = "refused by the parser, SPY0122",
         ["MultiAxisAccess.Object"] = "numpy's subscript: the fixtures of numpy, and SliceAccess here",
@@ -986,7 +1014,7 @@ internal static class KeywordBindingCells
 
     /// <summary>The store positions, each with what the variable holds after it (it starts at 7). A construct's target is a store only through a member:
     /// a bare name there is the construct's own. A walrus takes only a name.</summary>
-    private static readonly (string Id, string Text, string After, bool Member, bool Name)[] ModuleStores =
+    internal static readonly (string Id, string Text, string After, bool Member, bool Name)[] ModuleStores =
     {
         ("assign", "NAME = 2", "2", true, true),
         ("augmented", "NAME += 2", "9", true, true),
@@ -1002,6 +1030,18 @@ internal static class KeywordBindingCells
         ("comprehension-target", "t0 = [0 for NAME in [2]]", "2", true, false),
         ("generator-target", "t0 = sum(0 for NAME in [2])", "2", true, false),
     };
+
+    /// <summary>The stores of <see cref="ModuleStores"/> through a target, by the checker's <c>UnpackingPosition</c> and the node that has the target.</summary>
+    internal static readonly (string Position, Type Node, string[] Stores)[] ModuleStoreTargets =
+    {
+        ("Assignment", typeof(Assignment), new[] { "assign", "augmented", "tuple-leaf", "nested-leaf", "star-head" }),
+        ("ForLoop", typeof(ForStatement), new[] { "for-target", "for-leaf" }),
+        ("WithStatement", typeof(WithItem), new[] { "with-target" }),
+        ("ComprehensionForClause", typeof(ForClause), new[] { "comprehension-target", "generator-target" }),
+    };
+
+    /// <summary>The stores of <see cref="ModuleStores"/> an expression makes, without a target.</summary>
+    internal static readonly string[] ModuleStoresWithoutTarget = { "out-argument", "ref-argument", "walrus" };
 
     private static readonly string ModuleStorePrelude = Give(9) + Bump + Manager("Two", "2");
 

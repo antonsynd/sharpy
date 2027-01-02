@@ -1018,7 +1018,12 @@ internal partial class RoslynEmitter
     {
         // Inside a with body (a nested emitter scope) LookupSymbol by name can miss the local, so
         // resolve the node-keyed symbol the checker recorded for THIS identifier first.
-        var symbol = _context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name);
+        return RuntimeAssignedFlagFor(_context.SemanticInfo?.GetIdentifierSymbol(id) ?? _context.LookupSymbol(id.Name));
+    }
+
+    /// <inheritdoc cref="RuntimeAssignedFlagFor(Identifier)"/>
+    private string? RuntimeAssignedFlagFor(Symbol? symbol)
+    {
         if (symbol == null)
             return null;
         // The chain root is the checker's recorded fact (plan-4f7aad D5); a symbol that rebinds
@@ -1039,8 +1044,11 @@ internal partial class RoslynEmitter
     /// assigned-flag inline; otherwise returns <paramref name="value"/> unchanged.
     /// </summary>
     private ExpressionSyntax MaybeWrapRuntimeAssignedStore(Identifier target, ExpressionSyntax value)
+        => WrapRuntimeAssignedStore(RuntimeAssignedFlagFor(target), value);
+
+    private static ExpressionSyntax WrapRuntimeAssignedStore(string? flagName, ExpressionSyntax value)
     {
-        if (RuntimeAssignedFlagFor(target) is not { } flagName)
+        if (flagName == null)
             return value;
 
         return InvocationExpression(

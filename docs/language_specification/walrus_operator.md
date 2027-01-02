@@ -132,7 +132,7 @@ print(x)  # ERROR: 'x' does not exist in this scope
 
 **Departure from Python:** In Python 3.8+, a name a walrus introduces inside a comprehension leaks to the containing scope, and is unbound there when the iterable is empty. In Sharpy a NEW name is usable inside the comprehension and reading it afterwards is an error.
 
-**A name that already exists outside:** the walrus is an assignment, so it follows the rules of `=` (R-QS). Over a `var` local of the same function it writes through, as Python does. Over a module variable or an enclosing function's local it is a store across a function boundary, refused without `global` / `nonlocal`; over a `let` or a parameter it is refused as any write to them is. A module, parameter or enclosing outer read in the comprehension's own body is refused today as a use before assignment, and the rule's own diagnostic lands with #2425. One shape does not hold this yet (#2425): a `let` local of the same function is written by the walrus. An outer with no read in that body is refused under N6 (SPY0621):
+**A name that already exists outside:** the walrus is an assignment, so it follows the rules of `=` (R-QS). Over a `var` local of the same function it writes through, as Python does. Over a module variable or an enclosing function's local it is a store across a function boundary, refused without `global` / `nonlocal` (N6, SPY0621); over a `let` or a parameter it is refused as any write to them is. Two shapes do not hold this yet: a `let` local of the same function, and a parameter, are written by the walrus (#2425):
 
 <!-- spec-sweep: error SPY0621 -->
 ```python
@@ -356,6 +356,41 @@ else 1
 
 `w` is definitely assigned regardless of the `and` result.
 
+The question is asked of a **variable**, not of a name: a walrus that binds a new `w` inside a comprehension or
+a nested block says nothing of another `w` outside it.
+
+An `out` argument assigns too. The **call** assigns it, when the call returns: another argument of the same call
+still reads the name unassigned, and an argument of a later or an enclosing call reads the value.
+
+```python
+def give(r: out int) -> bool:
+    r = 5
+    return True
+
+def pair(a: bool, b: int) -> int:
+    return b + 1
+
+def main() -> None:
+    x: int
+    print(pair(give(out x), x))
+```
+
+```
+6
+```
+
+<!-- spec-sweep: error SPY0600 -->
+```python
+def both(r: out int, v: int) -> None:
+    r = v
+
+def main() -> None:
+    x: int
+    both(out x, x)   # error SPY0600: Variable 'x' is used before being assigned
+```
+
+A call after `?.` may not run, and neither may an operand of `try`, so neither assigns a name for the code after it.
+
 ## PEP 572 Prohibited Positions (SPY0704)
 
 Following PEP 572, a walrus inside a comprehension's **iterable** expression is refused:
@@ -367,7 +402,7 @@ def main() -> None:
     r = [y for y in (t := xs)]   # error SPY0704: walrus operator not allowed in iterable
 ```
 
-A walrus in the **element** or **condition** position of a comprehension is accepted, unless it reuses a name that already exists outside and that name is read after it (see above):
+A walrus in the **element** or **condition** position of a comprehension is accepted, under the rules above for a name that already exists outside:
 
 ```python
 def main() -> None:
