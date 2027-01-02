@@ -11,14 +11,12 @@ import functools
 from collections import Counter
 from dataclasses import replace
 
-from build_tools.semantic_model import measure_pieces, order, order_today
-from build_tools.semantic_model.binding import STAGES
+from build_tools.semantic_model import measure_pieces, order
+from build_tools.semantic_model.calls_today import reorders
 from build_tools.semantic_model.measure import load
 from build_tools.semantic_model.order import (
     ARGS,
     BASE,
-    BODY,
-    CALLEE,
     CLAIMS,
     ROUTES,
     Arg,
@@ -39,6 +37,7 @@ from .semantic_model_support import LIVE_EVERY, names_of, readers
 ALL = list(shapes())
 BY_KEY = {s.key(): s for s in ALL}
 SEEN = load(measure_pieces.cache_path("order"))["observations"]
+DID = {s: recorded(SEEN[s.key()]) for s in ALL}  # by the compiler
 
 
 @functools.cache
@@ -75,21 +74,19 @@ def test_a_program_is_its_shape_written_out():
 # ---- the model against itself --------------------------------------------------------------------
 def test_every_claim_is_needed():
     """Without it some call has two orders, which is a gap; but without `?.` stopping early, the arguments of a call
-    of nothing have one. At each stage the claims are the same."""
-    for stage in STAGES:
-        assert all(len(judge(s, stage).orders) == 1 for s in ALL)
+    of nothing have one. With all of them each call has one order: test_no_clash_and_no_gap of the shared gates."""
     for claim in CLAIMS:
         model = replace(BASE, claims=tuple(c for c in CLAIMS if c is not claim))
         found = {judge(s, model=model).status for s in ALL}
         assert found == ({"derived"} if claim.id == "nothing-is-called" else {"derived", "gap"}), claim.id
-    assert CLAIMS[-1].id == "nothing-is-called" and all(len(said(s)[0].split()) == 1 for s in ALL if s.route == "gone")
+    assert CLAIMS[-1].id == "nothing-is-called"
 
 
 def test_two_claims_that_disagree_are_a_clash():
     """The control: a sentence that says the arguments go from right to left leaves no order."""
     back = replace(CLAIMS[1], id="right-to-left", verdict=lambda s, f: order.before(order.chain(*f.evaluated[::-1])))
     model = replace(BASE, claims=(*CLAIMS, back))
-    assert {judge(s, model=model).status for s in ALL if len(s.args) > 1 and s.route != "gone"} == {"clash"}
+    assert {judge(s, model=model).status for s in ALL if len(s.args) > 1 and facts(s).called} == {"clash"}
 
 
 def test_no_claim_names_a_row():
@@ -101,11 +98,12 @@ def test_no_claim_names_a_row():
 
 
 def test_every_cell_moves_a_shape():
-    """Each boolean of ROUTES turned, and each effect of ARGS left out."""
-    cells = [("routes", row, prop, not v) for row, props in ROUTES.items() for prop, v in props.items()]
+    """Each boolean of ROUTES turned, and each effect of ARGS left out. What the callee prints shows only if it is there."""
+    cells = [("routes", row, prop, not v) for row, props in ROUTES.items() for prop, v in props.items()
+             if props["there"] or prop != "ours"]  # fmt: skip
     cells += [("args", row, at, tuple(e for e in effects if e != left)) for row, props in ARGS.items()
               for at in ("call", "take") for effects in [props[at]] for left in effects]  # fmt: skip
-    assert len(cells) == 2 * 14 + 15
+    assert len(cells) == 3 * 14 - 1 + 15
     for table, row, prop, value in cells:
         model = with_cell(BASE, table, row, prop, value)
         about = (s for s in ALL if row in (does(s) if table == "args" else {s.route}))
@@ -124,10 +122,10 @@ def test_an_argument_that_needs_statements_changes_nothing():
 def test_a_callee_only_says_its_name():
     """A call is answered as the same call of a function, with the callee's own line first. (`print` prints no `body`.)"""
     for s in ALL:
-        if s.route not in ("function", "print", "gone"):
+        if ROUTES[s.route]["ours"] and facts(s).called:
             same = said(replace(s, route="function"))[0]
             assert said(s)[0] == (same.replace("runs:", "runs:o\n", 1) if ROUTES[s.route]["says"] else same), s.key()
-    assert {said(s) for s in ALL if s.route == "gone"} == {("runs:o\n",)}
+    assert {said(s) for s in ALL if not facts(s).called} == {("runs:o\n",)}
 
 
 # ---- the model against the other languages -------------------------------------------------------
@@ -141,15 +139,15 @@ def test_python_takes_the_items_of_a_lone_spread_last():
     keyword arguments, and with another value beside it at once. The model has one rule for both (item 32)."""
 
     def pythons(s) -> str:
-        by_place = [a for a in s.args if not a.name]
-        last = len(by_place) == 1 and facts(s).taken
         f = facts(s)
-        happens = [e for e in judge(s).orders[0] if e not in (f.taken if last else ())]
-        at = next((i for i, e in enumerate(happens) if e in (*f.defaults, BODY)), len(happens))
-        return run(f, tuple([*happens[:at], *(f.taken if last and f.called else ()), *happens[at:]]))
+        alone = f.taken if f.called and sum(not a.name for a in s.args) == 1 else []
+        happens = [e for e in judge(s).orders[0] if e not in alone]
+        at = len(happens) - len(f.defaults) - 1  # the defaults and the body are the last
+        return run(f, (*happens[:at], *alone, *happens[at:]))
 
-    assert [s.key() for s in ALL if SEEN[s.key()]["python"] != pythons(s)] == []
-    other = [s for s in ALL if pythons(s) != said(s)[0]]
+    python = {s: pythons(s) for s in ALL}
+    assert [s.key() for s in ALL if SEEN[s.key()]["python"] != python[s]] == []
+    other = [s for s in ALL if python[s] != said(s)[0]]
     assert len(other) == 30 and all(does(s) & {"gen", "held"} and s.args[-1].name for s in other)
 
 
@@ -157,16 +155,16 @@ def test_python_takes_the_items_of_a_lone_spread_last():
 def test_the_compiler_is_the_model_with_its_defects():
     """With all of DEFECTS `today` is what `sharpyc run` did with each of the shapes, to the last line and error code;
     with none of them it does what the model says."""
-    assert [(s.key(), today(s)) for s in ALL if today(s) != recorded(SEEN[s.key()])] == []
+    assert [(s.key(), today(s)) for s in ALL if today(s) != DID[s]] == []
     assert [s.key() for s in ALL if (today(s, ()),) != said(s)] == []
 
 
 def test_each_defect_is_needed():
     """The shapes each explains, which the others do not. A fix of the compiler takes its count to nought in a new
     measurement, and the row is deleted."""
-    assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != recorded(SEEN[s.key()]) for s in ALL)
+    assert {d.id: sum(today(s, [x for x in DEFECTS if x is not d]) != DID[s] for s in ALL)
             for d in DEFECTS} == {
-        "an-argument-fills-another-parameter": 530, "the-order-of-the-parameters": 1261, "nothing-is-kept-by-name": 1727,
+        "an-argument-fills-another-parameter": 520, "the-order-of-the-parameters": 1261, "nothing-is-kept-by-name": 1727,
         "a-keyword-is-generated-apart": 357, "the-callee-is-not-kept": 615, "items-are-taken-late": 4,
         "an-argument-runs-twice": 3, "a-base-call-has-no-place": 97, "print-takes-a-list-whole": 21,
         "a-pipe-loses-its-value": 42, "the-statements-before-the-test": 152,
@@ -175,7 +173,7 @@ def test_each_defect_is_needed():
 
 def outcome(s) -> str:
     """How what the compiler does differs from what the model says."""
-    seen, right = recorded(SEEN[s.key()]), said(s)[0]
+    seen, right = DID[s], said(s)[0]
     if seen == right:
         return "right"
     if not seen.startswith("runs:"):
@@ -201,7 +199,7 @@ def test_a_call_of_plain_values_runs_out_of_order_only_by_name():
     """With nothing that needs statements, and no value slice 1 loses, a wrong order needs a signature with a `*rest` or a
     keyword-only parameter, and a name."""
     wrong = [s for s in ALL if outcome(s) == "order" and not does(s) & set(STATEMENTS)]
-    assert wrong and all(any(p.kind in ("rest", "named") for p in s.params) for s in wrong)
+    assert wrong and all(reorders(s.params) for s in wrong)
     assert all(any(a.name for a in s.args) for s in wrong if does(s) <= {"say"})
 
 
@@ -210,7 +208,3 @@ def test_the_live_sample_has_every_row():
     assert {s.route for s in sample} == set(ROUTES) and {a for s in sample for a in does(s)} == set(ARGS)
     assert {d.id for d in DEFECTS for s in sample if today(s, [x for x in DEFECTS if x is not d]) != today(s)} >= {
         d.id for d in DEFECTS} - {"items-are-taken-late", "print-takes-a-list-whole", "a-pipe-loses-its-value"}  # fmt: skip
-
-
-def test_the_callee_is_an_event_only_where_it_says_something():
-    assert {s.route for s in ALL if CALLEE in facts(s).events} == set(order_today.SAYS)

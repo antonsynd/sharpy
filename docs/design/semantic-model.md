@@ -1881,15 +1881,15 @@ for 4, each a call with several errors at once.
 build_tools/tests/test_semantic_model_pieces.py`, which read the cache `measured/order.json` and, marked `semantic_live`,
 re-measure 116 shapes. Measured @ 1e2ec710 with `python3 -m build_tools.semantic_model.measure_pieces order`.
 
-expressions.md has the rules: expressions are evaluated left to right, and the arguments of a call before the call. So a claim
+expressions.md has the rules: left to right, the arguments before the call, a default after the arguments. So a claim
 here is no answer but an order of two things: a sentence says that one is **before** the other. A call has one answer where the
 sentences leave one order. Where they leave two it is a gap, and where they leave none a clash.
 
 - **`ARGS`**, 11 rows: what an argument does when it is evaluated (print its label, read `x`, give `x` a value, raise, append
   to a list) and what taking the items of a spread does. `step` is `say` written as a comprehension, which C# needs statements
   for; the claim is that this changes nothing.
-- **`ROUTES`**, 14 callees. Two properties: the callee is an expression with an effect (`o().m(...)`), and it is there
-  (`o()?.m(...)` where `o()` is None).
+- **`ROUTES`**, 14 callees. Three properties: the callee is an expression with an effect (`o().m(...)`), it is there
+  (`o()?.m(...)` where `o()` is None), and the program defines it (`print` is not its own).
 - **6 claims**, each with a sentence. Two of the sentences were missing, and the owner decided them: when the items of a
   spread are taken (item 32), and when a default runs that is evaluated at each call (item 33).
 
@@ -1912,7 +1912,7 @@ it predicts what `sharpyc` does with each of the 7,717, to the last line and err
 | `nothing-is-kept-by-name` | with a `*rest` or a keyword-only parameter, the statements of an argument run before the arguments left of it | 1,727 | #2694 |
 | `the-order-of-the-parameters` | there, the arguments are evaluated in the order of the parameters, the required ones first | 1,261 | #2694 |
 | `the-callee-is-not-kept` | `o().m(a, [... for ...])` evaluates `o()` after the arguments | 615 | #2694 |
-| `an-argument-fills-another-parameter` | slice 1's defects | 530 | #2944, #2969 |
+| `an-argument-fills-another-parameter` | slice 1's defects | 520 | #2944, #2969 |
 | `a-keyword-is-generated-apart` | with any other signature, the statements of a keyword argument run before every argument left of it | 357 | #2694 |
 | `the-statements-before-the-test` | `o()?.m(...)` runs the statements of an argument where `o()` is None | 152 | #2939 |
 | `a-base-call-has-no-place` | `super().__init__([... for ...])` crashes: CS0103 | 97 | #2939 |
@@ -3122,8 +3122,8 @@ construct header around it) lives in the enclosing block. Item 22 below.
 32. **Decided 2027-01-02: (a), the items of a spread are taken where the spread stands** ("agree"). (Piece 7, finding 6 of
     slice 4.) In `f(*gen(), a=x())` the generator runs before `x()`, as in `f(*gen(), x())`: "left to right" holds without an
     exception. expressions.md has the sentence. The compiler takes the items after all the other arguments (#2694),
-    in the first call as CPython does, so the row in deviations.yaml comes with the fix. The option not taken: (b) CPython's, after the keyword arguments where the spread is all there is by position, and where it stands
-    otherwise.
+    in the first call as CPython does, so the row in deviations.yaml comes with the fix. The option not taken: (b) CPython's,
+    after the keyword arguments where the spread is all there is by position, and where it stands otherwise.
 33. **Decided 2027-01-02: a default that is evaluated at each call runs after all the arguments, several in the order of the
     parameters** ("agree"). (Piece 7, slice 4; R-RG.) So a default may read the parameters before it. The compiler does that
     for `=>`, and R-RG gives the rule to `=`, which takes its place. Python has no twin, as it evaluates a default once.

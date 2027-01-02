@@ -1,9 +1,9 @@
 """Piece 7 of the semantic model, slice 4: the order a call evaluates its arguments in.
 
-expressions.md answers this in two rules: expressions are evaluated left to right, and the arguments of a call
-before the call. So the model is not one claim for each answer, as in the other slices, but one for each pair of
-things that happen: a sentence says that one is before the other. An order that the sentences do not settle is then
-a gap, found by counting, and two that disagree are a clash.
+expressions.md says what runs before what: an expression before the one to its right, the arguments of a call before
+the call, a default after the arguments. So the model is not one claim for each answer, as in the other slices, but
+one for each pair of things that happen: a sentence says that one is before the other. An order that the sentences
+do not settle is then a gap, found by counting, and two that disagree are a clash.
 
     ARGS      what an argument does when it is evaluated, and what taking the items of a spread does.
     ROUTES    the callees: whether the callee is itself an expression with an effect, and whether it is there.
@@ -20,7 +20,7 @@ import itertools
 import re
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
-from typing import Callable, Dict, FrozenSet, Iterator, List, Mapping, Optional, Tuple
+from typing import Callable, Dict, FrozenSet, Iterator, List, Mapping, Optional, Set, Tuple
 
 from . import calls
 from .binding import Claim, Verdict, fire
@@ -66,12 +66,14 @@ X, L, GROWN = 50, (60, 61), 62  # `x` and `l` before the call, and what `grow` a
 #
 #   says    the callee is an expression that prints `o`: `o().m(...)`
 #   there   it has a value. Where it has none, `o()?.m(...)` calls nothing
+#   ours    the program defines it: it prints `body` and its parameters, where `print` prints what it gets
 # --------------------------------------------------------------------------------------------
 ROUTES: Dict[str, Dict[str, bool]] = {
-    **{r: {"says": False, "there": True} for r in ("function", "nested", "self", "static", "constructor", "super",
-                                                   "super-init", "pipe", "print")},
-    **{r: {"says": True, "there": True} for r in ("method", "value", "call", "maybe")},
-    "gone": {"says": True, "there": False},
+    **{r: {"says": False, "there": True, "ours": True} for r in ("function", "nested", "self", "static", "constructor",
+                                                                 "super", "super-init", "pipe")},
+    "print": {"says": False, "there": True, "ours": False},
+    **{r: {"says": True, "there": True, "ours": True} for r in ("method", "value", "call", "maybe")},
+    "gone": {"says": True, "there": False, "ours": True},
 }  # fmt: skip
 
 LEFT_OUT: Dict[str, str] = {
@@ -86,6 +88,7 @@ LEFT_OUT: Dict[str, str] = {
     "`out` and `ref` arguments, `await`, a decorator": "no python twin",
     "a CLR member and a builtin but `print`": "the arguments go the same way as a function's without markers",
     "a spread in a call that is piped into": "slice 1 asks no pipe; random ones are refused, or lose a value",
+    "a spread into a function value": "one right call is left, of a tuple; slice 1 has no function value",
     "a pipe into a lambda": "a rewriting of its own (#2995)",
 }
 
@@ -122,15 +125,21 @@ def items(i: int) -> Tuple[int, int]:
     return 10 * (i + 1) + 100, 10 * (i + 1) + 101
 
 
-def bound_call(s: Shape) -> calls.Shape:
-    """The call as slice 1 has it."""
-    return calls.Shape("function", s.params, tuple(str(ARGS[a.does]["gives"]) for a in s.args if not a.name),
-                       tuple(a.name for a in s.args if a.name))  # fmt: skip
+# The callees slice 1 has not, and the one of its own that the compiler lowers each as.
+SLICE_1 = {"maybe": "method", "gone": "method", "pipe": "function", "value": "function", "print": "function"}
+
+
+@lru_cache(maxsize=None)
+def bound_call(s: Shape, without: int = 0) -> calls.Shape:
+    """The call as slice 1 has it; `without` the first arguments, where the compiler loses them."""
+    args = s.args[without:]
+    return calls.Shape(SLICE_1.get(s.route, s.route), s.params, tuple(str(ARGS[a.does]["gives"]) for a in args if not a.name),
+                       tuple(a.name for a in args if a.name))  # fmt: skip
 
 
 @lru_cache(maxsize=None)
 def right(s: calls.Shape) -> bool:
-    return not calls.facts(s).wrong and not calls.facts(s).miscounted
+    return not calls.facts(s).wrong
 
 
 # The values two arguments are asked with: where one of them could show, or change, what the other does.
@@ -141,17 +150,22 @@ TRIPLES = (("say",) * 3, ("step", "say", "say"), ("say", "step", "say"), ("say",
            ("read", "set-step", "say"), ("say", "read", "set-step"))  # fmt: skip
 FORMS = {0: ((),), 1: (("say",), ("step",), ("read",), ("set",), ("set-step",), ("boom",), ("grow",)), 2: PAIRS, 3: TRIPLES}
 SPREADS = tuple(a for a, row in ARGS.items() if row["gives"] != "v")
-WITHOUT_LOCALS = ("say", "step", "boom", "pair", "two", "gen")  # nothing may stand before `super().__init__` (SPY0292)
+
+
+def _with(*effects: str) -> Set[str]:
+    return {a for a, row in ARGS.items() if set(effects) & {*row["call"], *row["take"]}}  # type: ignore[misc]
+
+
+USE_X, USE_L = _with("read", "write"), _with("grow", "list")  # what needs the variable `x`, and the list `l`
 
 
 def _ways(params: Tuple[Param, ...], longest: int) -> Iterator[Tuple[int, Tuple[str, ...]]]:
-    """The right calls with values alone: how many by position, and the keywords in each order."""
+    """The calls with values alone: how many by position, and the keywords in each order."""
     names = [p.name for p in params if p.kind != "rest"]
     for n in range(longest + 1):
         for k in range(min(len(names), longest - n) + 1):
             for keys in itertools.permutations(names, k):
-                if right(calls.Shape("function", params, ("v",) * n, keys)):
-                    yield n, keys
+                yield n, keys
 
 
 def _filled(n: int, keys: Tuple[str, ...], forms: Tuple[str, ...]) -> Tuple[Arg, ...]:
@@ -159,7 +173,7 @@ def _filled(n: int, keys: Tuple[str, ...], forms: Tuple[str, ...]) -> Tuple[Arg,
 
 
 def _spread_ways(params: Tuple[Param, ...], others: Tuple[str, ...]) -> Iterator[Tuple[Arg, ...]]:
-    """The right calls with one spread: alone, and beside one other argument, by position or by name."""
+    """The calls with one spread: alone, and beside one other argument, by position or by name."""
     names = [p.name for p in params if p.kind != "rest"]
     for spread in SPREADS:
         yield (Arg(spread),)
@@ -167,11 +181,16 @@ def _spread_ways(params: Tuple[Param, ...], others: Tuple[str, ...]) -> Iterator
             yield from ((Arg(spread), Arg(f)), (Arg(f), Arg(spread)), *((Arg(spread), Arg(f, n)) for n in names))
 
 
-def _kept(route: str, args: Tuple[Arg, ...]) -> bool:
-    """What the route can be asked: a delegate's parameters have no names (SPY0279, calls.LEFT_OUT)."""
-    if route == "value":
-        return not any(a.name for a in args)
-    return route != "super-init" or {a.does for a in args} <= set(WITHOUT_LOCALS)
+def _kept(s: Shape) -> bool:
+    """What the route can be asked."""
+    does = {a.does for a in s.args}
+    if s.route == "value":  # a delegate's parameters have no names (SPY0279, calls.LEFT_OUT)
+        return not any(a.name for a in s.args) and not does & set(SPREADS)
+    if s.route == "pipe":  # something is piped, and no spread (LEFT_OUT)
+        return bool(s.args) and not s.args[0].name and not does & set(SPREADS)
+    if s.route == "super-init":  # nothing may stand before the call (SPY0292)
+        return not does & (USE_X | USE_L)
+    return True
 
 
 def _plain(*names: str, rest: bool = False) -> Tuple[Param, ...]:
@@ -191,7 +210,7 @@ FEW: Dict[str, Tuple[Tuple[Param, ...], ...]] = {
 def shapes() -> Iterator[Shape]:
     seen = set()
     for s in _shapes():
-        if s not in seen and _kept(s.route, s.args) and right(bound_call(s)):
+        if s not in seen and _kept(s) and right(bound_call(s)):
             seen.add(s)
             yield s
 
@@ -208,15 +227,11 @@ def _shapes() -> Iterator[Shape]:
     for route in ROUTES:
         if route == "function":
             continue
-        lists = FEW.get(route, USUAL)
-        for params in lists:
+        for params in FEW.get(route, USUAL):
             for n, keys in _ways(params, 3):
-                if route == "pipe" and not n:
-                    continue
                 yield from (Shape(route, params, _filled(n, keys, forms)) for forms in FORMS[n + len(keys)])
             for args in _spread_ways(params, ("say", "step", "grow")):
-                if route not in ("pipe", "value"):
-                    yield Shape(route, params, args)
+                yield Shape(route, params, args)
     for params in small:
         optional = [p.name for p in params if p.optional]
         for n, keys in _ways(params, 2):
@@ -255,12 +270,12 @@ def signature(s: Shape, py: bool) -> str:
 
 def render(s: Shape, py: bool = False) -> str:
     sig, args = signature(s, py), [written(i, a) for i, a in enumerate(s.args)]
-    shown = ", ".join("[v for v in rest]" if p.kind == "rest" else p.name for p in s.params)
+    shown = ['"body"', *("[v for v in rest]" if p.kind == "rest" else p.name for p in s.params)]
     by = [f"{n} = t(\"{n}=\", {calls.DEFAULTS[n]}) if {n} is None else {n}" for n in s.late if py]
-    by.append(f"print({', '.join(x for x in ('\"body\"', shown) if x)})")
+    by.append(f"print({', '.join(shown)})")
     does = {a.does for a in s.args}
-    local = [f"x: int = {X}"] * bool(does & {"read", "set", "set-step"})
-    local += [f"l: list[int] = [{L[0]}, {L[1]}]"] * bool(does & {"held", "grow"})
+    local = [f"x: int = {X}"] * bool(does & USE_X)
+    local += [f"l: list[int] = [{L[0]}, {L[1]}]"] * bool(does & USE_L)
 
     def define(name: str, this: bool = True, init: bool = False) -> List[str]:
         head = f"def {name}({', '.join(x for x in ('self' if this else '', sig) if x)}) -> {'None' if init else 'int'}:"
@@ -272,11 +287,11 @@ def render(s: Shape, py: bool = False) -> str:
     def callee(kind: str, gives: str) -> List[str]:
         return [f"def o(){'' if py else f' -> {kind}'}:", '    print("o")', f"    return {gives}"]
 
-    joined, before, main, r = ", ".join(args), [], [], s.route
+    joined, before, inner, r = ", ".join(args), [], [], s.route
     if r == "function":
         before, main = define("f", False), [f"f({joined})"]
     elif r == "nested":
-        main = [*define("f", False), f"f({joined})"]
+        inner, main = define("f", False), [f"f({joined})"]
     elif r == "print":
         main = [f"print({joined})"]
     elif r == "pipe":
@@ -303,49 +318,50 @@ def render(s: Shape, py: bool = False) -> str:
     elif r == "super":
         over = [define("m")[0], *_ind([*local, f"return super().m({joined})"])]
         before = ["class B:", *_ind(marked("virtual", define("m"))), "class C(B):", *_ind(marked("override", over))]
-        needs = [p for p in s.params if not p.optional and p.kind != "rest"]
-        main, local = [f"C().m({', '.join(f'{p.name}=0' if p.kind == 'named' else '0' for p in needs)})"], []
+        main, local = [f"C().m({calls.least(s.params)})"], []
     elif r == "super-init":
         before = ["class B:", *_ind(define("__init__", init=True)), "class C(B):"]
         before += _ind(["def __init__(self) -> None:", f"    super().__init__({joined})"])
         main = ["C()"]
     if "boom" in does:
-        main[-1:] = ["try:", *_ind(main[-1:]), "except ValueError as e:", '    print("caught")']
-    at = next(i for i, line in enumerate(main) if not line.startswith(("def ", " ")))
-    main[at:at] = local
-    text = "\n".join([*before, "def main() -> None:", *_ind(main)])
-    used = [line for name, lines in HELPERS.items() if re.search(rf"\b{name}\(", text) for line in lines]
+        main = ["try:", *_ind(main), "except ValueError as e:", '    print("caught")']
+    text = "\n".join([*before, "def main() -> None:", *_ind([*inner, *local, *main])])
+    called = set(re.findall(r"\w+(?=\()", text))
+    used = [line for name, lines in HELPERS.items() if name in called for line in lines]
     return "\n".join([*used, text, *(["main()"] if py else [])]) + "\n"
+
+
+CS_TEXT = {"say": 'T("#", @)', "read": "x", "set": '(x = T("#", @))', "boom": 'Boom("#")'}
+CS_ROUTES = {  # the callee, and what `O()` gives
+    "function": ("F", "null"), "method": ("O().M", "new C()"), "value": ("O()", "F"), "constructor": ("new C", "null"),
+    "maybe": ("O()?.M", "new C()"), "gone": ("O()?.M", "null"),
+}  # fmt: skip
 
 
 def no_csharp(s: Shape) -> Optional[str]:
     """None where C# evaluates the same call; else why not. A parameter after `*` is a plain one there."""
-    if s.route not in ("function", "method", "value", "maybe", "gone", "constructor"):
-        return "C# is asked of five callees"
+    if s.route not in CS_ROUTES:
+        return "C# is asked of six callees"
     if s.late:
         return "a C# default is a constant"
-    if not {a.does for a in s.args} <= {"say", "read", "set", "boom"}:
+    if any(a.does not in CS_TEXT for a in s.args):
         return "the argument has no C# expression of its own"
-    fixed = [p for p in s.params if p.kind != "rest"]
-    if [p.optional for p in fixed] != sorted(p.optional for p in fixed) or len(fixed) < len(s.params) and any(
-            p.kind == "named" for p in fixed):  # fmt: skip
+    kinds, optional = {p.kind for p in s.params}, [p.optional for p in s.params if p.kind != "rest"]
+    if optional != sorted(optional) or {"rest", "named"} <= kinds:
         return "a C# signature has another order"
-    if len(fixed) < len(s.params) and any(a.name for a in s.args):
+    if "rest" in kinds and any(a.name for a in s.args):
         return "C# takes no `params` beside a name"
     return None
 
 
 def render_cs(s: Shape) -> str:
-    default = {p.name: f" = {calls.DEFAULTS[p.name]}" if p.optional else "" for p in s.params if p.kind != "rest"}
-    sig = ", ".join("params int[] rest" if p.kind == "rest" else f"int {p.name}{default[p.name]}" for p in s.params)
+    sig = calls.csharp_signature(s.params)
     shown = "".join(' + " [" + string.Join(", ", rest) + "]"' if p.kind == "rest" else f' + " " + {p.name}' for p in s.params)
-    forms = {"say": 'T("#", @)', "read": "x", "set": '(x = T("#", @))', "boom": 'Boom("#")'}
-    args = ", ".join((a.name and a.name + ": ") + forms[a.does].replace("#", label(i, a)).replace("@", str(value(i, a)))
+    args = ", ".join((a.name and a.name + ": ") + CS_TEXT[a.does].replace("#", label(i, a)).replace("@", str(value(i, a)))
                      for i, a in enumerate(s.args))  # fmt: skip
     body = f'{{ Console.WriteLine("body"{shown}); return 0; }}'
-    callee = {"function": "F", "method": "O().M", "value": "O()", "constructor": "new C"}.get(s.route, "O()?.M")
+    callee, gives = CS_ROUTES[s.route]
     kind = f"Func<{', '.join(['int'] * (len(s.params) + 1))}>" if s.route == "value" else "C"
-    gives = {"value": "F", "method": "new C()", "maybe": "new C()"}.get(s.route, "null")
     host = f"class C {{ public int M({sig}) {body} }}"
     if s.route == "constructor":
         host = f'class C {{ public C({sig}) {{ Console.WriteLine("body"{shown}); }} }}'
@@ -391,24 +407,31 @@ class Facts:
     def called(self) -> bool:
         return self.has("there")
 
-    @property
+    @cached_property
     def evaluated(self) -> List[Event]:
         return [("arg", i) for i in range(len(self.shape.args))]
 
-    @property
+    @cached_property
     def taken(self) -> List[Event]:
         return [("items", i) for i in range(len(self.shape.args)) if self.spread(i)]
 
     @cached_property
+    def written(self) -> List[Event]:
+        """The evaluation of each argument, and the taking of its items where it stands."""
+        return sorted([*self.evaluated, *self.taken], key=lambda e: e[1])
+
+    @cached_property
     def defaults(self) -> List[Event]:
         """The defaults with an effect whose parameter got nothing."""
+        if not self.shape.late:
+            return []
         given = {a.name for a in self.shape.args} | set(calls.facts(bound_call(self.shape)).walk[0])
         return [("default", i) for i, p in enumerate(self.shape.params) if p.name in self.shape.late and p.name not in given]
 
     @property
     def events(self) -> List[Event]:
         """All that may happen, in no order."""
-        return [*([CALLEE] if self.has("says") else []), *self.evaluated, *self.taken, *self.defaults, BODY]
+        return [*([CALLEE] if self.has("says") else []), *self.written, *self.defaults, BODY]
 
 
 def chain(*events: Event) -> Pairs:
@@ -430,18 +453,16 @@ CLAIMS: List[Claim] = [
           CALL, lambda s, f: len(f.evaluated) > 1, lambda s, f: before(chain(*f.evaluated))),
     Claim("before-the-call", "A3", f"{EX}: `func(first(), second(), third())`, then func() called",
           CALL, lambda s, f: True,
-          lambda s, f: before(frozenset((e, BODY) for e in [*f.evaluated, *f.taken, *f.defaults]))),
+          lambda s, f: before(frozenset((e, BODY) for e in [*f.written, *f.defaults]))),
     Claim("items-are-taken-at-their-place", "A3",
           f"{EX}: the items of a spread argument are taken where the spread stands",
           CALL, lambda s, f: bool(f.taken),
-          lambda s, f: before(frozenset(p for _, i in f.taken for p in [
-              (("arg", i), ("items", i)), *((("items", i), e) for e in f.evaluated if e[1] > i),
-              *((e, ("items", i)) for e in f.evaluated if e[1] < i)]))),
+          lambda s, f: before(chain(*f.written))),
     Claim("a-default-after-the-arguments", "A3",
           f"{EX}: a default that is evaluated at each call is evaluated after all the arguments; several in the order of the "
           "parameters",
           CALL, lambda s, f: bool(f.defaults),
-          lambda s, f: before(chain(*f.defaults) | {(e, d) for e in [*f.evaluated, *f.taken] for d in f.defaults})),
+          lambda s, f: before(chain(*f.defaults) | {(e, d) for e in f.written for d in f.defaults})),
     Claim("nothing-is-called", "A3",
           f"{EX}: short-circuit operators, `?.` among them, stop early: where `o()` is None, no argument is evaluated",
           CALL, lambda s, f: not f.called, lambda s, f: ("only", frozenset({CALLEE}))),
@@ -467,16 +488,18 @@ class Judgement:
     @cached_property
     def orders(self) -> List[Tuple[Event, ...]]:
         """The orders the claims allow, two at most: none is a clash, two a gap."""
-        pairs = frozenset(p for _, v in self.fired if v[0] == "before" for p in v[1])
+        needs: Dict[Event, Set[Event]] = {e: set() for e in self.happens}
+        for a, b in (p for _, v in self.fired if v[0] == "before" for p in v[1]):
+            needs.setdefault(b, set()).add(a)
 
-        def after(done: Tuple[Event, ...], left: FrozenSet[Event]) -> Iterator[Tuple[Event, ...]]:
+        def after(done: Tuple[Event, ...], left: List[Event]) -> Iterator[Tuple[Event, ...]]:
             if not left:
                 yield done
-            for e in sorted(left):
-                if not any(b == e and a in left for a, b in pairs):
-                    yield from after((*done, e), left - {e})
+            for e in left:
+                if needs[e].isdisjoint(left):
+                    yield from after((*done, e), [x for x in left if x != e])
 
-        return list(itertools.islice(after((), frozenset(self.happens)), 2))
+        return list(itertools.islice(after((), sorted(self.happens)), 2))
 
     @property
     def status(self) -> str:
@@ -491,27 +514,48 @@ def judge(s: Shape, stage: str = "today", model: Model = BASE) -> Judgement:
 # --------------------------------------------------------------------------------------------
 # What an order prints: the events run one after another over `x` and `l`.
 # --------------------------------------------------------------------------------------------
-def body(s: Shape, got: Dict[int, List[int]], default: Dict[str, int]) -> str:
-    """What the callee prints: the values where slice 1 puts them."""
-    by_place = [v for i, a in enumerate(s.args) if not a.name for v in got.get(i, ())]  # the compiler loses one
-    by_name = {a.name: got[i][0] for i, a in enumerate(s.args) if a.name}
-    if s.route == "print":
-        return " ".join(map(str, by_place))
+@lru_cache(maxsize=None)
+def places(s: Shape, without: int = 0) -> Dict[int, Tuple[int, int]]:
+    """The argument each of slice 1's values stands for, and which of its items."""
+    out = {BY_NAME[a.name]: (i, 0) for i, a in enumerate(s.args) if a.name}
+    unnamed = [i for i, a in enumerate(s.args) if not a.name and i >= without]
+    for i, (_, values) in zip(unnamed, calls.passed(bound_call(s, without))):
+        out.update({v: (i, nth) for nth, v in enumerate(values)})
+    return out
+
+
+@lru_cache(maxsize=None)
+def filled(s: calls.Shape) -> Dict[str, object]:
+    """What each parameter gets."""
+    return dict(zip((p.name for p in s.params), calls.facts(s).bound))
+
+
+def body(f: Facts, fills: Mapping[str, object], got: Dict[int, List[int]], default: Dict[str, int], without: int = 0) -> str:
+    """What the callee prints, where its parameters get these values of slice 1."""
+    s, place = f.shape, places(f.shape, without)
+
+    def real(v: int) -> List[int]:
+        """What slice 1's value `v` is here: an item of its argument, and of `l` as many as it has by then."""
+        if v < 0:
+            return [v]
+        i, nth = place[v]
+        if s.args[i].does == "held":
+            return got[i] if nth == 0 else []
+        return got[i][nth : nth + 1]
+
     out: List[str] = []
     for p in s.params:
-        if p.kind == "rest":
-            out.append(str(by_place))
-            by_place = []
-        elif p.name in by_name:
-            out.append(str(by_name[p.name]))
-        elif p.kind != "named" and by_place:
-            out.append(str(by_place.pop(0)))
-        else:
-            out.append(str(default.get(p.name, calls.DEFAULTS[p.name])))
-    return " ".join(["body", *out])
+        v = fills[p.name]
+        if p.kind != "rest":
+            out.append(str(default.get(p.name, real(v)[0])))  # type: ignore[arg-type]
+            continue
+        many = [x for one in v for x in real(one)]  # type: ignore[attr-defined]
+        out.append(str(many) if f.has("ours") else " ".join(map(str, many)))
+    return " ".join([*(["body"] if f.has("ours") else []), *out])
 
 
-def run(f: Facts, order: Tuple[Event, ...], body: Callable[..., str] = body) -> str:
+def run(f: Facts, order: Tuple[Event, ...], prints: Optional[Callable[..., str]] = None) -> str:
+    """What is printed; `prints` says what the callee does with the values, where that is not the model's."""
     s, out = f.shape, []  # type: ignore[var-annotated]
     x, held = X, list(L)
     got: Dict[int, List[int]] = {}
@@ -524,7 +568,7 @@ def run(f: Facts, order: Tuple[Event, ...], body: Callable[..., str] = body) -> 
             out.append(name + "=")
             default[name] = calls.DEFAULTS[name]
         elif kind == "body":
-            out.append(body(s, got, default))
+            out.append(prints(got, default) if prints else body(f, filled(bound_call(s)), got, default))
         else:
             a = s.args[i]
             says = label(i, a)
