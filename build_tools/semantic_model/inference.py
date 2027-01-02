@@ -29,6 +29,7 @@ from .overloads import Arg, Judgement, Param
 from .typemodel import HEADS, LITERALS, VARIABLES, Source, Ty, _cs, cs_value, filled, holds, is_value, ty
 
 PYTHON = False  # it has type parameters, and no call gives them a type
+OPTIONS = ()
 EMPTY = "[]"  # a display of nothing: it has no type of its own
 DISPLAYED = ("list", *HEADS["list"]["bases"])  # type: ignore[misc]  # what it can be
 TOP = next(Ty(head) for head, row in HEADS.items() if row["top"])  # what every value converts to

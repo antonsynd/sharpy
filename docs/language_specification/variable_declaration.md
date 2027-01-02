@@ -125,11 +125,15 @@ initializer (`= default!`) so the C# compiler agrees:
 - **Loop `else`** bodies run whenever the loop ends without `break`, so a local assigned in the
   `else` body (or on every path through the body *and* the `else`) is definitely assigned after
   the loop.
-- **`defer` bodies** run at scope exit, after every statement of the enclosing scope, so a
-  deferred read of a local assigned *later* in that scope is definitely assigned (bodies run in
-  LIFO order).
+- **`defer` bodies** run when the enclosing block is left, in LIFO order, whichever way it is left. So a
+  deferred read is definitely assigned where every path to the end of the block assigns the local, also
+  *below* the `defer`, and every path to a `return`, `raise`, `break` or `continue` that leaves the block
+  has assigned it too. That a call may raise before the assignment is not taken into account: where one
+  does, the read is an error at run time. (The compiler does not
+  follow this yet: it asks at the end of the function, misses the other ways out, and such a read gives
+  the type's default, [#3059](https://github.com/antonsynd/sharpy/issues/3059).)
 - **Lambda and nested `def` bodies** run when the closure is *called*, not where it is written, so
-  they are judged by the same deferred-read rule: a read of a local assigned *later* in the
+  it is not asked what has happened by then: a read of a local assigned *later*, on any path, in the
   enclosing scope is definitely assigned, but a local assigned *nowhere* in the enclosing function
   is refused (SPY0600) even though its flow position alone would not catch it — the closure could
   be called after the enclosing function returns.

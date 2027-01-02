@@ -164,26 +164,41 @@ method_call = lambda obj: obj.process().result
 
 Lambdas can capture variables from enclosing scopes. Following C# semantics, variables are captured **by reference**, not by value:
 
-```python
-# Captured variables are by reference
-counter = 0
-increment = lambda: counter + 1
-counter = 10
-print(increment())  # 11, not 1
+<!-- spec-sweep: output -->
+```spy
+def main() -> None:
+    counter = 0
+    increment = lambda: counter + 1
+    counter = 10
+    print(increment())  # 11
+```
 
-# Classic loop capture gotcha (same as C#)
-funcs: list[() -> int] = []
-for i in range(3):
-    funcs.append(lambda: i)  # All capture the same 'i'
+A variable that is made in the body of a loop, and the variable of a `for` loop, is a new one in each
+pass ([variable scoping](variable_scoping.md)). So the lambdas made in a loop each see the value of their
+own pass, as with C#'s `foreach`, where Python has one variable for the whole loop and prints
+`[2, 2, 2]` here:
 
-# After loop, i is 2 (last value)
-print([f() for f in funcs])  # [2, 2, 2], not [0, 1, 2]
+<!-- spec-sweep: output -->
+```spy
+def main() -> None:
+    funcs: list[() -> int] = []
+    for i in range(3):
+        funcs.append(lambda: i)
+    print([f() for f in funcs])  # [0, 1, 2]
+```
 
-# To capture current value, use default parameter
-funcs_fixed: list[() -> int] = []
-for i in range(3):
-    funcs_fixed.append(lambda captured=i: captured)  # Each captures different value
-print([f() for f in funcs_fixed])  # [0, 1, 2]
+A variable that is declared above the loop is one variable, and each lambda sees what it holds when
+the lambda is called:
+
+<!-- spec-sweep: output -->
+```spy
+def main() -> None:
+    funcs: list[() -> int] = []
+    last: int = 0
+    for i in range(3):
+        last = i
+        funcs.append(lambda: last)
+    print([f() for f in funcs])  # [2, 2, 2]
 ```
 
 *Implementation*

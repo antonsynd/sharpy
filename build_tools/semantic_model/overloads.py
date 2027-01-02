@@ -29,6 +29,7 @@ from .csharp import _ind
 from .typemodel import LITERALS, Source, Ty, _cs, cs_value, filled, holds, ty
 
 PYTHON = False  # "Overloading is a .NET-side concept": a later `def` rebinds the name
+OPTIONS = ()
 
 VARIABLE = "T"  # the head of a type parameter
 

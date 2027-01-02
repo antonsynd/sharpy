@@ -42,6 +42,8 @@ from typing import (
     Union,
 )
 
+from build_tools import ruling_evidence as evidence
+
 from . import pieces
 from .binding import Claim, Verdict, fire, refuse, run
 from .csharp import _braced, _ind
@@ -690,6 +692,7 @@ def execute(s: Shape, default: object = UNSET, none: bool = False) -> Tuple[List
 # The program a shape is, in Sharpy, python and C#.
 # --------------------------------------------------------------------------------------------
 PYTHON = True  # every shape has a python twin: the same statements
+OPTIONS = ()
 # Sharpy's two forms of `__exit__`: with no argument it cannot swallow; with three it returns a `bool`
 # (SPY0320 refuses any other), so a manager that has it may.
 MANAGERS = """class Plain:
@@ -1136,7 +1139,7 @@ def predict(j: Judgement) -> str:
     printed = "".join(line + "\n" for line in lines)
     if missed:
         how = NULLABLE if j.stage == "today" and (j.facts.fact("loose") or j.facts.fact("strict")) else MISSED[j.stage]
-        return f"raises:{how}" + ("\n" + printed if printed else "")
+        return evidence.raised(how, printed)
     return "runs:" + printed
 
 
