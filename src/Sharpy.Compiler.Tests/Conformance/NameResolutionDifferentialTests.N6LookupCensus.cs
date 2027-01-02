@@ -324,7 +324,7 @@ public partial class NameResolutionDifferentialTests
         // binding the read or the store resolved (NarrowsBinding: D1's record for `global`, the declaration's own target for `nonlocal`), which reads no
         // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
-        ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (2, LookupOut.InlineOut),
+        ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (1, LookupOut.InlineOut),
         ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
@@ -338,6 +338,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.N6Stores.cs:OwnN6Declaration"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:StoreValidationBinding"] = (1, N6Consumer.Store),
         ["TypeChecker.N6Stores.cs:TryRefuseCrossingStore"] = (1, N6Consumer.Store),
+        ["TypeChecker.N6Stores.cs:TryRefuseStore"] = (1, N6Consumer.Store),
         ["TypeChecker.Statements.Patterns.cs:BindRefusedCapture"] = (1, LookupOut.DeclaredBinder),
         ["TypeChecker.Statements.Patterns.cs:CheckMemberAccessPattern"] = (1, LookupOut.Module),
         ["TypeChecker.Statements.Patterns.cs:CheckPattern"] = (2, LookupOut.DeclaredBinder),
@@ -348,7 +349,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
-        ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (1, LookupOut.Decl),
+        ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (2, LookupOut.Decl),
         ["TypeChecker.Statements.cs:IsImplementingInterface"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:LookupQualifiedConst"] = (1, LookupOut.Const),
         ["TypeChecker.Statements.cs:ModuleVariableDeclaredBelow"] = (3, N6Consumer.Read),
@@ -429,7 +430,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(264, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(265, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -454,8 +455,9 @@ public partial class NameResolutionDifferentialTests
             + "286 - 1 (the module of a dotted alias, now looked up with a dotted type's, in QualifyingModuleOf) = 285; "
             + "285 - 7 (the eight declarations that ask whether their name is taken, now RefuseRedefinition's one lookup) = 278; "
             + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277; "
-            + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(264);
+            + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264; "
+            + "D3, D6: 264 - 1 (an inline `out`'s second look at the name) + 1 (a store no function holds, by name) + 1 (the variable a second one repeats) = 265");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(265);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a

@@ -193,7 +193,9 @@ internal class IncrementalCompilationCache
     //      every module and static value with no storage fact and every module with no sweep fact.
     // v43: a module property carries its explicit access level and its setter's (#2998). A v42 entry has
     //      neither, so a warm build would refuse `lib.__p` for a `@public` property the cold build reads.
-    internal const int CurrentSchemaVersion = 43;
+    // v44: a module variable carries whether `let` declares it (#1974). A v43 entry does not, so a warm build
+    //      would accept a store to an imported `let` that the cold build refuses.
+    internal const int CurrentSchemaVersion = 44;
 
     private readonly string _cacheFilePath;
     private readonly string _symbolCachePath;

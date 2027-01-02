@@ -346,8 +346,7 @@ public partial class NameResolutionDifferentialTests
         // N2 admits its own code alone (plan-777361 D3, D9): the class-body rule judges it before the kind refusal, the
         // constant position and every read the outer binding would have typed.
         ["N2"] = new[] { "SPY0619" },
-        // SPY0340 is the module `let` declaration refused beside the cycle.
-        ["N3-cycle"] = new[] { "SPY0200", "SPY0278", "SPY0340" },
+        ["N3-cycle"] = new[] { "SPY0200", "SPY0278" },
         ["N5"] = new[] { "SPY0200", "SPY0230", "SPY0600" },
         // N2 at module level admits its own code, SPY0619 (a load-time read of a builtin its module declares at or after the
         // reader), and SPY0204: an import its module redeclares is refused at the declaration (R-LJ; plan-777361 D6, D9).
@@ -393,7 +392,6 @@ public partial class NameResolutionDifferentialTests
         // A property or constant named by an `out` / `ref` argument (plan-074752 D3: it stays SPY0389). A consumer cell refused with SPY0390 or SPY0600
         // beside it is #2424's red (a nearer binding answered the store validation or definite assignment), judged FalseRefusal (WrongReasonIsAVerdict).
         ["kind:SPY0389"] = new[] { "SPY0389" },
-        ["kind:SPY0340"] = new[] { "SPY0200", "SPY0340", "SPY0401" },
         // An enum member's value that is no constant is the constant position's refusal (plan-777361 D8, D9).
         ["kind:enum-member-constant"] = new[] { "SPY0401" },
         ["kind:instance-at-initializer"] = new[] { "SPY0200" },

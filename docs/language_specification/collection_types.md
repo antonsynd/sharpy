@@ -47,21 +47,21 @@ Collection access follows these conventions for optionality and error handling:
 d: dict[str, int] = {"x": 1, "y": 2}
 
 # Safe access - returns Optional
-val: int? = d.get("x")      # Some(1)
-val: int? = d.get("z")      # None()
+found: int? = d.get("x")    # Some(1)
+missing: int? = d.get("z")  # None()
 
 # Direct access - throws on missing key
-val: int = d["x"]           # 1
-val: int = d["z"]           # KeyError
+one: int = d["x"]           # 1
+never: int = d["z"]         # KeyError
 
 # List safe access
 items: list[str] = ["a", "b", "c"]
-item: str? = items.get(0)   # Some("a")
-item: str? = items.get(99)  # None()
+first: str? = items.get(0)  # Some("a")
+beyond: str? = items.get(99)  # None()
 
 # List direct access - throws on out of bounds
-item: str = items[0]        # "a"
-item: str = items[99]       # IndexError
+head: str = items[0]        # "a"
+outside: str = items[99]    # IndexError
 ```
 
 ## Element Type of a Literal

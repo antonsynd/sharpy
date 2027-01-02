@@ -204,9 +204,9 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
     /// The expectation is <see cref="BlockKinds.BindingLaw"/>'s, computed from the
     /// spelling's law. Mutations (recorded in the commit bodies): with the checker ignoring
     /// <c>IsLet</c> (P21a Phase 1 state) every <c>let</c>/<c>let-tuple</c>/<c>let-star</c> cell over
-    /// any existing predecessor except a same-scope const is red — it prints the write-through
-    /// value, or is refused SPY0225 by an outer const it should shadow; and every star store that
-    /// the law refuses (a const reached by <c>bare-star</c>, or a same-scope const under <c>let-star</c>)
+    /// any existing predecessor is red — it prints the write-through
+    /// value, or is refused SPY0225 by a const it should shadow; and every star store that
+    /// the law refuses (a const reached by <c>bare-star</c>)
     /// is an ICE instead of SPY0225, because the star binder has no const refusal. Against the seam
     /// (<c>TypeChecker.StatementStorePredecessor</c>): deleting its <c>introduces</c> gate turns
     /// those same <c>let</c>/<c>let-tuple</c>/<c>let-star</c> cells red; passing
@@ -230,12 +230,12 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
 
     /// <summary>
     /// The binding-law matrix is total over its axes, anchored to LITERAL counts (a count derived
-    /// from the same enumeration would be vacuous): 16 store kinds × 12 spellings × 9 predecessors,
-    /// less the 3 function-body predecessors that are not applicable (× 12 spellings), and the
+    /// from the same enumeration would be vacuous): 16 store kinds × 18 spellings × 9 predecessors,
+    /// less the 3 function-body predecessors that are not applicable (× 18 spellings), and the
     /// declaration axis (plan-074752 D6): one declared twin per write-through spelling over a
     /// predecessor across a function boundary, 5 × (16 kinds × 2 module predecessors + the nested
-    /// def's 3 enclosing ones) = 175. Undeclared: 192 SPY0204 (same-scope def × 12 spellings × 16
-    /// kinds); 347 SPY0225 (same-scope const × 12 × 16 = 192; the five write-through spellings to a
+    /// def's 3 enclosing ones) = 175. Undeclared: 288 SPY0204 (same-scope def × 18 spellings × 16
+    /// kinds); 251 SPY0225 (same-scope const × the 6 spellings without a keyword × 16 = 96; the five write-through spellings to a
     /// module const × 16 = 80 and to an enclosing-function const × 15 = 75); 90 SPY0621 (N6: the
     /// five write-through spellings to a module variable × 16 = 80, and from the nested def to its
     /// enclosing block's or function's variable, 5 × 2); 220 write-through runs (5 × (same scope 16
@@ -247,12 +247,12 @@ public class BlockScopeRedeclarationMatrixTests : IntegrationTestBase
     {
         var cells = BlockKinds.BindingLawCells().ToList();
         Assert.Equal(16, BlockKinds.StoreKinds.Length);
-        Assert.Equal(12, BlockKinds.Spellings.Length);
+        Assert.Equal(18, BlockKinds.Spellings.Length);
         Assert.Equal(9, BlockKinds.Predecessors.Length);
-        Assert.Equal(16 * 12 * 9 - 3 * 12 + 175, cells.Count);
+        Assert.Equal(16 * 18 * 9 - 3 * 18 + 175, cells.Count);
         Assert.Equal(175, cells.Count(c => c.Declared));
-        Assert.Equal(192, cells.Count(c => c.ExpectedCode == "SPY0204"));
-        Assert.Equal(347, cells.Count(c => !c.Declared && c.ExpectedCode == "SPY0225"));
+        Assert.Equal(288, cells.Count(c => c.ExpectedCode == "SPY0204"));
+        Assert.Equal(251, cells.Count(c => !c.Declared && c.ExpectedCode == "SPY0225"));
         Assert.Equal(85, cells.Count(c => c.Declared && c.ExpectedCode == "SPY0225"));
         Assert.Equal(90, cells.Count(c => c.ExpectedCode == "SPY0621"));
         Assert.Equal(0, cells.Count(c => c.Declared && c.ExpectedCode == "SPY0621"));

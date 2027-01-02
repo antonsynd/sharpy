@@ -482,9 +482,7 @@ public partial class NameResolutionDifferentialTests
             var rule = atLoad && order == Order.Later ? "N3" : "N1";
             if (p == ReadPosition.ModuleInitializer && nesting != Nesting.Direct && nesting != Nesting.Lambda)
                 rule = "N1-nesting";
-            if (t == BindingKind.ModuleLet)
-                expected = new Expected(SharpyTag.MayRefuse, Str(value), python, "kind:SPY0340");
-            else if ((IsConstantOnly(p) || p == ReadPosition.EnumMemberValue) && !IsConstantModuleRead(t))
+            if ((IsConstantOnly(p) || p == ReadPosition.EnumMemberValue) && !IsConstantModuleRead(t))
                 expected = Refuse(python, p == ReadPosition.EnumMemberValue ? "kind:enum-member-constant" : "SPY0401");
             else
                 expected = Run(python, value, rule);
@@ -524,10 +522,10 @@ public partial class NameResolutionDifferentialTests
             Key = CellId("read", t, p, Order.Earlier, Spelling.Bare, $"outer={outer}"),
             Family = Family.Read,
             Source = source,
-            Tag = t == BindingKind.ModuleLet ? SharpyTag.MayRefuse : SharpyTag.MustRun,
+            Tag = SharpyTag.MustRun,
             Model = Str(value),
             Python = PyOutcome.Ran(value),
-            Rule = t == BindingKind.ModuleLet ? "kind:SPY0340" : "N1-innermost",
+            Rule = "N1-innermost",
             Target = t,
             Outer = outer,
             Position = p,

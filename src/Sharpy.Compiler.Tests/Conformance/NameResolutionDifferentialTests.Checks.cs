@@ -258,7 +258,7 @@ public partial class NameResolutionDifferentialTests
         return (problems, reachedCells, noSymbolCells, outRows);
     }
 
-    /// <summary>What a kind's declaration says in the parser's own nodes, for the kinds a declaration of the name spells. <c>let</c> is no symbol flag (the cube's comment says so), so a <c>let</c> spelled as a
+    /// <summary>What a kind's declaration says in the parser's own nodes, for the kinds a declaration of the name spells. <c>IsLet</c> is a symbol flag that decides no row of the cube, so a <c>let</c> spelled as a
     /// variable lands on the same row of the same cube: only the node tells them apart. <c>Lambda</c> is the initializer's node, which tells a lambda-typed local from a variable holding anything else.</summary>
     private static readonly IReadOnlyDictionary<BindingKind, (Introducer Introducer, bool IsConst, bool Lambda)> DeclarationSpellings = new Dictionary<BindingKind, (Introducer, bool, bool)>
     {
@@ -306,9 +306,8 @@ public partial class NameResolutionDifferentialTests
         foreach (var (kind, source, find) in programs)
         {
             var result = api.Analyze(source);
-            // The refusal of a module `let` is its own declaration's (fidelity row 2), and the symbol is bound beside it.
             var errors = result.Diagnostics.Where(d => d.Severity == CompilerDiagnosticSeverity.Error).Select(d => d.Code).Distinct().ToList();
-            if (kind == BindingKind.ModuleLet ? !errors.SequenceEqual(new[] { "SPY0340" }) : errors.Count > 0)
+            if (errors.Count > 0)
                 problems.Add($"{kind}: analysis says [{string.Join(",", errors)}] on\n{source}");
             var found = result.SymbolTable == null ? null : find(result);
             if (found == null)
@@ -825,8 +824,9 @@ public partial class NameResolutionDifferentialTests
         // Measured literals: a table or a generator that stopped citing a rule would otherwise pass an emptier check. 45 rules of this
         // pool (Q-T5(a) since plan-777361 T5; `unruled:global-creates-binding` left at P79's stage 0, R-RK; N6-inline-out joined with the owner's O2 ruling), and the eight only ScopeMeaningDifferentialTests has cells for (R-QI, N1-typed-read, N4,
         // #1938, SPY0425, kind:SPY0336, N1-alias-target, #2769). 56 since P79b's stage 0: R-TA and R-SY (#2424, #2151).
-        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(56);
-        // 30 rules with an entry (R-SY since P79b's stage 0), and the seeds', which carry their own codes.
-        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(32);
+        // 55 since a module `let` runs (plan-892fe0 D4): kind:SPY0340 has no cell.
+        RuleTable().Select(r => r.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(55);
+        // 30 rules with an entry (R-SY since P79b's stage 0; kind:SPY0340 left with the module `let`), and the seeds', which carry their own codes.
+        pool.Where(RefusalIsAnOutcome).Select(c => c.Rule).Distinct(StringComparer.Ordinal).Should().HaveCount(31);
     }
 }

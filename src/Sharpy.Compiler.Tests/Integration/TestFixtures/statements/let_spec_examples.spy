@@ -3,7 +3,7 @@
 # after the block. The write-through reading (a bare `x = 10`) would print 10 twice (#1974, P21a).
 
 def main() -> None:
-    let x = 5
+    var x = 5
     if x > 0:
         let x = 10          # New block-local 'x'; the outer 'x' is untouched
         print(x)            # 10

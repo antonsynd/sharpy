@@ -653,8 +653,8 @@ public class TypeDefinitionOwnSymbolMatrixTests : IntegrationTestBase
         // Legal (expected [], run): a class or struct host 8 property merges (6 complementary, 2 same-slot auto +
         // function-style) × 2 orders + the event add/remove pair × 2 + the overload; an interface 11 property merges
         // (7 complementary, 4 same-slot) × 2 + the event pair × 2 + the overload; module 3 property merges × 2 + the
-        // def overload + var × var.
-        Assert.Equal(2 * (8 * 2 + 2 + 1) + (11 * 2 + 2 + 1) + (3 * 2 + 1 + 1), MemberPairCells().Count(c =>
+        // def overload.
+        Assert.Equal(2 * (8 * 2 + 2 + 1) + (11 * 2 + 2 + 1) + (3 * 2 + 1), MemberPairCells().Count(c =>
             c.Id.StartsWith("member-pair × ", StringComparison.Ordinal)
             && c.Host is "class" or "struct" or "interface" or "module" && c.ExpectedErrors.Count == 0));
         // R-JG: the interface abstract × bodied refusals — 6 pairs × 2 orders, plus the 2 interface third-half chains
@@ -1846,12 +1846,10 @@ public class TypeDefinitionOwnSymbolMatrixTests : IntegrationTestBase
     /// LATER declaration, at the later kind's position (D2: a nested type, alias, property, event or const at its first
     /// token; a method at its name token; a field or module variable at its name). Type bodies are walked in source
     /// order, so the later is B. At module level the later is the later BINDING: a def is hoisted (always earlier), a
-    /// variable is declared by the checker after every other declaration (always later), everything else is source
-    /// order. The legal pairs (<see cref="LegalPair"/>) are [] and run, printing through both halves. Pinned controls:
+    /// variable is declared by the checker after every other declaration (always later, but for a <c>const</c>, which goes
+    /// with it by source order, #2125), everything else is source order. The legal pairs (<see cref="LegalPair"/>) are [] and run, printing through both halves. Pinned controls:
     /// the same-signature method twin is [SPY0355 @ the second <c>def</c>] (the existing overload rule, r6) and a
-    /// module def twin [SPY0204 @ the second <c>def</c>]; module <c>const</c> × <c>var</c> is [SPY0225 @ the variable]
-    /// in both orders; module <c>var</c> × <c>var</c> is [] and runs (legal rebinding — the bindings plan's, #1974, not
-    /// this contract's; its <c>main</c> prints <c>ok</c>, so the cell pins the verdict, not the rebinding's value). No
+    /// module def twin [SPY0204 @ the second <c>def</c>]; module <c>const</c> → <c>var</c> is [SPY0225 @ the variable]. No
     /// expected set holds SPY0405/SPY0406/SPY0421/SPY0422 (D3 retires them; asserted, hard), and no cell may draw a
     /// SPY09xx under <c>Analyze</c> (hard). The alone controls are [] and run: a class or struct host is instantiated
     /// (<c>Host()</c>), an interface host through <c>class Impl(Host)</c> carrying the members an interface leaves
@@ -2164,18 +2162,14 @@ public class TypeDefinitionOwnSymbolMatrixTests : IntegrationTestBase
                 }
 
                 var (program, at) = MemberProgram(prelude, null, new[] { a.Lines, bLines }, null, okMain);
-                if (a.Kind == "var" && b.Kind == "var")
-                {
-                    // Legal rebinding (the bindings plan's, #1974): pinned as measured — [] and it runs.
-                    yield return new MemberPairCell(id, "module", program, Array.Empty<(string, int, int)>(), "ok\n");
-                    continue;
-                }
 
-                // The later BINDING: a variable is always later, a def always earlier, else source order.
-                var bLater = b.Kind == "var" || (a.Kind != "var" && (a.Kind == "def" || b.Kind != "def"));
+                // The later BINDING: two values go by source order (#2125); beside any other kind a variable is always
+                // later; a def is always earlier; everything else is source order.
+                var bLater = b.Kind == "var" || (a.Kind, b.Kind) is ("var", "const")
+                    || (a.Kind != "var" && (a.Kind == "def" || b.Kind != "def"));
                 var later = bLater ? (Kind: b, Line: at[1]) : (Kind: a, Line: at[0]);
                 var (line, column) = MemberPosition(later.Kind, later.Line, 0);
-                var code = (a.Kind, b.Kind) is ("const", "var") or ("var", "const") ? "SPY0225" : "SPY0204";
+                var code = (a.Kind, b.Kind) is ("const", "var") ? "SPY0225" : "SPY0204";
                 yield return new MemberPairCell(id, "module", program, new[] { (code, line, column) }, null);
             }
         }

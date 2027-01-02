@@ -308,16 +308,15 @@ internal partial class TypeChecker
             }
         }
 
-        DefineUnpackingSymbol(id, boundType, predecessor);
-        if (introducer == Introducer.Let && _semanticInfo.GetIdentifierSymbol(id) is VariableSymbol letSymbol)
-            RecordLetBinding(letSymbol);
+        DefineUnpackingSymbol(id, boundType, predecessor, isLet: introducer == Introducer.Let);
         return boundType;
     }
 
     /// <summary>Defines (or rebinds) one unpacking-target identifier symbol and records its facts.</summary>
-    private void DefineUnpackingSymbol(Identifier id, SemanticType type, VariableSymbol? predecessor)
+    private void DefineUnpackingSymbol(
+        Identifier id, SemanticType type, VariableSymbol? predecessor, bool isLet = false)
     {
-        var symbol = NewVariable(id.Name, id.IsNameBacktickEscaped, type, id, id.LineStart, id.ColumnStart);
+        var symbol = NewVariable(id.Name, id.IsNameBacktickEscaped, type, id, id.LineStart, id.ColumnStart, isLet: isLet);
         _symbolTable.Define(symbol);
         SemanticBinding.SetVariableType(symbol, type);
         _semanticInfo.SetIdentifierSymbol(id, symbol);

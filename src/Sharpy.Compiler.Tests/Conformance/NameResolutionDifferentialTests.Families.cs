@@ -1416,9 +1416,8 @@ public partial class NameResolutionDifferentialTests
     // D2's two closed sets of exemption tags, never the generator's to extend silently
     // ------------------------------------------------------------------------------------------- //
 
-    /// <summary>D2's <c>may-refuse</c> row: exactly one axis value.</summary>
-    private static bool IsMayRefuseShape(NameCell c)
-        => (c.Family == Family.Read && c.Target == BindingKind.ModuleLet) || c.Id == "seed/A13";
+    /// <summary>D2's <c>may-refuse</c> row: one seed. A module <c>let</c> was the other until it landed (plan-892fe0 D4).</summary>
+    private static bool IsMayRefuseShape(NameCell c) => c.Id == "seed/A13";
 
     /// <summary>D2's enumerated <c>unruled</c> shapes with their measured cell counts, one entry per question the principle has
     /// not answered. The count is what stops an arm widening under a listed name: every cell it retags moves one of these.</summary>
@@ -1513,7 +1512,7 @@ public partial class NameResolutionDifferentialTests
             yield return $"MustRefuseOrThrow: {c.Id} under rule {c.Rule}, and only an N3 cycle may refuse or throw";
 
         foreach (var c in pool.Where(c => c.Tag == SharpyTag.MayRefuse && !IsMayRefuseShape(c)).Take(20))
-            yield return $"MayRefuseShapes: {c.Id} is tagged may-refuse, and only READ × module let may be";
+            yield return $"MayRefuseShapes: {c.Id} is tagged may-refuse, and only seed A13 may be";
         var mayRefuseCount = pool.Count(c => c.Tag == SharpyTag.MayRefuse && !IsMayRefuseShape(c));
         if (mayRefuseCount > 20)
             yield return $"MayRefuseShapes: … {mayRefuseCount} cells in total";

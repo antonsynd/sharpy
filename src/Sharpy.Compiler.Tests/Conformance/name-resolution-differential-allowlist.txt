@@ -645,7 +645,6 @@ read/type-position-alias/base-list/Earlier FalseRefusal # #1925 false-refusal
 read/type-position-alias/base-list/Later FalseRefusal # #1925 false-refusal
 read/type-position-alias/isinstance/Earlier Ice # #1925 ice
 read/type-position-alias/isinstance/Later Ice # #1925 ice
-seed/A12 SilentWrong # #1974 missing-refusal
 seed/B16 SilentWrong # #2425 missing-refusal
 seed/B21 SilentWrong # #2425 missing-refusal
 seed/B22 SilentWrong # #2425 missing-refusal

@@ -195,8 +195,18 @@ internal partial class TypeChecker
                 return TryRefuseCrossingStore(name, bindingNode, (VariableSymbol)bound!, reach, form, argumentKeyword, at);
         }
 
-        // Same function, no function, or a name N6 does not own: the class-scope rule (#1786, R-Y) is
-        // the bare forms' only other refusal.
+        // The store stays in its function, or in the module-level value that holds it, where no function
+        // classifies the reach and the name walk answers. It writes the name in either spelling (R5).
+        if (reach == StoreReach.NoFunction)
+            bound = _symbolTable.Lookup(name, searchParents: true);
+        if (bound is VariableSymbol own && IsLetBinding(own))
+        {
+            _semanticInfo.SetTargetBinding(bindingNode, new TargetBinding(TargetBindingKind.Rebinds));
+            ReportStoreToLet(name, at);
+            return true;
+        }
+
+        // The class-scope rule (#1786, R-Y) is the bare forms' only other refusal.
         return form is { } bareForm && TryRefuseBareClassAttributeStore(name, bindingNode, bareForm, at);
     }
 
@@ -220,10 +230,7 @@ internal partial class TypeChecker
         var owner = toModule ? "the module" : "the enclosing function";
         if (IsLetBinding(bound))
         {
-            AddError(
-                $"Cannot write '{name}' from this function: it is a 'let' binding of {owner}, "
-                + $"which no store from another function may write. Bind a new local of another name",
-                at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
+            ReportStoreToLet(name, at);
             return true;
         }
 

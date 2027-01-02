@@ -103,13 +103,20 @@ public class Scope
         ParentId = parent?.Id ?? -1;
     }
 
+    /// <summary>
+    /// Whether a declaration in this scope may shadow a variable or constant the scope already holds (#1974, Q1): a
+    /// function's body or a block of it. A module's and a type's names are members, each declared once.
+    /// </summary>
+    internal bool ShadowsItsOwnNames => Kind is SymbolTable.ScopeKind.FunctionLike or SymbolTable.ScopeKind.Block;
+
     public void Define(Symbol symbol)
     {
         if (_symbols.TryGetValue(symbol.Name, out var existing))
         {
             // As in Python, a non-constant variable can be reassigned to a different type, and user code can shadow
             // a builtin like print or len (a builtin has no source location). Nothing else is redefined.
-            bool reassigns = existing is VariableSymbol { IsConstant: false } && symbol is VariableSymbol { IsConstant: false };
+            bool reassigns = existing is VariableSymbol held && symbol is VariableSymbol defined
+                && (ShadowsItsOwnNames || (!held.IsConstant && !defined.IsConstant));
             bool shadowsBuiltin = existing.DeclarationLine == null;
             if (!reassigns && !shadowsBuiltin)
                 throw new InvalidOperationException($"Symbol '{symbol.Name}' is already defined in this scope");

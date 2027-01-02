@@ -12,7 +12,7 @@ exception, then the result holds its `Err` case.
 x = try int("some string")  # x is of type Result[int, Exception]
 
 # With explicit type annotation:
-x: Result[int, Exception] = try int("some string")
+y: Result[int, Exception] = try int("some string")
 ```
 
 The only place where `E` is not automatically made to be the
@@ -24,7 +24,7 @@ it is `InvalidCastException`:
 x = try my_dog as! Cat  # x is of type Result[Cat, InvalidCastException]
 
 # With explicit type annotation:
-x: Result[Cat, InvalidCastException] = try my_dog as! Cat
+y: Result[Cat, InvalidCastException] = try my_dog as! Cat
 ```
 
 A `try` expression can be specified for a specific type
@@ -36,7 +36,7 @@ that must be handled by other means, e.g. `try/except/finally`.
 x = try[ValueError] int("some string")  # x is of type Result[int, ValueError]
 
 # With explicit type annotation:
-x: Result[int, ValueError] = try[ValueError] int("some string")
+y: Result[int, ValueError] = try[ValueError] int("some string")
 ```
 
 **Uncaught exception types:** When using `try[E]` with a specific exception type, only exceptions of type `E` (or its subclasses) are caught. If the expression throws a different exception type, that exception propagates uncaught at runtime:

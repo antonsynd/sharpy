@@ -658,12 +658,14 @@ internal partial class TypeChecker
     /// file or name end, unlike the symbol of a statement's declaration, and only the comprehension
     /// passes the escape of the name.
     /// </summary>
-    private static VariableSymbol NewCapture(Identifier name, SemanticType type, bool isNameBacktickEscaped = false)
+    private static VariableSymbol NewCapture(
+        Identifier name, SemanticType type, bool isNameBacktickEscaped = false, bool isLet = false)
         => new()
         {
             Name = name.Name,
             Kind = SymbolKind.Variable,
             Type = type,
+            IsLet = isLet,
             AccessLevel = AccessLevel.Public,
             IsNameBacktickEscaped = isNameBacktickEscaped,
             DeclarationLine = name.LineStart,
@@ -1551,10 +1553,8 @@ internal partial class TypeChecker
 
                 // In Sharpy, tuple unpacking creates new variable versions
                 // Create/redefine with inferred type from tuple element
-                var newSymbol = NewCapture(tupleTargetId, elementType);
+                var newSymbol = NewCapture(tupleTargetId, elementType, isLet: introducer == Introducer.Let);
                 _symbolTable.Define(newSymbol);
-                if (introducer == Introducer.Let)
-                    RecordLetBinding(newSymbol);
                 SemanticBinding.SetVariableType(newSymbol, elementType);
                 _semanticInfo.SetIdentifierSymbol(tupleTargetId, newSymbol);
 

@@ -9,8 +9,8 @@ namespace Sharpy.Compiler.Semantic.Validation;
 /// 1. Entry point files MUST have a main() function
 /// 2. Module-level variable declarations MUST have type annotations
 /// 3. No bare executable statements at module level
-/// 4. No <c>let</c> at module level — module scope is <c>const</c>-only (#1974, R-BL); the
-///    type-body twin of this refusal is <c>TypeBodyStatementValidator</c>
+/// 4. A module-level <c>let</c> or <c>var</c> MUST have a type annotation (#1974): other modules
+///    read its type. A type body's twin is <c>TypeBodyStatementValidator</c>
 ///
 /// This validator runs early in the pipeline (Order 50) to catch structural
 /// errors before other validators attempt to process invalid code.
@@ -20,13 +20,9 @@ internal class ModuleLevelValidator : SemanticValidatorBase
     public override string Name => "ModuleLevelValidator";
     public override int Order => 50; // Very early, before signature validation (150)
 
-    /// <summary>The SPY0340 text for a module-level <c>let</c> — the R-BL steer to <c>const</c> (#1974).</summary>
-    internal const string ModuleLetMessage =
-        "`let` declares a local binding and is not allowed at module level; "
-        + "module-scope bindings are `const`: use 'const NAME[: T] = ...'";
-
-    /// <summary>The SPY0340 text for an unannotated module-level <c>var</c>: other modules read its type.</summary>
-    internal const string ModuleVarMessage = "A 'var' at module level needs a type: write 'var x: T = ...'";
+    /// <summary>The SPY0340 text for an unannotated <c>let</c> or <c>var</c> at module level.</summary>
+    internal static string ModuleIntroducerMessage(Introducer introducer)
+        => $"A '{introducer.Prefix().TrimEnd()}' at module level needs a type: write '{introducer.Prefix()}x: T = ...'";
 
     private SemanticContext _context = null!;
 
@@ -39,7 +35,7 @@ internal class ModuleLevelValidator : SemanticValidatorBase
         bool hasEscapedMain = false;
         var executableStatements = new List<Statement>();
         var untypedVariables = new List<VariableDeclaration>();
-        var introductions = new List<Statement>();
+        var introductions = new List<Assignment>();
 
         // First pass: categorize all top-level statements
         foreach (var topLevel in module.Body)
@@ -80,13 +76,10 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                     // the default arm below files every unlisted statement as executable.
                     break;
 
-                // `let` introduces a LOCAL binding; module scope is const-only (#1974, R-BL). Both
-                // shapes must be claimed before the arms below: the annotated `let x: T = e` would
-                // otherwise pass the VariableDeclaration arm as a valid module variable, and the bare
-                // `let x = e` would get the generic executable-statement text without the steer.
-                case Assignment { Introducer: not Introducer.None }:
-                case VariableDeclaration { Introducer: Introducer.Let }:
-                    introductions.Add(stmt);
+                // `let x = e` and `var x = e`, which the parser reads as assignments: claimed before the
+                // arm below, whose executable-statement text lacks the steer.
+                case Assignment { Introducer: not Introducer.None } introduction:
+                    introductions.Add(introduction);
                     break;
 
                 case VariableDeclaration varDecl:
@@ -133,12 +126,10 @@ internal class ModuleLevelValidator : SemanticValidatorBase
                 code: DiagnosticCodes.Semantic.ModuleLevelNoTypeAnnotation);
         }
 
-        // A module-level `let` is refused under the same code as any other non-declaration
-        // statement at module level, with the ruled steer to `const` (R-BL).
-        foreach (var stmt in introductions)
+        foreach (var introduction in introductions)
         {
-            var message = stmt is Assignment { Introducer: Introducer.Var } ? ModuleVarMessage : ModuleLetMessage;
-            AddError(_context, message, stmt, code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
+            AddError(_context, ModuleIntroducerMessage(introduction.Introducer), introduction,
+                code: DiagnosticCodes.Semantic.ModuleLevelExecutableStatement);
         }
 
         // Executable statements are never allowed at module level.

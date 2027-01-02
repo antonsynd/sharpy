@@ -1,0 +1,1 @@
+SPY0225: Cannot assign to 'total': a 'let' binding is assigned once; declare it with 'var' to assign it again @6:5

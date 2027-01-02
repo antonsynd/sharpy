@@ -8,9 +8,9 @@ def initializer_reads_outer() -> None:
         let x = x + 10
         print(x)
     print(x)
-    # `let x = x` copies the outer value; the copy is independent of it.
+    # `var x = x` copies the outer value; the copy is independent of it.
     if True:
-        let x = x
+        var x = x
         x += 5
         print(x)
     print(x)
@@ -34,7 +34,7 @@ def in_match_arm(n: int) -> None:
     print(x)
 
 def shadow_outer_const() -> None:
-    # An OUTER const is shadowed, not refused (the same-scope const is SPY0225).
+    # An OUTER const is shadowed, not refused (a same-scope one too: let_same_scope_const).
     if True:
         let SCALE = 7
         print(SCALE)

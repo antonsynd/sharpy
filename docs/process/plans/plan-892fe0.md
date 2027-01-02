@@ -162,14 +162,14 @@ Base `2d1cd93fe`. Branch `claude/p21b`. Owner's go-ahead for the DRAFT stamp: in
 
 - [x] T1 definite assignment per binding — lead — with T11's generator lowering, which its accepted programs need
 - [x] T2 spec, three spec-block rows — lead — blocked by T1
-- [ ] Regen after the first Semantic/CodeGen commit — lead — blocked by T1
-- [ ] T3 lexer and parser — lead — blocked by T1
-- [ ] T4 every `IsLet` reader — lead — blocked by T3
-- [ ] T5 `LetEmissionInvarianceTests` — lead — blocked by T4
-- [ ] T6 `let` is a fact of the symbol — lead — blocked by T4
-- [ ] T7 module `let` — lead — blocked by T6
-- [ ] T8 #2125 — lead — blocked by T6
-- [ ] T9 shadowing — lead — blocked by T6
+- [x] Regen after the first Semantic/CodeGen commit — lead — blocked by T1
+- [x] T3 lexer and parser — lead — blocked by T1
+- [x] T4 every `IsLet` reader — lead — blocked by T3
+- [x] T5 `LetEmissionInvarianceTests` — lead — blocked by T4
+- [x] T6 `let` is a fact of the symbol — lead — blocked by T4
+- [x] T7 module `let` — lead — blocked by T6
+- [x] T8 #2125 — lead — blocked by T6
+- [x] T9 shadowing — lead — blocked by T6
 - [ ] T10 header scopes, `while` — lead — blocked by T6
 - [ ] T11 generator clauses, the last rows — lead — blocked by T10
 - [ ] T12 walrus readers, unparser — lead — blocked by T10

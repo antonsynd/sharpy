@@ -103,6 +103,7 @@ public class DispatchSiteInventoryTests
         ["Semantic/ModuleLoader.cs::ModuleLoader.CreateStubModuleInfo"] = "guarded-by:ModuleLoaderTotalityTests",
 
         // NameResolver — declaration resolution
+        ["Semantic/NameResolver.cs::NameResolver.ResolveDeclarations"] = "walker-default-contract",
         ["Semantic/NameResolver.Declarations.cs::NameResolver.ResolveDeclaration"] = "guarded-by:NameResolverDeclarationsTotalityTests",
         ["Semantic/NameResolver.Declarations.cs::NameResolver.ResolveNestedTypeDeclaration"] = "guarded-by:NameResolverDeclarationsTotalityTests",
         // The one type-body member dispatcher (P21g D2, #2360).
@@ -208,6 +209,8 @@ public class DispatchSiteInventoryTests
         // keeps a LiteralPattern arm for the later (non-head) arm it compares against.
         ["Semantic/Validation/MatchArmOrderValidator.cs::MatchArmOrderValidator.GetPatternRecordedType"] = "walker-default-contract",
         ["Semantic/Validation/ModuleLevelValidator.cs::ModuleLevelValidator.Validate"] = "walker-default-contract",
+        // A store's target, taken apart to its leaves; a leaf that is no module member is another validator's.
+        ["Semantic/Validation/ModuleMemberStoreValidator.cs::ModuleMemberStoreValidator.CheckTarget"] = "walker-default-contract",
         ["Semantic/Validation/PropertyValidator.cs::PropertyValidator.GetChildStatements"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateInterfaceMemberName"] = "walker-default-contract",
         ["Semantic/Validation/SignatureValidator.cs::SignatureValidator.ValidateTypeDeclaration"] = "walker-default-contract",

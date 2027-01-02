@@ -225,10 +225,8 @@ internal partial class TypeChecker
 
             // Create a new variable symbol with the inferred type (or redefine existing)
             var newSymbol = NewVariable(targetId.Name, targetId.IsNameBacktickEscaped, inferredType, assignment,
-                targetId.LineStart, targetId.ColumnStart);
+                targetId.LineStart, targetId.ColumnStart, isLet: assignment.Introducer == Introducer.Let);
             _symbolTable.Define(newSymbol);
-            if (assignment.Introducer == Introducer.Let)
-                RecordLetBinding(newSymbol);
 
             // Link the rebinding — same scope or cross-scope write-through (owner ruling option 1).
             // A `let` store has no predecessor: a fresh chain root (#1974).
@@ -783,8 +781,8 @@ internal partial class TypeChecker
     ///     is refused when that variable is a <c>const</c>.</item>
     ///   <item>An introducing store (<paramref name="introducer"/>: every <c>let</c> and <c>var</c> form) has
     ///     no predecessor: it is a fresh binding even over an existing name, which the local-name
-    ///     allocator versions. It is refused only by a <c>const</c> of the name in the SAME scope (a
-    ///     redefinition, as <c>x: T = e</c> is); an outer <c>const</c> is shadowed.</item>
+    ///     allocator versions, a <c>const</c> included. Only a module's or a type's own <c>const</c>
+    ///     refuses it: their names are members (<see cref="Scope.ShadowsItsOwnNames"/>).</item>
     /// </list>
     /// Stage 2 of #1974 turns a write-through store with no predecessor into a refusal HERE, so the
     /// flip is one arm, not one per binder. N6 (plan-074752 D3) narrows "any enclosing scope" to the
@@ -795,7 +793,8 @@ internal partial class TypeChecker
     {
         if (introducer != Introducer.None)
         {
-            return _symbolTable.Lookup(name, searchParents: false) is VariableSymbol { IsConstant: true } sameScopeConstant
+            return !_symbolTable.CurrentScope.ShadowsItsOwnNames
+                && _symbolTable.Lookup(name, searchParents: false) is VariableSymbol { IsConstant: true } sameScopeConstant
                 ? new StatementStoreBinding(null, sameScopeConstant)
                 : new StatementStoreBinding(null, null);
         }
@@ -873,11 +872,18 @@ internal partial class TypeChecker
             at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
     }
 
+    /// <summary>Reports SPY0225 for a store that would write a <c>let</c> a second time (R-TN).</summary>
+    private void ReportStoreToLet(string name, Node at)
+        => AddError(LetAssignedOnceMessage(name), at, code: DiagnosticCodes.Semantic.InvalidAssignmentTarget);
+
+    /// <summary>The one text of a refused store to a <c>let</c>, by its name or through its module.</summary>
+    internal static string LetAssignedOnceMessage(string name)
+        => $"Cannot assign to '{name}': a 'let' binding is assigned once; declare it with 'var' to assign it again";
+
     private void CheckVariableDeclaration(VariableDeclaration varDecl)
     {
-        // `let x: T = e` (#1974) takes exactly this path: a VariableDeclaration always
-        // declares a fresh binding, is refused by a same-scope const (SPY0225 below) and shadows an
-        // outer one — the same law StatementStorePredecessor gives the unannotated `let`.
+        // `let x: T = e` and `var x: T = e` (#1974) take exactly this path: a VariableDeclaration always
+        // declares a fresh binding.
         // A type body's const fields go into scope BEFORE any initializer is checked, so the body
         // resolves its own const dependency order exactly as C# does. Two defects came from their
         // absence. The declaration below found nothing in scope and built a SECOND VariableSymbol
@@ -1014,7 +1020,7 @@ internal partial class TypeChecker
         // - Function-level consts are NOT created by NameResolver, so we need to create them
         if (varDecl.IsConst)
         {
-            if (existingSymbol is VariableSymbol existingConst)
+            if (existingSymbol is VariableSymbol existingConst && !_symbolTable.CurrentScope.ShadowsItsOwnNames)
             {
                 // Already created by NameResolver — a module const, or a field const the type body
                 // put in scope. Update its type now that we've resolved it, on BOTH channels: this
@@ -1039,21 +1045,27 @@ internal partial class TypeChecker
         }
 
         // In Sharpy, variables can be redefined in the same scope with a new type (Python-like behavior; Scope.Define
-        // replaces the existing symbol). Constants cannot be redefined.
-        if (existingSymbol is VariableSymbol { IsConstant: true })
+        // replaces the existing symbol). A `let` or `var` shadows a function's own constant too (#1974, Q1); a
+        // declaration without a keyword may not.
+        if (existingSymbol is VariableSymbol { IsConstant: true }
+            && (varDecl.Introducer == Introducer.None || !_symbolTable.CurrentScope.ShadowsItsOwnNames))
         {
             ReportStoreToConstant(varDecl.Name, introduces: true, varDecl);
             return;
         }
 
-        // #2125: a second module-level declaration keeps its own checker symbol (today's verdict);
-        // NameResolver's first symbol is the export. It is the one module variable the checker still
-        // creates (plan-777361 D1, P21b), until #2125 rules the redeclaration.
+        // A second declaration of a module variable (#2125): the first one's symbol is the export.
+        if (declaresModuleVariable && existingSymbol is VariableSymbol { DeclarationLine: not null }
+            && _symbolTable.CurrentScope.LookupImportBinding(varDecl.Name) == null)
+        {
+            AddError($"Variable '{varDecl.Name}' is already defined", varDecl, code: DiagnosticCodes.Semantic.DuplicateDefinition);
+            return;
+        }
+
         var newSymbol = NewVariable(varDecl.Name, varDecl.IsNameBacktickEscaped, declaredType, varDecl,
-            varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd);
+            varDecl.NameLineStart, varDecl.NameColumnStart, varDecl.NameColumnEnd,
+            isLet: varDecl.Introducer == Introducer.Let);
         _symbolTable.Define(newSymbol);
-        if (varDecl.Introducer == Introducer.Let)
-            RecordLetBinding(newSymbol);
         CompleteDeclaredVariable(varDecl, newSymbol, declaredType);
     }
 
@@ -1065,22 +1077,23 @@ internal partial class TypeChecker
     [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, Node declaration,
-        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false, bool isLet = false)
         => NewVariable(name, isNameBacktickEscaped, type, declaration.LineStart, declaration.ColumnStart, declaration.Span,
-            nameLine, nameColumn, nameColumnEnd, isConstant);
+            nameLine, nameColumn, nameColumnEnd, isConstant, isLet);
 
     /// <summary>The same for a declaration that is no node (an <c>except</c> handler, a <c>with</c> item) or whose
     /// position and span come from two nodes (<c>out let</c>).</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private VariableSymbol NewVariable(
         string name, bool isNameBacktickEscaped, SemanticType type, int line, int column, Text.TextSpan? span,
-        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false)
+        int nameLine, int nameColumn, int? nameColumnEnd = null, bool isConstant = false, bool isLet = false)
         => new()
         {
             Name = name,
             Kind = SymbolKind.Variable,
             Type = type,
             IsConstant = isConstant,
+            IsLet = isLet,
             IsNameBacktickEscaped = isNameBacktickEscaped,
             DeclarationLine = line,
             DeclarationColumn = column,

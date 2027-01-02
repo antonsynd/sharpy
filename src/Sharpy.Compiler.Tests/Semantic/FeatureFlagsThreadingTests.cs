@@ -30,7 +30,7 @@ public class FeatureFlagsThreadingTests
         var semanticBinding = new SemanticBinding();
 
         var pipeline = new FileCompilationPipeline(symbolTable, semanticInfo, semanticBinding, NullLogger.Instance);
-        pipeline.ResolveNames(parseResult.Module!);
+        pipeline.ResolveNames(parseResult.Module!, "test.spy");
 
         var diagnostics = new DiagnosticBag();
         var typeCheckResult = pipeline.TypeCheck(

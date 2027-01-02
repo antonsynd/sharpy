@@ -83,7 +83,9 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
         {
             ["introduce"] = 16 * 10 * 8 - 3 * 10, // kinds x spellings x predecessors, less the function body's
             ["shadow"] = 16 * (18 + 3 * 2) + 2, // kinds x (over a const, over the three others), and a parameter's
-            ["store"] = (2 * 23 + 10) * 4 - 2, // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
+            ["store"] = (2 * 23 + 10) * 4 - 2 // (two introducers over every form, ten over one) x positions, less inline-out x nested-def
+                + 2 * 2 * (23 * 4 - 1) // keywords x mixed spellings x the same
+                + 2 * 4 * 3, // in a module-level value: keywords x stores x spellings
             ["header"] = (75 * 2 + 1 + 9 * 2) * 2, // (reads x keywords, the `var` read, and stores x keywords) x outers
             ["parentheses"] = 2 * 11 * 2, // keywords x positions x (without its own parentheses, with them)
             ["outside"] = 2 * (14 * 4 - 2 * 2 + 5), // keywords x (hosts x forms, less two of the two properties', and the iterables)
@@ -92,8 +94,8 @@ public class KeywordBindingMatrixTests : IntegrationTestBase
             ["argument"] = 4 * 7 + 13 + 3 + 5 + 2 * 4, // modes x hosts, the cells of the call's own, the calls that assign, and the operands that may not run
             ["unassigned"] = 67 + 2, // properties, and second forms
             ["declare"] = 11 + 3, // `var`, and the module's `let`
-            ["module-store"] = 3 * (6 * 8 + 4 * 12) - (8 + 12), // keywords x (name routes x stores, member routes x stores), less `var` through the re-exports
-            ["warm"] = 3 * 8 - 2, // keywords x routes, less the same two
+            ["module-store"] = (3 + 2) * (6 * 8 + 4 * 12) - (8 + 12), // (keywords, and mixed spellings of `let`) x (name routes x stores, member routes x stores), less `var` through the re-exports
+            ["warm"] = (3 + 2) * 8 - 2 - 2, // the same x routes, less the same two, and an escaped `let` through them
             ["redeclare"] = 4 * 4 * 2, // first x second x type
             ["callable"] = 10 * 7 * 2, // binders x shadowed x hosts
             ["target"] = 3 * (5 * 3 + 1), // stores x (nodes x positions, and the lazy source)

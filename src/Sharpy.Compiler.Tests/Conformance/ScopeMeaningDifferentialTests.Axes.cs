@@ -98,14 +98,14 @@ public sealed partial class ScopeMeaningDifferentialTests
 
     private const string TailMain = "def main() -> None:\n    print(1)\n";
 
-    private const string ModuleLetRefused = "a module `let` is refused at every order (SPY0340, P21b)";
+    private const string AsModuleVariable = "a module `let` is ModuleVar's binding: its keyword refuses its stores and decides nothing else";
     private const string InAnInterfaceEachKindIsOut = "in an interface each declaration kind is out for its own reason. A `@static` value member is SPY0908 CS0120 with its initializer (#2383's class), so it has no running control there; without one a `@static` auto-property is SPY0620 (D7, in every host), and a `@static` field is still SPY0908 CS0120, since the interface walk registers no symbol for an interface's non-const field for D7 to read (#2383's class). An instance field declares no member a read finds: `h.x` through the interface is SPY0203 with its initializer and without (#2383's class too). An instance `property x: T` is a signature an implementing class fills, and it runs (`class C(H): property x: int = 5` prints `5`): that control, of a kind R-QI leaves alone, is " + ByItem26 + ", and no tracker holds it, since it is green";
     private const string EnumBodyHoldsCases = "an enum body holds `NAME = value` cases and nothing else (SPY0101 / SPY0103)";
     private const string UnionBodyHoldsCases = "a union body holds cases and methods and nothing else (SPY0104)";
 
     internal static readonly IReadOnlyDictionary<string, BehaviourProbe> BehaviourProbes = new Dictionary<string, BehaviourProbe>(StringComparer.Ordinal)
     {
-        [ModuleLetRefused] = new("let x = 5\n" + TailMain, "SPY0340", r => Refused(r, "SPY0340")),
+        [AsModuleVariable] = Prints("let x: int = 5\ndef main() -> None:\n    print(x)\n", "5"),
         [InAnInterfaceEachKindIsOut] = new("interface H:\n    @static\n    x: int = 5\ndef main() -> None:\n    print(H.x)\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120"), Also: new BehaviourProbe[]
         {
             new("interface H:\n    @static\n    x: int\n    def m(self) -> int: ...\ndef main() -> None:\n    print(H.x)\n", "SPY0908 CS0120", r => Refused(r, "SPY0908", "CS0120")),
@@ -396,7 +396,7 @@ public sealed partial class ScopeMeaningDifferentialTests
 
     internal static readonly IReadOnlyDictionary<BindingKind, string> ExcludedDeclarations = new Dictionary<BindingKind, string>
     {
-        [BindingKind.ModuleLet] = ModuleLetRefused,
+        [BindingKind.ModuleLet] = NeedsItsValue,
         [BindingKind.ModuleLiteralConst] = NeedsItsValue,
         [BindingKind.ModuleComputedConst] = NeedsItsValue,
         [BindingKind.ClassLiteralConst] = NeedsItsValue,
@@ -535,7 +535,7 @@ public sealed partial class ScopeMeaningDifferentialTests
 
     internal static readonly IReadOnlyDictionary<BindingKind, string> ExcludedTypedReads = new Dictionary<BindingKind, string>
     {
-        [BindingKind.ModuleLet] = ModuleLetRefused,
+        [BindingKind.ModuleLet] = AsModuleVariable,
         [BindingKind.ModuleClass] = NotAnIntValue,
         [BindingKind.ModuleStruct] = NotAnIntValue,
         [BindingKind.ModuleEnum] = NotAnIntValue,
@@ -860,7 +860,7 @@ public sealed partial class ScopeMeaningDifferentialTests
 
     internal static readonly IReadOnlyDictionary<BindingKind, string> ExcludedCalleeOuters = new Dictionary<BindingKind, string>
     {
-        [BindingKind.ModuleLet] = ModuleLetRefused,
+        [BindingKind.ModuleLet] = AsModuleVariable,
         [BindingKind.Constructor] = "`__init__` is called through its type's name: the ModuleClass and NestedType cells",
         [BindingKind.Inner] = "binds only inside its own lambda or comprehension, where no statement binder sits; a comprehension target over it is the same target",
         [BindingKind.LocalVar] = "seen from the nested def that holds the binder it IS EnclosingLocal, which is generated; in the binder's own function it is S2's target reuse (P80)",
@@ -1437,7 +1437,7 @@ public sealed partial class ScopeMeaningDifferentialTests
     /// named bare).</summary>
     internal static readonly IReadOnlyDictionary<BindingKind, string> ExcludedOwnReads = new Dictionary<BindingKind, string>
     {
-        [BindingKind.ModuleLet] = ModuleLetRefused,
+        [BindingKind.ModuleLet] = AsModuleVariable,
         [BindingKind.ModuleClass] = NamesAType,
         [BindingKind.ModuleStruct] = NamesAType,
         [BindingKind.ModuleUnion] = NamesAType,

@@ -103,10 +103,24 @@ internal partial class NameResolver
         // Main pass: process all declarations. FunctionDef statements are re-visited here
         // but ResolveFunctionDeclaration() detects the existing symbol and returns early,
         // so only non-function declarations (classes, structs, etc.) do real work.
+        // A constant is declared here and a variable in the pass below, so a constant under a variable of
+        // its name has to be found in the text: it is the second declaration (#2125).
+        var variablesAbove = new HashSet<string>(StringComparer.Ordinal);
         foreach (var statement in module.Body)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ResolveDeclaration(statement);
+            switch (statement)
+            {
+                case VariableDeclaration { IsConst: false } variable:
+                    variablesAbove.Add(variable.Name);
+                    break;
+                case VariableDeclaration { IsConst: true } constant when variablesAbove.Contains(constant.Name):
+                    AddAlreadyDefined("Constant", constant.Name, constant);
+                    break;
+                default:
+                    ResolveDeclaration(statement);
+                    break;
+            }
         }
 
         // Module variables last (plan-777361 D1, N1): every module-level variable, annotated or

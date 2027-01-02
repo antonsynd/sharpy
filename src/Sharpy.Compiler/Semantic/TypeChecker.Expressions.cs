@@ -261,29 +261,31 @@ internal partial class TypeChecker
             if (TryReportNonVariableRedefinition(modArg.InlineName, modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span))
                 return SemanticType.Unknown;
 
-            // `out let v` and `out var v` introduce (#1974, R-BM): they have no predecessor and, like a
-            // `let` statement, is refused only by a const of the name in the SAME scope. `out v: T` /
-            // `out v: auto` rebind an existing variable only where it is the calling function's own
-            // (N6 D8, the owner's O2 ruling): a name bound outside the function is no predecessor, so
-            // the declaration is a fresh local, reaching no const, type or N6 check of the outer name.
-            var introduces = modArg.Introducer != Introducer.None;
-            var candidate = introduces
-                ? _symbolTable.Lookup(modArg.InlineName, searchParents: false)
+            // `out let v` and `out var v` introduce (#1974, R-BM): they have no predecessor and shadow
+            // whatever holds the name, as a `let` statement does. `out v: T` / `out v: auto` rebind an
+            // existing variable only where it is the calling function's own (N6 D8, the owner's O2
+            // ruling): a name bound outside the function is no predecessor, so the declaration is a
+            // fresh local, reaching no const, type or N6 check of the outer name.
+            var candidate = modArg.Introducer != Introducer.None
+                ? null
                 : _symbolTable.Lookup(modArg.InlineName, searchParents: false)
                     ?? InlineOutSameFunctionBinding(modArg.InlineName);
             if (candidate is VariableSymbol { IsConstant: true })
             {
-                AddError(introduces
-                        ? $"Cannot redefine constant variable '{modArg.InlineName}'"
-                        : $"Cannot reassign constant variable '{modArg.InlineName}'",
+                AddError($"Cannot reassign constant variable '{modArg.InlineName}'",
                     modArg.Argument.LineStart, modArg.Argument.ColumnStart,
                     code: DiagnosticCodes.Semantic.InvalidAssignmentTarget, span: modArg.Span);
                 return SemanticType.Unknown;
             }
 
-            var predecessor = introduces
-                ? null
-                : ExpressionRebindingPredecessor(candidate, modArg.IsNameBacktickEscaped);
+            // Of either spelling: `x` in backticks and x are one name to this question (R5).
+            if (candidate is VariableSymbol held && IsLetBinding(held))
+            {
+                ReportStoreToLet(modArg.InlineName, modArg);
+                return SemanticType.Unknown;
+            }
+
+            var predecessor = ExpressionRebindingPredecessor(candidate, modArg.IsNameBacktickEscaped);
             var bindingType = resolvedType;
             if (predecessor != null)
             {
@@ -312,10 +314,9 @@ internal partial class TypeChecker
 
             var newSymbol = NewVariable(modArg.InlineName, modArg.IsNameBacktickEscaped, bindingType,
                 modArg.Argument.LineStart, modArg.Argument.ColumnStart, modArg.Span,
-                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart);
+                nameLine: modArg.Argument.LineStart, nameColumn: modArg.Argument.ColumnStart,
+                isLet: modArg.Introducer == Introducer.Let);
             _symbolTable.Define(newSymbol);
-            if (modArg.Introducer == Introducer.Let)
-                RecordLetBinding(newSymbol);
             RecordExpressionBinding(modArg, newSymbol, predecessor, bindingType);
             _semanticInfo.SetInlineOutSymbol(modArg, newSymbol);
 

@@ -568,8 +568,9 @@ internal partial class ProjectCompiler
             // Invalidate cached C# so codegen re-processes this file
             targetUnit.GeneratedCSharp = null;
 
-            // Run name resolution on generated declarations
-            var nameResolveResult = pipeline.ResolveNames(module, cancellationToken);
+            // Run name resolution on generated declarations, as the target file's: a module variable's file is part
+            // of its identity (TypeChecker.DeclaredModuleVariable).
+            var nameResolveResult = pipeline.ResolveNames(module, targetFile, cancellationToken);
             foreach (var error in nameResolveResult.Diagnostics.GetErrors())
             {
                 _diagnostics.AddError(

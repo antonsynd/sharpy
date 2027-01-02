@@ -1,0 +1,8 @@
+# #1974 (Q1): a `let` of a name a SAME-scope const already binds is a new variable. The closure made
+# before it still reads the constant.
+def main():
+    const LIMIT: int = 1
+    get: () -> int = lambda: LIMIT
+    let LIMIT = 2
+    print(LIMIT)
+    print(get())

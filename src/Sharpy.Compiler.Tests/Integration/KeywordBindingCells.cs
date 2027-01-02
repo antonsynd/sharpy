@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Sharpy.Compiler.Parser.Ast;
 using Sharpy.Compiler.Semantic;
 using Sharpy.Compiler.Shared;
@@ -27,7 +28,7 @@ internal static class KeywordBindingCells
         string Id, string Source, string? Output = null, string? Twin = null, (string Path, string Text)[]? Files = null, FeatureFlags? Features = null, bool Warm = false)
     {
         /// <summary>The refusals the law gives this program, as <c>CODE@line</c>.</summary>
-        internal IReadOnlyList<string> Refusals { get; } = Source.Split('\n')
+        internal IReadOnlyList<string> Refusals => Source.Split('\n')
             .SelectMany((line, i) => line.Split(Mark).Skip(1).Select(code => $"{code.Trim()}@{i + 1}"))
             .ToList();
     }
@@ -53,6 +54,8 @@ internal static class KeywordBindingCells
     private const string RedeclaredCode = "SPY0204";
     private const string WalrusPositionCode = "SPY0704";
     private const string NotAConstantCode = "SPY0401";
+    private const string NoSuchBindingCode = "SPY0623";
+    private const string NoSuchMemberCode = "SPY0203";
     private const string SyntaxCode = "SPY0100";
     private const string ConstantArgumentCode = "SPY0389";
 
@@ -82,12 +85,8 @@ internal static class KeywordBindingCells
     // introduce: `var` over the binding-law matrix (R-TN, R-TS, R-UB)
     // ================================================================
 
-    /// <summary>The <c>var</c> twins of <see cref="BlockKinds.Spellings"/>' <c>let</c> forms: each introduces a fresh binding over every predecessor.</summary>
-    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Let)
-        .Select(s => new BlockKinds.Spelling(
-            "var" + s.Id["let".Length..], WritesThrough: false, Introducer: Introducer.Var,
-            (n, v) => "var" + s.Store(n, v)["let".Length..], s.SlotType))
-        .ToArray();
+    /// <summary>The <c>var</c> statements: each introduces a fresh binding over every predecessor.</summary>
+    internal static readonly BlockKinds.Spelling[] VarSpellings = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Var).ToArray();
 
     /// <summary>The introducers that are expressions: the keyword walrus and the inline <c>out</c> argument, with each keyword.</summary>
     internal static readonly BlockKinds.Spelling[] ExpressionSpellings = new[] { "let", "var" }
@@ -120,7 +119,7 @@ internal static class KeywordBindingCells
     {
         var constant = new BlockKinds.Spelling("const", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: int = {v}");
         var otherType = new BlockKinds.Spelling("const-other-type", WritesThrough: false, Introducer: Introducer.None, (n, v) => $"const {n}: str = \"{v}\"");
-        var keywords = BlockKinds.Spellings.Where(s => s.Introducer == Introducer.Let).Concat(VarSpellings).Concat(ExpressionSpellings).ToArray();
+        var keywords = BlockKinds.Spellings.Where(s => s.Introducer != Introducer.None).Concat(ExpressionSpellings).ToArray();
         var firsts = new (string Id, string Text)[] { ("const", "const x: int = 1"), ("let", "let x: int = 1"), ("var", "var x: int = 1"), ("annotated", "x: int = 1") };
         foreach (var kind in BlockKinds.StoreKinds)
             foreach (var (first, text) in firsts)
@@ -204,7 +203,9 @@ internal static class KeywordBindingCells
     /// <summary>An inline <c>out x: int</c> under <c>nonlocal x</c> is a declared name's binder target (SPY0623, R-KX), which the name-resolution differential owns.</summary>
     private static bool StoreNotApplicable(StoreForm form, string position) => form.Id == "inline-out" && position == "nested-def";
 
-    private static IEnumerable<Cell> Store()
+    private static IEnumerable<Cell> Store() => StoresInAFunction().Concat(StoresInTheOtherSpelling()).Concat(StoresInAModuleLevelValue());
+
+    private static IEnumerable<Cell> StoresInAFunction()
         => from intro in Introducers
            from form in StoreForms
            where form.Id == "Assign" || intro.Id is "let" or "var"
@@ -223,6 +224,60 @@ internal static class KeywordBindingCells
            let source = StorePrelude + InMain($"{intro.Text(form.First)}\n{store}\nprint({form.Read})")
            let features = form.Id == "MatMulAssign" ? FeatureFlags.None.Enable("matmul") : null
            select new Cell($"store/{intro.Id}/{form.Id}/{position}", source, Output: intro.IsLet ? null : form.After, Features: features);
+
+    /// <summary>A binding and a store of it that differ in the escape: one name to the question "is it a <c>let</c>?" (R5).</summary>
+    private static readonly (string Id, string Declared, string Stored)[] Mixes = { ("escaped-binding", "`x`", "x"), ("escaped-store", "x", "`x`") };
+
+    /// <summary><paramref name="text"/> with its variable <c>x</c> spelled <paramref name="spelling"/>.</summary>
+    private static string Spell(string text, string spelling) => Regex.Replace(text, @"\bx\b", spelling);
+
+    /// <summary>What a <c>let</c> answers to a store: SPY0225, and for an argument that reads the name bare, which an escaped binding is not, SPY0200 too.</summary>
+    private static string LetRefusal(string mix, string form)
+        => mix == "escaped-binding" && form is "out-argument" or "ref-argument" ? ReadOnlyCode + Mark + UnknownNameCode : ReadOnlyCode;
+
+    /// <summary>A store in the other spelling: a <c>let</c> refuses it, a <c>var</c> has the verdict of its keywordless twin.</summary>
+    private static IEnumerable<Cell> StoresInTheOtherSpelling()
+        => from keyword in new[] { "let", "var" }
+           from form in StoreForms
+           from position in StorePositions
+           where !StoreNotApplicable(form, position)
+           from mix in Mixes
+           let isLet = keyword == "let"
+           let store = Spell(form.Statement, mix.Stored)
+           let statement = isLet && position != "nested-def" ? Refused(store, LetRefusal(mix.Id, form.Id)) : store
+           // A bare `nonlocal x` names no escaped binding.
+           let declaration = isLet ? Refused($"nonlocal {mix.Stored}", mix.Id == "escaped-binding" ? NoSuchBindingCode : ReadOnlyCode) : $"nonlocal {mix.Stored}"
+           let body = position switch
+           {
+               "same-scope" => statement,
+               "nested-block" => "if True:\n    " + statement,
+               "loop" => "for i0 in range(1):\n    " + statement,
+               "nested-def" => $"def inner() -> None:\n    {declaration}\n    {statement}\ninner()",
+               _ => throw new ArgumentOutOfRangeException(position),
+           }
+           let rest = $"{mix.Declared} = {form.First}\n{body}\nprint({Spell(form.Read, mix.Declared)})"
+           let features = form.Id == "MatMulAssign" ? FeatureFlags.None.Enable("matmul") : null
+           select new Cell($"store/{keyword}/{form.Id}/{position}/{mix.Id}", StorePrelude + InMain($"{keyword} {rest}"),
+               Twin: isLet ? null : StorePrelude + InMain(rest), Features: features);
+
+    /// <summary>The stores an expression makes, in a module-level value: no function classifies their reach.</summary>
+    private static IEnumerable<Cell> StoresInAModuleLevelValue()
+        => from keyword in new[] { "let", "var" }
+           from store in new (string Id, string Type, string Text, string After)[]
+           {
+               ("out-argument", "bool", "give(out x)", "9"), ("ref-argument", "bool", "twice(ref x)", "14"),
+               ("inline-out", "bool", "give(out x: int)", "9"), ("walrus", "int", "(x := 9)", "9"),
+           }
+           from mix in Mixes.Prepend((Id: "same-spelling", Declared: "x", Stored: "x"))
+           let isArgument = store.Id is "out-argument" or "ref-argument"
+           let value = $"y: {store.Type} = {Spell(store.Text, mix.Stored)}"
+           let refusal = keyword == "let" ? LetRefusal(mix.Id, store.Id) : mix.Id == "escaped-binding" && isArgument ? UnknownNameCode : null
+           // To a `var`, a walrus and an inline `out` in the other spelling bind a name of their own.
+           let after = mix.Id == "same-spelling" || isArgument ? store.After : "7"
+           select new Cell($"store/{keyword}/{store.Id}/module-value/{mix.Id}",
+               Give(9) + "def twice(r: ref int) -> bool:\n    r = r * 2\n    return True\n\n" + $"{keyword} {mix.Declared}: int = 7\n"
+               + (refusal == null ? value : Refused(value, refusal)) + "\n\n" + InMain($"t0 = y\nprint({mix.Declared})"),
+               Output: refusal == null ? after : null);
 
     // ================================================================
     // header: the keyword walrus' construct scope (R-UC)
@@ -1076,14 +1131,41 @@ internal static class KeywordBindingCells
            from route in Routes
            from store in ModuleStores
            where (route.IsMember ? store.Member : store.Name) && !RouteNotApplicable(keyword, route)
-           select ModuleStoreCell("module-store", keyword, route, store);
+           from cell in keyword == "let" ? LetInEitherSpelling("module-store", route, store) : new[] { ModuleStoreCell("module-store", keyword, route, store) }
+           select cell;
+
+    /// <summary>A module's <c>let</c> in the store's spelling and in the two where they differ.</summary>
+    private static IEnumerable<Cell> LetInEitherSpelling(string family, Route route, (string Id, string Text, string After, bool Member, bool Name) store)
+    {
+        var cell = ModuleStoreCell(family, "let", route, store);
+        yield return cell;
+        foreach (var mix in Mixes)
+        {
+            // A package's re-export of an escaped variable is no C# (SPY0908), with every introducer, so a warm project has no first build.
+            if (cell.Warm && route.ReExported && mix.Id == "escaped-binding")
+                continue;
+
+            // A bare name reaches no escaped binding, as a member or under `global`, with every introducer. A name the import gives it does,
+            // and so does a package's re-export.
+            var code = mix.Id == "escaped-store" || route.ReExported || route.Name == "w" ? ReadOnlyCode : route.IsMember ? NoSuchMemberCode : NoSuchBindingCode;
+            string Respelled(string line) => Spell(line, line.StartsWith("let ", StringComparison.Ordinal) || line.Contains("print(") ? mix.Declared : mix.Stored);
+            yield return cell with
+            {
+                Id = $"{cell.Id}/{mix.Id}",
+                Source = string.Join('\n', cell.Source.Split('\n').Select(Respelled)).Replace(Mark + ReadOnlyCode, Mark + code),
+                Files = cell.Files?.Select(f => (f.Path, f.Text == route.PackageInit ? f.Text : Respelled(f.Text))).ToArray(),
+            };
+        }
+    }
 
     /// <summary>The fact travels through the incremental cache: the same verdicts when only the storing module is built again.</summary>
     private static IEnumerable<Cell> Warm()
         => from keyword in new[] { "let", "var", "const" }
            from route in Routes
            where route.Form != null && !RouteNotApplicable(keyword, route)
-           select ModuleStoreCell("warm", keyword, route, ModuleStores.Single(store => store.Id == "assign"));
+           let assign = ModuleStores.Single(store => store.Id == "assign")
+           from cell in keyword == "let" ? LetInEitherSpelling("warm", route, assign) : new[] { ModuleStoreCell("warm", keyword, route, assign) }
+           select cell;
 
     // ================================================================
     // redeclare: a second module-level declaration of a name (#2125, R-CY)

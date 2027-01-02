@@ -245,7 +245,7 @@ public partial class NameResolutionDifferentialTests
         (BindingKind.ImportedName, Roster.To(N6Consumer.Read)),
         (BindingKind.Parameter, Roster.To(N6EnclosingConsumers)),
         (BindingKind.LocalDef, Roster.To(N6DefConsumers)),
-        (BindingKind.ModuleLet, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, "refused at its own declaration (SPY0340), as StoreOuter's ModuleLet")),
+        (BindingKind.ModuleLet, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, "its stores are refused (SPY0225), as StoreOuter's ModuleLet")),
         (BindingKind.ModuleLiteralConst, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, DeclarationRefused + " (SPY0225, GlobalOverConst)")),
         (BindingKind.ModuleComputedConst, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, DeclarationRefused + " (SPY0225)")),
         (BindingKind.LocalLet, Roster.Out<N6Consumer>(ExcludedAxis.NotAKind, DeclarationRefused + " (SPY0225, NonlocalOverLet)")),

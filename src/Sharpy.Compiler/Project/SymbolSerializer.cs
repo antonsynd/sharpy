@@ -291,6 +291,7 @@ internal static class SymbolSerializer
         {
             ["IsParameter"] = vs.IsParameter,
             ["IsConstant"] = vs.IsConstant,
+            ["IsLet"] = vs.IsLet,
             ["HasDefaultValue"] = vs.HasDefaultValue,
             ["IsModuleProperty"] = vs.IsModuleProperty,
             ["HasPropertyGetter"] = vs.HasPropertyGetter,
@@ -691,6 +692,7 @@ internal static class SymbolSerializer
             Type = typeResolver(cached.TypeId ?? "unknown:"),
             IsParameter = GetBoolProperty(props, "IsParameter"),
             IsConstant = GetBoolProperty(props, "IsConstant"),
+            IsLet = GetBoolProperty(props, "IsLet"),
             HasDefaultValue = GetBoolProperty(props, "HasDefaultValue"),
             IsModuleProperty = GetBoolProperty(props, "IsModuleProperty"),
             HasPropertyGetter = GetBoolProperty(props, "HasPropertyGetter"),

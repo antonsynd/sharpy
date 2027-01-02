@@ -569,11 +569,11 @@ public class ReplSessionTests
         Assert.DoesNotContain("global", session.GetAccumulatedSource(), StringComparison.Ordinal);
     }
 
-    // A store to a name the prompt ALSO binds afresh writes that fresh binding (the `let` local, the
+    // A store to a name the prompt ALSO binds afresh writes that fresh binding (the `var` local, the
     // loop target), as before the declaration rule: no `global` is stated for it, so N6 does not
     // refuse the binder (SPY0623), and the module variable keeps its value.
     [Theory]
-    [InlineData(new[] { "let x = 10", "x = 5" }, "5")]
+    [InlineData(new[] { "var x = 10", "x = 5" }, "5")]
     [InlineData(new[] { "for x in range(3):\n    x = 7\n" }, "1")]
     public async Task PromptStore_ToAPromptBinder_WritesThatBinding_NoGlobalStated(string[] inputs, string printed)
     {

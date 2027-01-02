@@ -240,11 +240,16 @@ public sealed partial class InitializerDependencyDifferentialTests : Integration
         new("ImportedName", BindingKind.ImportedName, new[] { "from string import digits" }, "(len(digits) - 7)", NeedsStdlib: true),
     };
 
+    private static Exclusion AsModuleVariable => new(
+        "a module `let` is ModuleVar's binding: its keyword refuses its stores and decides nothing else",
+        "t: int = K0 + 4\nlet K0: int = 3\n" + MainPrintingT)
+    { Prints = "7" };
+
     private const string NoEnclosingBody = "a module initializer has no enclosing body to declare it in";
 
     internal static readonly IReadOnlyDictionary<BindingKind, Exclusion> ExcludedDependencies = new Dictionary<BindingKind, Exclusion>
     {
-        [BindingKind.ModuleLet] = new("a module `let` is refused where it is declared: no program holds one", "let t = 3\n" + MainPrintingT, "SPY0340"),
+        [BindingKind.ModuleLet] = AsModuleVariable,
         [BindingKind.ModuleTypeAlias] = new(
             "its read is a constructor call through the alias, an internal error wherever it is written (#1925): no cell isolates the dependency",
             "class Tgt0:\n    v: int = 3\ntype K0 = Tgt0\nt: int = K0().v\n" + MainPrintingT,

@@ -25,15 +25,6 @@ namespace Sharpy.Compiler.Semantic;
 internal partial class TypeChecker
 {
     /// <summary>
-    /// The bindings a <c>let</c> declared (#1974): a store from a nested function never writes one,
-    /// declared or not (SPY0225, plan-074752 D2). A chain member of one is a <c>let</c> too
-    /// (<see cref="IsLetBinding"/> asks the root).
-    /// </summary>
-    private readonly HashSet<VariableSymbol> _letBindings = new(ReferenceEqualityComparer.Instance);
-
-    private void RecordLetBinding(VariableSymbol symbol) => _letBindings.Add(symbol);
-
-    /// <summary>
     /// Each function-like scope's own body, recorded at its entry (<see cref="DeclareN6Names"/>): R-SZ's later binding
     /// (<see cref="FindNonlocalBinding"/>) is read from the statements of an enclosing function the checker has not finished.
     /// </summary>
@@ -55,7 +46,8 @@ internal partial class TypeChecker
         => _refusedN6Reads.Count > 0
             && AstHelper.ContainsDescendant(node, n => n is Identifier id && _refusedN6Reads.Contains(id));
 
-    private bool IsLetBinding(VariableSymbol symbol) => _letBindings.Contains(_semanticInfo.GetRootBinding(symbol));
+    /// <summary>Whether <paramref name="symbol"/> is a <c>let</c> or a rebinding chained to one: no store writes it.</summary>
+    private bool IsLetBinding(VariableSymbol symbol) => _semanticInfo.GetRootBinding(symbol).IsLet;
 
     /// <summary>
     /// The bindings some function or accessor body declares <c>global</c> / <c>nonlocal</c> (R-TA, plan-4f7aad D3), each

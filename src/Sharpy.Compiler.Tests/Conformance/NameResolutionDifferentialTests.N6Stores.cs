@@ -486,7 +486,7 @@ public partial class NameResolutionDifferentialTests
             .Select(e => e.Key).ToList();
         var problems = new List<string>();
         int owed = 0;
-        // The module-level kinds from the vocabulary, never from the roster: ModuleLet is refused at its own declaration (SPY0340).
+        // The module-level kinds from the vocabulary, never from the roster: ModuleLet takes no store (SPY0225).
         var kinds = Enum.GetValues<BindingKind>().Where(k => k.ToString().StartsWith("Module", StringComparison.Ordinal) && k != BindingKind.ModuleLet).ToList();
         foreach (var form in new[] { "Assign", "Augmented", "Walrus", "TupleLeaf", "StarHead", "RefArg", "OutArg" })
             foreach (var body in bodies)
@@ -518,7 +518,7 @@ public partial class NameResolutionDifferentialTests
                 }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        kinds.Should().HaveCount(11, "a measured literal: the module-level kinds, ModuleLet pruned at its own declaration");
+        kinds.Should().HaveCount(11, "a measured literal: the module-level kinds, ModuleLet pruned with its stores");
         owed.Should().Be(7 * 11 * (11 + 2) * 2);
         AssertNoProblems(problems, "form × body × target × declaration is generated whole");
     }
@@ -606,7 +606,7 @@ public partial class NameResolutionDifferentialTests
         }
 
         bodies.Should().HaveCount(11, "a measured literal: the statement bodies of roster 4");
-        kinds.Should().HaveCount(10, "a measured literal: the module-level kinds beside the variable, ModuleLet pruned at its own declaration");
+        kinds.Should().HaveCount(10, "a measured literal: the module-level kinds beside the variable, ModuleLet pruned with its stores");
         owed.Should().Be(5 * (11 * 3 + 10 * 2));
         AssertNoProblems(problems, "spelling × body × target and spelling × module-level kind are generated whole");
     }
