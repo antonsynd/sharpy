@@ -220,8 +220,8 @@ public partial class NameResolutionDifferentialTests
         ["ConstEligibility.cs"] = (2, LookupOut.Const),
         ["ConstantPositionValidator.cs:ResolveConstSymbol"] = (1, LookupOut.Const),
         ["ConstantPositionValidator.cs:ValidateBracketAttributeArguments"] = (1, LookupOut.Decorator),
+        ["ControlFlowGraphBuilder.cs:BuildMatch"] = (1, N6Consumer.Narrowing),
         ["ControlFlowGraphBuilder.cs:BuildTry"] = (3, N6Consumer.Narrowing),
-        ["ControlFlowGraphBuilder.cs:CollectPatternBindingKeysInto"] = (2, N6Consumer.Narrowing),
         ["ControlFlowGraphBuilder.cs:CollectWithBindingKeys"] = (1, N6Consumer.Narrowing),
         ["DecoratorValidator.BracketAttributes.cs"] = (3, LookupOut.Decorator),
         ["DecoratorValidator.Tests.cs"] = (1, LookupOut.Decorator),
@@ -235,11 +235,17 @@ public partial class NameResolutionDifferentialTests
         ["ImportResolver.Symbols.cs"] = (5, LookupOut.Decl),
         ["InheritanceResolver.cs"] = (2, LookupOut.Type),
         ["InitializerCycleValidator.cs"] = (2, LookupOut.Decl),
+        // plan-892fe0: which introduction of a spelling a use means, asked before the checker has a symbol; a narrowing's key and nothing else.
+        ["IntroducedNames.cs"] = (9, N6Consumer.Narrowing),
         ["NameResolver.Declarations.cs"] = (3, LookupOut.Decl),
         ["NameResolver.Members.cs"] = (5, LookupOut.Decl),
         ["NameResolver.cs"] = (3, LookupOut.Decl),
         ["NarrowingFlowAnalysis.cs:DescribeTypeExpression"] = (2, LookupOut.Type),
-        ["NarrowingFlowAnalysis.cs:Kill"] = (1, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:IsAbout"] = (2, N6Consumer.Narrowing),
+        ["NarrowingFlowAnalysis.cs:KillExpressionStores"] = (2, N6Consumer.Walrus),
+        ["NarrowingFlowAnalysis.cs:KillTarget"] = (1, N6Consumer.Narrowing),
+        ["NarrowingFlowAnalysis.cs:Of"] = (1, N6Consumer.Narrowing),
+        ["NarrowingFlowAnalysis.cs:StoresIn"] = (1, N6Consumer.Walrus),
         ["NestedTypeIndex.cs"] = (2, LookupOut.Type),
         ["ProjectCompiler.Generators.cs"] = (1, LookupOut.Decl),
         ["ProjectCompiler.Phases.cs"] = (5, LookupOut.Decl),
@@ -325,7 +331,8 @@ public partial class NameResolutionDifferentialTests
         // name, so no site moved and none was added.
         ["TypeChecker.Expressions.cs:CheckIdentifier"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:CheckModifiedArgument"] = (1, LookupOut.InlineOut),
-        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (1, N6Consumer.Walrus),
+        ["TypeChecker.Expressions.cs:CheckWalrusExpression"] = (2, N6Consumer.Walrus),
+        ["TypeChecker.Expressions.cs:EndNarrowings"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Expressions.cs:ResolveModifiedOperandKind"] = (1, LookupOut.Type),
         ["TypeChecker.Expressions.cs:TryRefuseLoadTimeReadOfRedeclaredBuiltin"] = (3, N6Consumer.EscapedIdentity),
         ["TypeChecker.GenericHost.cs"] = (1, LookupOut.Type),
@@ -346,7 +353,7 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Statements.Patterns.cs:ClassifyPatternClassTest"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Patterns.cs:GetTypeSymbolFromSemanticType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.Unpacking.cs"] = (2, LookupOut.DeclaredBinder),
-        ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name)"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Statements.cs:CheckAssignment(targetId.Name, targetId)"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Statements.cs:ClassifyExceptHandlerType"] = (1, LookupOut.Type),
         ["TypeChecker.Statements.cs:CheckTry"] = (1, LookupOut.Fixed),
         ["TypeChecker.Statements.cs:CheckVariableDeclaration"] = (2, LookupOut.Decl),
@@ -363,11 +370,12 @@ public partial class NameResolutionDifferentialTests
         ["TypeChecker.Utilities.cs:RegisterScopedTypeAlias"] = (2, LookupOut.Decl),
         ["TypeChecker.Utilities.cs:ResolveEventOwner"] = (1, LookupOut.Event),
         ["TypeChecker.Utilities.cs:ResolveNarrowedOperandType"] = (1, N6Consumer.Narrowing),
+        ["TypeChecker.Utilities.cs:SharesItsBindings"] = (1, N6Consumer.Narrowing),
         ["TypeChecker.Utilities.cs:TryGetClrType"] = (1, LookupOut.Type),
         ["TypeChecker.Utilities.cs:TryReportNonVariableRedefinition"] = (2, N6Consumer.Store),
         ["TypeChecker.cs"] = (2, LookupOut.Const),
         ["TypeInferenceService.cs"] = (2, LookupOut.Type),
-        ["TypeNarrowingContext.cs"] = (1, LookupOut.Impl),
+        ["TypeNarrowingContext.cs"] = (2, LookupOut.Impl),
         ["TypeResolver.cs"] = (10, LookupOut.Type),
         ["TypeSyntaxMapper.cs"] = (3, LookupOut.Type),
         ["VarianceValidator.cs"] = (1, LookupOut.Type),
@@ -430,7 +438,7 @@ public partial class NameResolutionDifferentialTests
             problems.Add($"{c} is a census row's and listed as having no site");
         AssertNoProblems(problems, "every site that resolves a name by its spelling is a consumer of a declared name or out with its reason");
 
-        scan.Sites.Should().HaveCount(265, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
+        scan.Sites.Should().HaveCount(283, "a measured literal @ 25462ae26: 286 lookups (11 of them the symbol table's Resolve, W1) and 38 flow keys "
             + "(10 since the review's Codex 1: six walrus targets, a member name, a second type key, an unqualified TryGetNarrowing, a second flat binding); "
             + "plan-4f7aad T2: 324 - 6 sites moved onto the bare-read binding and the declared store root + 1 (BareBindingOf's walk) = 319; "
             + "T3: 319 - 5 store-validation sites moved onto the declared binding (CheckAssignment's in-parameter and augmented const checks, "
@@ -456,8 +464,10 @@ public partial class NameResolutionDifferentialTests
             + "285 - 7 (the eight declarations that ask whether their name is taken, now RefuseRedefinition's one lookup) = 278; "
             + "278 - 1 (the first part of a dotted base, looked up once for a module and for an outer type) = 277; "
             + "plan-892fe0 D5: 277 - 19 (definite assignment's flow keys, now the recorded bindings) + 6 (TrackedLocals, for a refused store or read) = 264; "
-            + "D3, D6: 264 - 1 (an inline `out`'s second look at the name) + 1 (a store no function holds, by name) + 1 (the variable a second one repeats) = 265");
-        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(265);
+            + "D3, D6: 264 - 1 (an inline `out`'s second look at the name) + 1 (a store no function holds, by name) + 1 (the variable a second one repeats) = 265; "
+            + "a narrowing is one binding's, and ends at each store of it: 265 - 4 (Kill's, a pattern's two and a store's keys) + 9 (IntroducedNames) "
+            + "+ 13 (the narrowing facts' stores and their checker twins) = 283");
+        N6LookupSites.Values.Sum(v => v.Sites).Should().Be(283);
     }
 
     /// <summary>The census's positive control (M2; the review's Codex 1): the scanner finds each kind and each call shape of site in a synthetic source — a
